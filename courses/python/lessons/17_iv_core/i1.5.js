@@ -58,6 +58,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "1",
+   "level": "advanced",
    "q": "How is a dictionary implemented internally?",
    "body": [
     {
@@ -104,6 +105,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "2",
+   "level": "intermediate",
    "q": "What is the time complexity of dict operations?",
    "body": [
     {
@@ -167,13 +169,14 @@ EC.receiveLesson({
     },
     {
      "t": "p",
-     "text": "**Worst case O(n)** requires pathological hash collisions — virtually impossible with Python's randomised hash (SipHash since 3.4)."
+     "text": "**Worst case O(n)** requires pathological hash collisions. For `str` and `bytes` keys these are hard to engineer, because their hashes are randomised per process (SipHash; SipHash-1-3 since 3.11). Integers are NOT randomised — `hash(n) == n` for small ints — so a crafted set of int keys can still collide heavily."
     }
    ]
   },
   {
    "t": "drill",
    "n": "3",
+   "level": "intermediate",
    "q": "Why must dict keys be hashable?",
    "body": [
     {
@@ -199,6 +202,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "4",
+   "level": "advanced",
    "q": "How does Python handle hash collisions?",
    "body": [
     {
@@ -220,6 +224,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "5",
+   "level": "beginner",
    "q": "When did dict become insertion-ordered?",
    "body": [
     {
@@ -258,6 +263,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "6",
+   "level": "beginner",
    "q": "Difference between `dict.get()` and direct access?",
    "body": [
     {
@@ -296,6 +302,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "7",
+   "level": "intermediate",
    "q": "What is `defaultdict` and how does it work internally?",
    "body": [
     {
@@ -327,6 +334,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "8",
+   "level": "beginner",
    "q": "How to merge two dictionaries in Python 3.9+?",
    "body": [
     {
@@ -344,6 +352,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "9",
+   "level": "intermediate",
    "q": "What happens if you modify a dict while iterating?",
    "body": [
     {
@@ -358,7 +367,7 @@ EC.receiveLesson({
     },
     {
      "t": "p",
-     "text": "**Why?** The iterator checks an internal version counter (`ma_version_tag`). Any structural mutation (insert/delete) increments this counter, invalidating active iterators."
+     "text": "**Why?** The iterator remembers how many entries the dict had and checks it on every step; a size change raises. A delete-then-insert that keeps the size the same is caught a different way — `RuntimeError: dictionary keys changed during iteration` (3.8+) — so the rule is simply: never add or remove keys while iterating."
     },
     {
      "t": "p",
@@ -385,6 +394,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "10",
+   "level": "intermediate",
    "q": "What is the difference between `dict` and `OrderedDict` now?",
    "body": [
     {
@@ -447,6 +457,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "11",
+   "level": "intermediate",
    "q": "How does `dict.setdefault()` differ from `defaultdict`?",
    "body": [
     {
@@ -499,6 +510,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "12",
+   "level": "intermediate",
    "q": "What are dictionary view objects?",
    "body": [
     {
@@ -520,12 +532,13 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "13",
+   "level": "intermediate",
    "q": "How to implement a cache using dict? (LRU cache concept)",
    "body": [
     {
      "t": "code",
      "lang": "python",
-     "code": "# Simple memoization with dict\ndef fib(n, cache={}):\n    if n in cache:\n        return cache[n]\n    if n <= 1:\n        return n\n    cache[n] = fib(n-1) + fib(n-2)\n    return cache[n]\n\n# LRU Cache using OrderedDict\nfrom collections import OrderedDict\n\nclass LRUCache:\n    def __init__(self, capacity: int):\n        self.cache = OrderedDict()\n        self.capacity = capacity\n\n    def get(self, key):\n        if key not in self.cache:\n            return -1\n        self.cache.move_to_end(key)  # Mark as recently used\n        return self.cache[key]\n\n    def put(self, key, value):\n        if key in self.cache:\n            self.cache.move_to_end(key)\n        self.cache[key] = value\n        if len(self.cache) > self.capacity:\n            self.cache.popitem(last=False)  # Evict LRU (oldest)\n\nlru = LRUCache(3)\nlru.put(\"a\", 1)\nlru.put(\"b\", 2)\nlru.put(\"c\", 3)\nlru.get(\"a\")       # Moves \"a\" to end\nlru.put(\"d\", 4)    # Evicts \"b\" (least recently used)\nprint(lru.cache)    # OrderedDict([('c', 3), ('a', 1), ('d', 4)])\n\n# Production use: functools.lru_cache\nfrom functools import lru_cache\n\n@lru_cache(maxsize=128)\ndef expensive_function(n):\n    return n ** 2",
+     "code": "# Simple memoization with dict (the mutable-default trick: the shared\n# default IS the cache. It works, but say so -- or use functools.cache)\ndef fib(n, cache={}):\n    if n in cache:\n        return cache[n]\n    if n <= 1:\n        return n\n    cache[n] = fib(n-1) + fib(n-2)\n    return cache[n]\n\n# LRU Cache using OrderedDict\nfrom collections import OrderedDict\n\nclass LRUCache:\n    def __init__(self, capacity: int):\n        self.cache = OrderedDict()\n        self.capacity = capacity\n\n    def get(self, key):\n        if key not in self.cache:\n            return -1\n        self.cache.move_to_end(key)  # Mark as recently used\n        return self.cache[key]\n\n    def put(self, key, value):\n        if key in self.cache:\n            self.cache.move_to_end(key)\n        self.cache[key] = value\n        if len(self.cache) > self.capacity:\n            self.cache.popitem(last=False)  # Evict LRU (oldest)\n\nlru = LRUCache(3)\nlru.put(\"a\", 1)\nlru.put(\"b\", 2)\nlru.put(\"c\", 3)\nlru.get(\"a\")       # Moves \"a\" to end\nlru.put(\"d\", 4)    # Evicts \"b\" (least recently used)\nprint(lru.cache)    # OrderedDict([('c', 3), ('a', 1), ('d', 4)])\n\n# Production use: functools.lru_cache\nfrom functools import lru_cache\n\n@lru_cache(maxsize=128)\ndef expensive_function(n):\n    return n ** 2",
      "numbered": false
     }
    ]
@@ -533,6 +546,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "14",
+   "level": "advanced",
    "q": "What is the `__hash__` and `__eq__` contract for dict keys?",
    "body": [
     {
@@ -554,6 +568,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "15",
+   "level": "beginner",
    "q": "How to sort a dict by its values?",
    "body": [
     {
@@ -571,6 +586,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "16",
+   "level": "advanced",
    "q": "What is the memory overhead of a dict?",
    "body": [
     {
@@ -588,6 +604,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "17",
+   "level": "beginner",
    "q": "How to handle missing keys gracefully?",
    "body": [
     {
@@ -605,6 +622,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "18",
+   "level": "advanced",
    "q": "What is `dict.__missing__()` method?",
    "body": [
     {
@@ -626,6 +644,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "19",
+   "level": "beginner",
    "q": "Difference between dict comprehension and `dict()`?",
    "body": [
     {
@@ -643,8 +662,8 @@ EC.receiveLesson({
       ],
       [
        "Speed",
-       "**Faster** (specialised bytecode)",
-       "Slower (function call + name lookup)"
+       "Slower for plain pairs (a Python-level loop)",
+       "**Faster** for pairs (built in C)"
       ],
       [
        "Flexibility",
@@ -661,7 +680,7 @@ EC.receiveLesson({
     {
      "t": "code",
      "lang": "python",
-     "code": "pairs = [(\"a\", 1), (\"b\", 2), (\"c\", 3)]\n\n# dict() — simple conversion\nd = dict(pairs)                          # {'a': 1, 'b': 2, 'c': 3}\n\n# Comprehension — same result, slightly faster\nd = {k: v for k, v in pairs}            # {'a': 1, 'b': 2, 'c': 3}\n\n# Comprehension advantage: filtering and transformation\nd = {k: v * 10 for k, v in pairs if v > 1}  # {'b': 20, 'c': 30}\n# Cannot do this with dict() alone\n\n# dict() advantage: keyword arguments (string keys only)\nd = dict(name=\"Alice\", age=30)           # {'name': 'Alice', 'age': 30}",
+     "code": "pairs = [(\"a\", 1), (\"b\", 2), (\"c\", 3)]\n\n# dict() — simple conversion\nd = dict(pairs)                          # {'a': 1, 'b': 2, 'c': 3}\n\n# Comprehension — same result, but ~1.5x slower for plain pairs\nd = {k: v for k, v in pairs}            # {'a': 1, 'b': 2, 'c': 3}\n\n# Comprehension advantage: filtering and transformation\nd = {k: v * 10 for k, v in pairs if v > 1}  # {'b': 20, 'c': 30}\n# Cannot do this with dict() alone\n\n# dict() advantage: keyword arguments (string keys only)\nd = dict(name=\"Alice\", age=30)           # {'name': 'Alice', 'age': 30}",
      "numbered": false
     },
     {
@@ -671,7 +690,7 @@ EC.receiveLesson({
     {
      "t": "code",
      "lang": "python",
-     "code": "import timeit\n\npairs = list(zip(range(1000), range(1000)))\n\ntimeit.timeit(lambda: dict(pairs), number=10000)            # ~0.45s\ntimeit.timeit(lambda: {k: v for k, v in pairs}, number=10000)  # ~0.35s\n# Comprehension is ~20-25% faster",
+     "code": "import timeit\n\npairs = list(zip(range(1000), range(1000)))\n\ntimeit.timeit(lambda: dict(pairs), number=5000)            # ~0.10s\ntimeit.timeit(lambda: {k: v for k, v in pairs}, number=5000)  # ~0.15s\n# dict() is ~1.5x FASTER for ready-made pairs (measured, 3.13/3.14).\n# Use the comprehension when you filter or transform -- that is its job.",
      "numbered": false
     }
    ]
@@ -679,6 +698,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "20",
+   "level": "intermediate",
    "q": "How does Python's dict differ from Java's HashMap?",
    "body": [
     {
@@ -732,7 +752,7 @@ EC.receiveLesson({
       [
        "Empty size",
        "~64 bytes",
-       "~128 bytes (48 + entry array)"
+       "JVM-dependent; the table is allocated lazily on first put"
       ],
       [
        "Treeification",

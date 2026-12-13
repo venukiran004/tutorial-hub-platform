@@ -327,7 +327,11 @@ def close_ticket(state):
       solution: {
         lang: "python",
         title: "Solution",
-        code: `# ---- THE 61 RUNS --------------------------------------------------------
+        code: `# EXCERPT: the refund workflow's node functions, from this exercise.
+# It runs inside that project, which provides every name it uses without
+# defining: db, Ledger, sendgrid, internal, Conflict, Policy, POLICY.
+
+# ---- THE 61 RUNS --------------------------------------------------------
 # With no ledger, the only record of what happened is in the external
 # systems. So reconcile rather than replay:
 #
@@ -343,6 +347,10 @@ def close_ticket(state):
 # Stripe will accept every one of them.
 
 # ---- 1. REFUND: the provider's own key, derived from the run ------------
+import stripe
+from sqlalchemy import insert
+
+
 def issue_refund(state):
     r = stripe.Refund.create(
         charge=state["charge_id"],

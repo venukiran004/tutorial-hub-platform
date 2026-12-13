@@ -422,7 +422,11 @@ async def rates():
       solution: {
         lang: "python",
         title: "main.py",
-        code: `# =========================================================================
+        code: `# EXCERPT: main.py from the orders service in this exercise.
+# It runs inside that project, which provides every name it uses without
+# defining: OrderLineIn, get_db, Order, price_lines, RATES_URL.
+
+# =========================================================================
 # THE SEVEN PROBLEMS
 # =========================================================================
 #
@@ -487,9 +491,16 @@ from datetime import datetime
 from decimal import Decimal
 from typing import Annotated
 
+import json
+from unittest import mock
+
 import httpx
 from fastapi import Depends, FastAPI, HTTPException, Path, Query, Response, status
+from fastapi import Request
+from fastapi.testclient import TestClient
 from pydantic import BaseModel, ConfigDict, Field
+from sqlalchemy import select
+from sqlalchemy.orm import selectinload
 from sqlalchemy.orm import Session
 
 
@@ -672,6 +683,8 @@ def test_handlers_that_do_not_await_are_not_async():
         fn = getattr(route, "endpoint", None)
         if fn is None or not inspect.iscoroutinefunction(fn):
             continue
+        if fn.__module__ != __name__:
+            continue      # FastAPI's own /docs and /openapi.json handlers
         source = inspect.getsource(fn)
         assert "await " in source, (
             f"{fn.__name__} is async but awaits nothing — it will block "

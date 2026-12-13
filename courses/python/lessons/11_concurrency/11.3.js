@@ -62,7 +62,7 @@ t.join()
 
 print("carrying on")        # reached. The exception went to stderr and
                             # nowhere else -- t.join() does NOT re-raise.`,
-        out: `Exception in thread Thread-1:
+        out: `Exception in thread Thread-1 (worker):
 Traceback (most recent call last):
   ...
 ValueError: something broke
@@ -87,7 +87,7 @@ def guarded():
 
 # 3. A process-wide hook, for logging rather than handling
 threading.excepthook = lambda args: log.exception(
-    "thread died", extra={"thread": args.thread.name},
+    "thread died", extra={"thread_name": args.thread.name},   # "thread" is reserved
     exc_info=(args.exc_type, args.exc_value, args.exc_traceback))`},
       { t: "p", text: "**This alone is a strong argument for `concurrent.futures` over raw threads.** A `Future` re-raises on `.result()`, so a failure propagates to the caller the way it would in ordinary code." }
     ]},

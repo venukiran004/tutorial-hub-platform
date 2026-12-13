@@ -424,7 +424,12 @@ customer_features(
       solution: {
         lang: "python",
         title: "train.py",
-        code: `# =========================================================================
+        code: `# EXCERPT: train.py from the modelling project in this exercise.
+# It runs inside that project, which provides every name it uses without
+# defining: engine, utcnow, git_sha, train_and_score, valid_row,
+# valid_batch, X.
+
+# =========================================================================
 # THE LEAKS, RANKED BY IMPACT
 # =========================================================================
 #
@@ -523,6 +528,24 @@ customer_features(
 # =========================================================================
 # THE REWRITE
 # =========================================================================
+
+import logging
+import pandas as pd
+from datetime import date
+
+import joblib
+import sklearn
+from sklearn.compose import ColumnTransformer
+from sklearn.ensemble import HistGradientBoostingClassifier
+from sklearn.impute import SimpleImputer
+from sklearn.metrics import roc_auc_score
+from sklearn.model_selection import GridSearchCV, TimeSeriesSplit, cross_val_score, train_test_split
+from sklearn.pipeline import Pipeline
+from sklearn.preprocessing import OneHotEncoder, StandardScaler
+from sqlalchemy import text
+
+logger = logging.getLogger(__name__)
+
 
 FORBIDDEN = {
     "churned", "customer_id", "cancellation_date",
@@ -731,6 +754,7 @@ def test_the_saved_artifact_contains_the_preprocessing():
 def test_time_ordering_is_respected_in_cv():
     """Leak 4. Every training index must precede every test index."""
     splitter = TimeSeriesSplit(n_splits=5, gap=30)
+    X = list(range(365))                    # a year of daily rows, oldest first
 
     for train_idx, test_idx in splitter.split(X):
         assert train_idx.max() < test_idx.min()`,

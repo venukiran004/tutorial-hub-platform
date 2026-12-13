@@ -479,6 +479,22 @@
       if (e.target.closest && e.target.closest(".drill-prompt")) e.preventDefault();
     });
 
+    // Level filter: only offered when the page's drills carry levels.
+    var LEVELS = ["beginner", "intermediate", "advanced", "expert"];
+    var present = LEVELS.filter(function (l) {
+      return drills.some(function (d) { return d.dataset.level === l; });
+    });
+    var filterHtml = present.length > 1
+      ? '<span class="drill-filter" role="group" aria-label="Filter by level">' +
+        '<span class="drill-bar-c">Level</span>' +
+        '<button class="drill-btn" data-level="" type="button" aria-pressed="true">All</button>' +
+        present.map(function (l) {
+          var n = drills.filter(function (d) { return d.dataset.level === l; }).length;
+          return '<button class="drill-btn" data-level="' + l + '" type="button" aria-pressed="false">' +
+            l.charAt(0).toUpperCase() + l.slice(1) + " <b>" + n + "</b></button>";
+        }).join("") + "</span>"
+      : "";
+
     var bar = document.createElement("div");
     bar.className = "drill-bar";
     bar.innerHTML =
@@ -486,7 +502,8 @@
       '<span class="drill-bar-c" id="drill-open">0 revealed</span>' +
       '<span class="sp"></span>' +
       '<button class="drill-btn" data-drill="all" type="button">Reveal all <kbd>a</kbd></button>' +
-      '<button class="drill-btn" data-drill="none" type="button">Hide all <kbd>h</kbd></button>';
+      '<button class="drill-btn" data-drill="none" type="button">Hide all <kbd>h</kbd></button>' +
+      filterHtml;
 
     var body = $("#lesson-body");
     var first = drills[0];
@@ -500,14 +517,29 @@
       count.textContent = n + " revealed";
     }
 
+    function visible(d) { return !d.classList.contains("lv-hidden"); }
+
+    // Reveal and hide act on what the filter shows, so "reveal all" on the
+    // Expert view does not open two hundred beginner answers off screen.
     function setAll(open) {
-      drills.forEach(function (d) { d.open = open; });
+      drills.forEach(function (d) { if (visible(d)) d.open = open; });
       tally();
+    }
+
+    function filterLevel(level) {
+      drills.forEach(function (d) {
+        d.classList.toggle("lv-hidden", !!level && d.dataset.level !== level);
+      });
+      $$("[data-level]", bar).forEach(function (b) {
+        b.setAttribute("aria-pressed", String(b.dataset.level === level));
+      });
     }
 
     bar.addEventListener("click", function (e) {
       var b = e.target.closest("[data-drill]");
       if (b) setAll(b.dataset.drill === "all");
+      var f = e.target.closest("button[data-level]");
+      if (f) filterLevel(f.dataset.level);
     });
     if (body) body.addEventListener("toggle", tally, true);
 

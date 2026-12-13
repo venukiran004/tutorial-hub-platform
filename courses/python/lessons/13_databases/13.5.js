@@ -530,7 +530,12 @@ def create_order(account_id, items):
       solution: {
         lang: "python",
         title: "app/service.py",
-        code: `# =========================================================================
+        code: `# EXCERPT: app/service.py from the accounts service in this exercise.
+# It runs inside that project, which provides every name it uses without
+# defining: Base, OrderItem, Account, engine, ItemInput, seed_orders,
+# ACCOUNT, count_queries, seed_order, item, long_ago, utcnow.
+
+# =========================================================================
 # THE QUERY COUNT -- 100 orders, 10 items each
 # =========================================================================
 #
@@ -606,6 +611,18 @@ def create_order(account_id, items):
 # =========================================================================
 
 # ---- models: make the failure loud ---------------------------------
+
+from collections.abc import Iterator
+from datetime import datetime
+from typing import Annotated
+from uuid import UUID, uuid4
+
+import pytest
+from fastapi import Depends
+from sqlalchemy import DateTime, ForeignKey, String, func, select, update
+from sqlalchemy.exc import InvalidRequestError
+from sqlalchemy.orm import Mapped, Session, joinedload, mapped_column, relationship, selectinload, sessionmaker
+
 
 class Order(Base):
     __tablename__ = "orders"

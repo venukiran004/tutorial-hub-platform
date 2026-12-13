@@ -426,7 +426,11 @@ def sample_order(db, orders):
       solution: {
         lang: "python",
         title: "conftest.py",
-        code: `# =========================================================================
+        code: `# EXCERPT: conftest.py from the orders service test suite in this exercise.
+# It runs inside that project, which provides every name it uses without
+# defining: TEST_DSN, Base, Order, ApiClient, connect_to_api, authenticate.
+
+# =========================================================================
 # THE FOUR PROBLEMS
 # =========================================================================
 #
@@ -467,7 +471,11 @@ from __future__ import annotations
 import time
 from collections.abc import Callable, Iterator
 
+from contextlib import closing
+
 import pytest
+from sqlalchemy import create_engine
+from sqlalchemy.orm import Session
 
 
 # =========================================================================

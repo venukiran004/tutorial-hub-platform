@@ -20,7 +20,7 @@ EC.receiveLesson({
 
     { t: "h2", n: "01", text: "Measuring", id: "measuring" },
 
-    {"kind": "trace", "title": "Six tools, and the obvious one is useful for almost nothing", "caption": "**`sys.getsizeof` measures one object shallowly — so a list of a million strings reports 8,856 bytes, the size of the pointer array, and not the strings.** Which is why the measured numbers sit beside each other: **48, 104, 8,856 shallow against 184,320 deep.** The default is `tracemalloc`, because **it attributes allocations to the line that made them**, and the escalation is `memray` **for when `tracemalloc` shows nothing — which means the allocation happened in a C extension it cannot see.**", "left": "tool", "codeW": 160, "vars": ["reports", "use it for"], "steps": [{"code": "sys.getsizeof(obj)", "state": ["one object, SHALLOWLY", "almost nothing"], "tone": "crit"}, {"code": "pympler.asizeof(obj)", "state": ["one object, deeply", "sizing a structure you are choosing"], "changed": [0, 1], "tone": "good"}, {"code": "tracemalloc", "state": ["Python allocations, by line", "the default"], "changed": [0, 1], "tone": "violet"}, {"code": "memray", "state": ["every allocation, incl. C", "when tracemalloc shows nothing"], "changed": [0, 1], "tone": "violet"}, {"code": "psutil rss", "state": ["the whole process, as the OS sees it", "what your container limit compares"], "changed": [0, 1], "tone": "good"}], "t": "diagram", "id": "dg-10_3-01-0"},
+    {"kind": "trace", "title": "Six tools, and the obvious one is useful for almost nothing", "caption": "**`sys.getsizeof` measures one object shallowly — so a list of a million strings reports 8,856 bytes, the size of the pointer array, and not the strings.** Which is why the measured numbers sit beside each other: **48, 296, 8,856 shallow against 216,712 deep.** The default is `tracemalloc`, because **it attributes allocations to the line that made them**, and the escalation is `memray` **for when `tracemalloc` shows nothing — which means the allocation happened in a C extension it cannot see.**", "left": "tool", "codeW": 160, "vars": ["reports", "use it for"], "steps": [{"code": "sys.getsizeof(obj)", "state": ["one object, SHALLOWLY", "almost nothing"], "tone": "crit"}, {"code": "pympler.asizeof(obj)", "state": ["one object, deeply", "sizing a structure you are choosing"], "changed": [0, 1], "tone": "good"}, {"code": "tracemalloc", "state": ["Python allocations, by line", "the default"], "changed": [0, 1], "tone": "violet"}, {"code": "memray", "state": ["every allocation, incl. C", "when tracemalloc shows nothing"], "changed": [0, 1], "tone": "violet"}, {"code": "psutil rss", "state": ["the whole process, as the OS sees it", "what your container limit compares"], "changed": [0, 1], "tone": "good"}], "t": "diagram", "id": "dg-10_3-01-0"},
 
 
 
@@ -50,15 +50,15 @@ class Point:
 
 p = Point(1, 2)
 print(sys.getsizeof(p))                  # the instance header only
-print(sys.getsizeof(p.__dict__))         # the dict hanging off it
+print(sys.getsizeof(p.__dict__))         # a dict BUILT by asking for it (3.11+)
 
 rows = [{"id": i, "name": "x" * 20} for i in range(1000)]
 print(sys.getsizeof(rows))               # the LIST OF POINTERS. Not the dicts.
 `,
       out: `48
-104
+296
 8856`,
-      caption: "**8,856 bytes for a thousand dicts each holding a 20-character string.** `getsizeof` on a container reports the container: eight bytes per pointer plus overhead, and nothing about what the pointers lead to."
+      caption: "Measured on CPython 3.13 and 3.14. **8,856 bytes for a thousand dicts each holding a 20-character string.** `getsizeof` on a container reports the container: eight bytes per pointer plus overhead, and nothing about what the pointers lead to. The middle number is worse than shallow: since 3.11 an instance keeps its attributes inline and CPython builds the dict only when you ask for `__dict__`, so this prints 296 for the first instance of a class and 88 for an instance of a class that already has thousands."
     },
 
     { t: "code", lang: "python", title: "measure allocation instead", code: `
@@ -80,8 +80,8 @@ def peak_bytes(build) -> int:
 
 print(peak_bytes(lambda: [{"id": i, "name": "x" * 20} for i in range(1000)]))
 `,
-      out: `184320`,
-      caption: "**184 KB, not 8.9 KB** — a factor of twenty between the shallow number and the real one. Any decision made on `getsizeof` for a container is made on the wrong figure."
+      out: `216712`,
+      caption: "**About 217 KB, not 8.9 KB** — a factor of roughly twenty-five between the shallow number and the real one (CPython 3.14; 3.13 measures within a few bytes of it). Any decision made on `getsizeof` for a container is made on the wrong figure."
     },
 
     { t: "h2", n: "02", text: "Where the bytes go", id: "where" },
@@ -538,7 +538,7 @@ def test_first_seen_is_the_earliest(tmp_path):
   ],
 
   takeaways: [
-    "**`sys.getsizeof` is shallow.** On a container it reports the pointers, so a thousand dicts measure as 8 KB when they cost 184 KB.",
+    "**`sys.getsizeof` is shallow.** On a container it reports the pointers, so a thousand dicts measure as 9 KB when they cost about 217 KB.",
     "**Use `tracemalloc` to attribute allocation to lines**, and `psutil`'s RSS for the figure your container limit compares against — they disagree by design.",
     "**`tracemalloc` showing nothing is information**: the allocation is outside Python's allocator, which points at `memray` and a C extension (Lesson 8.9).",
     "**Every Python object carries a header** — a refcount and a type pointer — before any data, which is what makes a million small objects expensive.",
@@ -559,7 +559,7 @@ def test_first_seen_is_the_earliest(tmp_path):
         stem: "`sys.getsizeof(rows)` on a list of 1,000 dicts returns about 8,900 bytes. What does that number mean?",
         options: ["The list and its dicts occupy about 8.9 KB", "The list is stored compressed in memory", "The dicts are interned and shared by the list", "Only the list's own pointer array"],
         answer: 3,
-        why: "`getsizeof` is shallow: for a container it reports the container's own storage. The real cost here is about 184 KB, a factor of twenty higher, because each dict carries a header, a hash table and a `str` object per key and value. Measure with `tracemalloc`, which reports what was actually allocated."
+        why: "`getsizeof` is shallow: for a container it reports the container's own storage. The real cost here is about 217 KB, roughly twenty-five times higher, because each dict carries a header, a hash table and a `str` object per key and value. Measure with `tracemalloc`, which reports what was actually allocated."
       },
       {
         stem: "A job groups rows by customer so it can call `min(r[\"timestamp\"] for r in group)`. Why does that force the whole input to stay resident?",

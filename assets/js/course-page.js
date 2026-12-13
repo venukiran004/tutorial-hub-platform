@@ -186,11 +186,6 @@
       this.textContent = expanded ? "Collapse all" : "Expand all";
     });
 
-    /* ---- fit lists: markup carries the copy, this adds the icons ---- */
-    var yes = $("#fit-yes"), no = $("#fit-no");
-    if (yes && opts.fitYes) yes.innerHTML = opts.fitYes.map(function (t) { return "<li>" + I.check + "<span>" + t + "</span></li>"; }).join("");
-    if (no && opts.fitNo) no.innerHTML = opts.fitNo.map(function (t) { return "<li>" + I.chevron + "<span>" + t + "</span></li>"; }).join("");
-
     EC.initReveal && EC.initReveal();
   };
 })();

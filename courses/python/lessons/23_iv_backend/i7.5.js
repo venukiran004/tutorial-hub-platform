@@ -58,6 +58,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "1",
+   "level": "beginner",
    "q": "What is the difference between consuming an API and building one?",
    "terms": [
     "Answer",
@@ -90,6 +91,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "2",
+   "level": "intermediate",
    "q": "Why use `requests.Session()` instead of calling `requests.get()` directly?",
    "terms": [
     "Answer",
@@ -129,6 +131,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "3",
+   "level": "intermediate",
    "q": "When should you use `httpx` instead of `requests`?",
    "terms": [
     "Answer",
@@ -163,6 +166,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "4",
+   "level": "intermediate",
    "q": "Why must you always set a timeout on outgoing requests?",
    "terms": [
     "Answer",
@@ -181,7 +185,7 @@ EC.receiveLesson({
     {
      "t": "code",
      "lang": "python",
-     "code": "requests.get(url, timeout=5)          # total timeout\nrequests.get(url, timeout=(3, 10))    # (connect timeout, read timeout)",
+     "code": "requests.get(url, timeout=5)          # 5s connect AND 5s read (not a total cap)\nrequests.get(url, timeout=(3, 10))    # (connect timeout, read timeout)",
      "numbered": false
     },
     {
@@ -193,6 +197,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "5",
+   "level": "beginner",
    "q": "What is the difference between `response.raise_for_status()` and checking `status_code`?",
    "terms": [
     "Answer",
@@ -229,6 +234,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "6",
+   "level": "beginner",
    "q": "What are common HTTP status codes a client should handle?",
    "terms": [
     "Answer",
@@ -309,6 +315,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "7",
+   "level": "intermediate",
    "q": "How do you implement retries with exponential backoff, and why \"exponential\"?",
    "terms": [
     "Answer",
@@ -328,7 +335,7 @@ EC.receiveLesson({
     {
      "t": "code",
      "lang": "python",
-     "code": "from tenacity import retry, stop_after_attempt, wait_exponential\n\n@retry(stop=stop_after_attempt(5),\n       wait=wait_exponential(multiplier=1, min=2, max=30))\ndef fetch():\n    r = requests.get(url, timeout=5)\n    r.raise_for_status()\n    return r.json()",
+     "code": "from tenacity import retry, stop_after_attempt, wait_random_exponential\n\n@retry(stop=stop_after_attempt(5),\n       wait=wait_random_exponential(multiplier=1, max=30))   # exponential + full jitter\ndef fetch():\n    r = requests.get(url, timeout=5)\n    r.raise_for_status()\n    return r.json()",
      "numbered": false
     },
     {
@@ -340,6 +347,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "8",
+   "level": "intermediate",
    "q": "What is the difference between polling and webhooks?",
    "terms": [
     "Answer",
@@ -373,6 +381,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "9",
+   "level": "advanced",
    "q": "How do you secure a webhook endpoint?",
    "terms": [
     "Answer",
@@ -415,6 +424,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "10",
+   "level": "intermediate",
    "q": "Why must webhook handlers be idempotent?",
    "terms": [
     "Answer",
@@ -444,13 +454,14 @@ EC.receiveLesson({
     },
     {
      "t": "p",
-     "text": "**Key takeaway:** Webhooks (and most distributed messaging) are at-least-once — dedupe on a unique event ID so re-delivery is harmless. See [[task-queues-idempotency]]."
+     "text": "**Key takeaway:** Webhooks (and most distributed messaging) are at-least-once — dedupe on a unique event ID so re-delivery is harmless. (Same rule as task queues, i7.2.)"
     }
    ]
   },
   {
    "t": "drill",
    "n": "11",
+   "level": "intermediate",
    "q": "How do you handle pagination when consuming a large API?",
    "terms": [
     "Answer",
@@ -495,6 +506,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "12",
+   "level": "intermediate",
    "q": "What is rate limiting and how do you respect it as a client?",
    "terms": [
     "Answer",
@@ -522,7 +534,7 @@ EC.receiveLesson({
     {
      "t": "code",
      "lang": "python",
-     "code": "if r.status_code == 429:\n    wait = int(r.headers.get(\"Retry-After\", 1))\n    time.sleep(wait)",
+     "code": "if r.status_code == 429:\n    wait = int(r.headers.get(\"Retry-After\", 1))   # may also be an HTTP date; parse both in production\n    time.sleep(wait)",
      "numbered": false
     },
     {
@@ -534,6 +546,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "13",
+   "level": "intermediate",
    "q": "What are the common API authentication schemes you'll encounter as a client?",
    "terms": [
     "Answer",
@@ -592,6 +605,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "14",
+   "level": "intermediate",
    "q": "How should you store and manage API keys and secrets?",
    "terms": [
     "Answer",
@@ -615,18 +629,19 @@ EC.receiveLesson({
     {
      "t": "code",
      "lang": "python",
-     "code": "from pydantic_settings import BaseSettings\n\nclass Settings(BaseSettings):\n    api_key: str\n    class Config:\n        env_file = \".env\"\n\nsettings = Settings()",
+     "code": "from pydantic_settings import BaseSettings, SettingsConfigDict\n\nclass Settings(BaseSettings):\n    model_config = SettingsConfigDict(env_file=\".env\")\n    api_key: str\n\nsettings = Settings()",
      "numbered": false
     },
     {
      "t": "p",
-     "text": "**Key takeaway:** Secrets come from the environment/secret store, never the codebase — `pydantic-settings` gives you typed, validated config loading. See [[best-practices-security]]."
+     "text": "**Key takeaway:** Secrets come from the environment/secret store, never the codebase — `pydantic-settings` gives you typed, validated config loading."
     }
    ]
   },
   {
    "t": "drill",
    "n": "15",
+   "level": "intermediate",
    "q": "What's the difference between connect timeout and read timeout?",
    "terms": [
     "Answer",
@@ -654,7 +669,7 @@ EC.receiveLesson({
     },
     {
      "t": "p",
-     "text": "A total/overall timeout (single number) covers both phases combined."
+     "text": "A single number sets *both* limits to that value; it is **not** a cap on the whole download, because the read timeout resets with every chunk received. For a hard overall deadline use `httpx` (its `Timeout` also has a `pool` limit) with an outer `asyncio.timeout()`, or run the call in a thread you can stop waiting for."
     },
     {
      "t": "p",

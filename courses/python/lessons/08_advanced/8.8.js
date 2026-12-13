@@ -198,12 +198,16 @@ print(gc.collect())              # returns the number of objects collected
     { t: "table",
       head: ["Generation", "Contains", "Collected"],
       rows: [
-        ["**0**", "Newly allocated container objects", "Often — after roughly 700 net allocations"],
+        ["**0**", "Newly allocated container objects", "Often — after 2,000 net allocations (700 before 3.13)"],
         ["**1**", "Survivors of a gen-0 pass", "After ~10 gen-0 collections"],
         ["**2**", "Long-lived objects", "After ~10 gen-1 collections — and this is the expensive one"]
       ],
       caption: "**The generational hypothesis:** most objects die young, so scanning the young generation frequently and the old one rarely finds most garbage for a fraction of the work. Only *container* types are tracked — an `int` or a `str` cannot participate in a cycle, so the collector ignores them entirely."
     },
+
+    { t: "callout", kind: "note", title: "Version note: the collector 3.14.0 shipped, and then took back", body: [
+      { t: "p", text: "Python 3.14.0 replaced this design with an *incremental* collector: two generations, young and old, with each pass scanning the young objects plus a slice of the old ones, and `gc.collect(1)` redefined as \"one increment\". Production reports of much higher memory use led the core team to revert it in **3.14.5**, back to the three-generation collector in the table. So 3.13, 3.14.5+ and 3.15 all behave as described here, and 3.14.0 to 3.14.4 do not; if you see an odd `gc.get_threshold()` (third value `0`) on a 3.14 machine, that is the reason, and upgrading the patch release removes it." }
+    ]},
 
     { t: "callout", kind: "tradeoff", title: "Tuning the collector, honestly", body: [
       { t: "code", lang: "python", title: "the two adjustments worth knowing", numbered: false, code: `
@@ -215,7 +219,7 @@ import gc
 gc.freeze()
 
 # 2. Raising the gen-0 threshold, for a process allocating heavily
-gc.set_threshold(50_000, 20, 20)      # default: (700, 10, 10)
+gc.set_threshold(50_000, 20, 20)      # default: (2000, 10, 10); (700, 10, 10) before 3.13
 
 # 3. Finding out what the collector is actually doing, before changing anything
 gc.set_debug(gc.DEBUG_STATS)       # per-collection timings and counts, to stderr
@@ -321,6 +325,7 @@ weakref.ref(Fixed())              # works`},
 
     { t: "code", lang: "python", title: "what an object actually costs", code: `
 import sys
+import tracemalloc
 
 
 class Regular:
@@ -334,14 +339,22 @@ class Slotted:
         self.x, self.y, self.z = x, y, z
 
 
-r, s = Regular(1, 2, 3), Slotted(1, 2, 3)
+def bytes_each(cls, n=100_000):
+    """What n instances really allocate, divided by n."""
+    tracemalloc.start()
+    objs = [cls(1, 2, 3) for _ in range(n)]
+    used, _ = tracemalloc.get_traced_memory()
+    tracemalloc.stop()
+    return round((used - sys.getsizeof(objs)) / n)
 
-print(sys.getsizeof(r), sys.getsizeof(r.__dict__))
-print(sys.getsizeof(s))
+
+r, s = Regular(1, 2, 3), Slotted(1, 2, 3)
+print(sys.getsizeof(r), sys.getsizeof(s))          # what getsizeof claims
+print(bytes_each(Regular), bytes_each(Slotted))    # what is really allocated
 `,
-      out: `48 184
-64`,
-      caption: "**`sys.getsizeof` is shallow** — it reports 48 bytes for the `Regular` instance and says nothing about the 184-byte dictionary hanging off it. For a million objects that is 232 MB versus 64 MB, and the shallow number would have told you 48 MB either way."
+      out: `48 56
+96 56`,
+      caption: "Measured on CPython 3.13 and 3.14, 64-bit. **`sys.getsizeof` is shallow, and on modern CPython it is shallow in a new way**: it reports 48 bytes for the `Regular` instance, but each one really allocates 96, because the attribute values live in a block attached to the object that `getsizeof` does not count. Touch `r.__dict__` and CPython builds a real dict, adding more again. For a million objects that is 96 MB against 56 MB, and the shallow number would have said 48 MB."
     },
 
     { t: "ladder",
@@ -447,11 +460,11 @@ class PriceCache:
 # bytes and ignores the __dict__ hanging off it:
 #
 #   sys.getsizeof(point)              48
-#   sys.getsizeof(point.__dict__)    296
-#   + 5 string keys, shared           --
+#   measured with tracemalloc        120   (184 once __dict__ is touched)
+#   + 6 string keys, shared           --
 #   + the value objects               --
 #
-# Real cost per point: roughly 350 bytes before the values, and each
+# Real cost per point: 120-184 bytes before the values, and each
 # distinct "symbol" string is 50+ bytes stored ONCE PER POINT unless
 # something interns it.
 #
@@ -508,9 +521,9 @@ from dataclasses import dataclass
 class PricePoint:
     """slots=True: no per-instance __dict__.
 
-      before:  48 (object) + 296 (dict) = ~344 bytes of overhead
-      after:   ~88 bytes total for six slots
-      saving:  roughly 4x, before the values
+      before:  ~120 bytes per point, ~184 once anything touches __dict__
+      after:   ~80 bytes total for six slots
+      saving:  1.5x to 2.3x, before the values (CPython 3.13/3.14)
 
     frozen=True: these are records, not mutable state, and immutability
     means they can be shared freely between the two indexes without any
@@ -529,7 +542,9 @@ class PricePoint:
 
 
 class PriceCache:
-    __slots__ = ("_points", "_by_symbol", "_symbols", "_sources")
+    # __weakref__ listed explicitly: slots remove it, and the test below
+    # proves the cycle is gone by holding a weak reference to the cache.
+    __slots__ = ("_points", "_by_symbol", "_symbols", "_sources", "__weakref__")
 
     def __init__(self) -> None:
         self._points: list[PricePoint] = []
@@ -650,6 +665,8 @@ class ColumnarPriceCache:
 import gc
 import tracemalloc
 
+import pytest
+
 
 def measure(build, n: int) -> int:
     """Peak allocation while building, in bytes. tracemalloc measures
@@ -696,8 +713,11 @@ def test_slots_and_interning_cut_memory_substantially() -> None:
     original = measure(build_original, n)
     slotted = measure(build_slotted, n)
 
-    assert slotted < original * 0.5, (
-        f"expected at least a 2x saving, got {original / slotted:.1f}x"
+    # Measured on CPython 3.13/3.14: about 1.5x. Modern CPython already
+    # keeps plain instances' attributes inline, so the baseline is cheaper
+    # than on older versions and the saving is smaller than folklore says.
+    assert slotted < original * 0.75, (
+        f"expected at least a quarter less memory, got {original / slotted:.2f}x"
     )
 
 
@@ -750,7 +770,7 @@ def test_by_symbol_shares_objects_rather_than_copying() -> None:
 
     assert cache._by_symbol[first.symbol][0] is first    # identity`,
         notes: [
-          { t: "p", text: "**`sys.getsizeof` would have hidden the whole problem.** It reports 48 bytes for the original point and says nothing about the 296-byte instance dictionary attached to it — so the naive measurement suggests 480 MB where the reality is roughly 4 GB. `tracemalloc` measures allocation and is the only number worth asserting on." },
+          { t: "p", text: "**`sys.getsizeof` would have hidden the whole problem.** It reports 48 bytes for the original point, while `tracemalloc` measures 120 to 184 bytes of overhead per point before counting a single value — so the naive measurement suggests 480 MB where the reality is roughly 4 GB. `tracemalloc` measures allocation and is the only number worth asserting on." },
           { t: "p", text: "**The cycle's real cost is the collector, not the leak.** It is eventually reclaimable, so it is not a leak in the strict sense — but ten million objects in generation 2 means every gen-2 pass walks all of them to prove they are still reachable, which shows up as periodic latency spikes with no obvious cause." },
           { t: "p", text: "**Interning the repeated strings is the largest single win after `__slots__`**, because ten million points across 500 symbols were storing ten million copies of about 500 distinct strings. An explicit pool is preferable to `sys.intern` here: interned strings live for the life of the process, which is wrong for values derived from user data." },
           { t: "callout", kind: "insight", title: "The identity assertion is the one that matters", body: [

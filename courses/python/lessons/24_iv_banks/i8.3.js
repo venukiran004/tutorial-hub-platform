@@ -58,6 +58,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "1",
+   "level": "advanced",
    "q": "What is `__new__` vs `__init__`?",
    "body": [
     {
@@ -78,6 +79,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "2",
+   "level": "advanced",
    "q": "What are Python descriptors?",
    "body": [
     {
@@ -99,6 +101,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "3",
+   "level": "advanced",
    "q": "What is `__missing__` in dict subclasses?",
    "body": [
     {
@@ -120,6 +123,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "4",
+   "level": "intermediate",
    "q": "What is the `__call__` method?",
    "body": [
     {
@@ -141,6 +145,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "5",
+   "level": "intermediate",
    "q": "What is `__enter__` and `__exit__` for context managers?",
    "body": [
     {
@@ -158,6 +163,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "6",
+   "level": "advanced",
    "q": "What is `functools.lru_cache` and how does it work internally?",
    "body": [
     {
@@ -172,13 +178,14 @@ EC.receiveLesson({
     },
     {
      "t": "p",
-     "text": "`maxsize=None` (or `@cache`) = unlimited cache. Cache must be cleared for unhashable args (lists, dicts don't work)."
+     "text": "`maxsize=None` (or `@cache`) = unlimited cache. Arguments must be hashable: calling it with a list or dict raises `TypeError: unhashable type`. Internally it is a dict keyed on the arguments plus a doubly linked list that tracks recency (the C implementation), so hits and evictions are O(1). Use `fib.cache_info()` to inspect and `fib.cache_clear()` to reset."
     }
    ]
   },
   {
    "t": "drill",
    "n": "7",
+   "level": "intermediate",
    "q": "What is `itertools.chain` and `itertools.product`?",
    "body": [
     {
@@ -192,6 +199,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "8",
+   "level": "intermediate",
    "q": "What is `collections.Counter` and its most useful methods?",
    "body": [
     {
@@ -209,6 +217,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "9",
+   "level": "intermediate",
    "q": "What is Python's `heapq` module?",
    "body": [
     {
@@ -230,6 +239,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "10",
+   "level": "intermediate",
    "q": "What is `bisect` and when is it useful?",
    "body": [
     {
@@ -251,6 +261,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "11",
+   "level": "intermediate",
    "q": "What is Python's `abc` module and abstract classes?",
    "body": [
     {
@@ -268,6 +279,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "12",
+   "level": "advanced",
    "q": "What is `typing.Protocol` and structural subtyping?",
    "body": [
     {
@@ -285,6 +297,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "13",
+   "level": "expert",
    "q": "What is `__class_getitem__` and generic classes?",
    "body": [
     {
@@ -306,6 +319,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "14",
+   "level": "advanced",
    "q": "What is `sys.getsizeof` and how do you measure memory usage of Python objects?",
    "body": [
     {
@@ -319,13 +333,14 @@ EC.receiveLesson({
     },
     {
      "t": "p",
-     "text": "Concurrency, Asyncio & Performance (Q121–Q145)"
+     "text": "Concurrency, Asyncio & Performance"
     }
    ]
   },
   {
    "t": "drill",
    "n": "15",
+   "level": "advanced",
    "q": "What is asyncio's event loop?",
    "body": [
     {
@@ -343,6 +358,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "16",
+   "level": "advanced",
    "q": "What is `asyncio.gather` vs `asyncio.wait`?",
    "body": [
     {
@@ -360,6 +376,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "17",
+   "level": "advanced",
    "q": "What is an asyncio `Queue` and how is it used for producer-consumer?",
    "body": [
     {
@@ -373,6 +390,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "18",
+   "level": "advanced",
    "q": "What is `asyncio.Semaphore` and why use it?",
    "body": [
     {
@@ -390,6 +408,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "19",
+   "level": "advanced",
    "q": "What is `asyncio.TaskGroup` (Python 3.11+)?",
    "body": [
     {
@@ -407,6 +426,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "20",
+   "level": "advanced",
    "q": "What is the difference between `threading.Lock` and `asyncio.Lock`?",
    "body": [
     {
@@ -421,6 +441,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "21",
+   "level": "advanced",
    "q": "What is `concurrent.futures.ProcessPoolExecutor`?",
    "body": [
     {
@@ -438,6 +459,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "22",
+   "level": "advanced",
    "q": "What is `multiprocessing.shared_memory`?",
    "body": [
     {
@@ -455,6 +477,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "23",
+   "level": "advanced",
    "q": "What is `uvloop` and when should you use it?",
    "body": [
     {
@@ -464,7 +487,7 @@ EC.receiveLesson({
     {
      "t": "code",
      "lang": "python",
-     "code": "import uvloop\nuvloop.install()  # Sets uvloop as the default event loop policy\nasyncio.run(main())",
+     "code": "import uvloop\nuvloop.run(main())   # uvloop 0.18+; replaces asyncio.run(main())\n# The older uvloop.install() relied on event-loop policies, which are\n# deprecated from Python 3.14, so avoid it in new code.",
      "numbered": false
     }
    ]
@@ -472,6 +495,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "24",
+   "level": "advanced",
    "q": "What is Cython and when is it used?",
    "body": [
     {
@@ -480,7 +504,7 @@ EC.receiveLesson({
     },
     {
      "t": "code",
-     "lang": "python",
+     "lang": "cython",
      "code": "# example.pyx\ndef sum_c(double[:] arr):\n    cdef int n = arr.shape[0]\n    cdef double total = 0\n    for i in range(n):\n        total += arr[i]\n    return total",
      "numbered": false
     },
@@ -493,6 +517,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "25",
+   "level": "advanced",
    "q": "What is Numba and when is it better than Cython?",
    "body": [
     {
@@ -502,18 +527,19 @@ EC.receiveLesson({
     {
      "t": "code",
      "lang": "python",
-     "code": "from numba import njit\n\n@njit(parallel=True)\ndef fast_sum(arr):\n    total = 0.0\n    for x in arr:\n        total += x\n    return total",
+     "code": "from numba import njit\n\n@njit\ndef fast_sum(arr):\n    total = 0.0\n    for x in arr:\n        total += x\n    return total",
      "numbered": false
     },
     {
      "t": "p",
-     "text": "Easier than Cython (no separate compile step), great for numerical loops. Poor support for non-numeric types."
+     "text": "Easier than Cython (no separate compile step), great for numerical loops. Poor support for non-numeric types. For multi-core loops use `@njit(parallel=True)` *with* `numba.prange` instead of `range`; `parallel=True` on a plain loop does not parallelise it."
     }
    ]
   },
   {
    "t": "drill",
    "n": "26",
+   "level": "advanced",
    "q": "What is `mmap` in Python and when is it used?",
    "body": [
     {
@@ -535,6 +561,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "27",
+   "level": "intermediate",
    "q": "What is `pickle` and its security concern?",
    "body": [
     {
@@ -556,6 +583,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "28",
+   "level": "expert",
    "q": "What is `__reduce__` for custom pickle serialisation?",
    "body": [
     {
@@ -573,6 +601,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "29",
+   "level": "advanced",
    "q": "What is the `struct` module and when is it used?",
    "body": [
     {
@@ -594,6 +623,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "30",
+   "level": "intermediate",
    "q": "What is `contextlib.contextmanager` decorator?",
    "body": [
     {
@@ -607,6 +637,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "31",
+   "level": "intermediate",
    "q": "What is `contextlib.suppress`?",
    "body": [
     {
@@ -624,6 +655,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "32",
+   "level": "advanced",
    "q": "What is `contextlib.ExitStack`?",
    "body": [
     {
@@ -641,6 +673,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "33",
+   "level": "advanced",
    "q": "What is the `dis` module and how does it help understand Python performance?",
    "body": [
     {
@@ -662,6 +695,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "34",
+   "level": "advanced",
    "q": "What is `__future__` in Python?",
    "body": [
     {
@@ -671,7 +705,7 @@ EC.receiveLesson({
     {
      "t": "code",
      "lang": "python",
-     "code": "from __future__ import annotations  # Postponed evaluation of annotations (PEP 563)\n# All annotations are treated as strings until explicitly evaluated\ndef foo(x: MyClass) -> MyClass: ...  # No circular import issues",
+     "code": "from __future__ import annotations  # Postponed evaluation of annotations (PEP 563)\n# All annotations are treated as strings until explicitly evaluated\ndef foo(x: MyClass) -> MyClass: ...  # forward reference works without quotes\n# Circular imports still need `if TYPE_CHECKING:` around the import.\n# On 3.14+ (PEP 649) annotations are lazy by default, so this import is optional.",
      "numbered": false
     }
    ]
@@ -679,6 +713,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "35",
+   "level": "advanced",
    "q": "What is Python's `weakref` module?",
    "body": [
     {
@@ -700,6 +735,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "36",
+   "level": "advanced",
    "q": "What is `__init_subclass__` in Python?",
    "body": [
     {
@@ -717,6 +753,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "37",
+   "level": "intermediate",
    "q": "What are Python dataclasses with `field()` and `__post_init__`?",
    "body": [
     {
@@ -730,6 +767,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "38",
+   "level": "advanced",
    "q": "What is `__set_name__` in descriptors?",
    "body": [
     {
@@ -747,6 +785,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "39",
+   "level": "expert",
    "q": "What is `typing.ParamSpec` and `typing.Concatenate`?",
    "body": [
     {
@@ -764,13 +803,14 @@ EC.receiveLesson({
     },
     {
      "t": "p",
-     "text": "Testing, Design Patterns & Best Practices (Q146–Q165)"
+     "text": "Testing, Design Patterns & Best Practices"
     }
    ]
   },
   {
    "t": "drill",
    "n": "40",
+   "level": "advanced",
    "q": "What is property-based testing with Hypothesis?",
    "body": [
     {
@@ -788,6 +828,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "41",
+   "level": "intermediate",
    "q": "What is pytest's `monkeypatch` fixture?",
    "body": [
     {
@@ -805,6 +846,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "42",
+   "level": "intermediate",
    "q": "What is `pytest.raises` and when is it used?",
    "body": [
     {
@@ -818,6 +860,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "43",
+   "level": "intermediate",
    "q": "What are pytest fixtures with scope?",
    "body": [
     {
@@ -835,6 +878,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "44",
+   "level": "advanced",
    "q": "What is `unittest.mock.patch` vs `pytest.monkeypatch`?",
    "body": [
     {
@@ -849,6 +893,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "45",
+   "level": "beginner",
    "q": "What is Python's `__repr__` vs `__str__`?",
    "body": [
     {
@@ -863,6 +908,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "46",
+   "level": "intermediate",
    "q": "What are Python's comparison dunder methods and `functools.total_ordering`?",
    "body": [
     {
@@ -876,6 +922,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "47",
+   "level": "intermediate",
    "q": "What is `os.walk` vs `pathlib.Path.rglob`?",
    "body": [
     {
@@ -893,6 +940,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "48",
+   "level": "intermediate",
    "q": "What is Python's `__all__` in modules?",
    "body": [
     {
@@ -910,6 +958,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "49",
+   "level": "advanced",
    "q": "What is a namespace package (PEP 420)?",
    "body": [
     {
@@ -931,6 +980,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "50",
+   "level": "intermediate",
    "q": "What is `sys.path` manipulation and why should you avoid it?",
    "body": [
     {
@@ -942,6 +992,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "51",
+   "level": "intermediate",
    "q": "What is a Python virtual environment and how does it work?",
    "body": [
     {
@@ -963,6 +1014,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "52",
+   "level": "intermediate",
    "q": "What is `pyproject.toml` and modern Python packaging?",
    "body": [
     {
@@ -984,6 +1036,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "53",
+   "level": "advanced",
    "q": "What are Python type narrowing techniques?",
    "body": [
     {
@@ -997,13 +1050,14 @@ EC.receiveLesson({
     },
     {
      "t": "p",
-     "text": "Python for Data Science & AI (Q166–Q200)"
+     "text": "Python for Data Science & AI"
     }
    ]
   },
   {
    "t": "drill",
    "n": "54",
+   "level": "intermediate",
    "q": "What is Python's `array` module vs NumPy arrays?",
    "body": [
     {
@@ -1018,6 +1072,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "55",
+   "level": "expert",
    "q": "What is `__array_ufunc__` in NumPy integration?",
    "body": [
     {
@@ -1039,6 +1094,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "56",
+   "level": "advanced",
    "q": "What is Python's `struct.pack` format string and binary protocol handling?",
    "body": [
     {
@@ -1056,6 +1112,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "57",
+   "level": "advanced",
    "q": "What is `asyncio.to_thread` and when is it used?",
    "body": [
     {
@@ -1077,6 +1134,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "58",
+   "level": "intermediate",
    "q": "What is `logging.getLogger` vs print for production code?",
    "body": [
     {
@@ -1094,6 +1152,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "59",
+   "level": "intermediate",
    "q": "What is structured logging with `structlog`?",
    "body": [
     {
@@ -1111,6 +1170,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "60",
+   "level": "intermediate",
    "q": "What is Python's `traceback` module?",
    "body": [
     {
@@ -1124,6 +1184,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "61",
+   "level": "intermediate",
    "q": "What is Python's `subprocess` module and the `subprocess.run` vs `Popen`?",
    "body": [
     {
@@ -1137,12 +1198,13 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "62",
+   "level": "beginner",
    "q": "What is Python's `pathlib` and why is it preferred over `os.path`?",
    "body": [
     {
      "t": "code",
      "lang": "python",
-     "code": "from pathlib import Path\n\np = Path(\"/data/files/report.csv\")\np.parent          # /data/files\np.stem            # report\np.suffix          # .csv\np.with_suffix(\".json\")   # /data/files/report.json\n(p.parent / \"backups\" / p.name).mkdir(parents=True, exist_ok=True)\np.read_text()\np.write_bytes(b\"data\")",
+     "code": "from pathlib import Path\n\np = Path(\"/data/files/report.csv\")\np.parent          # /data/files\np.stem            # report\np.suffix          # .csv\np.with_suffix(\".json\")   # /data/files/report.json\n(p.parent / \"backups\").mkdir(parents=True, exist_ok=True)\np.read_text()\np.write_bytes(b\"data\")",
      "numbered": false
     },
     {
@@ -1154,6 +1216,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "63",
+   "level": "intermediate",
    "q": "What is `io.StringIO` and `io.BytesIO`?",
    "body": [
     {
@@ -1171,6 +1234,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "64",
+   "level": "beginner",
    "q": "What is `json.loads` vs `json.load` and `json.dumps` vs `json.dump`?",
    "terms": [
     "string",
@@ -1189,7 +1253,7 @@ EC.receiveLesson({
     {
      "t": "code",
      "lang": "python",
-     "code": "data = json.loads('{\"key\": \"value\"}')   # From string\njson.dump(data, open(\"out.json\", \"w\"), indent=2, ensure_ascii=False)",
+     "code": "data = json.loads('{\"key\": \"value\"}')   # From string\nwith open(\"out.json\", \"w\", encoding=\"utf-8\") as fp:\n    json.dump(data, fp, indent=2, ensure_ascii=False)",
      "numbered": false
     }
    ]
@@ -1197,6 +1261,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "65",
+   "level": "intermediate",
    "q": "What are Python's `@property`, `@getter`, `@property.setter`, `@property.deleter`?",
    "body": [
     {
@@ -1210,6 +1275,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "66",
+   "level": "advanced",
    "q": "What is `__format__` and custom format specifications?",
    "body": [
     {
@@ -1223,6 +1289,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "67",
+   "level": "intermediate",
    "q": "What is `zlib`/`gzip`/`lzma` compression in Python?",
    "body": [
     {
@@ -1236,6 +1303,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "68",
+   "level": "intermediate",
    "q": "What is Python's `re` module and key regex patterns for data science?",
    "body": [
     {
@@ -1249,6 +1317,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "69",
+   "level": "beginner",
    "q": "What is Python's `enum` module?",
    "body": [
     {
@@ -1262,6 +1331,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "70",
+   "level": "intermediate",
    "q": "What is Python's `datetime` and `zoneinfo` (Python 3.9+)?",
    "body": [
     {
@@ -1275,6 +1345,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "71",
+   "level": "intermediate",
    "q": "What are `match` statements (PEP 634) and structural pattern matching?",
    "body": [
     {
@@ -1292,6 +1363,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "72",
+   "level": "advanced",
    "q": "What is Python's `__init__.py` and lazy imports?",
    "body": [
     {
@@ -1309,6 +1381,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "73",
+   "level": "advanced",
    "q": "What is `typing.TypeVar` with bounds and constraints?",
    "body": [
     {
@@ -1322,6 +1395,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "74",
+   "level": "intermediate",
    "q": "What is `typing.Literal`?",
    "body": [
     {
@@ -1335,6 +1409,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "75",
+   "level": "intermediate",
    "q": "What is `typing.TypedDict` for typed dictionaries?",
    "body": [
     {
@@ -1348,6 +1423,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "76",
+   "level": "advanced",
    "q": "What is `typing.Annotated`?",
    "body": [
     {
@@ -1365,6 +1441,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "77",
+   "level": "intermediate",
    "q": "What is Python's `__debug__` flag and `assert`?",
    "body": [
     {
@@ -1386,6 +1463,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "78",
+   "level": "intermediate",
    "q": "What is `sys.argv` vs `argparse` vs `click`?",
    "body": [
     {
@@ -1399,6 +1477,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "79",
+   "level": "intermediate",
    "q": "What is Python's `__file__` and package path resolution?",
    "body": [
     {
@@ -1416,6 +1495,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "80",
+   "level": "intermediate",
    "q": "What is `sys.exit` vs `raise SystemExit`?",
    "body": [
     {
@@ -1427,12 +1507,13 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "81",
+   "level": "advanced",
    "q": "What is Python's `inspect` module?",
    "body": [
     {
      "t": "code",
      "lang": "python",
-     "code": "import inspect\n\ndef add(a: int, b: int) -> int: return a + b\n\nsig = inspect.signature(add)\nparams = sig.parameters          # OrderedDict of parameters\nsrc = inspect.getsource(add)     # Source code as string\ninspect.isfunction(add)          # True\ninspect.iscoroutinefunction(add) # False",
+     "code": "import inspect\n\ndef add(a: int, b: int) -> int: return a + b\n\nsig = inspect.signature(add)\nparams = sig.parameters          # read-only ordered mapping of name -> Parameter\nsrc = inspect.getsource(add)     # Source code as string\ninspect.isfunction(add)          # True\ninspect.iscoroutinefunction(add) # False",
      "numbered": false
     },
     {
@@ -1444,6 +1525,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "82",
+   "level": "advanced",
    "q": "What is Python's `ast` module?",
    "body": [
     {
@@ -1465,6 +1547,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "83",
+   "level": "intermediate",
    "q": "What is `copy.copy()` vs `copy.deepcopy()`?",
    "body": [
     {
@@ -1478,6 +1561,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "84",
+   "level": "intermediate",
    "q": "What is `pickle` vs `json` vs `msgpack` vs `parquet` for data serialisation?",
    "body": [
     {
@@ -1530,12 +1614,13 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "85",
+   "level": "intermediate",
    "q": "What is Python's `with` statement and multiple context managers?",
    "body": [
     {
      "t": "code",
      "lang": "python",
-     "code": "# Multiple on one line (Python 3.10+)\nwith open(\"in.txt\") as fin, open(\"out.txt\", \"w\") as fout:\n    fout.write(fin.read().upper())\n\n# Parenthesized (Python 3.10+)\nwith (\n    open(\"file1.txt\") as f1,\n    open(\"file2.txt\") as f2,\n    lock\n):\n    ...",
+     "code": "# Multiple on one line (works in every Python 3 version)\nwith open(\"in.txt\") as fin, open(\"out.txt\", \"w\") as fout:\n    fout.write(fin.read().upper())\n\n# Parenthesized (Python 3.10+)\nwith (\n    open(\"file1.txt\") as f1,\n    open(\"file2.txt\") as f2,\n    lock\n):\n    ...",
      "numbered": false
     }
    ]
@@ -1543,6 +1628,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "86",
+   "level": "beginner",
    "q": "What is PEP 8 and which tools enforce it?",
    "body": [
     {
@@ -1554,6 +1640,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "87",
+   "level": "intermediate",
    "q": "What is a Python project's typical folder structure?",
    "body": [
     {
@@ -1571,6 +1658,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "88",
+   "level": "intermediate",
    "q": "What are Python's best practices for writing production-grade code?",
    "body": [
     {
@@ -1580,20 +1668,13 @@ EC.receiveLesson({
       "Pydantic for all data validation at boundaries.",
       "Logging over print; structured logs in production.",
       "`pathlib` for all path operations.",
-      "Async I/O for all network/disk operations.",
+      "Async I/O where the app is already async (FastAPI, high-concurrency clients); plain sync code is fine elsewhere.",
       "`pytest` with fixtures, `hypothesis` for property tests.",
-      "`black + ruff + isort` in pre-commit hooks.",
-      "`pyproject.toml` with pinned dependencies.",
+      "`ruff check` + `ruff format` (replacing black/isort/flake8) in pre-commit hooks.",
+      "`pyproject.toml` with version ranges, plus a committed lock file (`uv.lock` / `poetry.lock`) for exact, reproducible installs.",
       "Explicit error handling — no bare `except:`.",
       "Document with docstrings (Google or NumPy style)."
      ]
-    },
-    {
-     "t": "hr"
-    },
-    {
-     "t": "p",
-     "text": "*Last Updated: April 2026* *Topic: Python Interview Questions*"
     }
    ]
   }

@@ -112,12 +112,12 @@ def best_case(total_seconds: float, hot_fraction: float, speedup: float) -> floa
 
 
 # A 12-second request, 15% of it in Python, made 50x faster:
-print(best_case(12.0, 0.15, 50))       # 10.2 s — a 15% win for a month's work
+print(f"{best_case(12.0, 0.15, 50):.2f}")   # 10.24 s — a 15% win for a month's work
 
 # The same request, 85% in Python:
-print(best_case(12.0, 0.85, 50))       # 2.0 s — now it is worth doing`,
-        out: `10.236
-2.004`},
+print(f"{best_case(12.0, 0.85, 50):.2f}")   # 2.00 s — now it is worth doing`,
+        out: `10.24
+2.00`},
       { t: "p", text: "**Infinite speedup of the hot part still leaves the cold part.** If Python is 15% of your runtime, the theoretical ceiling is a 15% improvement — and no amount of Rust changes that arithmetic." },
       { t: "p", text: "Measure `hot_fraction` from the profile, not from intuition. It is routinely much smaller than people expect in anything that touches a network." }
     ]},

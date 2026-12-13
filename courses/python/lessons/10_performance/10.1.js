@@ -385,7 +385,7 @@ len=25     bytes=312   (+64)
 len=33     bytes=376   (+64)
 len=41     bytes=472   (+96)
 ...
-len=761    bytes=6360  (+800)`,
+len=761    bytes=6936  (+800)`,
       caption: "The capacity grows by roughly an eighth each time, so the number of copies is proportional to n overall. Growth is geometric, which is exactly what makes the average constant."
     },
 
@@ -505,6 +505,27 @@ def growth(fn: Callable[[list[dict], list[dict]], str],
         ratio = "" if prev_t is None else f"   x{elapsed / prev_t:5.2f}"
         print(f"n={n:>7,}  {elapsed:8.4f}s{ratio}")
         prev_t = elapsed
+
+
+# ---- the original, as given --------------------------------------------
+
+def build_report(events: list[dict], users: list[dict]) -> str:
+    lines = ""
+    seen_users = []
+
+    for event in sorted(events, key=lambda e: e["at"]):
+        if event["user_id"] not in seen_users:
+            seen_users.append(event["user_id"])
+
+        name = "unknown"
+        for user in users:
+            if user["id"] == event["user_id"]:
+                name = user["name"]
+                break
+
+        lines = lines + f"{event['at']}  {name}  {event['kind']}\\n"
+
+    return f"{len(seen_users)} users\\n" + lines
 
 
 # ---- the diagnosis ----------------------------------------------------

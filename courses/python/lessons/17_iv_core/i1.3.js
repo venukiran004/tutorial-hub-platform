@@ -58,6 +58,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "1",
+   "level": "intermediate",
    "q": "What is a list in Python? How is it implemented internally?",
    "body": [
     {
@@ -89,7 +90,7 @@ EC.receiveLesson({
     {
      "t": "code",
      "lang": "text",
-     "code": "new_allocated = (newsize >> 3) + (3 if newsize < 9 else 6) + newsize",
+     "code": "new_allocated = (newsize + (newsize >> 3) + 6) & ~3    # CPython 3.9+",
      "numbered": false
     },
     {
@@ -115,6 +116,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "2",
+   "level": "intermediate",
    "q": "Time complexity of list operations",
    "body": [
     {
@@ -253,6 +255,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "3",
+   "level": "beginner",
    "q": "Difference between `append()` and `extend()`?",
    "body": [
     {
@@ -300,6 +303,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "4",
+   "level": "advanced",
    "q": "How does `sort()` work internally? (Timsort)",
    "body": [
     {
@@ -356,7 +360,7 @@ EC.receiveLesson({
      "items": [
       "**Find natural runs:** Scans the array for pre-existing sorted subsequences (\"runs\")",
       "**Minimum run length:** If runs are too short, extends them to a minimum length (typically 32–64) using **binary insertion sort**",
-      "**Merge runs:** Merges runs using a modified **merge sort** with a **merge stack** that maintains invariants similar to a Fibonacci sequence"
+      "**Merge runs:** Merges runs using a modified **merge sort** with a **merge stack**. Up to 3.10 the stack kept Fibonacci-like length invariants; since 3.11 CPython decides the merge order with the **Powersort** policy, which is provably near-optimal and fixed an edge case in the old invariants"
      ]
     },
     {
@@ -383,6 +387,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "5",
+   "level": "beginner",
    "q": "What is the difference between `sort()` and `sorted()`?",
    "body": [
     {
@@ -440,6 +445,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "6",
+   "level": "intermediate",
    "q": "How is `list` different from `array.array`?",
    "body": [
     {
@@ -506,6 +512,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "7",
+   "level": "intermediate",
    "q": "What happens when you do `list * n` with mutable elements?",
    "body": [
     {
@@ -533,6 +540,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "8",
+   "level": "intermediate",
    "q": "Why are mutable default arguments dangerous?",
    "body": [
     {
@@ -594,6 +602,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "9",
+   "level": "intermediate",
    "q": "How to remove duplicates from a list while preserving order?",
    "body": [
     {
@@ -680,6 +689,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "10",
+   "level": "intermediate",
    "q": "What is a list comprehension and when should you NOT use one?",
    "body": [
     {
@@ -745,6 +755,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "11",
+   "level": "advanced",
    "q": "How does list slicing work internally?",
    "body": [
     {
@@ -796,6 +807,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "12",
+   "level": "beginner",
    "q": "What is the difference between `del`, `remove`, and `pop`?",
    "body": [
     {
@@ -850,6 +862,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "13",
+   "level": "advanced",
    "q": "How does Python handle list memory allocation?",
    "body": [
     {
@@ -875,7 +888,7 @@ EC.receiveLesson({
     {
      "t": "code",
      "lang": "text",
-     "code": "new_allocated = (newsize >> 3) + (newsize < 9 ? 3 : 6) + newsize",
+     "code": "new_allocated = (newsize + (newsize >> 3) + 6) & ~3    /* 3.9+; rounded down to a multiple of 4 */",
      "numbered": false
     },
     {
@@ -946,6 +959,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "14",
+   "level": "beginner",
    "q": "Can lists be dictionary keys? Why not?",
    "body": [
     {
@@ -1004,6 +1018,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "15",
+   "level": "beginner",
    "q": "How to implement a stack using list?",
    "body": [
     {
@@ -1053,6 +1068,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "16",
+   "level": "intermediate",
    "q": "What is the difference between shallow copy and deep copy of lists?",
    "body": [
     {
@@ -1123,6 +1139,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "17",
+   "level": "intermediate",
    "q": "How to flatten a nested list?",
    "body": [
     {
@@ -1225,6 +1242,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "18",
+   "level": "intermediate",
    "q": "What is the performance difference between `list` and `deque`?",
    "body": [
     {
@@ -1316,6 +1334,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "19",
+   "level": "beginner",
    "q": "How does `enumerate()` work and why use it over `range(len())`?",
    "body": [
     {
@@ -1365,6 +1384,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "20",
+   "level": "beginner",
    "q": "What is the difference between list and tuple? When to use which?",
    "body": [
     {
@@ -1429,7 +1449,7 @@ EC.receiveLesson({
     {
      "t": "code",
      "lang": "python",
-     "code": "import sys\nsys.getsizeof([1, 2, 3])   # 88 bytes\nsys.getsizeof((1, 2, 3))   # 64 bytes  — 27% less",
+     "code": "import sys\nsys.getsizeof([1, 2, 3])   # 88 bytes\nsys.getsizeof((1, 2, 3))   # 64 bytes (72 on 3.14+, which caches the tuple's hash)",
      "numbered": false
     },
     {
@@ -1488,6 +1508,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "21",
+   "level": "beginner",
    "q": "How to sort a list of dictionaries by a specific key?",
    "body": [
     {
@@ -1501,6 +1522,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "22",
+   "level": "beginner",
    "q": "What is `zip()` and how does it work with lists of different lengths?",
    "body": [
     {
@@ -1538,6 +1560,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "23",
+   "level": "intermediate",
    "q": "How to create a 2D list correctly without the `[[0]]*n` trap?",
    "body": [
     {
@@ -1579,6 +1602,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "24",
+   "level": "intermediate",
    "q": "What is the walrus operator in list comprehensions?",
    "body": [
     {
@@ -1632,6 +1656,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "25",
+   "level": "beginner",
    "q": "How to efficiently check if an element exists in a large list?",
    "body": [
     {

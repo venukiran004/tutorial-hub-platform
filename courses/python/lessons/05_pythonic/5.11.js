@@ -458,7 +458,7 @@ def test_parses_a_good_line() -> None:
     assert parsed.at == datetime(2026, 1, 15, 9, 30, 0)
     assert parsed.level == "ERROR"
     assert parsed.service == "billing-api"
-    assert parsed.message == " payment declined: card expired"
+    assert parsed.message == "payment declined: card expired"   # [ ]+ took both spaces
 
 
 def test_the_pathological_line_is_fast() -> None:

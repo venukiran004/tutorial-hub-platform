@@ -649,6 +649,52 @@ def configure_logging() -> None:
 # Tests -- assert on RECORDS, not on captured text
 # =========================================================================
 
+from dataclasses import dataclass, field
+from types import SimpleNamespace
+
+
+class PaymentRejected(Exception):
+    """The card was declined: a business outcome, not a fault."""
+
+    def __init__(self, message: str, decline_code: str = "unknown") -> None:
+        super().__init__(message)
+        self.decline_code = decline_code
+
+
+class TransientError(Exception):
+    """The gateway could not be reached; worth retrying later."""
+
+
+class _StubGateway:
+    """Stands in for the payment SDK, so the tests run on their own."""
+
+    def charge(self, amount: int, card_token: str) -> SimpleNamespace:
+        if card_token.endswith(":decline"):
+            raise PaymentRejected("card declined", decline_code="expired_card")
+        if card_token.endswith(":down"):
+            raise TransientError("gateway timed out after 5 s")
+        return SimpleNamespace(id="ch_123")
+
+
+gateway = _StubGateway()
+
+
+@dataclass
+class FakeRequest:
+    user_id: int
+    amount: int
+    card_token: str = "tok_test_4242"
+    headers: dict[str, str] = field(default_factory=dict)
+    declines: bool = False
+    unavailable: bool = False
+
+    def __post_init__(self) -> None:
+        if self.declines:
+            self.card_token += ":decline"
+        if self.unavailable:
+            self.card_token += ":down"
+
+
 def test_success_logs_one_info_with_fields(caplog) -> None:
     with caplog.at_level(logging.INFO):
         handle_payment(FakeRequest(user_id=44, amount=1999))
@@ -690,10 +736,14 @@ def test_no_secret_reaches_a_record(caplog) -> None:
             headers={"Authorization": "Bearer sk_live_SECRET"},
         ))
 
-    text = caplog.text
-    assert "sk_live_SECRET" not in text
-    assert "4111111111111111" not in text
-    assert "tok_1111" in text                           # the fingerprint survives
+    # Search the WHOLE record, not caplog.text: the text holds only the
+    # formatted message, so the structured fields -- exactly where a
+    # leaked header would sit -- are invisible to it, and a "not in"
+    # assertion against it passes even when the secret was logged.
+    dumped = " ".join(repr(vars(record)) for record in caplog.records)
+    assert "sk_live_SECRET" not in dumped
+    assert "4111111111111111" not in dumped
+    assert "tok_1111" in dumped                         # the fingerprint survives
 
 
 def test_request_id_is_attached_and_does_not_leak(caplog) -> None:

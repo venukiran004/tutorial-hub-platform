@@ -409,7 +409,11 @@ def process(items=[], config=None):
       solution: {
         lang: "python",
         title: "app/processing.py",
-        code: `# =========================================================================
+        code: `# EXCERPT: app/processing.py from the legacy service in this exercise.
+# It runs inside that project, which provides every name it uses without
+# defining: valid_item, malformed_item.
+
+# =========================================================================
 # EVERY DEFECT IN THAT FILE
 # =========================================================================
 #
@@ -579,6 +583,8 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
+
+from collections.abc import Sequence
 
 from app.models import Item          # EXPLICIT, not a star import
 

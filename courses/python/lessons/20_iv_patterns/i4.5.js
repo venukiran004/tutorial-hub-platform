@@ -61,6 +61,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "1",
+   "level": "intermediate",
    "q": "What is Dependency Injection and how does it improve testability?",
    "terms": [
     "Answer",
@@ -94,6 +95,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "2",
+   "level": "advanced",
    "q": "What is the Repository pattern, and how does Unit of Work extend it?",
    "terms": [
     "Answer",
@@ -129,6 +131,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "3",
+   "level": "advanced",
    "q": "Explain the Circuit Breaker pattern and its three states.",
    "terms": [
     "Answer",
@@ -161,6 +164,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "4",
+   "level": "expert",
    "q": "What is the Saga pattern and when do you use it?",
    "terms": [
     "Answer",
@@ -192,6 +196,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "5",
+   "level": "expert",
    "q": "What is CQRS, and how does it relate to Event Sourcing?",
    "terms": [
     "Answer",
@@ -229,6 +234,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "6",
+   "level": "advanced",
    "q": "How would you design an extensible Plugin System in Python?",
    "terms": [
     "Answer",
@@ -260,6 +266,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "7",
+   "level": "advanced",
    "q": "What does a Dependency Injection Container add over manual constructor injection?",
    "terms": [
     "Answer",
@@ -291,6 +298,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "8",
+   "level": "advanced",
    "q": "Pipeline vs Chain of Responsibility — how do they differ?",
    "terms": [
     "Answer",
@@ -327,6 +335,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "9",
+   "level": "intermediate",
    "q": "What is a circuit breaker and when would you use one?",
    "terms": [
     "Answer",
@@ -366,6 +375,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "10",
+   "level": "advanced",
    "q": "What is the Specification pattern, and what does it fix about filtering code?",
    "terms": [
     "Answer",

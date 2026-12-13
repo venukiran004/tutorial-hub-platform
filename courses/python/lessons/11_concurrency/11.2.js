@@ -392,6 +392,7 @@ from __future__ import annotations
 
 import json
 import sys
+import tempfile
 import threading
 import time
 import zlib
@@ -435,7 +436,7 @@ if __name__ == "__main__":
     blob = b"x" * 10_000_000
     matrix = np.random.rand(2000, 2000)
     rows = [json.dumps({"amount": i}) for i in range(100_000)]
-    big_file = Path("/tmp/50mb.bin")
+    big_file = Path(tempfile.gettempdir()) / "50mb.bin"   # /tmp does not exist on Windows
     big_file.write_bytes(b"\\0" * 50_000_000)
 
     report("a", lambda n: sum(i * i for i in range(n)), 5_000_000)
@@ -502,7 +503,11 @@ def test_zlib_releases_the_gil():
     """Documents a property of the LIBRARY that a design depends on.
     If a future zlib stopped releasing it, the thread pool built on
     this assumption would silently lose its speed-up."""
-    blob = b"x" * 5_000_000
+    # Incompressible-ish input, so each call does ~80 ms of real work. A
+    # run of one repeated byte compresses in a few ms, and timing noise
+    # then decides the result.
+    import random
+    blob = random.Random(0).randbytes(4_000_000)
     fn = lambda d: zlib.compress(d, 6)
 
     assert serial(fn, blob, 4) > parallel(fn, blob, 4) * 2

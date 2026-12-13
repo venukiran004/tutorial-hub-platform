@@ -689,6 +689,29 @@ details.solution > summary { color: var(--good); }
 .drill > summary:hover .drill-cue { color: var(--accent-ink); border-color: var(--accent-line); }
 .drill[open] .drill-cue { display: none; }
 
+/* Difficulty badge. Colour is a second channel only: the word is always
+   printed, so the level reads the same without colour. */
+.drill-lv {
+  flex: none; align-self: center;
+  font-size: 9.6px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase;
+  border-radius: 999px; padding: 2px 8px; border: 1px solid;
+}
+.lv-beginner     { color: var(--good);   border-color: var(--good-line);   background: var(--good-soft); }
+.lv-intermediate { color: var(--accent-ink); border-color: var(--accent-line); background: var(--accent-soft); }
+.lv-advanced     { color: var(--violet); border-color: var(--violet-line); background: var(--violet-soft); }
+.lv-expert       { color: var(--crit);   border-color: var(--crit-line);   background: var(--crit-soft); }
+.drill.lv-hidden { display: none; }
+.drill-filter {
+  flex: 1 0 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 6px;
+  padding-top: 9px; border-top: 1px solid var(--border);
+}
+.drill-filter .drill-btn { padding-block: 4px; font-size: 12px; }
+.drill-bar .drill-btn[aria-pressed="true"] { color: var(--accent-ink); border-color: var(--accent-line); background: var(--accent-soft); }
+@media (max-width: 560px) {
+  .drill > summary { flex-wrap: wrap; }
+  .drill-lv { order: 3; }
+}
+
 .drill-a { padding: 14px 15px 4px; }
 .drill-a > *:last-child { margin-bottom: 12px; }
 .drill-a > p { font-size: 14.8px; line-height: 1.64; max-width: 70ch; }

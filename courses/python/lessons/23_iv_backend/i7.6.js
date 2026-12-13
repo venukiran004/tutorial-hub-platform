@@ -58,6 +58,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "1",
+   "level": "beginner",
    "q": "What's the difference between authentication and authorisation?",
    "terms": [
     "Answer",
@@ -92,6 +93,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "2",
+   "level": "intermediate",
    "q": "Why can't you store passwords with SHA-256, and what should you use?",
    "terms": [
     "Answer",
@@ -113,7 +115,7 @@ EC.receiveLesson({
     {
      "t": "code",
      "lang": "python",
-     "code": "from passlib.context import CryptContext\npwd = CryptContext(schemes=[\"argon2\", \"bcrypt\"], deprecated=\"auto\")\nh = pwd.hash(\"s3cret\")          # salt auto-generated & embedded\npwd.verify(\"s3cret\", h)         # constant-time",
+     "code": "from pwdlib import PasswordHash        # pip install \"pwdlib[argon2]\"\npwd = PasswordHash.recommended()       # Argon2id with sensible parameters\nh = pwd.hash(\"s3cret\")                 # salt auto-generated & embedded\npwd.verify(\"s3cret\", h)                # True; constant-time\n# (passlib's CryptContext is the older API; passlib is unmaintained)",
      "numbered": false
     },
     {
@@ -125,6 +127,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "3",
+   "level": "intermediate",
    "q": "What are a salt and a pepper?",
    "terms": [
     "Answer",
@@ -154,6 +157,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "4",
+   "level": "intermediate",
    "q": "Walk through how a JWT works and its three parts.",
    "terms": [
     "Answer",
@@ -193,6 +197,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "5",
+   "level": "advanced",
    "q": "What is the JWT `alg=none` (and `alg` confusion) attack, and how do you prevent it?",
    "terms": [
     "Answer",
@@ -232,6 +237,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "6",
+   "level": "advanced",
    "q": "HS256 vs RS256 — when do you use each?",
    "terms": [
     "Answer",
@@ -262,6 +268,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "7",
+   "level": "intermediate",
    "q": "Sessions vs JWTs — trade-offs?",
    "terms": [
     "Answer",
@@ -313,6 +320,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "8",
+   "level": "advanced",
    "q": "Since a JWT can't be revoked before it expires, how do you handle logout/revocation?",
    "terms": [
     "Answer",
@@ -339,6 +347,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "9",
+   "level": "advanced",
    "q": "How does refresh-token rotation work, and why detect reuse?",
    "terms": [
     "Answer",
@@ -366,6 +375,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "10",
+   "level": "advanced",
    "q": "OAuth2 vs OpenID Connect?",
    "terms": [
     "Answer",
@@ -400,6 +410,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "11",
+   "level": "advanced",
    "q": "Which OAuth2 grant type do you use for an SPA/mobile app vs a backend service?",
    "terms": [
     "Answer",
@@ -432,6 +443,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "12",
+   "level": "advanced",
    "q": "RBAC vs ABAC, and what's the most commonly forgotten authorisation check?",
    "terms": [
     "Answer",
@@ -453,7 +465,7 @@ EC.receiveLesson({
     },
     {
      "t": "p",
-     "text": "The most-forgotten check is **object-level (ownership) authorisation** — confirming the user owns *this specific* record, not just that their role can read \"some\" records. It's OWASP's #1 (\"Broken Object Level Authorisation\")."
+     "text": "The most-forgotten check is **object-level (ownership) authorisation** — confirming the user owns *this specific* record, not just that their role can read \"some\" records. It is #1 in the OWASP API Security Top 10 (API1:2023, \"Broken Object Level Authorization\"), and broken access control is also #1 in the main OWASP Top 10."
     },
     {
      "t": "code",
@@ -470,6 +482,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "13",
+   "level": "intermediate",
    "q": "Why use `secrets` instead of `random`, and why `hmac.compare_digest` instead of `==`?",
    "terms": [
     "Answer",
@@ -498,6 +511,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "14",
+   "level": "intermediate",
    "q": "What's the danger with `pickle` / `yaml.load`, and the safe alternative?",
    "terms": [
     "Answer",
@@ -522,6 +536,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "15",
+   "level": "intermediate",
    "q": "What is CSRF, and how is it different from XSS? How do you defend against each?",
    "terms": [
     "Answer",
@@ -552,6 +567,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "16",
+   "level": "intermediate",
    "q": "Is CORS a security mechanism? What does a safe config look like?",
    "terms": [
     "Answer",
@@ -582,6 +598,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "17",
+   "level": "intermediate",
    "q": "Where should secrets live, and what do you do if one is committed to git?",
    "terms": [
     "Answer",
@@ -610,6 +627,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "18",
+   "level": "advanced",
    "q": "How do you authenticate one backend service to another?",
    "terms": [
     "Answer",
@@ -636,6 +654,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "19",
+   "level": "advanced",
    "q": "Name the JWT validation checks you must perform on every request.",
    "terms": [
     "Answer",
@@ -669,6 +688,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "20",
+   "level": "intermediate",
    "q": "What are the headline security misconfigurations to avoid in a Python web app?",
    "terms": [
     "Answer",
@@ -691,13 +711,14 @@ EC.receiveLesson({
     },
     {
      "t": "p",
-     "text": "**Key takeaway:** Ship with `debug=False`, generic errors, locked-down CORS, rate limiting, response schemas, and security headers — misconfiguration is OWASP A05."
+     "text": "**Key takeaway:** Ship with `debug=False`, generic errors, locked-down CORS, rate limiting, response schemas, and security headers — misconfiguration is OWASP A05:2021, and moved up to A02 in the 2025 list."
     }
    ]
   },
   {
    "t": "drill",
    "n": "21",
+   "level": "intermediate",
    "q": "What security tooling would you put in CI?",
    "terms": [
     "Answer",

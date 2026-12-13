@@ -395,7 +395,14 @@ if __name__ == "__main__":
       solution: {
         lang: "python",
         title: "pipelines/daily_revenue.py",
-        code: `# =========================================================================
+        code: `# EXCERPT: pipelines/daily_revenue.py from the warehouse job in this exercise.
+# It runs inside that project, which provides every name it uses without
+# defining: VALID_STATUSES, RunResult, utcnow, record_run_start, s3_exists,
+# InputNotReady, validate_with_rejects, DataQualityError,
+# check_against_history, engine, record_run_success, record_run_failure, and
+# 9 more.
+
+# =========================================================================
 # THE PROBLEMS
 # =========================================================================
 #
@@ -468,7 +475,19 @@ if __name__ == "__main__":
 # =========================================================================
 
 import pandera.pandas as pa
+import argparse
+import logging
+
 from pandera.typing import DataFrame, Series
+import pandas as pd
+from datetime import date
+from uuid import uuid4
+
+import pytest
+from sqlalchemy import text
+from sqlalchemy.exc import IntegrityError
+
+logger = logging.getLogger(__name__)
 
 
 class RawOrder(pa.DataFrameModel):

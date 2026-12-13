@@ -6,9 +6,9 @@
    ========================================================================= */
 EC.receiveLesson({
  "id": "i5.2",
- "lede": "**24 interview questions on modern features**, with the answers folded away. Say your answer out loud first — recognising an answer and being able to give one are different skills, and only the second survives a follow-up.",
+ "lede": "**30 interview questions on modern features**, with the answers folded away. Say your answer out loud first — recognising an answer and being able to give one are different skills, and only the second survives a follow-up.",
  "objectives": [
-  "Answer 24 questions on modern features without prompting",
+  "Answer 30 questions on modern features without prompting",
   "State the trade-off behind each answer, not only the definition",
   "Recognise the follow-up each question is setting up",
   "Notice which answers you can recognise but not produce"
@@ -58,6 +58,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "1",
+   "level": "intermediate",
    "q": "What is the walrus operator and when should you use it?",
    "terms": [
     "Answer",
@@ -90,6 +91,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "2",
+   "level": "intermediate",
    "q": "What is structural pattern matching and how does it differ from a C/Java `switch`?",
    "terms": [
     "Answer",
@@ -120,6 +122,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "3",
+   "level": "intermediate",
    "q": "In `match`/`case`, what is the difference between a capture pattern and a value pattern?",
    "terms": [
     "Answer",
@@ -144,13 +147,14 @@ EC.receiveLesson({
     },
     {
      "t": "p",
-     "text": "**Key takeaway:** `case RED:` (bare) would match everything and bind `RED`, never reaching later cases — a classic bug. Use `Color.RED` or string/number literals for constants."
+     "text": "**Key takeaway:** `case RED:` (bare) matches everything and binds `RED`. Followed by another case it is a compile-time `SyntaxError` (\"makes remaining patterns unreachable\"); as the last case it is a silent catch-all — the classic bug. Use `Color.RED` or string/number literals for constants."
     }
    ]
   },
   {
    "t": "drill",
    "n": "4",
+   "level": "intermediate",
    "q": "How do mapping patterns and sequence patterns differ in match semantics?",
    "terms": [
     "Answer",
@@ -187,6 +191,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "5",
+   "level": "intermediate",
    "q": "What changed about context managers in Python 3.10?",
    "terms": [
     "Answer",
@@ -217,6 +222,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "6",
+   "level": "advanced",
    "q": "Explain `ExceptionGroup` and `except*`. When do you need them?",
    "terms": [
     "Answer",
@@ -251,6 +257,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "7",
+   "level": "advanced",
    "q": "How does `asyncio.TaskGroup` improve on `asyncio.gather()`?",
    "terms": [
     "Answer",
@@ -302,6 +309,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "8",
+   "level": "intermediate",
    "q": "What is `tomllib` and what is its main limitation?",
    "terms": [
     "Answer",
@@ -332,6 +340,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "9",
+   "level": "intermediate",
    "q": "What problem does `typing.Self` solve?",
    "terms": [
     "Answer",
@@ -362,6 +371,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "10",
+   "level": "intermediate",
    "q": "What is `StrEnum` and why prefer it over a plain `Enum` of strings?",
    "terms": [
     "Answer",
@@ -392,6 +402,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "11",
+   "level": "advanced",
    "q": "How do the Python 3.11 speedups work, and what code benefits most?",
    "terms": [
     "Answer",
@@ -423,6 +434,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "12",
+   "level": "intermediate",
    "q": "What restrictions on f-strings did Python 3.12 remove?",
    "terms": [
     "Answer",
@@ -452,6 +464,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "13",
+   "level": "advanced",
    "q": "Explain the `type` statement (PEP 695). Why is lazy evaluation important?",
    "terms": [
     "Answer",
@@ -492,6 +505,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "14",
+   "level": "advanced",
    "q": "What is the new generic class/function syntax in 3.12 and how does it compare to `TypeVar`?",
    "terms": [
     "Answer",
@@ -521,6 +535,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "15",
+   "level": "intermediate",
    "q": "What does the `@override` decorator do?",
    "terms": [
     "Answer",
@@ -550,6 +565,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "16",
+   "level": "expert",
    "q": "What is the per-interpreter GIL (PEP 684) and how does it differ from multiprocessing?",
    "terms": [
     "Answer",
@@ -599,6 +615,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "17",
+   "level": "expert",
    "q": "Explain free-threaded (no-GIL) Python in 3.13. What are the trade-offs?",
    "terms": [
     "Answer",
@@ -640,6 +657,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "18",
+   "level": "expert",
    "q": "What is the copy-and-patch JIT in 3.13? How does it differ from PyPy's JIT?",
    "terms": [
     "Answer",
@@ -693,6 +711,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "19",
+   "level": "intermediate",
    "q": "Which modules were removed in 3.13 and how do you migrate off the common ones?",
    "terms": [
     "Answer",
@@ -722,6 +741,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "20",
+   "level": "advanced",
    "q": "You maintain a 3.10 codebase and must reach 3.13. What's your migration strategy?",
    "terms": [
     "Answer",
@@ -746,13 +766,14 @@ EC.receiveLesson({
     },
     {
      "t": "p",
-     "text": "**Key takeaway:** The risk concentrates at the 3.12→3.13 hop (module removals, C-extension thread-safety) — front-load that testing."
+     "text": "**Key takeaway:** The risk concentrates at the 3.12→3.13 hop (module removals, C-extension thread-safety) — front-load that testing.\n**Follow-up the interviewer will ask today:** 3.10 reached end of life in October 2026, so the real target is 3.14 (or 3.15). The extra 3.13→3.14 hop brings lazy annotations (PEP 649: code that reads `__annotations__` directly or relies on eager evaluation can change), `forkserver` as the Linux default start method for `multiprocessing` (unpicklable targets and missing `__main__` guards now fail on Linux too), and `SyntaxWarning` for `return`/`break`/`continue` in `finally` (PEP 765)."
     }
    ]
   },
   {
    "t": "drill",
    "n": "21",
+   "level": "advanced",
    "q": "Did the walrus operator's scope change in 3.12?",
    "terms": [
     "Answer",
@@ -784,6 +805,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "22",
+   "level": "advanced",
    "q": "What is `ParamSpec` and what problem does it solve?",
    "terms": [
     "Answer",
@@ -815,6 +837,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "23",
+   "level": "expert",
    "q": "What is `TypeVarTuple` used for?",
    "terms": [
     "Answer",
@@ -845,6 +868,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "24",
+   "level": "intermediate",
    "q": "How did tracebacks improve in 3.11, and why does it matter?",
    "terms": [
     "Answer",
@@ -869,6 +893,215 @@ EC.receiveLesson({
     {
      "t": "p",
      "text": "**Key takeaway:** In deeply nested data access or chained method calls, it immediately pinpoints which part failed, cutting debugging time substantially."
+    }
+   ]
+  },
+  {
+   "t": "drill",
+   "n": "25",
+   "level": "advanced",
+   "q": "What are template strings (t-strings) in Python 3.14, and why are they safer than f-strings for SQL or HTML?",
+   "terms": [
+    "Answer",
+    "Template",
+    "Interpolation",
+    "consumer decides",
+    "Key takeaway"
+   ],
+   "body": [
+    {
+     "t": "p",
+     "text": "**Answer:**"
+    },
+    {
+     "t": "p",
+     "text": "A `t\"...\"` literal (PEP 750) evaluates its expressions exactly like an f-string but returns a `string.templatelib.Template` instead of a `str`. The template keeps the literal parts and the `Interpolation` values separate, so the code that receives it can parameterise SQL, escape HTML or quote shell arguments per value."
+    },
+    {
+     "t": "code",
+     "lang": "python",
+     "code": "from string.templatelib import Interpolation\n\nuser_id = \"1 OR 1=1\"\nquery = t\"SELECT * FROM users WHERE id = {user_id}\"\n\nsql = \"\".join(\"%s\" if isinstance(p, Interpolation) else p for p in query)\nprint(sql, query.values)   # SELECT * FROM users WHERE id = %s ('1 OR 1=1',)",
+     "numbered": false
+    },
+    {
+     "t": "p",
+     "text": "**Follow-up trap:** a `Template` is not a `str` and does not render itself; conversions like `!r` and specs like `:>8` are stored on the `Interpolation`, not applied. Safety comes from the consumer, so joining the parts by hand recreates the f-string bug."
+    },
+    {
+     "t": "p",
+     "text": "**Key takeaway:** f-strings decide how to join immediately; t-strings hand that decision to code that still knows which parts were data."
+    }
+   ]
+  },
+  {
+   "t": "drill",
+   "n": "26",
+   "level": "advanced",
+   "q": "How did Python 3.14 change the evaluation of annotations (PEP 649), and what happens to `from __future__ import annotations`?",
+   "terms": [
+    "Answer",
+    "lazy",
+    "annotationlib",
+    "Format.STRING",
+    "Key takeaway"
+   ],
+   "body": [
+    {
+     "t": "p",
+     "text": "**Answer:**"
+    },
+    {
+     "t": "p",
+     "text": "Annotations are no longer evaluated when the function or class is defined. The compiler stores a small function that computes them, and they are evaluated on first access, so a forward reference to a class defined later no longer raises `NameError`. The new `annotationlib` module can fetch them as values, as forward references, or as strings."
+    },
+    {
+     "t": "code",
+     "lang": "python",
+     "code": "import annotationlib\n\ndef f(x: Later) -> None: ...     # no NameError on 3.14, no __future__ import\n\nclass Later: ...\n\nprint(annotationlib.get_annotations(f, format=annotationlib.Format.STRING))\n# {'x': 'Later', 'return': 'None'}",
+     "numbered": false
+    },
+    {
+     "t": "p",
+     "text": "`from __future__ import annotations` still works and still turns annotations into strings. Keep it while you support 3.13 or earlier; on a 3.14+ floor it is no longer needed for forward references."
+    },
+    {
+     "t": "p",
+     "text": "**Key takeaway:** 3.14 made annotations lazy by default; code that reads `__annotations__` directly should move to `annotationlib.get_annotations` or `typing.get_type_hints`."
+    }
+   ]
+  },
+  {
+   "t": "drill",
+   "n": "27",
+   "level": "intermediate",
+   "q": "What changed about `return`, `break` and `continue` inside `finally` in Python 3.14?",
+   "terms": [
+    "Answer",
+    "PEP 765",
+    "SyntaxWarning",
+    "Key takeaway"
+   ],
+   "body": [
+    {
+     "t": "p",
+     "text": "**Answer:**"
+    },
+    {
+     "t": "p",
+     "text": "They became a compile-time `SyntaxWarning` (PEP 765). Leaving a `finally` block that way silently discards any exception in flight and any pending return value, so the pattern is almost always a bug."
+    },
+    {
+     "t": "code",
+     "lang": "python",
+     "code": "def f():\n    try:\n        return int(\"x\")\n    finally:\n        return -1      # SyntaxWarning: 'return' in a 'finally' block (3.14+)\n\nprint(f())            # -1 -- the ValueError was swallowed",
+     "numbered": false
+    },
+    {
+     "t": "p",
+     "text": "**Key takeaway:** it is still legal and still runs; the warning fires once at compile time, so linters (`ruff` B012) remain the reliable guard."
+    }
+   ]
+  },
+  {
+   "t": "drill",
+   "n": "28",
+   "level": "intermediate",
+   "q": "What is `frozendict` in Python 3.15, and how does it differ from `MappingProxyType`?",
+   "terms": [
+    "Answer",
+    "PEP 814",
+    "hashable",
+    "not a dict subclass",
+    "Key takeaway"
+   ],
+   "body": [
+    {
+     "t": "p",
+     "text": "**Answer:**"
+    },
+    {
+     "t": "p",
+     "text": "`frozendict` (PEP 814) is a built-in immutable mapping. It is hashable when its values are, so it can be a dict key, a set member or an `lru_cache` argument. `types.MappingProxyType` is only a read-only *view*: whoever holds the underlying dict can still change it, and the proxy is not hashable."
+    },
+    {
+     "t": "code",
+     "lang": "python",
+     "code": "cfg = frozendict(region=\"eu\", retries=3)\ncache = {cfg: \"pool\"}           # works: hashable\nprint(cfg | {\"retries\": 5})       # a new frozendict; cfg is unchanged\nprint(isinstance(cfg, dict))       # False -- not a dict subclass",
+     "numbered": false
+    },
+    {
+     "t": "p",
+     "text": "**Key takeaway:** reach for `frozendict` for configuration and cache keys on 3.15+, and type read-only parameters as `collections.abc.Mapping` so both kinds are accepted."
+    }
+   ]
+  },
+  {
+   "t": "drill",
+   "n": "29",
+   "level": "advanced",
+   "q": "What does `lazy import` do in Python 3.15, and what is the risk?",
+   "terms": [
+    "Answer",
+    "PEP 810",
+    "first use",
+    "startup time",
+    "Key takeaway"
+   ],
+   "body": [
+    {
+     "t": "p",
+     "text": "**Answer:**"
+    },
+    {
+     "t": "p",
+     "text": "`lazy import x` (PEP 810) binds the name immediately but defers loading the module until the name is first used. Heavy dependencies that a given run never touches cost nothing at startup, which matters most for CLIs and short-lived workers."
+    },
+    {
+     "t": "code",
+     "lang": "python",
+     "code": "import sys\nlazy import json\n\nprint(\"json\" in sys.modules)   # False\njson.dumps({})                  # the real import happens here\nprint(\"json\" in sys.modules)   # True",
+     "numbered": false
+    },
+    {
+     "t": "p",
+     "text": "**The risk:** an `ImportError` moves from startup, where a deploy check catches it, to the first use, which may be deep inside a request. Use it for optional or heavy imports and make sure tests exercise each lazily imported name."
+    },
+    {
+     "t": "p",
+     "text": "**Key takeaway:** lazy imports trade early failure for fast startup; choose that trade per import, not per project."
+    }
+   ]
+  },
+  {
+   "t": "drill",
+   "n": "30",
+   "level": "expert",
+   "q": "Python 3.14.0 shipped an incremental garbage collector. Why does `gc.get_threshold()` on 3.14.5+ look like 3.13 again?",
+   "terms": [
+    "Answer",
+    "incremental GC",
+    "reverted",
+    "3.14.5",
+    "Key takeaway"
+   ],
+   "body": [
+    {
+     "t": "p",
+     "text": "**Answer:**"
+    },
+    {
+     "t": "p",
+     "text": "3.14.0 replaced the three-generation cycle collector with an incremental one: two generations, young and old, with each pass collecting the young objects plus a slice of the old ones. Production reports of much higher memory use led the core team to revert it in 3.14.5, back to the 3.13 generational collector, with any return requiring a PEP and not landing before 3.16."
+    },
+    {
+     "t": "code",
+     "lang": "python",
+     "code": "import gc\nprint(gc.get_threshold())   # (2000, 10, 10) on 3.13, 3.14.5+ and 3.15\n                            # third value 0 on 3.14.0-3.14.4 (incremental GC)",
+     "numbered": false
+    },
+    {
+     "t": "p",
+     "text": "**Key takeaway:** GC behaviour can change in a patch release; when memory behaviour differs between two machines on \"the same\" Python, compare the full version, not just the minor."
     }
    ]
   }

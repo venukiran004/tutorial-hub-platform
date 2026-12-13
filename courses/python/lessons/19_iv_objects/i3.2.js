@@ -58,6 +58,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "1",
+   "level": "beginner",
    "q": "What is the difference between concurrency and parallelism?",
    "terms": [
     "Answer",
@@ -85,13 +86,14 @@ EC.receiveLesson({
     },
     {
      "t": "p",
-     "text": "**Key takeaway:** All parallelism is concurrency, but not all concurrency is parallel. In CPython, only `multiprocessing` (or C extensions) gives true CPU parallelism."
+     "text": "**Key takeaway:** All parallelism is concurrency, but not all concurrency is parallel. On the standard CPython build, only `multiprocessing` (or C extensions that release the GIL) gives true CPU parallelism. Since 3.14 there are two more options: the officially supported free-threaded build (`python3.14t`, PEP 779), where threads do run in parallel, and subinterpreters (`concurrent.interpreters`, `InterpreterPoolExecutor`)."
     }
    ]
   },
   {
    "t": "drill",
    "n": "2",
+   "level": "intermediate",
    "q": "What is the GIL and why does it exist?",
    "terms": [
     "Answer",
@@ -115,13 +117,14 @@ EC.receiveLesson({
     },
     {
      "t": "p",
-     "text": "**Key takeaway:** The GIL simplifies CPython internals at the cost of multi-core Python bytecode parallelism. It is a CPython implementation detail (Jython/IronPython have none)."
+     "text": "**Key takeaway:** The GIL simplifies CPython internals at the cost of multi-core Python bytecode parallelism. It is a CPython implementation detail (Jython/IronPython have none). Since 3.13 CPython also ships an optional free-threaded build without the GIL (PEP 703; officially supported from 3.14 via PEP 779). It uses per-object locking and biased reference counting instead; single-threaded code runs a little slower and some C extensions are not yet compatible, so the default build still has the GIL."
     }
    ]
   },
   {
    "t": "drill",
    "n": "3",
+   "level": "intermediate",
    "q": "How does the GIL affect CPU-bound vs I/O-bound threads?",
    "terms": [
     "Answer",
@@ -157,6 +160,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "4",
+   "level": "intermediate",
    "q": "When should you use threading vs multiprocessing vs asyncio?",
    "terms": [
     "Answer",
@@ -201,6 +205,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "5",
+   "level": "intermediate",
    "q": "What is a race condition? Show one and fix it.",
    "terms": [
     "Answer",
@@ -230,6 +235,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "6",
+   "level": "intermediate",
    "q": "What is the difference between `Lock` and `RLock`?",
    "terms": [
     "Answer",
@@ -260,6 +266,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "7",
+   "level": "advanced",
    "q": "Compare Event, Semaphore, Condition, and Barrier.",
    "terms": [
     "Answer",
@@ -310,6 +317,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "8",
+   "level": "intermediate",
    "q": "Why is `queue.Queue` preferred for communicating between threads?",
    "terms": [
     "Answer",
@@ -339,6 +347,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "9",
+   "level": "intermediate",
    "q": "How does `multiprocessing` bypass the GIL? What's the catch?",
    "terms": [
     "Answer",
@@ -370,6 +379,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "10",
+   "level": "intermediate",
    "q": "Why is `if __name__ == \"__main__\":` required with multiprocessing?",
    "terms": [
     "Answer",
@@ -400,6 +410,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "11",
+   "level": "advanced",
    "q": "How do you share state between processes?",
    "terms": [
     "Answer",
@@ -429,6 +440,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "12",
+   "level": "intermediate",
    "q": "What is `concurrent.futures` and why prefer it?",
    "terms": [
     "Answer",
@@ -458,6 +470,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "13",
+   "level": "intermediate",
    "q": "What is a `Future`? What does `.result()` do with exceptions?",
    "terms": [
     "Answer",
@@ -476,7 +489,7 @@ EC.receiveLesson({
     {
      "t": "code",
      "lang": "python",
-     "code": "from concurrent.futures import ThreadPoolExecutor\n\ndef boom(): raise ValueError(\"nope\")\n\nwith ThreadPoolExecutor() as ex:\n    fut = ex.submit(boom)\n    print(fut.done())            # likely False then True\n    try:\n        fut.result()\n    except ValueError as e:\n        print(\"caught:\", e)      # caught: nope",
+     "code": "from concurrent.futures import ThreadPoolExecutor\n\ndef boom(): raise ValueError(\"nope\")\n\nwith ThreadPoolExecutor() as ex:\n    fut = ex.submit(boom)\n    print(fut.done())            # may print True or False: it depends on whether the worker has finished yet\n    try:\n        fut.result()\n    except ValueError as e:\n        print(\"caught:\", e)      # caught: nope",
      "numbered": false
     },
     {
@@ -488,6 +501,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "14",
+   "level": "intermediate",
    "q": "Difference between `executor.map` and `submit` + `as_completed`?",
    "terms": [
     "Answer",
@@ -513,6 +527,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "15",
+   "level": "intermediate",
    "q": "How do you set a timeout or cancel a task in `concurrent.futures`?",
    "terms": [
     "Answer",
@@ -539,6 +554,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "16",
+   "level": "advanced",
    "q": "What is asyncio and how does the event loop work?",
    "terms": [
     "Answer",
@@ -569,6 +585,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "17",
+   "level": "advanced",
    "q": "What is the difference between a coroutine, a Task, and a Future in asyncio?",
    "terms": [
     "Answer",
@@ -605,6 +622,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "18",
+   "level": "advanced",
    "q": "What does `await` actually do?",
    "terms": [
     "Answer",
@@ -635,6 +653,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "19",
+   "level": "intermediate",
    "q": "How do you run multiple coroutines concurrently with `gather`?",
    "terms": [
     "Answer",
@@ -664,6 +683,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "20",
+   "level": "advanced",
    "q": "What is `asyncio.TaskGroup` and why prefer it over `gather` (3.11+)?",
    "terms": [
     "Answer",
@@ -694,6 +714,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "21",
+   "level": "intermediate",
    "q": "How do you implement timeouts in asyncio?",
    "terms": [
     "Answer",
@@ -719,6 +740,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "22",
+   "level": "intermediate",
    "q": "How do you limit concurrency in asyncio?",
    "terms": [
     "Answer",
@@ -748,6 +770,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "23",
+   "level": "advanced",
    "q": "What are async generators and async iterators?",
    "terms": [
     "Answer",
@@ -779,6 +802,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "24",
+   "level": "intermediate",
    "q": "What happens if you run blocking code inside an async function?",
    "terms": [
     "Answer",
@@ -809,6 +833,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "25",
+   "level": "advanced",
    "q": "How do you mix asyncio with CPU-bound work?",
    "terms": [
     "Answer",
@@ -838,6 +863,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "26",
+   "level": "intermediate",
    "q": "What is a deadlock and how do you avoid it?",
    "terms": [
     "Answer",
@@ -889,6 +915,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "27",
+   "level": "intermediate",
    "q": "What is a daemon thread and when should you use one?",
    "terms": [
     "Answer",
@@ -919,6 +946,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "28",
+   "level": "advanced",
    "q": "How are exceptions handled across threads, processes, and asyncio?",
    "terms": [
     "Answer",
@@ -956,6 +984,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "29",
+   "level": "intermediate",
    "q": "What is the producer/consumer pattern and how is it done sync vs async?",
    "terms": [
     "Answer",
@@ -985,6 +1014,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "30",
+   "level": "advanced",
    "q": "What does `maxsize` on a queue do, and how does backpressure work?",
    "terms": [
     "Answer",
@@ -1015,6 +1045,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "31",
+   "level": "advanced",
    "q": "Are operations on built-in collections thread-safe?",
    "terms": [
     "Answer",
@@ -1045,6 +1076,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "32",
+   "level": "advanced",
    "q": "How do you cancel a coroutine/task in asyncio?",
    "terms": [
     "Answer",
@@ -1074,6 +1106,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "33",
+   "level": "intermediate",
    "q": "What is \"coroutine was never awaited\" and how do you fix it?",
    "terms": [
     "Answer",
@@ -1103,6 +1136,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "34",
+   "level": "advanced",
    "q": "What are the main pitfalls of each concurrency model? (summary)",
    "terms": [
     "Answer",
@@ -1143,6 +1177,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "35",
+   "level": "expert",
    "q": "How do you implement a read-write lock, and why use one?",
    "terms": [
     "Answer",
@@ -1174,6 +1209,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "36",
+   "level": "expert",
    "q": "What is a `CountDownLatch` and how does it differ from a `Barrier`?",
    "terms": [
     "Answer",
@@ -1231,6 +1267,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "37",
+   "level": "advanced",
    "q": "How do you ensure an initialiser runs exactly once across threads?",
    "terms": [
     "Answer",
@@ -1261,6 +1298,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "38",
+   "level": "advanced",
    "q": "What are debouncing and throttling, and how do they differ?",
    "terms": [
     "Answer",
@@ -1297,6 +1335,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "39",
+   "level": "expert",
    "q": "How do you build a Future/promise from scratch?",
    "terms": [
     "Answer",
@@ -1314,7 +1353,7 @@ EC.receiveLesson({
     {
      "t": "code",
      "lang": "python",
-     "code": "import threading\n\nclass Future:\n    def __init__(self):\n        self._result = None; self._exception = None\n        self._done = threading.Event()\n    def set_result(self, r): self._result = r; self._done.set()\n    def set_exception(self, e): self._exception = e; self._done.set()\n    def result(self, timeout=None):\n        self._done.wait(timeout)\n        if self._exception: raise self._exception\n        return self._result",
+     "code": "import threading\n\nclass Future:\n    def __init__(self):\n        self._result = None; self._exception = None\n        self._done = threading.Event()\n    def set_result(self, r): self._result = r; self._done.set()\n    def set_exception(self, e): self._exception = e; self._done.set()\n    def result(self, timeout=None):\n        if not self._done.wait(timeout):     # wait() returns False on timeout\n            raise TimeoutError\n        if self._exception: raise self._exception\n        return self._result",
      "numbered": false
     },
     {
@@ -1326,6 +1365,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "40",
+   "level": "intermediate",
    "q": "What does `Thread.join(timeout)` do, and can it stop the thread?",
    "terms": [
     "Answer",
@@ -1356,6 +1396,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "41",
+   "level": "advanced",
    "q": "How does a bounded queue provide backpressure, and how do priority/LIFO queues differ?",
    "terms": [
     "Answer",

@@ -58,6 +58,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "1",
+   "level": "intermediate",
    "q": "What is the iteration protocol?",
    "body": [
     {
@@ -90,6 +91,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "2",
+   "level": "intermediate",
    "q": "Difference between iterable and iterator?",
    "body": [
     {
@@ -142,6 +144,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "3",
+   "level": "intermediate",
    "q": "What is a generator and how does it differ from a regular function?",
    "body": [
     {
@@ -194,11 +197,12 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "4",
+   "level": "intermediate",
    "q": "What is `yield` and how does it maintain state?",
    "body": [
     {
      "t": "p",
-     "text": "`yield` **suspends** the function's execution and sends a value to the caller. When `next()` is called again, execution **resumes** exactly where it left off — all local variables, instruction pointer, and call stack are preserved."
+     "text": "`yield` **suspends** the function's execution and sends a value to the caller. When `next()` is called again, execution **resumes** exactly where it left off — the generator's own frame (its local variables and the position in its code) is preserved. The caller's stack is not: each `next()` runs the frame on top of whoever called it."
     },
     {
      "t": "code",
@@ -215,6 +219,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "5",
+   "level": "beginner",
    "q": "Difference between generator expression and list comprehension?",
    "body": [
     {
@@ -281,6 +286,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "6",
+   "level": "advanced",
    "q": "What is `yield from` and when to use it?",
    "body": [
     {
@@ -312,6 +318,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "7",
+   "level": "advanced",
    "q": "How does `send()` work with generators?",
    "body": [
     {
@@ -333,6 +340,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "8",
+   "level": "advanced",
    "q": "What is the generator pipeline pattern?",
    "body": [
     {
@@ -354,6 +362,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "9",
+   "level": "intermediate",
    "q": "How do generators save memory compared to lists?",
    "body": [
     {
@@ -379,6 +388,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "10",
+   "level": "intermediate",
    "q": "What happens when a generator is exhausted?",
    "body": [
     {
@@ -410,6 +420,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "11",
+   "level": "intermediate",
    "q": "What is `itertools` and name 5 most useful functions?",
    "body": [
     {
@@ -470,6 +481,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "12",
+   "level": "intermediate",
    "q": "How does `groupby()` work? (Requires sorted input)",
    "body": [
     {
@@ -479,13 +491,13 @@ EC.receiveLesson({
     {
      "t": "code",
      "lang": "python",
-     "code": "from itertools import groupby\n\n# Correct: sorted input\ndata = [(\"fruit\", \"apple\"), (\"fruit\", \"banana\"), (\"veg\", \"carrot\"), (\"veg\", \"pea\")]\nfor key, group in groupby(data, lambda x: x[0]):\n    print(key, list(group))\n# fruit [('fruit', 'apple'), ('fruit', 'banana')]\n# veg   [('veg', 'carrot'), ('veg', 'pea')]",
+     "code": "from itertools import groupby\n\n# Correct: sorted input\ndata = [(\"fruit\", \"apple\"), (\"fruit\", \"banana\"), (\"veg\", \"carrot\"), (\"veg\", \"pea\")]\nfor key, group in groupby(data, lambda x: x[0]):\n    print(key, list(group))\n# fruit [('fruit', 'apple'), ('fruit', 'banana')]\n# veg [('veg', 'carrot'), ('veg', 'pea')]",
      "numbered": false
     },
     {
      "t": "code",
      "lang": "python",
-     "code": "# WRONG: unsorted input splits groups\ndata = [(\"fruit\", \"apple\"), (\"veg\", \"carrot\"), (\"fruit\", \"banana\")]\nfor key, group in groupby(data, lambda x: x[0]):\n    print(key, list(group))\n# fruit [('fruit', 'apple')]\n# veg   [('veg', 'carrot')]\n# fruit [('fruit', 'banana')]    ← split! Not merged!",
+     "code": "# WRONG: unsorted input splits groups\ndata = [(\"fruit\", \"apple\"), (\"veg\", \"carrot\"), (\"fruit\", \"banana\")]\nfor key, group in groupby(data, lambda x: x[0]):\n    print(key, list(group))\n# fruit [('fruit', 'apple')]\n# veg [('veg', 'carrot')]\n# fruit [('fruit', 'banana')]    ← split! Not merged!",
      "numbered": false
     },
     {
@@ -507,6 +519,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "13",
+   "level": "intermediate",
    "q": "What is `chain()` and `chain.from_iterable()`?",
    "body": [
     {
@@ -534,6 +547,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "14",
+   "level": "intermediate",
    "q": "How to create an infinite iterator?",
    "body": [
     {
@@ -571,6 +585,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "15",
+   "level": "advanced",
    "q": "What is the difference between `iter(obj)` and `iter(callable, sentinel)`?",
    "body": [
     {
@@ -592,6 +607,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "16",
+   "level": "intermediate",
    "q": "How to make a class both iterable and iterator?",
    "body": [
     {
@@ -619,6 +635,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "17",
+   "level": "advanced",
    "q": "What is `tee()` and what are its caveats?",
    "body": [
     {
@@ -658,6 +675,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "18",
+   "level": "intermediate",
    "q": "When should you NOT use generators?",
    "body": [
     {
@@ -688,6 +706,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "19",
+   "level": "advanced",
    "q": "How do generators relate to coroutines and async/await?",
    "body": [
     {
@@ -696,7 +715,7 @@ EC.receiveLesson({
     },
     {
      "t": "p",
-     "text": "**Evolution:** 1. **Python 2.2:** Simple generators with `yield` (PEP 255) 2. **Python 2.5:** Generator-based coroutines with `send()`, `throw()`, `close()` (PEP 342) 3. **Python 3.3:** `yield from` for delegation (PEP 380) 4. **Python 3.4:** `asyncio` with `@asyncio.coroutine` + `yield from` 5. **Python 3.5:** Native coroutines with `async def` + `await` (PEP 492)"
+     "text": "**Evolution:** 1. **Python 2.2:** Simple generators with `yield` (PEP 255) 2. **Python 2.5:** Generator-based coroutines with `send()`, `throw()`, `close()` (PEP 342) 3. **Python 3.3:** `yield from` for delegation (PEP 380) 4. **Python 3.4:** `asyncio` with `@asyncio.coroutine` + `yield from` (that decorator was removed in 3.11) 5. **Python 3.5:** Native coroutines with `async def` + `await` (PEP 492)"
     },
     {
      "t": "p",
@@ -761,6 +780,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "20",
+   "level": "advanced",
    "q": "What is `StopIteration` and how does it work with `return` in generators?",
    "body": [
     {
@@ -814,7 +834,7 @@ EC.receiveLesson({
     {
      "t": "code",
      "lang": "python",
-     "code": "def bad_gen():\n    raise StopIteration    # RuntimeError in Python 3.7+\n\n# Use return instead to properly terminate a generator\ndef good_gen():\n    return                 # correct way to stop",
+     "code": "def bad_gen():\n    yield 1\n    raise StopIteration    # RuntimeError: generator raised StopIteration (3.7+)\n\n# (Without a yield, the function is not a generator and nothing is converted.)\n\n# Use return instead to properly terminate a generator\ndef good_gen():\n    return                 # correct way to stop",
      "numbered": false
     }
    ]

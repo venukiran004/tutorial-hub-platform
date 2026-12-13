@@ -460,6 +460,24 @@ log = logging.getLogger(__name__)
 _model = None
 
 
+# ---- stand-ins for the real model and data, so this file runs alone ----
+# They live at module level on purpose: under spawn, each worker re-imports
+# this module, and that is how it finds them.
+
+class _StubModel:
+    def predict(self, row: dict) -> float:
+        return (row.get("amount", 0) % 97) / 97
+
+
+def load_model() -> _StubModel:
+    return _StubModel()                    # the real one takes ~2 s and 600 MB
+
+
+def load_rows(n: int = 2_000) -> list[dict]:
+    regions = ("eu", "us", "apac")
+    return [{"region": regions[i % 3], "amount": i * 7} for i in range(n)]
+
+
 def init_worker() -> None:
     """FIX 2: runs ONCE per worker process, not once per task and not at
     import. Eight loads instead of sixteen, and none of them happen
@@ -521,6 +539,7 @@ if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO)
     scored, counts = run(load_rows())
     log.info("done", extra={"rows": len(scored), "regions": len(counts)})
+    print(len(scored), dict(sorted(counts.items())))
 
 
 # =========================================================================
@@ -562,7 +581,22 @@ if __name__ == "__main__":
 # TESTS
 # =========================================================================
 
+import sys
+
 import pytest
+
+THIS = sys.modules[__name__]           # patch targets, whatever the file is called
+
+
+# Probes for the pool tests. Module level, because under spawn a worker
+# re-imports this module to find the initializer and the task function.
+
+def _record_load(loads) -> None:
+    loads.append(os.getpid())                 # one entry per worker start
+
+
+def _noop(x: int) -> int:
+    return x
 
 
 def test_the_model_is_loaded_once_per_worker_not_per_task():
@@ -599,7 +633,7 @@ def test_worker_count_matches_cores_for_cpu_work(monkeypatch):
             created["workers"] = kw.get("max_workers")
             super().__init__(*a, **kw)
 
-    monkeypatch.setattr("score.ProcessPoolExecutor", Probe)
+    monkeypatch.setattr(THIS, "ProcessPoolExecutor", Probe)
     run([{"region": "eu"}] * 10)
 
     assert created["workers"] == 8

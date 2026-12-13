@@ -515,17 +515,43 @@ def fetch_all(
 # TESTS
 # =========================================================================
 
+import re
+import sys
+import threading
+from types import SimpleNamespace
+from unittest import mock
+
 import pytest
-import respx
-import httpx
+import responses
+
+# fetch_all uses requests, so the mocks are for requests: the "responses"
+# library. (respx only intercepts httpx -- with it, these tests would
+# quietly make real network calls.) Patches target this module object,
+# whatever pytest names it.
+THIS = sys.modules[__name__]
 
 
-@respx.mock
+class FakeSession:
+    """Stands in for requests.Session: no network, optional latency."""
+
+    def __init__(self, delay: float = 0.0) -> None:
+        self.delay = delay
+
+    def get(self, url, **kw):
+        time.sleep(self.delay)
+        return SimpleNamespace(status_code=200, content=b"")
+
+    def close(self) -> None:
+        pass
+
+
+@responses.activate
 def test_one_failure_does_not_lose_the_batch():
-    """PROBLEM 1. The original raised on the first 404 and discarded
+    """PROBLEM 1. The original raised on the first failure and discarded
     every result after it."""
-    respx.get(url__regex=r".*/ok/.*").mock(return_value=httpx.Response(200))
-    respx.get(url__regex=r".*/bad/.*").mock(side_effect=httpx.ConnectError("x"))
+    responses.add(responses.GET, re.compile(".*/ok/.*"), status=200)
+    responses.add(responses.GET, re.compile(".*/bad/.*"),
+                  body=requests.ConnectionError("refused"))
 
     urls = [f"https://t.test/{'bad' if i == 3 else 'ok'}/{i}" for i in range(10)]
     results = list(fetch_all(urls, workers=4))
@@ -537,33 +563,39 @@ def test_one_failure_does_not_lose_the_batch():
 
 def test_every_result_names_its_url():
     """PROBLEM 3. Without this, a failure is a traceback with no input."""
-    results = list(fetch_all(["https://t.test/a", "https://t.test/b"], workers=2))
+    with mock.patch.object(THIS, "_session", lambda n: FakeSession()):
+        results = list(fetch_all(["https://t.test/a", "https://t.test/b"], workers=2))
 
     assert {r.url for r in results} == {"https://t.test/a", "https://t.test/b"}
 
 
 def test_memory_is_bounded_by_the_window_not_the_input():
-    """PROBLEM 4. The assertion is on IN-FLIGHT COUNT, which is a
-    property of the algorithm -- a memory assertion would be brittle."""
-    peak = 0
-    live = 0
+    """PROBLEM 4. The assertion is on OUTSTANDING WORK -- submitted but not
+    yet handed to the caller -- which is a property of the algorithm. A
+    memory assertion would be brittle."""
+    submitted = 0
+    lock = threading.Lock()
 
-    def counting(url):
-        nonlocal peak, live
-        live += 1
-        peak = max(peak, live)
-        time.sleep(0.001)
-        live -= 1
-        return Fetched(url, 200, b"")
+    class CountingPool(ThreadPoolExecutor):
+        def submit(self, *args, **kwargs):
+            nonlocal submitted
+            with lock:
+                submitted += 1
+            return super().submit(*args, **kwargs)
 
     def endless():
         for i in range(5_000):
             yield f"https://t.test/{i}"
 
-    with mock.patch("__main__.one", counting):
-        list(fetch_all(endless(), workers=8, window=32))
+    peak = 0
+    with (
+        mock.patch.object(THIS, "_session", lambda n: FakeSession(0.001)),
+        mock.patch.object(THIS, "ThreadPoolExecutor", CountingPool),
+    ):
+        for received, _ in enumerate(fetch_all(endless(), workers=8, window=32)):
+            peak = max(peak, submitted - received)
 
-    assert peak <= 32, f"{peak} in flight, window was 32"
+    assert peak <= 32, f"{peak} outstanding, window was 32"
 
 
 def test_every_request_has_a_timeout():
@@ -571,28 +603,28 @@ def test_every_request_has_a_timeout():
     Asserting on the call means a future refactor cannot drop it."""
     captured = {}
 
-    class Probe:
+    class Probe(FakeSession):
         def get(self, url, **kw):
             captured.update(kw)
             raise requests.ConnectTimeout()
-        def close(self): pass
-        def mount(self, *a): pass
 
-    with mock.patch("__main__._session", lambda n: Probe()):
-        list(fetch_all(["https://t.test/a"], workers=1))
+    with mock.patch.object(THIS, "_session", lambda n: Probe()):
+        results = list(fetch_all(["https://t.test/a"], workers=1))
 
     assert captured.get("timeout") is not None
+    assert results[0].error.startswith("ConnectTimeout")
 
 
 def test_deadline_stops_the_batch():
-    """A caller who can wait 2 s must not be made to wait for 10,000
+    """A caller who can wait 1 s must not be made to wait for 10,000
     URLs to finish."""
     def slow():
         for i in range(10_000):
             yield f"https://t.test/{i}"
 
     start = time.monotonic()
-    results = list(fetch_all(slow(), workers=4, window=8, deadline=1.0))
+    with mock.patch.object(THIS, "_session", lambda n: FakeSession(0.05)):
+        results = list(fetch_all(slow(), workers=4, window=8, deadline=1.0))
     elapsed = time.monotonic() - start
 
     assert elapsed < 5
@@ -608,11 +640,12 @@ def test_results_stream_rather_than_batching():
             yield f"https://t.test/{i}"
             i += 1
 
-    gen = fetch_all(endless(), workers=4, window=8)
-    first = next(gen)              # terminates only if it truly streams
+    with mock.patch.object(THIS, "_session", lambda n: FakeSession()):
+        gen = fetch_all(endless(), workers=4, window=8)
+        first = next(gen)              # terminates only if it truly streams
+        gen.close()
 
-    assert first.url.startswith("https://t.test/")
-    gen.close()`,
+    assert first.url.startswith("https://t.test/")`,
         notes: [
           { t: "p", text: "**Turning a failure into a result rather than an exception is the structural change.** `pool.map` raising on the first bad item and discarding the rest is correct for an all-or-nothing batch and wrong for a fetch of ten thousand URLs, where a 404 is expected data. A `Fetched` with an `error` field lets the caller decide, and keeps the other 9,999." },
           { t: "p", text: "**The connection-pool fix is the one that makes the thread count real.** `requests`' default adapter allows ten connections per host, so 200 threads means 190 blocked *inside* `requests` — the concurrency was imaginary before the `HTTPAdapter` was sized to match." },

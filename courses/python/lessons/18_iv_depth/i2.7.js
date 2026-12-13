@@ -58,6 +58,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "1",
+   "level": "beginner",
    "q": "What is the `collections` module and why use it over built-in types?",
    "body": [
     {
@@ -120,6 +121,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "2",
+   "level": "beginner",
    "q": "What is `Counter` and what are its most useful methods?",
    "body": [
     {
@@ -145,6 +147,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "3",
+   "level": "intermediate",
    "q": "Explain Counter arithmetic: `+`, `-`, `&`, `|`.",
    "body": [
     {
@@ -154,7 +157,7 @@ EC.receiveLesson({
     {
      "t": "code",
      "lang": "python",
-     "code": "from collections import Counter\n\nc1 = Counter('aabbccc')   # {'c': 3, 'a': 2, 'b': 2}\nc2 = Counter('abccdd')    # {'c': 2, 'd': 2, 'a': 1, 'b': 1}\n\nprint(c1 + c2)   # Counter({'c': 5, 'a': 3, 'b': 3, 'd': 2})  — add counts\nprint(c1 - c2)   # Counter({'a': 1, 'b': 1})                  — subtract, drop <= 0\nprint(c1 & c2)   # Counter({'c': 2, 'a': 1, 'b': 1})          — min of each\nprint(c1 | c2)   # Counter({'c': 3, 'a': 2, 'b': 2, 'd': 2})  — max of each",
+     "code": "from collections import Counter\n\nc1 = Counter('aabbccc')   # {'c': 3, 'a': 2, 'b': 2}\nc2 = Counter('abccdd')    # {'c': 2, 'd': 2, 'a': 1, 'b': 1}\n\nprint(c1 + c2)   # Counter({'c': 5, 'a': 3, 'b': 3, 'd': 2})  — add counts\nprint(c1 - c2)   # Counter({'a': 1, 'b': 1, 'c': 1})          — subtract, drop <= 0\nprint(c1 & c2)   # Counter({'c': 2, 'a': 1, 'b': 1})          — min of each\nprint(c1 | c2)   # Counter({'c': 3, 'a': 2, 'b': 2, 'd': 2})  — max of each",
      "numbered": false
     },
     {
@@ -196,6 +199,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "4",
+   "level": "intermediate",
    "q": "What is the difference between `Counter.update()`/`subtract()` and the `+`/`-` operators?",
    "body": [
     {
@@ -221,6 +225,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "5",
+   "level": "advanced",
    "q": "Explain unary `+`, unary `-`, and `elements()` on a Counter.",
    "body": [
     {
@@ -242,6 +247,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "6",
+   "level": "intermediate",
    "q": "How do you solve top-k frequent / anagram / \"can construct\" problems with Counter?",
    "body": [
     {
@@ -263,6 +269,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "7",
+   "level": "beginner",
    "q": "What is `defaultdict` and how does it avoid `KeyError`?",
    "body": [
     {
@@ -288,6 +295,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "8",
+   "level": "intermediate",
    "q": "`defaultdict` vs `dict.setdefault()` — when use which?",
    "body": [
     {
@@ -334,6 +342,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "9",
+   "level": "intermediate",
    "q": "What is auto-vivification with `defaultdict`?",
    "body": [
     {
@@ -359,6 +368,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "10",
+   "level": "advanced",
    "q": "What does the `default_factory` attribute control, and what if it's `None`?",
    "body": [
     {
@@ -380,6 +390,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "11",
+   "level": "advanced",
    "q": "How does `defaultdict` work internally (`__missing__`)?",
    "body": [
     {
@@ -405,6 +416,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "12",
+   "level": "intermediate",
    "q": "Since dict is ordered in 3.7+, what does `OrderedDict` still offer?",
    "body": [
     {
@@ -438,6 +450,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "13",
+   "level": "intermediate",
    "q": "Implement an LRU cache with `OrderedDict`.",
    "body": [
     {
@@ -459,6 +472,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "14",
+   "level": "beginner",
    "q": "What is `deque` and how does it differ from a `list`?",
    "body": [
     {
@@ -509,6 +523,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "15",
+   "level": "intermediate",
    "q": "What does `maxlen` do on a deque?",
    "body": [
     {
@@ -534,6 +549,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "16",
+   "level": "intermediate",
    "q": "What does `deque.rotate(n)` do?",
    "body": [
     {
@@ -559,6 +575,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "17",
+   "level": "intermediate",
    "q": "Why is `deque` the right tool for BFS and sliding-window problems?",
    "body": [
     {
@@ -580,6 +597,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "18",
+   "level": "beginner",
    "q": "What is a `namedtuple` and why use one?",
    "body": [
     {
@@ -605,6 +623,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "19",
+   "level": "intermediate",
    "q": "Explain `namedtuple` defaults and the helper methods `_fields`, `_make`, `_asdict`, `_replace`.",
    "body": [
     {
@@ -626,6 +645,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "20",
+   "level": "intermediate",
    "q": "`namedtuple` vs `dataclass` — which to choose?",
    "body": [
     {
@@ -648,7 +668,7 @@ EC.receiveLesson({
       [
        "Memory",
        "Very small (no `__dict__`)",
-       "Larger (`__dict__`)"
+       "Larger with a `__dict__`; `@dataclass(slots=True)` (3.10+) removes it"
       ],
       [
        "Hashable",
@@ -687,6 +707,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "21",
+   "level": "advanced",
    "q": "What is `ChainMap` and how does lookup work?",
    "body": [
     {
@@ -712,6 +733,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "22",
+   "level": "advanced",
    "q": "How do writes behave on a `ChainMap`?",
    "body": [
     {
@@ -737,6 +759,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "23",
+   "level": "advanced",
    "q": "How does `ChainMap` model scopes? Explain `new_child()` and `parents`.",
    "body": [
     {
@@ -758,6 +781,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "24",
+   "level": "advanced",
    "q": "Why use `UserDict`/`UserList`/`UserString` instead of subclassing the built-ins directly?",
    "body": [
     {
@@ -783,6 +807,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "25",
+   "level": "advanced",
    "q": "Give a concrete `UserDict` / `UserList` / `UserString` example.",
    "body": [
     {
@@ -804,6 +829,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "26",
+   "level": "intermediate",
    "q": "Summarise the time complexity of the main collection operations.",
    "body": [
     {
@@ -884,6 +910,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "27",
+   "level": "intermediate",
    "q": "When would you choose each collection type? (Decision cheat-sheet)",
    "body": [
     {
@@ -952,6 +979,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "28",
+   "level": "intermediate",
    "q": "What are the most common Counter gotchas?",
    "body": [
     {
@@ -973,6 +1001,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "29",
+   "level": "intermediate",
    "q": "What are the common `defaultdict` gotchas?",
    "body": [
     {
@@ -994,6 +1023,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "30",
+   "level": "intermediate",
    "q": "Common `deque` and `OrderedDict` gotchas?",
    "body": [
     {
@@ -1015,6 +1045,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "31",
+   "level": "advanced",
    "q": "Build a graph adjacency list and a Trie with `defaultdict`.",
    "body": [
     {
@@ -1036,6 +1067,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "32",
+   "level": "intermediate",
    "q": "How do `Counter`, `namedtuple`, and `defaultdict` combine in a real analytics task?",
    "body": [
     {
@@ -1057,6 +1089,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "33",
+   "level": "intermediate",
    "q": "Implement a moving average and a \"recent requests\" counter with deque.",
    "body": [
     {
@@ -1078,6 +1111,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "34",
+   "level": "expert",
    "q": "Is `Counter`/`deque`/`defaultdict` thread-safe? How do you make a thread-safe variant?",
    "body": [
     {
@@ -1103,6 +1137,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "35",
+   "level": "intermediate",
    "q": "Which `collections` helpers are deprecated or have a better alternative today?",
    "body": [
     {
@@ -1115,7 +1150,7 @@ EC.receiveLesson({
       "`OrderedDict` for plain ordering → use a normal `dict` (3.7+). Keep `OrderedDict` only for `move_to_end`, FIFO `popitem`, or order-sensitive equality.",
       "Hand-rolled LRU via `OrderedDict` → prefer `functools.lru_cache` / `functools.cache` for function memoization.",
       "`namedtuple` that needs methods/mutability → `dataclasses.dataclass` or `typing.NamedTuple` (typed namedtuple).",
-      "ABCs once in `collections` (e.g. `Mapping`, `Sequence`) now live in `collections.abc`."
+      "ABCs once in `collections` (e.g. `Mapping`, `Sequence`) live in `collections.abc`; the old `collections.Mapping` aliases were removed in 3.10, so old code fails with `ImportError`."
      ]
     },
     {

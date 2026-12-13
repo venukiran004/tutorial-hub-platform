@@ -342,12 +342,13 @@ def run(path: str) -> int:
     ]},
 
     { t: "code", lang: "python", title: "Subinterpreters: a fourth option, between threads and processes",
-      code: `# PEP 734, stdlib "interpreters" module in 3.14; the private _interpreters
-# backend exists in 3.12/3.13, and the "interpreters-pep-734" backport wraps it.
-import interpreters                      # 3.14+;  import _interpreters on 3.12/3.13
+      code: `# PEP 734: the stdlib module is concurrent.interpreters, from 3.14.
+# On 3.12/3.13 only the private _interpreters backend exists.
+from concurrent import interpreters      # 3.14+
 
 interp = interpreters.create()           # a fresh interpreter: its own GIL
-interp.exec("import math; print(math.factorial(20))")
+interp.exec("import math; print(math.factorial(20))")   # prints 2432902008176640000
+interp.close()
 
 # each interpreter has its OWN GIL, so pure-Python CPU work runs in parallel
 # without the pickle-and-spawn cost of multiprocessing:
@@ -359,7 +360,7 @@ interp.exec("import math; print(math.factorial(20))")
 # the cost is isolation: no shared objects, so data crosses through queues,
 # and a C extension that is not per-interpreter-safe cannot be imported`,
       caption: "**Subinterpreters sit exactly where the gap in this module has been: parallel CPU work on pure Python, without a process boundary.** Each one has its own GIL, so 11.2's constraint does not apply across them, and creation is milliseconds rather than tens. **The catch is the C extension ecosystem** — a module that keeps global state is not safe to load twice in one process, and many still do." },
-    { t: "p", text: "The related change is free-threading: **3.13 shipped an optional build with the GIL removed entirely (PEP 703), selected at install time as the `t` variant.** Both are real and both are early. **The decision table above is still the right one to apply in 2026** — reach for these when you have measured the process-boundary cost and found it to be the problem." },
+    { t: "p", text: "The related change is free-threading: **3.13 shipped an optional build with the GIL removed entirely (PEP 703), selected at install time as the `t` variant, and 3.14 made that build officially supported (PEP 779)** — still optional, still a separate binary, and still dependent on every C extension you use being ready for it. **The decision table above is still the right one to apply in 2026** — reach for these when you have measured the process-boundary cost and found it to be the problem." },
 
     { t: "h2", n: "04", text: "Practice", id: "practice" },
 

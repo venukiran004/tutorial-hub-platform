@@ -112,21 +112,6 @@
     <div id="curriculum-list"></div>
   </section>
 
-  <!-- --------------------------------------------------------- audience -- -->
-  <section class="sec">
-    <div class="sec-kicker">Fit</div>
-    <div class="sec-h"><h2>Who this is for</h2></div>
-    <div class="split">
-      <div class="split-box yes">
-        <div class="split-h">A good fit if</div>
-        <ul id="fit-yes"></ul>
-      </div>
-      <div class="split-box no">
-        <div class="split-h">Not the right course if</div>
-        <ul id="fit-no"></ul>
-      </div>
-    </div>
-  </section>
 
   <footer class="foot">
     <span>Tutorial Hub — LangChain and LangGraph</span>
@@ -153,18 +138,6 @@
     icon: I.link,
     badge: "Course 10 · LangChain and LangGraph",
     startLabel: "Start with the Runnable",
-    fitYes: [
-      "You have written a few LangChain chains by copying examples, and want to know what <code>|</code> actually constructs and why the protocol is the whole point.",
-      "You have a RAG system whose answers are wrong often enough to matter, and want the retrieval strategies implemented from the formula rather than imported and hoped over.",
-      "You are moving from chains to agents and want LangGraph's state model — reducers, checkpoints, interrupts — understood rather than copied from a quickstart.",
-      "You are preparing for interviews where the question after <em>what is an agent</em> is <em>your supervisor loops between two workers — why, and how do you stop it</em>."
-    ],
-    fitNo: [
-      "You have not used an LLM API directly. The GenAI and LLMs course covers the model itself; this one is about composing it.",
-      "You want a LangChain API reference. The documentation is faster for an argument's exact name — this course is about what the pieces are for.",
-      "You want to avoid frameworks entirely. That is a legitimate choice and 1.8 argues it fairly, but the other 117 lessons assume you have made the other one.",
-      "You want vendor-neutral agent theory. The patterns generalise, but every implementation here is LangChain and LangGraph."
-    ]
   });
 
 })();

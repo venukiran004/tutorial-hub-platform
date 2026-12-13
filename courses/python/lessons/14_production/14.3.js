@@ -518,7 +518,13 @@ async def count_requests(request, call_next):
       solution: {
         lang: "python",
         title: "app/observability.py",
-        code: `# =========================================================================
+        code: `# EXCERPT: app/observability.py and the handlers it instruments, from this exercise.
+# It runs inside that project, which provides every name it uses without
+# defining: redact_pii, settings, app, engine, OrderOut, OrderIn,
+# OrderingSvc, PaymentDeclined, DB, circuit_breaker_state, collect, boom,
+# and 1 more.
+
+# =========================================================================
 # THE PROBLEMS
 # =========================================================================
 #
@@ -629,6 +635,26 @@ async def count_requests(request, call_next):
 # =========================================================================
 
 # ---- 1. logging -----------------------------------------------------
+
+import asyncio
+import json
+import logging
+import time
+from uuid import uuid4
+
+import redis
+import structlog
+from fastapi import HTTPException, Request
+from fastapi.responses import JSONResponse
+from opentelemetry import trace
+from opentelemetry.instrumentation.fastapi import FastAPIInstrumentor
+from opentelemetry.instrumentation.httpx import HTTPXClientInstrumentor
+from opentelemetry.instrumentation.sqlalchemy import SQLAlchemyInstrumentor
+from prometheus_client import Counter, Gauge, Histogram
+from sqlalchemy import text
+
+logger = logging.getLogger(__name__)
+
 
 structlog.configure(
     processors=[

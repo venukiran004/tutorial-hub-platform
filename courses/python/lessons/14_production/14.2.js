@@ -429,7 +429,9 @@ if DEBUG:
       solution: {
         lang: "python",
         title: "src/app/config.py",
-        code: `# =========================================================================
+        code: `# EXCERPT: src/app/config.py from the service in this exercise.
+
+# =========================================================================
 # THE TEN
 # =========================================================================
 #
@@ -507,8 +509,12 @@ if DEBUG:
 # THE REWRITE
 # =========================================================================
 
+import subprocess
+from typing import Literal
+
+import pytest
 from pydantic import (Field, SecretStr, PostgresDsn, EmailStr,
-                      field_validator, model_validator)
+                      ValidationError, field_validator, model_validator)
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -557,11 +563,13 @@ class Settings(BaseSettings):
         if self.environment == "production":
             return self
 
-        host = (self.database_url.host or "").lower()
-        if any(marker in host for marker in ("prod", "production", "live")):
+        # PostgresDsn is a MULTI-host URL in pydantic v2: there is no .host,
+        # and checking only the first host would miss "replica,prod-db".
+        hosts = [(h.get("host") or "").lower() for h in self.database_url.hosts()]
+        if any(m in host for host in hosts for m in ("prod", "production", "live")):
             raise ValueError(
-                f"environment={self.environment} but the database host is "
-                f"{host!r}. Refusing to start."
+                f"environment={self.environment} but the database hosts are "
+                f"{hosts!r}. Refusing to start."
             )
         return self
 
@@ -653,6 +661,17 @@ settings = Settings()
 # =========================================================================
 # TESTS
 # =========================================================================
+
+def base(**overrides: object) -> dict[str, object]:
+    """A complete, valid development configuration; each test changes one thing."""
+    values: dict[str, object] = {
+        "environment": "development",
+        "database_url": "postgresql://localhost:5432/app",
+        "stripe_key": "sk_test_" + "x" * 24,
+        "jwt_secret": "dev-" + "x" * 40,
+    }
+    return values | overrides
+
 
 def test_a_missing_required_value_prevents_startup(monkeypatch):
     """Incident 1. The service must not start without a payment key."""

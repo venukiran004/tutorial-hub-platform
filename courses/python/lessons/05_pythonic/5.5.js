@@ -128,20 +128,40 @@ match command:
     case other:             # CAPTURE: binds anything, matches ALWAYS
         handle(other)       # -- so it must come last
 
-    case "never reached":   # unreachable: the capture above took it
-        ...
+    # Add another case below this one and the file will not even compile:
+    #   SyntaxError: name capture 'other' makes remaining patterns unreachable
 `},
         { t: "callout", kind: "trap", title: "A bare name is a capture, not a comparison", body: [
           { t: "code", lang: "python", title: "the single most common match bug", numbered: false, code: `
 PENDING = "pending"
 PAID = "paid"
 
+status = "refunded"
+
 match status:
-    case PENDING:        # does NOT compare to the constant --
-        ...              # it BINDS status to a new local named PENDING
-    case PAID:           # unreachable: the case above always matched
-        ...`},
-          { t: "p", text: "`case PENDING:` treats `PENDING` as a **capture pattern**: it matches anything and rebinds the name. Every case after it is dead, and nothing warns you — the code runs and always takes the first branch." },
+    case "paid":
+        print("done")
+    case PENDING:            # meant: compare with "pending"
+        print("waiting")     # actually: matches ANYTHING and rebinds PENDING
+
+print(PENDING)               # the module constant has been overwritten`,
+            out: `waiting
+refunded`},
+          { t: "p", text: "`case PENDING:` treats `PENDING` as a **capture pattern**: it matches any subject and binds it to that name. As the last case it compiles without complaint, silently behaves as a catch-all, and — at module level — overwrites the constant it was meant to compare against." },
+          { t: "p", text: "Python catches part of this mistake. Put a bare name as a whole case *before* another case and the file will not compile: `SyntaxError: name capture 'PENDING' makes remaining patterns unreachable`. But the check only looks at whole patterns. **Nest the bare name inside a mapping or class pattern and nothing stops it**, because the pattern as a whole can still fail:" },
+          { t: "code", lang: "python", title: "the version the compiler cannot see", numbered: false, code: `
+AND = "and"
+OR = "or"
+
+node = {"op": "or", "filters": ["a", "b"]}
+
+match node:
+    case {"op": AND, "filters": filters}:   # AND is a capture INSIDE the pattern
+        print("treated as AND, op was", AND)
+    case {"op": OR, "filters": filters}:    # compiles -- and can never run
+        print("treated as OR")`,
+            out: `treated as AND, op was or`},
+          { t: "p", text: "So the bug that reaches production has one of two shapes: a bare name as the last case, where it reads like one more specific case and acts as a catch-all, or a bare name nested inside a larger pattern, where every later case that differs only in that position is dead. The exercise below builds the second one on purpose." },
           { t: "p", text: "**The fix is a dotted name**, which Python reads as a value pattern:" },
           { t: "code", lang: "python", title: "use an enum or a namespace", numbered: false, code: `
 class Status(StrEnum):
@@ -393,7 +413,7 @@ handler(OrderEvent.model_validate(event["data"]))`,
         "Interpret nested filter dicts into SQL fragments with bound parameters — never string interpolation (Lesson 1.6).",
         "Support: a field comparison, `and`/`or` with a list of sub-filters, `not` with one sub-filter, and an `in` with a list of values.",
         "Use class patterns for at least one case, and a guard for at least one.",
-        "**Deliberately write a case using a bare constant name**, observe that every later case becomes unreachable, then fix it with an enum.",
+        "**Deliberately write a case using a bare constant name inside a mapping pattern** (`{\"op\": AND, ...}`), observe that every later operator case becomes unreachable, then fix it with an enum.",
         "End with a `case _:` that raises, naming the malformed fragment.",
         "Write a test for each operator and one proving a malformed filter raises rather than being silently ignored.",
         "Explain in one sentence why `match` beats `if/elif` here."
@@ -627,8 +647,8 @@ if __name__ == "__main__":
     },
 
     { t: "callout", kind: "scenario", title: "Real-world scenario", body: [
-      { t: "p", text: "A team migrates an event router from `if/elif` to `match`, using module-level constants for the event types: `case ORDER_CREATED:`. Tests for the first event type pass; every other type is silently routed to the first handler. Nobody spots it in review because the code reads exactly like a comparison." },
-      { t: "p", text: "**A bare name in a `case` is a capture pattern.** `case ORDER_CREATED:` matches anything and rebinds the local name `ORDER_CREATED` to the event type — so the first case always wins and every subsequent one is unreachable. There is no warning, no error, and the syntax is indistinguishable from a value comparison." },
+      { t: "p", text: "A team migrates an event router from `if/elif` to `match`, using string literals for most event types and, in the last branch, a module-level constant: `case ORDER_CREATED:`. Tests for every listed type pass; then a new `order.refunded` event appears upstream and is silently routed to the order-created handler. Nobody spots it in review because the code reads exactly like a comparison." },
+      { t: "p", text: "**A bare name in a `case` is a capture pattern.** `case ORDER_CREATED:` matches anything that reached it and rebinds `ORDER_CREATED` to the event type, so as the last case it is a catch-all that reads like a comparison. Python only refuses it when a later case would become unreachable (a compile-time `SyntaxError`); as the final case there is no warning and no error." },
       { t: "p", text: "**Only a dotted name is a value pattern.** `case EventType.ORDER_CREATED:` compares; `case ORDER_CREATED:` captures. That single rule is the strongest practical argument for enums over bare string constants — it makes the correct form the natural one rather than something you must remember." },
       { t: "p", text: "**What catches it:** a test per branch, which would have failed immediately, and `ruff`'s `match` rules. It is worth knowing that `case _ as x: assert_never(x)` gives mypy an exhaustiveness check for enum and `Literal` subjects — the only static protection available, and it does not help with the capture trap itself." }
     ]}
@@ -637,7 +657,7 @@ if __name__ == "__main__":
   takeaways: [
     "**`match` destructures shapes; it does not compare values.** If every case is a bare literal with no bindings, you have written a switch and a dict is better.",
     "The tell is whether your cases **bind anything**. Structure plus extraction in one step is what `match` is for.",
-    "**A bare name in a `case` is a capture pattern** — it matches everything and rebinds the name, making every later case unreachable, silently.",
+    "**A bare name in a `case` is a capture pattern** — it matches everything and rebinds the name. Before another case it is a compile-time `SyntaxError`; as the last case it is a silent catch-all.",
     "**Only a dotted name is a value pattern.** This is the strongest practical argument for enums over bare string constants.",
     "Sequence patterns require an exact length unless starred, and deliberately do **not** match `str` or `bytes`.",
     "**Mapping patterns match subsets** — extra keys are fine, which is the right default for API payloads.",
@@ -651,15 +671,15 @@ if __name__ == "__main__":
     title: "Knowledge check",
     questions: [
       {
-        stem: "`ORDER_CREATED = \"order.created\"` is a module constant. What does `case ORDER_CREATED:` do?",
+        stem: "`ORDER_CREATED = \"order.created\"` is a module constant. A `match` ends with `case ORDER_CREATED:` as its last case. What does that case do?",
         options: [
-          "Captures — it matches anything and rebinds `ORDER_CREATED`, so later cases are dead",
+          "Captures — it matches any subject that reached it and rebinds `ORDER_CREATED`",
           "Compares the subject to the constant's value, exactly as `if subject == ORDER_CREATED` would",
           "Raises `SyntaxError`, because module-level constants cannot appear in a `case` pattern",
           "Compares the subject by identity rather than equality, like `is`"
         ],
         answer: 0,
-        why: "A bare name in a `case` is always a capture pattern: it matches any subject and binds it to that name. So the first such case wins every time and every subsequent case is dead code — with no warning, since the syntax is indistinguishable from a comparison. Only a *dotted* name is a value pattern, which is why `case Status.PENDING:` works and is the practical argument for enums over bare string constants."
+        why: "A bare name in a `case` is always a capture pattern: it matches any subject and binds it to that name. As the last case it is therefore a silent catch-all, with no warning, since the syntax is indistinguishable from a comparison. (Placed before another case it would be a compile-time `SyntaxError`, because the later cases could never run — but that is about unreachable patterns, not about constants being forbidden.) Only a *dotted* name is a value pattern, which is why `case Status.PENDING:` works and is the practical argument for enums over bare string constants."
       },
       {
         stem: "What happens when a `match` statement has no matching case and no `case _`?",
@@ -709,7 +729,7 @@ if __name__ == "__main__":
       {
         level: "advanced",
         q: "What is the most common bug people hit with `match`?",
-        strong: "Using a bare constant name in a case. `case PENDING:` is a capture pattern — it matches anything and rebinds the name — so the first such case always wins and every later one is unreachable. Nothing warns you, and the syntax reads exactly like a comparison.",
+        strong: "Using a bare constant name in a case. `case PENDING:` is a capture pattern — it matches anything and rebinds the name. If it comes before another case, Python refuses to compile the file; if it is the last case, it silently becomes a catch-all and overwrites the constant, and the syntax reads exactly like a comparison.",
         answer: [
           { t: "p", text: "The fix is the memorable part: only a *dotted* name is a value pattern. `Status.PENDING` compares, `PENDING` captures." },
           { t: "p", text: "That makes it a genuine argument for enums over module-level string constants — not on style grounds, but because the enum form is the only one that behaves correctly in a pattern." },

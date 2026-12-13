@@ -144,7 +144,7 @@ with open("data.csv") as f:
 with open("data.csv", encoding="utf-8") as f:
     ...`,
         hl: [6, 7]},
-      { t: "p", text: "Python 3.15 makes UTF-8 the default, and Python 3.10+ can warn about the omission via `-X warn_default_encoding`. Until then, **pass `encoding=` to every `open()` call that handles text.** Lesson 7.1 covers file handling in full." }
+      { t: "p", text: "Python 3.15 made UTF-8 the default (PEP 686, released October 2026), so on 3.15 an omitted `encoding` means UTF-8 everywhere. But code that still runs on 3.14 or earlier — most code, for years yet — gets the locale default there, and Python 3.10+ can warn about the omission via `-X warn_default_encoding`. So **pass `encoding=` to every `open()` call that handles text.** Lesson 7.1 covers file handling in full." }
     ]},
 
     /* ================================================================== */
@@ -226,6 +226,58 @@ cursor.execute("SELECT * FROM users WHERE id = %s", (user_id,))`,
         hl: [2, 5]},
       { t: "p", text: "The rule generalises: any time a string crosses into another language — SQL, a shell command, HTML, LDAP, a regex — interpolation is an injection vulnerability. Use the parameterisation the target provides. Lessons 13.3 and 12.8 cover this properly." },
       { t: "p", text: "One more: f-strings are evaluated eagerly, so `logger.debug(f\"processing {expensive()}\")` runs `expensive()` even when debug logging is off. Logging has its own deferred form — Lesson 6.4." }
+    ]},
+
+    { t: "h3", text: "Template strings (3.14+): an f-string that does not join" },
+
+    { t: "p", text: "Python 3.14 added a second prefix, `t`, for exactly the problem in the warning above (PEP 750). A **t-string** evaluates its `{...}` expressions like an f-string, at the same moment and in the same scope, but it does **not** glue the result into a `str`. It returns a `string.templatelib.Template` that keeps the literal text and the interpolated values apart, and hands that structure to whatever consumes it." },
+
+    { t: "p", text: "That turns \"escape every value\" from a rule people must remember into something a library can do for them. A SQL helper can make every value a bound parameter; an HTML helper can escape every value and leave the markup alone. The author still writes the readable, f-string-shaped code." },
+
+    {"kind": "compare", "title": "Same syntax, different result", "caption": "An f-string makes the joining decision immediately, so by the time a database driver sees it, the hostile value is already part of the SQL text. A t-string defers that decision to the consumer, which still knows which parts were code and which were data.", "columns": [{"title": "f\"... {user_id}\"", "tone": "crit", "items": ["evaluated now", "joined now", "returns str", "the consumer sees one string", "data and code are mixed"]}, {"title": "t\"... {user_id}\"", "tone": "good", "items": ["evaluated now", "NOT joined", "returns Template", "the consumer sees parts and values", "it decides: parameterise, escape, log"]}], "t": "diagram", "id": "dg-1_6-02-tstr"},
+
+    { t: "code", lang: "python", title: "a t-string becomes a parameterised query", code: `
+from string.templatelib import Interpolation, Template
+
+
+def to_sql(template: Template) -> tuple[str, list[object]]:
+    """Turn a t-string into a parameterised query.
+
+    Literal text goes into the SQL; every interpolated value becomes a
+    placeholder plus a parameter, so no value can change the query's shape.
+    """
+    sql: list[str] = []
+    params: list[object] = []
+    for part in template:                   # literal strs and Interpolations, in order
+        if isinstance(part, Interpolation):
+            sql.append("%s")
+            params.append(part.value)
+        else:
+            sql.append(part)
+    return "".join(sql), params
+
+
+user_id = "1 OR 1=1"                         # hostile input
+query = t"SELECT * FROM users WHERE id = {user_id}"
+
+print(type(query).__name__)
+print(query.strings)
+print(query.values)
+print(to_sql(query))
+`,
+      out: `Template
+('SELECT * FROM users WHERE id = ', '')
+('1 OR 1=1',)
+('SELECT * FROM users WHERE id = %s', ['1 OR 1=1'])`,
+      caption: "Requires Python 3.14 or later. Iterating a `Template` yields its literal strings and `Interpolation` objects in order, skipping empty strings; `.strings` and `.values` give the two halves separately. The hostile `user_id` ends up as a parameter, never as SQL." },
+
+    { t: "callout", kind: "trap", title: "A Template is not a string, and it does not format itself", body: [
+      { t: "ul", items: [
+        "**It is not a `str`.** `\"a\" + t\"...\"` raises `TypeError`, and `str(template)` returns a debugging representation, not the joined text. Nothing renders it unless some code chooses to.",
+        "**Conversions and format specs are recorded, not applied.** In `t\"{price!r:>8}\"` the `Interpolation` stores `conversion='r'` and `format_spec='>8'`; the consumer decides whether to honour them.",
+        "**It is only as safe as its consumer.** Writing `t\"...\"` and then joining the parts yourself recreates the f-string bug. The safety comes from a function, like `to_sql` above or a library that accepts `Template`, that treats values as data.",
+        "**It needs 3.14.** On 3.13 and earlier `t\"...\"` is a `SyntaxError`, so a library that accepts templates must still offer its older API to older interpreters."
+      ]}
     ]},
 
     /* ================================================================== */
@@ -476,11 +528,17 @@ def parse_line(line: str) -> Entry:
 
 def read_entries(path: Path) -> Iterator[tuple[Entry | None, str | None]]:
     """Yield (entry, error). Exactly one of the two is None."""
-    # encoding is explicit: the default is platform-dependent and paths in
-    # a real log are frequently non-ASCII.
-    with path.open(encoding="utf-8", errors="strict") as handle:
-        for raw in handle:
-            line = raw.strip()
+    # The encoding is explicit: the default is platform-dependent and paths
+    # in a real log are frequently non-ASCII. Each line is decoded on its
+    # own, so ONE line of bad bytes is counted as malformed instead of
+    # killing the whole run with a UnicodeDecodeError.
+    with path.open("rb") as handle:
+        for number, raw_bytes in enumerate(handle, start=1):
+            try:
+                line = raw_bytes.decode("utf-8").strip()
+            except UnicodeDecodeError as exc:
+                yield None, f"line {number}: not UTF-8 ({exc.reason}): {raw_bytes[:60]!r}"
+                continue
             if not line or line.startswith("#"):
                 continue
             try:
@@ -621,6 +679,15 @@ cursor.execute("SELECT * FROM users WHERE id = %s" % user_id)`,
     title: "Interview lens",
     sub: "Answer out loud before opening",
     questions: [
+      {
+        level: "advanced",
+        q: "What problem do Python 3.14's t-strings solve that f-strings cannot?",
+        strong: "An f-string joins its values into the text immediately, so whatever receives it cannot tell which characters came from the programmer and which came from data — which is exactly how injection happens. A t-string evaluates the same expressions but returns a `Template` that keeps the literal parts and the values separate, so a SQL, HTML or shell helper can parameterise or escape each value. The safety lives in the consumer, not in the prefix.",
+        answer: [
+          { t: "p", text: "The follow-up is usually \"so is a t-string safe?\" The honest answer is no, not by itself: it is a `Template`, not a `str`, and if you join it yourself you are back to the f-string bug. It is safe when the code that consumes it treats every `Interpolation` as data." },
+          { t: "p", text: "Mentioning the details shows real use: conversions and format specs are recorded rather than applied, and the syntax needs 3.14, so libraries keep their older parameterised API for earlier interpreters." }
+        ]
+      },
       {
         level: "core",
         q: "What is the difference between str and bytes, and when do you convert?",

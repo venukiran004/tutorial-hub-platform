@@ -58,6 +58,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "1",
+   "level": "beginner",
    "q": "What is the difference between `except Exception` and bare `except:`?",
    "body": [
     {
@@ -83,6 +84,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "2",
+   "level": "beginner",
    "q": "Explain the execution order of try/except/else/finally.",
    "body": [
     {
@@ -125,6 +127,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "3",
+   "level": "intermediate",
    "q": "How do you create custom exceptions? What are best practices?",
    "body": [
     {
@@ -146,6 +149,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "4",
+   "level": "intermediate",
    "q": "What is exception chaining? Explain `raise ... from`.",
    "body": [
     {
@@ -212,6 +216,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "5",
+   "level": "intermediate",
    "q": "What is EAFP vs LBYL? Which does Python prefer?",
    "body": [
     {
@@ -237,6 +242,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "6",
+   "level": "advanced",
    "q": "What are ExceptionGroups? How does `except*` work? (Python 3.11+)",
    "body": [
     {
@@ -262,6 +268,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "7",
+   "level": "advanced",
    "q": "How do you handle exceptions in decorators?",
    "body": [
     {
@@ -283,6 +290,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "8",
+   "level": "advanced",
    "q": "What happens if `finally` has a `return` statement?",
    "body": [
     {
@@ -308,6 +316,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "9",
+   "level": "beginner",
    "q": "How do you re-raise an exception?",
    "body": [
     {
@@ -317,18 +326,19 @@ EC.receiveLesson({
     {
      "t": "code",
      "lang": "python",
-     "code": "# 1. Bare raise — re-raises the SAME exception with ORIGINAL traceback\ntry:\n    risky()\nexcept ValueError as e:\n    log(e)\n    raise           # Preserves original traceback — PREFERRED\n\n# 2. raise e — re-raises but RESETS the traceback to this line\ntry:\n    risky()\nexcept ValueError as e:\n    log(e)\n    raise e         # Traceback starts here, not at original raise\n\n# 3. raise new from original — new exception chained to original\ntry:\n    risky()\nexcept ValueError as e:\n    raise RuntimeError(\"Wrapped error\") from e",
+     "code": "# 1. Bare raise — re-raises the SAME exception with ORIGINAL traceback\ntry:\n    risky()\nexcept ValueError as e:\n    log(e)\n    raise           # Preserves original traceback — PREFERRED\n\n# 2. raise e — re-raises the same object; Python 3 KEEPS its traceback\n#    and adds this line to it (a common interview myth says it is lost)\ntry:\n    risky()\nexcept ValueError as e:\n    log(e)\n    raise e         # traceback: this line, then the original raise site\n\n# 3. raise new from original — new exception chained to original\ntry:\n    risky()\nexcept ValueError as e:\n    raise RuntimeError(\"Wrapped error\") from e",
      "numbered": false
     },
     {
      "t": "p",
-     "text": "**Always prefer bare `raise`** unless you intentionally want to transform the exception. It preserves the complete call stack for debugging."
+     "text": "**Prefer bare `raise`**: it re-raises exactly what is in flight with no extra noise. `raise e` also keeps the original frames in Python 3 (it only adds the re-raise line), so the real difference is clarity, plus `raise e` works even outside the `except` block. To deliberately drop the history, use `raise e.with_traceback(None)`."
     }
    ]
   },
   {
    "t": "drill",
    "n": "10",
+   "level": "intermediate",
    "q": "What are the best practices for exception handling?",
    "body": [
     {
@@ -351,12 +361,13 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "11",
+   "level": "intermediate",
    "q": "What is the difference between `raise` and `raise e`?",
    "body": [
     {
      "t": "code",
      "lang": "python",
-     "code": "def inner():\n    raise ValueError(\"original\")\n\n# Using bare raise\ndef handler_a():\n    try:\n        inner()\n    except ValueError:\n        raise              # traceback shows inner() as origin\n\n# Using raise e\ndef handler_b():\n    try:\n        inner()\n    except ValueError as e:\n        raise e            # traceback shows THIS line as origin",
+     "code": "def inner():\n    raise ValueError(\"original\")\n\n# Using bare raise\ndef handler_a():\n    try:\n        inner()\n    except ValueError:\n        raise              # traceback shows inner() as origin\n\n# Using raise e\ndef handler_b():\n    try:\n        inner()\n    except ValueError as e:\n        raise e            # traceback shows THIS line AND inner()",
      "numbered": false
     },
     {
@@ -365,13 +376,14 @@ EC.receiveLesson({
     },
     {
      "t": "p",
-     "text": "**`raise e`**: Creates a new traceback starting from this line. The original traceback is lost. Useful only when you intentionally want to hide internal details (rare)."
+     "text": "**`raise e`**: Re-raises the same exception object. In Python 3 its `__traceback__` already holds the frames down to `inner()`, so they are kept and this line is added on top — the claim that `raise e` loses the original traceback is a Python 2 memory. To really discard the history, write `raise e.with_traceback(None)`."
     }
    ]
   },
   {
    "t": "drill",
    "n": "12",
+   "level": "advanced",
    "q": "How does exception handling work with generators?",
    "body": [
     {
@@ -381,7 +393,7 @@ EC.receiveLesson({
     {
      "t": "code",
      "lang": "python",
-     "code": "def pipeline():\n    while True:\n        try:\n            value = yield\n            print(f\"Processing: {value}\")\n        except ValueError as e:\n            print(f\"Skipping bad value: {e}\")\n\ngen = pipeline()\nnext(gen)                    # Prime\ngen.send(1)                  # Processing: 1\ngen.throw(ValueError, \"bad\") # Skipping bad value: bad\ngen.send(2)                  # Processing: 2\ngen.close()                  # Injects GeneratorExit",
+     "code": "def pipeline():\n    while True:\n        try:\n            value = yield\n            print(f\"Processing: {value}\")\n        except ValueError as e:\n            print(f\"Skipping bad value: {e}\")\n\ngen = pipeline()\nnext(gen)                    # Prime\ngen.send(1)                  # Processing: 1\ngen.throw(ValueError(\"bad\")) # Skipping bad value: bad  (the 2-arg form is deprecated since 3.12)\ngen.send(2)                  # Processing: 2\ngen.close()                  # Injects GeneratorExit",
      "numbered": false
     },
     {
@@ -412,7 +424,7 @@ EC.receiveLesson({
     {
      "t": "code",
      "lang": "python",
-     "code": "# BAD (Python 3.7+)\ndef gen():\n    raise StopIteration  # RuntimeError!\n\n# GOOD\ndef gen():\n    return  # Properly signals exhaustion",
+     "code": "# BAD (Python 3.7+)\ndef gen():\n    yield 1\n    raise StopIteration  # RuntimeError: generator raised StopIteration\n\n# GOOD\ndef gen():\n    return  # Properly signals exhaustion",
      "numbered": false
     }
    ]
@@ -420,6 +432,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "13",
+   "level": "intermediate",
    "q": "How do you suppress exceptions cleanly?",
    "body": [
     {
@@ -441,6 +454,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "14",
+   "level": "advanced",
    "q": "How do context managers interact with exceptions?",
    "body": [
     {
@@ -485,6 +499,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "15",
+   "level": "intermediate",
    "q": "What is `sys.exc_info()` and when would you use it?",
    "body": [
     {
@@ -512,6 +527,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "16",
+   "level": "advanced",
    "q": "How do you handle exceptions in async/await code?",
    "body": [
     {
@@ -529,6 +545,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "17",
+   "level": "intermediate",
    "q": "What happens when an exception occurs in `__init__`?",
    "body": [
     {
@@ -548,7 +565,7 @@ EC.receiveLesson({
     {
      "t": "code",
      "lang": "python",
-     "code": "class Resource:\n    def __init__(self, name):\n        self.name = name\n        self.connection = None\n        self.file = None\n        try:\n            self.connection = connect()\n            self.file = open(\"data.txt\")\n        except:\n            self.close()\n            raise\n\n    def close(self):\n        if self.file:\n            self.file.close()\n        if self.connection:\n            self.connection.close()",
+     "code": "class Resource:\n    def __init__(self, name):\n        self.name = name\n        self.connection = None\n        self.file = None\n        try:\n            self.connection = connect()\n            self.file = open(\"data.txt\")\n        except BaseException:      # cleanup on ANY failure, then re-raise\n            self.close()\n            raise\n\n    def close(self):\n        if self.file:\n            self.file.close()\n        if self.connection:\n            self.connection.close()",
      "numbered": false
     }
    ]
@@ -556,6 +573,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "18",
+   "level": "beginner",
    "q": "How do you test that code raises exceptions?",
    "body": [
     {
@@ -569,6 +587,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "19",
+   "level": "advanced",
    "q": "What is the difference between `sys.exit()`, `exit()`, and `os._exit()`?",
    "body": [
     {
@@ -619,6 +638,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "20",
+   "level": "advanced",
    "q": "How do you implement a retry decorator with exception handling?",
    "body": [
     {
@@ -632,6 +652,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "21",
+   "level": "intermediate",
    "q": "What is `warnings.warn()` vs `raise`? When to use each?",
    "body": [
     {
@@ -679,6 +700,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "22",
+   "level": "advanced",
    "q": "How do you handle exceptions in multi-threading?",
    "body": [
     {
@@ -700,6 +722,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "23",
+   "level": "intermediate",
    "q": "What is `assert` and should you use it for error handling?",
    "body": [
     {
@@ -721,6 +744,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "24",
+   "level": "intermediate",
    "q": "How do you get the full traceback as a string?",
    "body": [
     {
@@ -744,6 +768,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "25",
+   "level": "expert",
    "q": "What are `BaseExceptionGroup` vs `ExceptionGroup`? (Python 3.11+)",
    "body": [
     {
@@ -775,7 +800,7 @@ EC.receiveLesson({
     {
      "t": "code",
      "lang": "python",
-     "code": "# ExceptionGroup auto-selects the right type\neg = BaseExceptionGroup(\"mixed\", [\n    ValueError(\"v\"),\n    KeyboardInterrupt(),\n])\n# If all exceptions are Exception subclasses → returns ExceptionGroup\n# If any is BaseException (not Exception) → returns BaseExceptionGroup\n\nmatch, rest = eg.split(ValueError)\nprint(type(match))  # ExceptionGroup (only contains ValueError)\nprint(type(rest))   # BaseExceptionGroup (contains KeyboardInterrupt)",
+     "code": "# The BaseExceptionGroup constructor auto-selects the right type\neg = BaseExceptionGroup(\"mixed\", [\n    ValueError(\"v\"),\n    KeyboardInterrupt(),\n])\n# If all exceptions are Exception subclasses → returns ExceptionGroup\n# If any is BaseException (not Exception) → returns BaseExceptionGroup\n\nmatch, rest = eg.split(ValueError)\nprint(type(match))  # ExceptionGroup (only contains ValueError)\nprint(type(rest))   # BaseExceptionGroup (contains KeyboardInterrupt)",
      "numbered": false
     }
    ]
@@ -783,6 +808,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "26",
+   "level": "expert",
    "q": "How do you make exceptions picklable for multiprocessing?",
    "body": [
     {
@@ -792,7 +818,7 @@ EC.receiveLesson({
     {
      "t": "code",
      "lang": "python",
-     "code": "import pickle\n\nclass CustomError(Exception):\n    def __init__(self, code, message):\n        self.code = code\n        self.message = message\n        super().__init__(code, message)   # Pass ALL args to super\n\n# This works because args are passed to super().__init__\ne = CustomError(404, \"Not Found\")\npickled = pickle.dumps(e)\nrestored = pickle.loads(pickled)\nprint(restored.code, restored.message)   # 404 Not Found\n\n# BAD — not picklable if super() doesn't receive all args\nclass BadError(Exception):\n    def __init__(self, code, message):\n        self.code = code\n        self.message = message\n        super().__init__(message)  # Missing 'code' → pickle fails",
+     "code": "import pickle\n\nclass CustomError(Exception):\n    def __init__(self, code, message):\n        self.code = code\n        self.message = message\n        super().__init__(code, message)   # Pass ALL args to super\n\n# This works because args are passed to super().__init__\ne = CustomError(404, \"Not Found\")\npickled = pickle.dumps(e)\nrestored = pickle.loads(pickled)\nprint(restored.code, restored.message)   # 404 Not Found\n\n# BAD — not picklable if super() doesn't receive all args\nclass BadError(Exception):\n    def __init__(self, code, message):\n        self.code = code\n        self.message = message\n        super().__init__(message)  # Missing 'code' → pickle.loads raises TypeError",
      "numbered": false
     },
     {
@@ -804,12 +830,13 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "27",
+   "level": "intermediate",
    "q": "Explain `UnicodeDecodeError` and `UnicodeEncodeError`. How do you handle them?",
    "body": [
     {
      "t": "code",
      "lang": "python",
-     "code": "# UnicodeDecodeError — bytes → str fails\ntry:\n    b\"\\xff\\xfe\".decode(\"utf-8\")\nexcept UnicodeDecodeError as e:\n    print(f\"Encoding: {e.encoding}\")    # utf-8\n    print(f\"Reason: {e.reason}\")        # invalid start byte\n    print(f\"Position: {e.start}-{e.end}\")\n\n# Handling strategies\ntext = b\"\\xff\\xfehello\".decode(\"utf-8\", errors=\"replace\")   # Replaces bad bytes with ?\ntext = b\"\\xff\\xfehello\".decode(\"utf-8\", errors=\"ignore\")    # Skips bad bytes\ntext = b\"\\xff\\xfehello\".decode(\"utf-8\", errors=\"backslashreplace\")  # \\\\xff\\\\xfe\n\n# UnicodeEncodeError — str → bytes fails\ntry:\n    \"café ☕\".encode(\"ascii\")\nexcept UnicodeEncodeError:\n    result = \"café ☕\".encode(\"utf-8\")   # Use UTF-8 instead",
+     "code": "# UnicodeDecodeError — bytes → str fails\ntry:\n    b\"\\xff\\xfe\".decode(\"utf-8\")\nexcept UnicodeDecodeError as e:\n    print(f\"Encoding: {e.encoding}\")    # utf-8\n    print(f\"Reason: {e.reason}\")        # invalid start byte\n    print(f\"Position: {e.start}-{e.end}\")\n\n# Handling strategies\ntext = b\"\\xff\\xfehello\".decode(\"utf-8\", errors=\"replace\")   # Replaces bad bytes with U+FFFD\ntext = b\"\\xff\\xfehello\".decode(\"utf-8\", errors=\"ignore\")    # Skips bad bytes\ntext = b\"\\xff\\xfehello\".decode(\"utf-8\", errors=\"backslashreplace\")  # \\\\xff\\\\xfe\n\n# UnicodeEncodeError — str → bytes fails\ntry:\n    \"café ☕\".encode(\"ascii\")\nexcept UnicodeEncodeError:\n    result = \"café ☕\".encode(\"utf-8\")   # Use UTF-8 instead",
      "numbered": false
     },
     {
@@ -827,6 +854,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "28",
+   "level": "intermediate",
    "q": "What is `NotImplementedError` vs `NotImplemented`?",
    "body": [
     {
@@ -865,7 +893,7 @@ EC.receiveLesson({
       [
        "Is an exception?",
        "Yes",
-       "No (returning it from `__bool__` raises TypeError)"
+       "No — and using it in a boolean context is a `TypeError` from 3.14 (deprecated since 3.9)"
       ]
      ]
     }
@@ -874,6 +902,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "29",
+   "level": "intermediate",
    "q": "How do you handle `RecursionError`?",
    "body": [
     {
@@ -891,6 +920,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "30",
+   "level": "intermediate",
    "q": "How do you use `add_note()` on exceptions? (Python 3.11+)",
    "body": [
     {

@@ -423,6 +423,11 @@ class LogFile:
         4.4). Here it is O(n) and does disk I/O, so bool(log) -- which
         falls back to __len__ -- silently reads the entire file.
 
+        And it is worse than that: list(log), tuple(log) and sorted(log)
+        call len() BEFORE iterating, to size their result, so each of
+        them now reads the file twice. If that cost matters, drop
+        __len__ and offer an explicit count() method instead.
+
         __bool__ is defined below specifically to stop that: it needs
         only the first entry, so truthiness costs one line rather than
         a full scan.
@@ -506,7 +511,10 @@ def test_two_passes_give_identical_results() -> None:
 
     assert first == second, "LogFile is single-use"
     assert len(first) == 3
-    assert fake.opens == 2, "each pass must open its own handle"
+    # Each pass opens its own handle -- AND list() calls len() first to
+    # size its result, which here is a full scan. Two passes, four opens:
+    # the cost of an O(n) __len__, measured.
+    assert fake.opens == 4, fake.opens
 
 
 def test_streams_rather_than_materialising() -> None:
@@ -557,9 +565,10 @@ if __name__ == "__main__":
         t()
     print("reusable, streaming, lazy")`,
         notes: [
-          { t: "p", text: "**Opening the file inside `__iter__` is the whole design.** The handle is an iterator, so a single shared one could only be consumed once. Creating it per pass is what turns a single-use cursor into a reusable iterable — and `fake.opens == 2` is the assertion that proves it." },
+          { t: "p", text: "**Opening the file inside `__iter__` is the whole design.** The handle is an iterator, so a single shared one could only be consumed once. Creating it per pass is what turns a single-use cursor into a reusable iterable — and counting `fake.opens` is the assertion that proves it." },
           { t: "p", text: "**`FilteredLog` stores the source, not an iterator over it.** Writing `self._it = iter(source)` in `__init__` would make the view single-use while looking identical from outside. Holding the iterable and calling `iter()` inside `__iter__` is the pattern that keeps laziness *and* reusability." },
           { t: "p", text: "**`__bool__` exists because `__len__` is expensive here.** Without it, truthiness falls back to `__len__` and `if log:` silently reads the entire file — a property-that-does-I/O problem (Lesson 4.4) arriving through a dunder. Defining `__bool__` to check only the first entry costs three lines and removes the trap." },
+          { t: "p", text: "**`__bool__` cannot fix the other place `__len__` leaks.** `list()`, `tuple()` and `sorted()` call `len()` before they iterate, to size the result, so with an O(n) `__len__` every one of them reads the file twice — which is why the test asserts four opens for two passes, not two. That is the real trade-off the exercise asks you to name: `__len__` makes `len(log)` convenient and every conversion twice as expensive. If conversions are common, drop `__len__` and expose a `count()` method, whose cost is visible at the call site." },
           { t: "callout", kind: "insight", title: "Why the memory test counts lines rather than measuring memory", body: [
             { t: "p", text: "Measuring memory in a test is slow and flaky. Counting how many lines the fake actually yielded is deterministic and asserts the same property: after taking two entries, exactly three lines have been read, so nothing was materialised." },
             { t: "p", text: "This is a generalisable technique — **instrument the fake rather than the system**. It works because duck typing let `LogFile` accept any object with an `open()` method, which is the Lesson 4.6 payoff appearing in a test." }

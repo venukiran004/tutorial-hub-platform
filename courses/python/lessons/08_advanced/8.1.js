@@ -176,8 +176,12 @@ def counter(items):
 def wrapper(items):
     total = yield from counter(items)      # the return value lands here
     print(f"produced {total} items")
+
+
+print(list(wrapper("abc")))
 `,
-      out: `produced 3 items`,
+      out: `produced 3 items
+['a', 'b', 'c']`,
       caption: "For a plain loop, `yield from` is a nicety. For anything using `send` or `throw`, it is the only correct way to delegate — a manual `for` loop swallows the two-way protocol."
     },
 

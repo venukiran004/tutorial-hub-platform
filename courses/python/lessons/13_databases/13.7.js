@@ -370,7 +370,12 @@ def upgrade():
       solution: {
         lang: "python",
         title: "migrations/",
-        code: `# =========================================================================
+        code: `# EXCERPT: the migrations and checks from the service in this exercise.
+# It runs inside that project, which provides every name it uses without
+# defining: engine, settings, Base, seed_users, backfill_n_batches,
+# unbackfilled_count, seed_user, get_user, apply_migrations_through.
+
+# =========================================================================
 # HOW IT FAILS, IN ORDER
 # =========================================================================
 #
@@ -418,6 +423,15 @@ def upgrade():
 # -------------------------------------------------------------------
 # DEPLOY 1 -- add the columns. Nullable. Application unchanged.
 # -------------------------------------------------------------------
+import time
+from pathlib import Path
+
+from sqlalchemy import create_engine, text
+import sqlalchemy as sa
+from alembic import command, context, op
+from sqlalchemy.pool import NullPool
+
+
 def upgrade():
     op.execute("SET lock_timeout = '3s'")
 

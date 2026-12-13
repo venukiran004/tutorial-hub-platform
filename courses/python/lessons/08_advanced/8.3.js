@@ -78,7 +78,20 @@ print(f.__annotations__)      # {'x': 'SomeClassDefinedLater', ...}`},
         "**Import time drops slightly**, since annotation expressions are never evaluated.",
         "**Anything reading annotations at runtime must resolve them** — `typing.get_type_hints(obj)`, not `obj.__annotations__`. Pydantic and dataclasses handle this; hand-written introspection often does not."
       ]},
-      { t: "p", text: "Python 3.14 makes lazy annotations the default via PEP 649, with a different mechanism that avoids the string problem. Until then, the `__future__` import is the standard choice for new code." }
+      { t: "p", text: "**Python 3.14 made lazy annotations the default (PEP 649 and PEP 749)**, with a different mechanism that avoids the string problem. Annotations are no longer evaluated at definition time and are not stored as strings: the compiler keeps a small function that computes them, and the new `annotationlib` module runs it when asked, in the format you request." },
+      { t: "code", lang: "python", title: "the 3.14 default, without the __future__ import", numbered: false, code: `
+import annotationlib
+
+def f(x: SomeClassDefinedLater) -> list[int]:   # 3.14+: no NameError, no __future__
+    ...
+
+class SomeClassDefinedLater: ...
+
+print(annotationlib.get_annotations(f, format=annotationlib.Format.STRING))
+print(annotationlib.get_annotations(f))           # evaluated now that the name exists`,
+        out: `{'x': 'SomeClassDefinedLater', 'return': 'list[int]'}
+{'x': <class '__main__.SomeClassDefinedLater'>, 'return': list[int]}`},
+      { t: "p", text: "**So the rule now depends on your floor version.** If the project supports 3.13 or earlier, keep `from __future__ import annotations` in modules that need forward references. On 3.14+ you can drop it; leaving it in still works, but it turns annotations back into plain strings, which `annotationlib` and `typing.get_type_hints` then have to evaluate." }
     ]},
 
     { t: "h2", n: "02", text: "Precision that pays", id: "precision" },
@@ -713,7 +726,7 @@ def test_functions_do_not_mutate_their_arguments() -> None:
         answer: [
           { t: "p", text: "The conclusion is what matters: the only hints worth writing are ones that could fail, so `data: Any` is documentation pretending to be verification." },
           { t: "p", text: "Knowing that runtime consumers exist — Pydantic, dataclasses, FastAPI — and that they must resolve string annotations with `get_type_hints` shows the distinction is understood rather than absolute." },
-          { t: "p", text: "Mentioning that PEP 649 changes the mechanism in 3.14 signals the knowledge is current." }
+          { t: "p", text: "Mentioning that 3.14 made annotations lazy by default (PEP 649), so the `__future__` import is only needed while you still support 3.13, signals the knowledge is current." }
         ]
       },
       {

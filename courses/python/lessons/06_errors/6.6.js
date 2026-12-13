@@ -462,7 +462,46 @@ AttributeError: 'NoneType' object has no attribute 'amount'`},
 from __future__ import annotations
 
 from collections.abc import Iterable, Sequence
+from dataclasses import dataclass
 from decimal import Decimal
+
+
+# ---- stand-ins for the billing module, so this file runs on its own -----
+
+@dataclass(frozen=True)
+class Order:
+    customer_id: str
+    amount: Decimal
+
+
+@dataclass(frozen=True)
+class Adjustment:
+    id: str
+    amount: Decimal
+
+
+@dataclass(frozen=True)
+class Statement:
+    customer_id: str
+    lines: list[Order]
+    total: Decimal
+
+
+# What the database returns. None is a soft-deleted row (see above).
+_ADJUSTMENTS: dict[str, list[Adjustment | None]] = {
+    "c-1": [Adjustment("a-1", Decimal("5"))],
+    "c-2": [Adjustment("a-2", Decimal("-3"))],
+    "c-with-deleted-adjustment": [Adjustment("a-3", Decimal("2")), None],
+}
+
+
+def fetch_adjustments(customer_id: str) -> list[Adjustment | None]:
+    return list(_ADJUSTMENTS.get(customer_id, []))
+
+
+def expected_total_for(customer_id: str) -> Decimal:
+    return sum((a.amount for a in _ADJUSTMENTS.get(customer_id, []) if a is not None),
+               start=Decimal(0))
 
 
 def build_statement(

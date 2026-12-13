@@ -410,7 +410,12 @@ Config change: 02:05 — "increase tenant cache TTL from 5m to 24h"`},
       solution: {
         lang: "python",
         title: "incident-2026-09-05.md",
-        code: `# =========================================================================
+        code: `# EXCERPT: the incident write-up for the service in this exercise.
+# It runs inside that project, which provides every name it uses without
+# defining: Tenant, build_cache, make_tenant, cache_declarations,
+# seed_tenants, load_test.
+
+# =========================================================================
 # THE SHAPE
 # =========================================================================
 #
@@ -563,7 +568,10 @@ def _match(self, host: str, cache: dict[str, Tenant]) -> Tenant | None:
 
 # ---- 2. THE CACHE. Bounded, not merely expiring. ------------------
 
+import timeit
+
 from cachetools import TTLCache
+from prometheus_client import Counter, Gauge
 
 # maxsize is the important half. A TTL bounds how STALE an entry
 # gets; only maxsize bounds how MANY there are -- and it was the

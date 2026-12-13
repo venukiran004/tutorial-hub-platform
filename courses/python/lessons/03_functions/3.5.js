@@ -230,6 +230,7 @@ first_error = next((p for p in parsed if p.failed), None)
 
 
     { t: "code", lang: "python", title: "folding a sequence into one value", code: `
+import math
 from functools import reduce
 from operator import mul
 

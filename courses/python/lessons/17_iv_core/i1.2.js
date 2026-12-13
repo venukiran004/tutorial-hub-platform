@@ -81,6 +81,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "1",
+   "level": "beginner",
    "q": "What are the 3 string formatting approaches in Python? Which is preferred?",
    "body": [
     {
@@ -100,7 +101,7 @@ EC.receiveLesson({
     {
      "t": "ul",
      "items": [
-      "Fastest at runtime (evaluated at compile time).",
+      "Fastest at runtime: the template is parsed once, at compile time, into direct formatting bytecode (the values are still evaluated at run time, every time the line runs).",
       "Most readable — expression is inline.",
       "Supports full Python expressions and format specs."
      ]
@@ -149,6 +150,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "2",
+   "level": "intermediate",
    "q": "How to efficiently concatenate many strings?",
    "body": [
     {
@@ -182,6 +184,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "3",
+   "level": "beginner",
    "q": "What is the difference between encode() and decode()?",
    "body": [
     {
@@ -219,13 +222,14 @@ EC.receiveLesson({
     },
     {
      "t": "p",
-     "text": "**Error handling modes:** - `errors=\"strict\"` (default) — raises `UnicodeEncodeError` / `UnicodeDecodeError` - `errors=\"ignore\"` — silently skips problematic characters - `errors=\"replace\"` — replaces with `?` (encode) or `—` (decode) - `errors=\"backslashreplace\"` — replaces with `\\xNN` escape sequences"
+     "text": "**Error handling modes:** - `errors=\"strict\"` (default) — raises `UnicodeEncodeError` / `UnicodeDecodeError` - `errors=\"ignore\"` — silently skips problematic characters - `errors=\"replace\"` — replaces with `?` (encode) or U+FFFD `�` (decode) - `errors=\"backslashreplace\"` — replaces with `\\xNN` escape sequences"
     }
    ]
   },
   {
    "t": "drill",
    "n": "4",
+   "level": "intermediate",
    "q": "How does Python handle Unicode?",
    "body": [
     {
@@ -259,6 +263,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "5",
+   "level": "intermediate",
    "q": "What is the difference between isdigit(), isnumeric(), and isdecimal()?",
    "body": [
     {
@@ -309,6 +314,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "6",
+   "level": "intermediate",
    "q": "How are strings compared in Python?",
    "body": [
     {
@@ -338,6 +344,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "7",
+   "level": "intermediate",
    "q": "What is the time complexity of string slicing?",
    "body": [
     {
@@ -367,6 +374,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "8",
+   "level": "beginner",
    "q": "Can strings be dictionary keys? Why?",
    "body": [
     {
@@ -399,6 +407,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "9",
+   "level": "beginner",
    "q": "What is the difference between split() with and without arguments?",
    "body": [
     {
@@ -450,6 +459,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "10",
+   "level": "intermediate",
    "q": "How to check if a string contains only ASCII characters?",
    "body": [
     {
@@ -471,6 +481,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "11",
+   "level": "beginner",
    "q": "What are raw strings and when should you use them?",
    "body": [
     {
@@ -500,6 +511,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "12",
+   "level": "intermediate",
    "q": "How do f-strings handle expressions compared to .format()?",
    "body": [
     {
@@ -556,6 +568,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "13",
+   "level": "intermediate",
    "q": "What is str.maketrans() used for?",
    "body": [
     {
@@ -585,6 +598,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "14",
+   "level": "intermediate",
    "q": "How to handle multi-byte character strings?",
    "body": [
     {
@@ -630,6 +644,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "15",
+   "level": "intermediate",
    "q": "What is the memory impact of string concatenation in a loop?",
    "body": [
     {
@@ -669,6 +684,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "16",
+   "level": "beginner",
    "q": "What is the difference between repr() and str()?",
    "body": [
     {
@@ -724,6 +740,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "17",
+   "level": "advanced",
    "q": "How does Python's string + operator work internally?",
    "body": [
     {
@@ -762,6 +779,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "18",
+   "level": "intermediate",
    "q": "What are template strings (string.Template)?",
    "body": [
     {
@@ -784,7 +802,7 @@ EC.receiveLesson({
     },
     {
      "t": "p",
-     "text": "**When to use:** - **User-provided format strings** — f-strings and `.format()` allow arbitrary code execution via attribute access, which is a security risk. - **Internationalization (i18n)** — translators can use `$name` safely. - **Simple templating** where expression evaluation is not needed."
+     "text": "**When to use:** - **User-provided format strings** — a template passed to `.format()` can reach attributes and indexes of the arguments (`{0.__class__...}`), which leaks internals and secrets. f-strings cannot come from users at all: they are source code. `Template` only substitutes names. (Not to be confused with 3.14's t-strings, `t\"...\"` / `string.templatelib.Template`, a literal syntax that keeps values separate for safe SQL or HTML.) - **Internationalization (i18n)** — translators can use `$name` safely. - **Simple templating** where expression evaluation is not needed."
     },
     {
      "t": "code",
@@ -797,6 +815,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "19",
+   "level": "intermediate",
    "q": "How to convert between different encodings?",
    "body": [
     {
@@ -828,6 +847,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "20",
+   "level": "intermediate",
    "q": "What is the textwrap module used for?",
    "body": [
     {
@@ -841,7 +861,7 @@ EC.receiveLesson({
     {
      "t": "code",
      "lang": "python",
-     "code": "import textwrap\n\nlong_text = \"Python is a high-level, general-purpose programming language. Its design philosophy emphasizes code readability with the use of significant indentation.\"\n\n# Wrap to 40 characters wide\nwrapped = textwrap.wrap(long_text, width=40)\nprint(wrapped)\n# ['Python is a high-level, general-', 'purpose programming language. Its', 'design philosophy emphasizes code', 'readability with the use of significant', 'indentation.']\n\n# Fill — wrap + join with newlines\nprint(textwrap.fill(long_text, width=40))\n\n# Shorten — truncate with placeholder\nprint(textwrap.shorten(long_text, width=50))\n# 'Python is a high-level, [...]'\n\n# Dedent — remove common leading whitespace\ncode = \"\"\"\n    def hello():\n        print(\"hi\")\n\"\"\"\nprint(textwrap.dedent(code))\n\n# Indent — add prefix to lines\ntext = \"Line 1\\nLine 2\\nLine 3\"\nprint(textwrap.indent(text, \"  > \"))\n#   > Line 1\n#   > Line 2\n#   > Line 3",
+     "code": "import textwrap\n\nlong_text = \"Python is a high-level, general-purpose programming language. Its design philosophy emphasizes code readability with the use of significant indentation.\"\n\n# Wrap to 40 characters wide\nwrapped = textwrap.wrap(long_text, width=40)\nprint(wrapped)\n# ['Python is a high-level, general-purpose', 'programming language. Its design', 'philosophy emphasizes code readability', 'with the use of significant indentation.']\n\n# Fill — wrap + join with newlines\nprint(textwrap.fill(long_text, width=40))\n\n# Shorten — truncate with placeholder\nprint(textwrap.shorten(long_text, width=50))\n# 'Python is a high-level, general-purpose [...]'\n\n# Dedent — remove common leading whitespace\ncode = \"\"\"\n    def hello():\n        print(\"hi\")\n\"\"\"\nprint(textwrap.dedent(code))\n\n# Indent — add prefix to lines\ntext = \"Line 1\\nLine 2\\nLine 3\"\nprint(textwrap.indent(text, \"  > \"))\n#   > Line 1\n#   > Line 2\n#   > Line 3",
      "numbered": false
     },
     {
@@ -853,6 +873,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "21",
+   "level": "intermediate",
    "q": "How do you make repeated lookups in a large collection fast?",
    "body": [
     {
@@ -954,6 +975,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "22",
+   "level": "beginner",
    "q": "Are strings mutable or immutable in Python? Why?",
    "body": [
     {
@@ -998,6 +1020,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "23",
+   "level": "beginner",
    "q": "What is the difference between find() and index()?",
    "body": [
     {
@@ -1047,6 +1070,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "24",
+   "level": "advanced",
    "q": "How are strings stored internally in Python 3?",
    "body": [
     {
@@ -1102,6 +1126,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "25",
+   "level": "intermediate",
    "q": "What is string interning and when does it happen?",
    "body": [
     {
@@ -1145,6 +1170,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "26",
+   "level": "beginner",
    "q": "What is the difference between str and bytes?",
    "body": [
     {

@@ -397,7 +397,13 @@ def book_seats(event_id: str, seat_ids: list[str], user_id: str):
       solution: {
         lang: "python",
         title: "app/booking.py",
-        code: `# =========================================================================
+        code: `# EXCERPT: app/booking.py from the booking system in this exercise.
+# It runs inside that project, which provides every name it uses without
+# defining: Booking, transaction, db, Event, EventClosed, Seat,
+# SeatNotFound, utcnow, SeatTaken, SeatReserved, Reservation, new_id, and 9
+# more.
+
+# =========================================================================
 # THE INTERLEAVING
 # =========================================================================
 #
@@ -467,6 +473,19 @@ def book_seats(event_id: str, seat_ids: list[str], user_id: str):
 # =========================================================================
 # THE FIX
 # =========================================================================
+
+import time
+from datetime import timedelta
+from unittest import mock
+
+import threading
+from types import SimpleNamespace
+
+import pytest
+import stripe
+from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
+
 
 def book_seats(event_id: str, seat_ids: list[str], user_id: str) -> Booking:
     """Three phases: reserve (transaction), charge (no transaction),

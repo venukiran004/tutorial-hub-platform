@@ -469,7 +469,12 @@ async def create_export(body: ExportRequest, user=Depends(current_user)):
       solution: {
         lang: "python",
         title: "app/exports.py",
-        code: `# =========================================================================
+        code: `# EXCERPT: app/exports.py from the export service in this exercise.
+# It runs inside that project, which provides every name it uses without
+# defining: ErrorDetail, app, ExportRequest, DB, CurrentUser, ExportJobRow,
+# new_id, celery, db, utcnow, billing, EXPORT_FEE, and 11 more.
+
+# =========================================================================
 # THE SEVEN PROBLEMS
 # =========================================================================
 #
@@ -525,6 +530,29 @@ async def create_export(body: ExportRequest, user=Depends(current_user)):
 # =========================================================================
 # THE API
 # =========================================================================
+
+import csv
+import hashlib
+import hmac
+import io
+import json
+import logging
+import random
+import time
+from datetime import datetime
+from importlib import reload
+from typing import Annotated, Literal
+from unittest import mock
+
+import pytest
+import requests
+from celery.exceptions import Reject
+from fastapi import HTTPException, Header, Response
+from pydantic import BaseModel
+from sqlalchemy import select
+
+logger = logging.getLogger(__name__)
+
 
 class ExportJob(BaseModel):
     id: str

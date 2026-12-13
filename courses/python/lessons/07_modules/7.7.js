@@ -291,7 +291,7 @@ acme_billing = ["py.typed", "templates/*.html", "schema/*.json"]`},
       rungs: [
         { level: "bad", label: "Upload from a laptop with a stored token",
           why: "The token is long-lived, has upload rights to every project on the account, and lives in a file or shell history. Anyone who gets it can publish a release with your name on it, and the artefact came from an environment nobody can inspect.",
-          lang: "text", code: `# ~/.pypirc
+          lang: "ini", code: `# ~/.pypirc
 [pypi]
 username = __token__
 password = pypi-AgEIcHlwaS5vcmc...      # never expires

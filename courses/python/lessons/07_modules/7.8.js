@@ -83,13 +83,14 @@ from datetime import datetime, timezone, timedelta
 from zoneinfo import ZoneInfo          # stdlib since 3.9 -- no pytz needed
 
 # WRONG: deprecated in 3.12, and returns a NAIVE datetime holding UTC
-now = datetime.utcnow()
+# now = datetime.utcnow()
 
 # RIGHT
 now = datetime.now(timezone.utc)
 
 # Parsing and formatting
-iso = now.isoformat()                  # '2026-09-04T21:14:03.221+00:00'
+iso = now.isoformat()
+print(iso)                             # aware: ends in +00:00
 back = datetime.fromisoformat(iso)     # aware, round-trips exactly
 
 # Converting for display
@@ -100,30 +101,37 @@ tokyo = now.astimezone(ZoneInfo("Asia/Tokyo"))
 deadline = now + timedelta(hours=2)
 elapsed = (deadline - now).total_seconds()
 `,
-      out: `2026-09-04T21:14:03.221+00:00`,
+      out: `2026-09-04T21:14:03.221846+00:00`,
       caption: "`datetime.utcnow()` was a trap the whole time: it returned a **naive** datetime containing UTC, so it compared as though it were local time. It is deprecated in 3.12 — use `datetime.now(timezone.utc)`."
     },
 
     { t: "callout", kind: "trap", title: "Arithmetic across a DST boundary is not what you expect", body: [
       { t: "code", lang: "python", title: "adding a day is not adding 24 hours", numbered: false, code: `
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
 london = ZoneInfo("Europe/London")
 
-# 29 March 2026: clocks go forward at 01:00
+# 29 March 2026: London clocks jump from 01:00 to 02:00
 before = datetime(2026, 3, 28, 12, 0, tzinfo=london)
 
-# timedelta is ABSOLUTE time -- exactly 24 hours later
-plus_a_day = before + timedelta(days=1)
-print(plus_a_day)                     # 13:00, not 12:00
+# Same tzinfo on both sides: Python does WALL-CLOCK arithmetic
+same_time = before + timedelta(days=1)
+print(same_time)                      # 12:00 tomorrow -- only 23 real hours later
 
-# For "the same wall-clock time tomorrow", normalise explicitly
-same_time = (before.replace(tzinfo=None) + timedelta(days=1)).replace(tzinfo=london)
-print(same_time)                      # 12:00`,
-        out: `2026-03-29 13:00:00+01:00
-2026-03-29 12:00:00+01:00`},
-      { t: "p", text: "Both answers are correct for different questions. **\"24 hours from now\" and \"this time tomorrow\" are genuinely different**, and a scheduler that confuses them fires an hour early twice a year." },
+# For "exactly 24 hours later", do the arithmetic in UTC
+plus_24h = (before.astimezone(timezone.utc) + timedelta(hours=24)).astimezone(london)
+print(plus_24h)                       # 13:00 -- the wall clock moved an hour
+
+# Subtraction has the same blind spot
+print((same_time - before) / timedelta(hours=1))                    # same zone: 24.0
+print((same_time.astimezone(timezone.utc)
+       - before.astimezone(timezone.utc)) / timedelta(hours=1))     # real: 23.0`,
+        out: `2026-03-29 12:00:00+01:00
+2026-03-29 13:00:00+01:00
+24.0
+23.0`},
+      { t: "p", text: "**When both datetimes share a `tzinfo`, Python adds and subtracts wall-clock fields and ignores the offset change.** So `+ timedelta(days=1)` lands on the same local time tomorrow, and subtracting the two reports 24 hours when only 23 passed. Convert to UTC first whenever you mean elapsed time. Both results are right for different questions: **\"24 hours from now\" and \"this time tomorrow\" are genuinely different**, and a scheduler that confuses them fires an hour off twice a year. Lesson 7.9 takes this further." },
       { t: "p", text: "The other DST hazards: a **nonexistent** local time during spring-forward (02:30 simply does not occur), and an **ambiguous** one during fall-back (01:30 happens twice — disambiguate with `fold=0` or `fold=1`)." }
     ]},
 
@@ -153,13 +161,15 @@ print(secrets.token_hex(16))
 print(secrets.choice(["a", "b", "c"]))  # a random pick nobody can predict
 
 # Comparing a secret -- constant time, so timing cannot leak the prefix
-secrets.compare_digest(provided, expected)
+provided, expected = "tok_abc", "tok_abc"
+print(secrets.compare_digest(provided, expected))
 `,
       out: `f47ac10b-58cc-4372-a567-0e02b2c3d479
-a6c4f1f8-3b52-5d1e-9f4c-8a2b1c0d3e4f
-kO8vQ2mXhT4pR1sN7wY3bF9dL6gJ0aZc
+3a3af1a8-d251-5381-baf1-6f7a76eb805a
+2adPj26yEYXnN9D3aLetv3aCSz8cIiiQKJ-feun-JBA
 9f2c4b8e1a7d3f6b0c5e8a2d4f7b1c3e
-b`
+b
+True`
     },
 
     { t: "callout", kind: "warn", title: "`random` is predictable by design", body: [
@@ -507,7 +517,8 @@ def backup(source: Path, bucket: str, *, dry_run: bool = False) -> str:
     if not source.is_dir():
         raise NotADirectoryError(f"{source} is not a directory")
 
-    for tool in ("tar", "aws"):
+    # A dry run never uploads, so it must not demand the AWS CLI.
+    for tool in ("tar",) if dry_run else ("tar", "aws"):
         if shutil.which(tool) is None:
             raise FileNotFoundError(f"{tool} is not on PATH")
 
@@ -525,7 +536,7 @@ def backup(source: Path, bucket: str, *, dry_run: bool = False) -> str:
             timeout=TAR_TIMEOUT)
 
         size = archive.stat().st_size
-        log.info("archive created", extra={"name": name, "bytes": size})
+        log.info("archive created", extra={"archive": name, "bytes": size})   # not "name": reserved
 
         if dry_run:
             log.info("dry run -- not uploading")
@@ -585,7 +596,7 @@ def test_hostile_filename_cannot_execute_a_command(tmp_path, monkeypatch):
     A directory whose NAME is a shell command. The original would have
     executed it; the rewrite passes it to execve as one argument.
     """
-    hostile = tmp_path / "x; touch /tmp/pwned"
+    hostile = tmp_path / "x; touch pwned"      # legal on every OS: no slash
     hostile.mkdir()
     executed = []
 
@@ -593,6 +604,8 @@ def test_hostile_filename_cannot_execute_a_command(tmp_path, monkeypatch):
         executed.append(command)
         assert isinstance(command, list), "a string would reach a shell"
         assert kwargs.get("shell") is not True
+        if command[0] == "tar":
+            Path(command[4]).write_bytes(b"archive")   # what tar would leave
         return subprocess.CompletedProcess(command, 0, "", "")
 
     monkeypatch.setattr(subprocess, "run", fake_run)
@@ -602,7 +615,7 @@ def test_hostile_filename_cannot_execute_a_command(tmp_path, monkeypatch):
 
     # The dangerous string is ONE argument, not part of a command line
     tar = executed[0]
-    assert "x; touch /tmp/pwned" in tar
+    assert "x; touch pwned" in tar
     assert not any(";" in part for part in tar[:-1])
 
 
@@ -669,10 +682,13 @@ def test_every_subprocess_call_has_a_timeout(tmp_path, monkeypatch):
     calls = []
 
     monkeypatch.setattr(shutil, "which", lambda _: "/usr/bin/x")
-    monkeypatch.setattr(
-        subprocess, "run",
-        lambda command, **kw: calls.append(kw) or subprocess.CompletedProcess(command, 0, "", ""),
-    )
+    def fake_run(command, **kw):
+        calls.append(kw)
+        if command[0] == "tar":
+            Path(command[4]).write_bytes(b"archive")   # what tar would leave
+        return subprocess.CompletedProcess(command, 0, "", "")
+
+    monkeypatch.setattr(subprocess, "run", fake_run)
 
     backup(source, "bucket")
     assert all(kw.get("timeout") for kw in calls)
@@ -701,7 +717,7 @@ def test_every_subprocess_call_has_a_timeout(tmp_path, monkeypatch):
   takeaways: [
     "**`datetime.utcnow()` is deprecated and always was a trap** — it returned a naive datetime holding UTC, which compares as though it were local. Use `datetime.now(timezone.utc)`.",
     "**Store and compute in aware UTC; convert at the edges.** Naive datetimes lose information you cannot reconstruct later.",
-    "**`timedelta` is absolute time**, so adding a day across a DST boundary shifts the wall clock by an hour. \"24 hours from now\" and \"this time tomorrow\" are different questions.",
+    "**Adding a `timedelta` to an aware datetime keeps its `tzinfo` and does wall-clock arithmetic**, so `+ timedelta(days=1)` across a DST change is 23 or 25 real hours. For elapsed time, convert to UTC first: \"24 hours from now\" and \"this time tomorrow\" are different questions.",
     "**`zoneinfo` is in the standard library since 3.9** — `pytz` is no longer needed, and `zoneinfo` has the saner API.",
     "**`random` is predictable by design.** Observing enough Mersenne Twister output reconstructs its state; use `secrets` for anything a user should not be able to guess.",
     "**`secrets.compare_digest` compares in constant time**, so an attacker cannot learn a token prefix from response timing.",
@@ -763,7 +779,7 @@ def test_every_subprocess_call_has_a_timeout(tmp_path, monkeypatch):
         strong: "Store and compute in aware UTC — `datetime.now(timezone.utc)` — and convert to a local zone only for display or for rules like business hours. Keep the user's zone as a separate field so their intent is recoverable.",
         answer: [
           { t: "p", text: "The reason naive datetimes are unacceptable is that the loss is irreversible: a row written during a fall-back hour is genuinely ambiguous, and the information needed to resolve it was never stored." },
-          { t: "p", text: "The `timedelta` subtlety is a good discriminator — adding a day is adding exactly 24 hours, which is not the same as the same wall-clock time tomorrow, and a scheduler that confuses them misfires twice a year." },
+          { t: "p", text: "The `timedelta` subtlety is a good discriminator. Within one zone Python does wall-clock arithmetic, so adding a day across a DST change keeps the local time but covers 23 or 25 real hours; adding 24 hours in UTC keeps the elapsed time instead. A scheduler that confuses the two misfires twice a year." },
           { t: "p", text: "Knowing `zoneinfo` replaced `pytz` in 3.9 shows the knowledge is current rather than remembered from an older codebase." }
         ]
       },

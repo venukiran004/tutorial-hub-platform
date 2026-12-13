@@ -414,7 +414,13 @@ def create_order(body: dict):
       solution: {
         lang: "python",
         title: "src/orders_service/",
-        code: `# =========================================================================
+        code: `# EXCERPT: the restructured orders service: several modules shown in one listing.
+# It runs inside that project, which provides every name it uses without
+# defining: CustomerTier, InvalidOrder, OrderLine, OrderStatus, Customer,
+# InvalidTransition, UnitOfWork, PlaceOrder, score_risk, NotificationError,
+# router, OrderIn, and 18 more.
+
+# =========================================================================
 # WHAT IS WRONG
 # =========================================================================
 #
@@ -485,6 +491,22 @@ def create_order(body: dict):
 # =========================================================================
 # domain/rules.py -- imports NOTHING. Runs in microseconds.
 # =========================================================================
+
+import logging
+from dataclasses import dataclass
+from decimal import Decimal
+from typing import Protocol
+from uuid import UUID, uuid4
+
+import click
+import pytest
+import stripe
+from fastapi import HTTPException
+from pydantic import BaseModel, SecretStr
+from sqlalchemy import create_engine
+
+logger = logging.getLogger(__name__)
+
 
 APPROVAL_THRESHOLD = Decimal("10000")
 ENTERPRISE_MULTIPLIER = 5

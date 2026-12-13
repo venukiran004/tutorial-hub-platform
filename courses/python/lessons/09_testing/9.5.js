@@ -501,6 +501,12 @@ class MailerProtocol(Protocol):
     def send(self, *, to: str, template: str, **context: object) -> None: ...
 
 
+def calculate_total(items: list[dict]) -> Decimal:
+    """The real pricing rule (from the exercise's pricing module): exact
+    Decimal arithmetic from the string prices, never floats."""
+    return sum((Decimal(i["price"]) * i["qty"] for i in items), Decimal("0.00"))
+
+
 @dataclass
 class Order:
     customer_id: str

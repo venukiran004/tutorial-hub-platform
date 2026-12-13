@@ -423,7 +423,13 @@ readinessProbe: { httpGet: { path: /health } }
       solution: {
         lang: "python",
         title: "app/serve.py",
-        code: `# =========================================================================
+        code: `# EXCERPT: app/serve.py from the model service in this exercise.
+# It runs inside that project, which provides every name it uses without
+# defining: _infer, prediction_latency, utcnow, prediction_score_hist,
+# MONITORED_FEATURES, feature_hist, predictions_table, valid_features,
+# client, model_not_loaded, CURRENT_MODEL_ID, measure_p99.
+
+# =========================================================================
 # SYMPTOM 1 -- p99 OF 3.4 SECONDS
 # =========================================================================
 #
@@ -535,12 +541,29 @@ readinessProbe: { httpGet: { path: /health } }
 
 # ---- MUST come before numpy is imported. These are read at import
 #      time, so setting them later has no effect (symptom 1b).
+import os
+
 os.environ.setdefault("OMP_NUM_THREADS", "1")
 os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
 os.environ.setdefault("MKL_NUM_THREADS", "1")
 
 import numpy as np
 import onnxruntime as rt
+import json
+import logging
+from contextlib import asynccontextmanager
+from datetime import datetime
+from pathlib import Path
+from typing import Literal, NamedTuple
+from unittest import mock
+from uuid import UUID, uuid4
+
+from fastapi import BackgroundTasks, FastAPI, HTTPException
+from fastapi.responses import JSONResponse
+from fastapi.testclient import TestClient
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+logger = logging.getLogger(__name__)
 
 
 class ModelBundle(NamedTuple):
@@ -794,7 +817,7 @@ def ready() -> JSONResponse:
 def test_the_model_is_loaded_once():
     """Symptom 1. The whole latency problem in one assertion."""
     with mock.patch("onnxruntime.InferenceSession") as ctor:
-        with TestClient(app):
+        with TestClient(app) as client:
             for _ in range(100):
                 client.post("/predict", json=valid_features())
 

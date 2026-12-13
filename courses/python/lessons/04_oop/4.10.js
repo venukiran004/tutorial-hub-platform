@@ -234,6 +234,9 @@ FrozenInstanceError: cannot assign to field 'x'`,
 
     { t: "callout", kind: "trap", title: "`frozen` is shallow", body: [
       { t: "code", lang: "python", title: "the contents can still change", numbered: false, code: `
+from dataclasses import FrozenInstanceError, dataclass, field
+
+
 @dataclass(frozen=True)
 class Config:
     hosts: list[str] = field(default_factory=list)
@@ -278,7 +281,7 @@ Event(name="deploy.finished")
 
     { t: "h2", n: "04", text: "__post_init__ and derived values", id: "post-init" },
 
-    {"kind": "trace", "title": "`__post_init__` is where a dataclass gets its invariant", "caption": "**A generated `__init__` assigns the fields and validates nothing — `__post_init__` runs immediately afterwards and is the only hook you get.** So it does two jobs: **compute derived values from the fields that were passed, and enforce the invariant that 4.1 said `__init__` exists for.** The measured output is both: **a duration of 30 computed from two dates, and `ValueError: end 2024-01-01 is before start 2024-01-01` when they are wrong.** On a `frozen=True` dataclass, **assigning a derived field needs `object.__setattr__`.**", "left": "what it does", "codeW": 180, "vars": ["result"], "steps": [{"code": "derive duration from start and end", "state": ["30"], "tone": "good"}, {"code": "validate the invariant", "state": ["ValueError: end is before start"], "changed": [0], "tone": "violet"}, {"code": "on frozen=True", "state": ["needs object.__setattr__"], "changed": [0], "tone": "warn"}, {"code": "and it is the only hook", "state": ["__init__ is generated"], "changed": [0], "tone": "accent"}], "t": "diagram", "id": "dg-4_10-04-4"},
+    {"kind": "trace", "title": "`__post_init__` is where a dataclass gets its invariant", "caption": "**A generated `__init__` assigns the fields and validates nothing — `__post_init__` runs immediately afterwards and is the only hook you get.** So it does two jobs: **compute derived values from the fields that were passed, and enforce the invariant that 4.1 said `__init__` exists for.** The measured output is both: **a duration of 30 computed from two dates, and `ValueError: end 2024-01-01 is before start 2024-02-01` when they are wrong.** On a `frozen=True` dataclass, **assigning a derived field needs `object.__setattr__`.**", "left": "what it does", "codeW": 180, "vars": ["result"], "steps": [{"code": "derive duration from start and end", "state": ["30"], "tone": "good"}, {"code": "validate the invariant", "state": ["ValueError: end is before start"], "changed": [0], "tone": "violet"}, {"code": "on frozen=True", "state": ["needs object.__setattr__"], "changed": [0], "tone": "warn"}, {"code": "and it is the only hook", "state": ["__init__ is generated"], "changed": [0], "tone": "accent"}], "t": "diagram", "id": "dg-4_10-04-4"},
 
 
 
@@ -294,6 +297,7 @@ Event(name="deploy.finished")
 
     { t: "code", lang: "python", title: "validation and computed fields", code: `
 from dataclasses import dataclass, field
+from datetime import date
 
 
 @dataclass(frozen=True)
@@ -315,7 +319,7 @@ print(r.days)
 DateRange(date(2024, 2, 1), date(2024, 1, 1))
 `,
       out: `30
-ValueError: end 2024-01-01 is before start 2024-01-01`,
+ValueError: end 2024-01-01 is before start 2024-02-01`,
       caption: "`__post_init__` runs after the generated `__init__` has set every field, which is what makes cross-field validation possible. On a frozen instance, `object.__setattr__` is the escape hatch for setting a derived field — deliberately awkward, because it is bypassing the guarantee."
     },
 
@@ -326,9 +330,9 @@ from dataclasses import replace, asdict, astuple
 base = DateRange(date(2024, 1, 1), date(2024, 1, 31))
 extended = replace(base, end=date(2024, 2, 29))
 
-print(base.days, extended.days)     # 30 61 -- base untouched
+print(base.days, extended.days)     # 30 59 -- base untouched
 print(asdict(base))                 # recursive dict, for JSON`,
-        out: `30 61
+        out: `30 59
 {'start': datetime.date(2024, 1, 1), 'end': datetime.date(2024, 1, 31), 'days': 30}`},
       { t: "p", text: "`replace` calls `__init__` with the changed fields, so `__post_init__` runs again and the derived `days` is recomputed. That is the mechanism that keeps derived values honest — and it is why validation belongs in `__post_init__` rather than in a factory." },
       { t: "p", text: "`asdict()` recurses into nested dataclasses, lists and dicts, which makes it a convenient JSON step. It is genuinely deep-copying, so on a large object graph it is not free — `astuple()` has the same property." }

@@ -114,21 +114,6 @@
     <div id="curriculum-list"></div>
   </section>
 
-  <!-- --------------------------------------------------------- audience -- -->
-  <section class="sec">
-    <div class="sec-kicker">Fit</div>
-    <div class="sec-h"><h2>Who this is for</h2></div>
-    <div class="split">
-      <div class="split-box yes">
-        <div class="split-h">A good fit if</div>
-        <ul id="fit-yes"></ul>
-      </div>
-      <div class="split-box no">
-        <div class="split-h">Not the right course if</div>
-        <ul id="fit-no"></ul>
-      </div>
-    </div>
-  </section>
 
   <footer class="foot">
     <span>Tutorial Hub — NLP and Transformers</span>
@@ -155,18 +140,6 @@
     icon: I.search,
     badge: "Course 08 · NLP and Transformers",
     startLabel: "Start with the pipeline",
-    fitYes: [
-      "You have called <code>model.generate()</code> and want to know what happened between the prompt and the token — every matrix, on numbers, twice over.",
-      "You can name attention, BPE, RoPE and GQA but could not derive any of them, and want each one built once so the library stops being magic.",
-      "You are shipping something that reads text — search, extraction, classification, matching — and want the classical methods that still win alongside the ones that replaced them.",
-      "You are preparing for interviews where the question after <em>what is self-attention</em> is <em>why divide by the square root of d_k</em>, and want the bank to practise on."
-    ],
-    fitNo: [
-      "You want prompting, RAG, agents and serving. The transformer is built and traced here; the GenAI &amp; LLMs course takes it from there.",
-      "You have not met neural networks — backpropagation, embeddings, a training loop. The Deep Learning course comes first and this one assumes it.",
-      "You want a HuggingFace API reference. The library is used throughout, but the documentation is faster for looking up an argument.",
-      "You want to fine-tune a large model on your own hardware. The architecture is here; the training infrastructure is the MLOps course."
-    ]
   });
 
 })();

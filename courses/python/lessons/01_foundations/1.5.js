@@ -66,7 +66,7 @@ print(sys.getsizeof(0))          # even zero is an object
 print(sys.getsizeof(2 ** 64))    # grows with magnitude
 print(sys.getsizeof(2 ** 1000))`,
         out: `28
-40
+36
 160`},
       { t: "p", text: "**The trap that follows:** NumPy arrays use fixed-width C integers, so they *can* overflow — silently, and with no exception. Lesson 15.1 covers this; for now, note that leaving pure Python means re-acquiring a problem Python had solved for you." }
     ]},
@@ -224,6 +224,31 @@ print(math.isclose(1e-18, 0.0, abs_tol=1e-9))      # True
 # The module's constants are exact to the float, not typed-in approximations
 print(math.pi, math.tau, math.e, math.inf, math.nan)   # tau is 2*pi, for turns`},
       { t: "p", text: "`math.isclose` uses a relative tolerance by default, which is the right choice for most magnitudes and the wrong one near zero — where every value is relatively far from every other. Passing `abs_tol` is not optional when zero is in range. NumPy's equivalent is `np.isclose` / `np.allclose`." }
+    ]},
+
+    { t: "callout", kind: "insight", title: "Since Python 3.12, sum() of floats and a + loop disagree", body: [
+      { t: "p", text: "From 3.12, the built-in `sum()` uses **compensated (Neumaier) summation** for floats: it tracks the rounding error of each addition and adds it back at the end. A hand-written `+=` loop rounds after every step and keeps the error. So the same numbers now give two answers, and a test written against 3.11 output can start failing after an upgrade." },
+      { t: "code", lang: "python", title: "three ways to add the same three floats", numbered: false, code: `
+import math
+
+prices = [0.1, 0.2, 0.3]
+
+total = 0.0
+for p in prices:
+    total += p
+print(total)                          # the loop rounds after every step
+print(sum(prices))                    # 3.12+: compensated summation
+print(math.fsum(prices))              # correctly rounded, every version
+
+print(sum([0.1] * 10) == 1.0)         # True on 3.12+, False on 3.11
+print(sum([0.1, 0.2]) == 0.3)         # still False: 0.1 and 0.2 are already inexact`,
+        out: `0.6000000000000001
+0.6
+0.6
+True
+False`,
+        caption: "Measured on CPython 3.13 and 3.14. On 3.11 the second line prints `0.6000000000000001` and the fourth prints `False`." },
+      { t: "p", text: "**A more accurate sum is not an exact one.** The inputs were already rounded when `0.1` was parsed, so `sum([0.1, 0.2]) == 0.3` is still `False`. Use `math.fsum` when you need the best float answer on every version, `math.isclose` to compare, and `Decimal` or integer pence when the numbers are money." }
     ]},
 
     { t: "callout", kind: "trap", title: "round() does not round the way you were taught", body: [

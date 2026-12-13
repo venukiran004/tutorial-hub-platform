@@ -142,8 +142,19 @@ $ python -m pip install httpx`,
       "**Minor upgrades are a project.** `3.11 → 3.12` can remove standard-library modules, turn deprecation warnings into errors, and requires every compiled dependency to have a matching wheel. Budget it, test it, and do it deliberately — but do not skip three of them and face the accumulated cost at once."
     ]},
 
+    { t: "table", head: ["Version", "Released", "Status (13 December 2026)", "End of life", "What it is known for"],
+      rows: [
+        ["**3.15**", "Oct 2026", "bugfix — newest", "Oct 2031", "UTF-8 is the default encoding (PEP 686), explicit `lazy import` (PEP 810), built-in `frozendict` (PEP 814), `*` unpacking in comprehensions (PEP 798), the Tachyon sampling profiler (PEP 799)"],
+        ["**3.14**", "Oct 2025", "bugfix", "Oct 2030", "template strings `t\"...\"` (PEP 750), lazily evaluated annotations (PEP 649), free-threaded build officially supported (PEP 779), `concurrent.interpreters` (PEP 734), `except A, B:` without brackets (PEP 758), `compression.zstd`"],
+        ["**3.13**", "Oct 2024", "security fixes only", "Oct 2029", "new interactive REPL, experimental free-threaded build and JIT"],
+        ["**3.12**", "Oct 2023", "security fixes only", "Oct 2028", "`type` statement and `class C[T]` generics (PEP 695), f-string grammar (PEP 701), `sum()` of floats compensated"],
+        ["**3.11**", "Oct 2022", "security fixes only", "Oct 2027", "the 10–60% speed-up, `ExceptionGroup` and `except*`, `TaskGroup`, `tomllib`"],
+        ["3.10", "Oct 2021", "**end of life** since Oct 2026", "—", "`match` statements; no further security fixes, so upgrade anything still on it"]
+      ],
+      caption: "From the official status table at devguide.python.org/versions, checked 13 December 2026; 3.16 is in pre-release for October 2027. Re-check it when you read this: the table moves every October." },
+
     { t: "callout", kind: "tradeoff", title: "Which version should a new project use?", body: [
-      { t: "p", text: "The default answer is **one minor version behind the newest**. On the day 3.13 ships, start new work on 3.12." },
+      { t: "p", text: "The default answer is **one minor version behind the newest**. On the day 3.15 shipped, in October 2026, the default for new work was 3.14; once your dependencies publish 3.15 wheels, move up." },
       { t: "p", text: "The reason is not caution about Python itself — the releases are well tested. It is the ecosystem. Compiled packages (NumPy, pandas, psycopg, pydantic-core, anything with a Rust or C extension) need to publish wheels built against each new interpreter. That takes weeks to months. Adopt on release day and you will find yourself compiling from source, or pinned to an old version of the one library you needed most." },
       { t: "p", text: "**Choose the newest version instead when** a specific feature genuinely changes your design — a real performance improvement in 3.11+, `TaskGroup` for structured concurrency, or the newer generics syntax — *and* you have verified your dependency set has wheels for it. **Choose an older version when** a platform forces you: some managed runtimes and GPU images lag well behind." }
     ]},

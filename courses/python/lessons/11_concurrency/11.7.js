@@ -667,14 +667,31 @@ class PartnerNotifier:
 # TESTS
 # =========================================================================
 
+import contextlib
+from unittest import mock
+
 import pytest
+
+URL = "https://partner.example.test/events"
+
+
+@contextlib.contextmanager
+def mock_partner(fail_on: set[int] = frozenset()):
+    """Stands in for the partner's endpoint: 200, or 500 for listed event ids."""
+    async def fake_post(self, url, *, json=None, **kw):
+        status = 500 if int(json["id"]) in fail_on else 200
+        return httpx.Response(status, json={})
+
+    with mock.patch.object(httpx.AsyncClient, "post", fake_post):
+        yield
 
 
 @pytest.mark.asyncio
 async def test_one_failure_does_not_lose_the_batch():
     """PROBLEM 4/5. The original abandoned 199 deliveries when the fifth
     partner returned a 500."""
-    async with PartnerNotifier(URL) as n:
+    # rate=1000: rate limiting has its own test; at 10/s this takes 20 s
+    async with PartnerNotifier(URL, rate=1000) as n:
         with mock_partner(fail_on={5}):
             results = await n.notify_all([{"id": str(i)} for i in range(200)])
 
@@ -718,8 +735,12 @@ async def test_rate_is_limited_independently_of_concurrency():
         with mock.patch.object(httpx.AsyncClient, "post", timed):
             await n.notify_all([{"id": str(i)} for i in range(30)])
 
+    # The bucket starts FULL (burst = concurrency = 20), so 20 calls start
+    # at once and only the other 10 are paced at 10/s: about 1 s, not 3.
     window = started[-1] - started[0]
-    assert window >= 2.5, f"30 calls at 10/s took {window:.1f}s"
+    assert window >= 0.9, f"30 calls at 10/s with a burst of 20 took {window:.2f}s"
+    paced = started[20:]
+    assert all(b - a >= 0.08 for a, b in zip(paced, paced[1:])), "not paced"
 
 
 @pytest.mark.asyncio
@@ -753,7 +774,7 @@ async def test_the_client_is_reused_not_recreated():
         real(self, *a, **kw)
 
     with mock.patch.object(httpx.AsyncClient, "__init__", counting_init):
-        async with PartnerNotifier(URL) as n:
+        async with PartnerNotifier(URL, rate=1000) as n:
             with mock_partner():
                 await n.notify_all([{"id": str(i)} for i in range(50)])
 

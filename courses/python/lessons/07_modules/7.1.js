@@ -278,7 +278,7 @@ with log.open("a", encoding="utf-8") as f:
     /* ================================================================== */
     { t: "h2", n: "03", text: "Encoding is not optional", id: "encoding" },
 
-    {"kind": "trace", "title": "The same code reads the same file differently on two machines", "caption": "**Until Python 3.15, `open()` without `encoding` uses whatever the operating system says the local default is — UTF-8 on modern Linux and macOS, cp1252 on a Western Windows install, cp932 on a Japanese one.** Which is the mechanism behind **the single most common cross-platform Python bug**, and the traceback shows its shape: `'charmap' codec can't decode byte 0x9d`. The three arguments to know: **`utf-8-sig` for anything out of Excel, or your first column name becomes `\\ufeffid`; `surrogateescape` to round-trip undecodable filenames; and `newline=\"\"`, which the `csv` module requires.**", "left": "argument", "codeW": 170, "vars": ["what it does", "when"], "steps": [{"code": "no encoding=", "state": ["the OS locale decides", "the cross-platform bug"], "tone": "crit"}, {"code": "encoding='utf-8'", "state": ["rejects invalid bytes", "anything you control"], "changed": [0, 1], "tone": "good"}, {"code": "encoding='utf-8-sig'", "state": ["strips a leading BOM", "anything out of Excel"], "changed": [0, 1], "tone": "violet"}, {"code": "errors='surrogateescape'", "state": ["round-trips bad bytes", "POSIX filenames"], "changed": [0, 1], "tone": "accent"}, {"code": "newline=''", "state": ["no newline translation", "required by csv"], "changed": [0, 1], "tone": "violet"}], "t": "diagram", "id": "dg-7_1-03-1"},
+    {"kind": "trace", "title": "The same code reads the same file differently on two machines", "caption": "**Before Python 3.15, `open()` without `encoding` uses whatever the operating system says the local default is — UTF-8 on modern Linux and macOS, cp1252 on a Western Windows install, cp932 on a Japanese one.** Which is the mechanism behind **the single most common cross-platform Python bug**, and the traceback shows its shape: `'charmap' codec can't decode byte 0x9d`. The three arguments to know: **`utf-8-sig` for anything out of Excel, or your first column name becomes `\\ufeffid`; `surrogateescape` to round-trip undecodable filenames; and `newline=\"\"`, which the `csv` module requires.**", "left": "argument", "codeW": 170, "vars": ["what it does", "when"], "steps": [{"code": "no encoding=", "state": ["the OS locale decides", "the cross-platform bug"], "tone": "crit"}, {"code": "encoding='utf-8'", "state": ["rejects invalid bytes", "anything you control"], "changed": [0, 1], "tone": "good"}, {"code": "encoding='utf-8-sig'", "state": ["strips a leading BOM", "anything out of Excel"], "changed": [0, 1], "tone": "violet"}, {"code": "errors='surrogateescape'", "state": ["round-trips bad bytes", "POSIX filenames"], "changed": [0, 1], "tone": "accent"}, {"code": "newline=''", "state": ["no newline translation", "required by csv"], "changed": [0, 1], "tone": "violet"}], "t": "diagram", "id": "dg-7_1-03-1"},
 
 
 
@@ -288,9 +288,9 @@ with log.open("a", encoding="utf-8") as f:
 
 
 
-    { t: "p", text: "Until Python 3.15, `open()` without an `encoding` argument uses `locale.getencoding()` — whatever the operating system says the local default is. That is UTF-8 on modern Linux and macOS, and it is **cp1252** on a Western Windows install and **cp932** on a Japanese one." },
+    { t: "p", text: "Before Python 3.15, `open()` without an `encoding` argument uses `locale.getencoding()` — whatever the operating system says the local default is. That is UTF-8 on modern Linux and macOS, and it is **cp1252** on a Western Windows install and **cp932** on a Japanese one." },
 
-    { t: "p", text: "So the same code reads the same file differently on two machines. This is the mechanism behind the single most common cross-platform Python bug." },
+    { t: "p", text: "So the same code reads the same file differently on two machines. This is the mechanism behind the single most common cross-platform Python bug. **Python 3.15 (October 2026) fixed the default by turning UTF-8 mode on everywhere (PEP 686)**, so on 3.15 both machines read UTF-8 — but every interpreter before it still has the bug, `PYTHONUTF8=0` brings the old behaviour back, and a library cannot know which interpreter it will run on. Being explicit is still the rule." },
 
     { t: "code", lang: "python", title: "the failure, on a Windows developer machine", code: `
 from pathlib import Path
@@ -312,16 +312,22 @@ character maps to <undefined>`,
     { t: "callout", kind: "trap", title: "The silent version is the dangerous one", body: [
       { t: "p", text: "The traceback above is the *good* outcome — the failure is loud and local. Swap the direction and nothing raises at all:" },
       { t: "code", lang: "python", title: "mojibake, with no exception", numbered: false, code: `
+from pathlib import Path
+
 data = "café — 12.50 EUR"
 
-# Written on Windows without an encoding: becomes cp1252 bytes
-Path("out.txt").write_text(data)
+# Written where the default is UTF-8 (Linux, macOS, Python 3.15+)
+Path("out.txt").write_text(data, encoding="utf-8")
 
-# Read on Linux without an encoding: decoded as utf-8
-Path("out.txt").read_text()
+# Read where the default is cp1252 (Windows, Python 3.14 and earlier)
+text = Path("out.txt").read_text(encoding="cp1252")
+print(text)                    # no exception -- just wrong
+print(text == data)
 `,
-        out: `UnicodeDecodeError: 'utf-8' codec can't decode byte 0xe9 in position 3`},
-      { t: "p", text: "And the reverse — UTF-8 bytes read as cp1252 — produces no error whatsoever, because a single-byte encoding has a character for all 256 byte values. `café` becomes `cafÃ©`, the write succeeds, the row lands in the database, and you discover it months later in a customer complaint. **Corruption without an exception is the reason this rule is absolute.**" },
+        out: `cafÃ© â€” 12.50 EUR
+False`,
+        caption: "The encodings are spelled out so the example behaves the same on every machine; in the real incident both calls omit `encoding=` and each side silently uses its own default."},
+      { t: "p", text: "UTF-8 bytes read as cp1252 produce no error whatsoever, because a single-byte encoding has a character for all 256 byte values. `café` becomes `cafÃ©`, the write succeeds, the row lands in the database, and you discover it months later in a customer complaint. The opposite direction — cp1252 bytes read as UTF-8 — is the loud one above, because most single bytes above 127 are not valid UTF-8. **Corruption without an exception is the reason this rule is absolute.**" },
       { t: "p", text: "Three defences, in order of preference:" },
       { t: "ol", items: [
         "**Pass `encoding=\"utf-8\"` on every text `open()`, `read_text()` and `write_text()`.** It is nine characters and it removes the entire class of bug.",

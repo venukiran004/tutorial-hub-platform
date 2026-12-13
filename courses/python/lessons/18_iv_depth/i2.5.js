@@ -66,6 +66,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "1",
+   "level": "beginner",
    "q": "What is the difference between a module and a package?",
    "body": [
     {
@@ -135,6 +136,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "2",
+   "level": "beginner",
    "q": "What is the purpose of `__init__.py`?",
    "body": [
     {
@@ -171,6 +173,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "3",
+   "level": "intermediate",
    "q": "What is `__all__`? How does it affect star imports?",
    "body": [
     {
@@ -206,6 +209,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "4",
+   "level": "beginner",
    "q": "What does `if __name__ == \"__main__\"` do?",
    "body": [
     {
@@ -234,6 +238,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "5",
+   "level": "intermediate",
    "q": "What is the difference between absolute and relative imports?",
    "body": [
     {
@@ -299,6 +304,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "6",
+   "level": "advanced",
    "q": "What are circular imports? How do you fix them?",
    "body": [
     {
@@ -360,6 +366,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "7",
+   "level": "intermediate",
    "q": "What is `sys.path`? How does Python resolve imports?",
    "body": [
     {
@@ -391,6 +398,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "8",
+   "level": "advanced",
    "q": "How does Python's import system work internally?",
    "body": [
     {
@@ -419,6 +427,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "9",
+   "level": "intermediate",
    "q": "How do you dynamically import a module using `importlib`?",
    "body": [
     {
@@ -456,6 +465,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "10",
+   "level": "beginner",
    "q": "What are virtual environments? Why are they important?",
    "body": [
     {
@@ -477,6 +487,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "11",
+   "level": "beginner",
    "q": "What is the difference between `pip freeze` and `pip install -r requirements.txt`?",
    "body": [
     {
@@ -516,6 +527,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "12",
+   "level": "intermediate",
    "q": "What is the difference between `Poetry` and `pip`?",
    "body": [
     {
@@ -537,7 +549,7 @@ EC.receiveLesson({
       ],
       [
        "Dependency resolution",
-       "Basic",
+       "Backtracking resolver (pip 20.3+)",
        "Advanced (SAT solver)"
       ],
       [
@@ -583,6 +595,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "13",
+   "level": "intermediate",
    "q": "What are `.pyc` files and `__pycache__`?",
    "body": [
     {
@@ -617,6 +630,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "14",
+   "level": "advanced",
    "q": "What are namespace packages?",
    "body": [
     {
@@ -682,6 +696,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "15",
+   "level": "intermediate",
    "q": "What is `__main__.py` in a package?",
    "body": [
     {
@@ -715,6 +730,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "16",
+   "level": "intermediate",
    "q": "What happens when you import a module twice?",
    "body": [
     {
@@ -752,6 +768,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "17",
+   "level": "intermediate",
    "q": "How do you check if a module is installed without importing it?",
    "body": [
     {
@@ -783,6 +800,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "18",
+   "level": "intermediate",
    "q": "What is `PYTHONPATH`? How does it relate to `sys.path`?",
    "body": [
     {
@@ -814,6 +832,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "19",
+   "level": "beginner",
    "q": "What is the difference between `import foo` and `from foo import bar`?",
    "body": [
     {
@@ -846,7 +865,7 @@ EC.receiveLesson({
       [
        "Updates",
        "`foo.bar` reflects changes",
-       "`bar` is a snapshot (for immutables)"
+       "`bar` is bound once: if `foo` later REBINDS `foo.bar`, you keep the old object (mutations to a shared mutable object are still visible)"
       ]
      ]
     },
@@ -865,6 +884,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "20",
+   "level": "advanced",
    "q": "How do you create a distributable Python package?",
    "body": [
     {
@@ -906,6 +926,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "21",
+   "level": "intermediate",
    "q": "What is `importlib.reload()`? When should you use it?",
    "body": [
     {
@@ -931,6 +952,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "22",
+   "level": "intermediate",
    "q": "What is the difference between `venv` and `virtualenv`?",
    "body": [
     {
@@ -987,11 +1009,12 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "23",
+   "level": "advanced",
    "q": "How does `from __future__ import annotations` affect imports?",
    "body": [
     {
      "t": "p",
-     "text": "**A:** It makes **all annotations** (type hints) lazy — they become strings evaluated only by type checkers, not at runtime."
+     "text": "**A:** It makes **all annotations** in the module lazy: they are stored as strings and evaluated only when something asks for them (a type checker, or `typing.get_type_hints` at runtime)."
     },
     {
      "t": "code",
@@ -1001,7 +1024,7 @@ EC.receiveLesson({
     },
     {
      "t": "p",
-     "text": "Without it, `list[Tree]` would fail because `Tree` isn't fully defined yet."
+     "text": "Without it, `list[Tree]` fails on Python 3.13 and earlier because `Tree` isn't defined yet while its own body runs. **Python 3.14 makes all annotations lazy by default (PEP 649)**, so this works without the import there; keep the import while you support 3.13."
     },
     {
      "t": "p",
@@ -1022,6 +1045,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "24",
+   "level": "advanced",
    "q": "What are entry points in Python packages?",
    "body": [
     {

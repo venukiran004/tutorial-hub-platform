@@ -581,6 +581,7 @@ def create_refund(order_id, amount):
 from __future__ import annotations
 
 import itertools
+import json
 import logging
 import random
 import time
@@ -788,6 +789,8 @@ class PartnerClient:
 
 import pytest
 import responses
+
+BASE = "https://partner.example.test/v1"      # never contacted: responses intercepts
 
 
 @responses.activate

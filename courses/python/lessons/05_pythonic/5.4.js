@@ -89,10 +89,16 @@ date = row[0]
 action = row[1]                    # if the CSV gains a column, this is
 status = row[2]                    # still "valid" and now wrong
 
-# Unpacking: raises the moment the shape changes
-date, action, status = row
+# Unpacking: states the shape, so it fails loudly when the shape changes
+date, action, status = row         # fine today
+
+# Next month the upstream export gains a region column:
+row = "2024-01-15,eu-west,deploy,ok".split(",")
+print(row[1])                      # 'eu-west', silently read as the action
+date, action, status = row         # raises instead of guessing
 `,
-      out: `ValueError: too many values to unpack (expected 3)`,
+      out: `eu-west
+ValueError: too many values to unpack (expected 3, got 4)`,
       caption: "When the upstream file gains a column, the indexing version keeps running and silently reads the wrong fields into the wrong names. The unpacking version stops immediately with a message about the shape — which is the failure you want."
     },
 
@@ -173,7 +179,10 @@ merged = {**defaults, **overrides}
 print(merged)
 
 # Build a list from several sources
+required_headers = ["authorization"]
+optional_headers = ("accept", "user-agent")
 combined = [*required_headers, *optional_headers, "x-request-id"]
+print(combined)
 
 # Forward everything a function received (Lesson 3.2)
 def wrapper(*args, **kwargs):
@@ -181,7 +190,8 @@ def wrapper(*args, **kwargs):
 `,
       out: `7
 a | b!
-{'timeout': 5, 'retries': 3}`
+{'timeout': 5, 'retries': 3}
+['authorization', 'accept', 'user-agent', 'x-request-id']`
     },
 
     { t: "callout", kind: "warn", title: "`{**a, **b}` is a shallow merge", body: [
@@ -472,9 +482,9 @@ def after_d(text: str) -> ParsedDate:
 # for every reader.
 #
 # ruff flags it. The test is: IS THE VALUE USED AGAIN IN THIS STATEMENT?
-# Here it is not, so a plain assignment is correct.
-
-total = sum(items)
+# Here it is not, so a plain assignment is correct:
+#
+#   total = sum(items)
 
 
 # =========================================================================

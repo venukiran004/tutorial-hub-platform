@@ -380,6 +380,10 @@ $ python -m pdb -c continue app.py`,
 # The bug is NOT on the line that raised. That line correctly reports that
 # it was handed None. The bug is in load_config.
 
+import json
+from pathlib import Path
+
+
 def load_config(path):
     if not path.exists():
         return                       # <- returns None implicitly
@@ -393,7 +397,7 @@ def load_config(path) -> dict:
     return json.loads(path.read_text())
 
 # Or, if absence is legitimate, say so and force the caller to handle it:
-def load_config(path) -> dict | None: ...
+#   def load_config(path) -> dict | None: ...
 
 
 # =====================================================================
@@ -418,11 +422,12 @@ def load_config(path) -> dict | None: ...
 # CAUSE  That connector means the second error happened INSIDE an except
 #        block. The handler itself is broken:
 
-try:
-    process(order)
-except ValueError:
-    logger.error("bad order")        # logger was never imported -> NameError
-    raise
+def handle(order):                   # the handler, as found
+    try:
+        process(order)
+    except ValueError:
+        logger.error("bad order")    # logger was never imported -> NameError
+        raise
 
 # Two exceptions are now in play, and the NameError is the one that
 # surfaced -- burying the ValueError that actually explains the failure.
@@ -464,7 +469,17 @@ class Config:
             raise AttributeError(name) from None
 
 # Raising AttributeError (not KeyError) matters: hasattr() and getattr()
-# with a default rely on AttributeError to signal "no such attribute".`,
+# with a default rely on AttributeError to signal "no such attribute".
+
+
+if __name__ == "__main__":
+    cfg = Config({"region": "eu-west"})
+    print(cfg.region)                 # eu-west
+    print(hasattr(cfg, "missing"))    # False -- AttributeError, not KeyError
+    try:
+        load_config(Path("no-such-config.json"))
+    except FileNotFoundError as exc:
+        print(f"FileNotFoundError: {exc}")`,
         notes: [
           { t: "p", text: "**The transferable pattern is that the error type is data.** `KeyError` versus `IndexError` tells you whether you are holding a mapping or a sequence. `AttributeError` tells you the object is not what you assumed. `TypeError: 'NoneType' ...` almost always means a function returned `None` on a path you did not consider." },
           { t: "p", text: "**Case A is the most common Python error in existence**, and the important habit is that the traceback's last line is where the problem *surfaced*, not where it was *created*. The fix is one or two frames up, in whatever produced the `None`." },

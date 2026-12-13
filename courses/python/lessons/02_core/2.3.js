@@ -475,6 +475,28 @@ print(p in d)                       # False -- the key is lost`,
       { t: "p", text: "The object is still in the dict, occupying its original slot, but lookups now hash to a different slot and never find it. This is why the built-in mutable types refuse to be keys, and why any custom `__hash__` must be built from immutable state. Lesson 4.9 covers implementing `__hash__` and `__eq__` as a pair." }
     ]},
 
+    { t: "callout", kind: "insight", title: "Python 3.15: a built-in frozendict", body: [
+      { t: "p", text: "Until 3.15 the standard answer to \"I need a dict that cannot change\" was `types.MappingProxyType`, a read-only *view* whose underlying dict can still be mutated by whoever holds it, or a tuple of pairs. **Python 3.15 added `frozendict` as a built-in (PEP 814)**: immutable, hashable when its values are, so it can be a dict key, a set member or a cached function argument." },
+      { t: "code", lang: "python", title: "an immutable, hashable mapping (3.15+)", numbered: false, code: `
+settings = frozendict(region="eu-west", retries=3)   # 3.15+: a built-in
+
+print(settings["region"])
+print(hash(settings) == hash(frozendict(retries=3, region="eu-west")))
+cache = {settings: "connection pool"}    # hashable, so usable as a key
+try:
+    settings["retries"] = 5
+except TypeError as exc:
+    print("TypeError:", exc)
+print(settings | {"retries": 5})        # a new frozendict, not a mutation
+print(isinstance(settings, dict))       # NOT a dict subclass`,
+        out: `eu-west
+True
+TypeError: 'frozendict' object does not support item assignment
+frozendict({'region': 'eu-west', 'retries': 5})
+False`},
+      { t: "p", text: "Measured on a CPython 3.15.0 pre-release. The last line matters in code review: `frozendict` is not a subclass of `dict`, so an `isinstance(x, dict)` check rejects it. Accept `collections.abc.Mapping` in signatures that only read, and both types pass." }
+    ]},
+
     /* ================================================================== */
     { t: "h2", n: "07", text: "Practice", id: "practice" },
 

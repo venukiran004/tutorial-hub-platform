@@ -549,7 +549,57 @@ async def handle_batch(orders: list[Order]) -> list[dict]:
 # TESTS
 # =========================================================================
 
+import sys
+from unittest import mock
+
 import pytest
+
+THIS = sys.modules[__name__]
+
+# ---- stand-ins for the original service, so the tests run on their own --
+# In the real code these call the profile and history services and a
+# CPU-heavy model; here each fetch takes ~120 ms, which is what the
+# concurrency assertions below are calibrated against.
+
+RATES_URL = "https://rates.example.test/latest"
+
+
+@dataclass(frozen=True)
+class Order:
+    id: str
+    customer_id: str
+    currency: str = "GBP"
+
+
+async def fetch_profile(customer_id: str) -> dict:
+    await asyncio.sleep(0.12)
+    return {"tier": "standard"}
+
+
+async def fetch_history(customer_id: str) -> dict:
+    await asyncio.sleep(0.12)
+    return {"orders": 3}
+
+
+def compute_risk(order: Order, profile: dict, history: dict) -> float:
+    return 0.1
+
+
+def make_order(i: int) -> Order:
+    return Order(id=f"o-{i}", customer_id=f"c-{i}")
+
+
+@pytest.fixture(autouse=True)
+def offline_rates():
+    """No network: serve the rates request, and give every test a cold
+    cache with a fresh lock (each test runs on its own event loop)."""
+    async def fake_get(self, url, **kw):
+        return httpx.Response(200, json={"GBP": 1.0}, request=httpx.Request("GET", url))
+
+    _rates_cache._rates = None
+    _rates_cache._lock = asyncio.Lock()
+    with mock.patch.object(httpx.AsyncClient, "get", fake_get):
+        yield
 
 
 @pytest.mark.asyncio
@@ -607,8 +657,10 @@ async def test_concurrency_is_bounded():
         live -= 1
         return {}
 
-    with mock.patch("__main__.fetch_profile", counting), \\
-         mock.patch("__main__.fetch_history", counting):
+    with (
+        mock.patch.object(THIS, "fetch_profile", counting),
+        mock.patch.object(THIS, "fetch_history", counting),
+    ):
         await handle_batch([make_order(i) for i in range(500)])
 
     assert peak <= MAX_CONCURRENT_ORDERS * 2
@@ -620,11 +672,12 @@ async def test_rates_are_fetched_once_per_batch():
     callers must share one upstream request, not start their own."""
     calls = 0
 
-    async def counting_get(url, **kw):
+    async def counting_get(self, url, **kw):     # patched onto the CLASS: gets self
         nonlocal calls
         calls += 1
         await asyncio.sleep(0.05)
-        return httpx.Response(200, json={"GBP": 1.0})
+        # raise_for_status() needs to know the request it is answering
+        return httpx.Response(200, json={"GBP": 1.0}, request=httpx.Request("GET", url))
 
     _rates_cache._rates = None
     with mock.patch.object(httpx.AsyncClient, "get", counting_get):
@@ -646,9 +699,12 @@ async def test_deadline_cancels_outstanding_work():
             cancelled += 1
             raise
 
-    with mock.patch("__main__.fetch_profile", slow):
-        with pytest.raises(TimeoutError):
-            await handle_batch([make_order(i) for i in range(5)])
+    with (
+        mock.patch.object(THIS, "fetch_profile", slow),
+        mock.patch.object(THIS, "BATCH_DEADLINE", 0.2),   # not 10 s in a test
+        pytest.raises(TimeoutError),
+    ):
+        await handle_batch([make_order(i) for i in range(5)])
 
     assert cancelled >= 5`,
         notes: [

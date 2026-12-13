@@ -58,6 +58,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "1",
+   "level": "beginner",
    "q": "What is the LEGB scope rule?",
    "body": [
     {
@@ -117,6 +118,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "2",
+   "level": "beginner",
    "q": "What is the difference between `*args` and `**kwargs`?",
    "body": [
     {
@@ -197,6 +199,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "3",
+   "level": "intermediate",
    "q": "What are closures in Python?",
    "body": [
     {
@@ -240,6 +243,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "4",
+   "level": "intermediate",
    "q": "What is the mutable default argument problem and how to fix it?",
    "body": [
     {
@@ -285,6 +289,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "5",
+   "level": "intermediate",
    "q": "Difference between `global` and `nonlocal` keywords?",
    "body": [
     {
@@ -341,6 +346,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "6",
+   "level": "beginner",
    "q": "What are first-class functions?",
    "body": [
     {
@@ -414,6 +420,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "7",
+   "level": "beginner",
    "q": "What is a higher-order function?",
    "body": [
     {
@@ -443,6 +450,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "8",
+   "level": "intermediate",
    "q": "How does Python handle recursion? (No tail call optimisation)",
    "body": [
     {
@@ -478,6 +486,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "9",
+   "level": "intermediate",
    "q": "What is `functools.lru_cache` and how does it work?",
    "body": [
     {
@@ -513,6 +522,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "10",
+   "level": "intermediate",
    "q": "What are positional-only and keyword-only arguments?",
    "body": [
     {
@@ -564,6 +574,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "11",
+   "level": "intermediate",
    "q": "How do type hints work? Are they enforced?",
    "body": [
     {
@@ -586,12 +597,12 @@ EC.receiveLesson({
     },
     {
      "t": "p",
-     "text": "**Common types from `typing` module:**"
+     "text": "**The pre-3.9 spelling** — `typing.List`, `Dict`, `Optional` and friends are deprecated aliases since 3.9; you will still meet them in older code:"
     },
     {
      "t": "code",
      "lang": "python",
-     "code": "from typing import List, Dict, Optional, Union, Callable, Tuple\n\ndef process(\n    data: List[int],\n    config: Optional[Dict[str, str]] = None,\n    callback: Callable[[int], bool] = None\n) -> Union[str, None]:\n    ...",
+     "code": "from typing import List, Dict, Optional, Union, Callable, Tuple\n\ndef process(\n    data: List[int],\n    config: Optional[Dict[str, str]] = None,\n    callback: Optional[Callable[[int], bool]] = None\n) -> Union[str, None]:\n    ...",
      "numbered": false
     },
     {
@@ -609,6 +620,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "12",
+   "level": "advanced",
    "q": "What is the late binding closure problem?",
    "body": [
     {
@@ -678,6 +690,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "13",
+   "level": "intermediate",
    "q": "What is `functools.partial()` used for?",
    "body": [
     {
@@ -701,18 +714,19 @@ EC.receiveLesson({
     {
      "t": "code",
      "lang": "python",
-     "code": "# 1. Simplifying callbacks\nimport json\npretty_dump = partial(json.dumps, indent=2, sort_keys=True)\n\n# 2. Creating specialized loggers\ndef log(level, message):\n    print(f\"[{level}] {message}\")\n\nwarn = partial(log, \"WARNING\")\nerror = partial(log, \"ERROR\")\n\nwarn(\"Disk space low\")   # [WARNING] Disk space low\nerror(\"Connection lost\")  # [ERROR] Connection lost\n\n# 3. key functions\nsorted(strings, key=partial(str.startswith, prefix=\"test\"))",
+     "code": "# 1. Simplifying callbacks\nimport json\npretty_dump = partial(json.dumps, indent=2, sort_keys=True)\n\n# 2. Creating specialized loggers\ndef log(level, message):\n    print(f\"[{level}] {message}\")\n\nwarn = partial(log, \"WARNING\")\nerror = partial(log, \"ERROR\")\n\nwarn(\"Disk space low\")   # [WARNING] Disk space low\nerror(\"Connection lost\")  # [ERROR] Connection lost\n\n# 3. Fixing a keyword argument for a callback\nimport operator\nby_second = partial(sorted, key=operator.itemgetter(1))\nby_second([(\"b\", 2), (\"a\", 1)])   # [('a', 1), ('b', 2)]\n# (Not every function takes keywords: partial(str.startswith, prefix=...)\n#  raises TypeError -- str.startswith accepts positional arguments only.)",
      "numbered": false
     },
     {
      "t": "p",
-     "text": "**Difference from lambda:** `partial` is more readable, preserves `__name__` and `__doc__` via `functools.update_wrapper`, and works better with pickling."
+     "text": "**Difference from lambda:** `partial` exposes what it wraps (`.func`, `.args`, `.keywords`), so it is introspectable and picklable when the wrapped function is, and it binds the arguments NOW (no late-binding surprise). It does **not** copy `__name__` or `__doc__`: a partial object has no `__name__` at all — wrap it with `functools.update_wrapper` if a framework needs one."
     }
    ]
   },
   {
    "t": "drill",
    "n": "14",
+   "level": "intermediate",
    "q": "How does Python resolve variable names? (Scope chain)",
    "body": [
     {
@@ -747,6 +761,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "15",
+   "level": "intermediate",
    "q": "What is `UnboundLocalError` and when does it occur?",
    "body": [
     {
@@ -786,6 +801,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "16",
+   "level": "intermediate",
    "q": "What are function annotations and how to access them?",
    "body": [
     {
@@ -811,6 +827,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "17",
+   "level": "beginner",
    "q": "Difference between `map`/`filter` and list comprehension?",
    "body": [
     {
@@ -871,6 +888,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "18",
+   "level": "intermediate",
    "q": "What is the difference between `return` and `yield`?",
    "body": [
     {
@@ -931,6 +949,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "19",
+   "level": "intermediate",
    "q": "How do nested functions and closures relate to decorators?",
    "body": [
     {
@@ -960,6 +979,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "20",
+   "level": "intermediate",
    "q": "What are the best practices for function design?",
    "body": [
     {
@@ -1017,7 +1037,7 @@ EC.receiveLesson({
     {
      "t": "code",
      "lang": "python",
-     "code": "# Bad\ndef f(items=[]): ...\n\n# Good\ndef f(items=None):\n    items = items or []",
+     "code": "# Bad\ndef f(items=[]): ...\n\n# Good\ndef f(items=None):\n    if items is None:     # not \"items or []\": that would also replace\n        items = []        # a caller's EMPTY list with a new one",
      "numbered": false
     },
     {

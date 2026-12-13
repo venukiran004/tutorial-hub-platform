@@ -58,6 +58,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "1",
+   "level": "beginner",
    "q": "What is a tuple and how is it different from a list?",
    "body": [
     {
@@ -121,7 +122,7 @@ EC.receiveLesson({
     {
      "t": "code",
      "lang": "python",
-     "code": "import sys\nt = (1, 2, 3, 4, 5)\nl = [1, 2, 3, 4, 5]\nprint(sys.getsizeof(t))  # 80\nprint(sys.getsizeof(l))  # 104",
+     "code": "import sys\nt = (1, 2, 3, 4, 5)\nl = [1, 2, 3, 4, 5]\nprint(sys.getsizeof(t))  # 80 (88 on 3.14+, which caches the hash)\nprint(sys.getsizeof(l))  # 104",
      "numbered": false
     },
     {
@@ -133,6 +134,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "2",
+   "level": "beginner",
    "q": "Why are tuples immutable? What are the benefits?",
    "body": [
     {
@@ -165,6 +167,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "3",
+   "level": "intermediate",
    "q": "Can a tuple contain mutable elements? What happens?",
    "body": [
     {
@@ -196,6 +199,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "4",
+   "level": "advanced",
    "q": "How is a set implemented internally? (hash table)",
    "body": [
     {
@@ -225,6 +229,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "5",
+   "level": "intermediate",
    "q": "What is the time complexity of set operations?",
    "body": [
     {
@@ -317,6 +322,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "6",
+   "level": "beginner",
    "q": "Difference between `set.remove()` and `set.discard()`?",
    "body": [
     {
@@ -358,6 +364,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "7",
+   "level": "intermediate",
    "q": "What is a frozenset and when would you use it?",
    "body": [
     {
@@ -432,6 +439,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "8",
+   "level": "intermediate",
    "q": "Why can't sets contain lists but can contain tuples?",
    "body": [
     {
@@ -457,13 +465,14 @@ EC.receiveLesson({
     },
     {
      "t": "p",
-     "text": "**Rule:** An object is hashable if it's immutable **and** all objects it contains are also hashable (recursively)."
+     "text": "**Rule:** An object is hashable if it defines a `__hash__` that stays constant while it is stored, consistent with its `__eq__`. For the built-in containers that works out as: immutable **and** everything inside hashable (recursively) — a `tuple` of `int`s yes, a `tuple` holding a `list` no. User-defined classes are a different case: hashable by identity by default, even though they are mutable."
     }
    ]
   },
   {
    "t": "drill",
    "n": "9",
+   "level": "beginner",
    "q": "How to find unique elements in a list efficiently?",
    "body": [
     {
@@ -510,6 +519,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "10",
+   "level": "intermediate",
    "q": "What is a named tuple and when to use it?",
    "body": [
     {
@@ -550,6 +560,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "11",
+   "level": "intermediate",
    "q": "How does tuple comparison work?",
    "body": [
     {
@@ -590,6 +601,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "12",
+   "level": "beginner",
    "q": "Can you use a tuple as a dictionary key? Why?",
    "body": [
     {
@@ -619,6 +631,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "13",
+   "level": "beginner",
    "q": "What is the difference between `{}` and `set()`?",
    "body": [
     {
@@ -665,6 +678,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "14",
+   "level": "intermediate",
    "q": "How do set operations (union, intersection) differ from methods?",
    "body": [
     {
@@ -716,6 +730,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "15",
+   "level": "intermediate",
    "q": "What are the use cases for frozenset in real-world code?",
    "body": [
     {
@@ -799,6 +814,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "16",
+   "level": "advanced",
    "q": "How does Python hash tuples? What if tuple contains mutable?",
    "body": [
     {
@@ -838,6 +854,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "17",
+   "level": "intermediate",
    "q": "`typing.NamedTuple` vs `collections.namedtuple`?",
    "body": [
     {
@@ -904,6 +921,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "18",
+   "level": "intermediate",
    "q": "What is tuple packing/unpacking? Extended unpacking?",
    "body": [
     {
@@ -949,6 +967,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "19",
+   "level": "intermediate",
    "q": "How to create a set of sets? (frozenset of frozensets)",
    "body": [
     {
@@ -970,6 +989,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "20",
+   "level": "intermediate",
    "q": "Performance comparison: tuple vs list (creation, access, memory)",
    "body": [
     {
@@ -987,7 +1007,7 @@ EC.receiveLesson({
      "rows": [
       [
        "Creation speed",
-       "Faster (~5-10%)",
+       "Much faster for constants (one `LOAD_CONST`: ~5–7x); ~1.3–1.5x when built from variables",
        "Slower",
        "Tuple"
       ],
@@ -1000,7 +1020,7 @@ EC.receiveLesson({
       [
        "Memory usage",
        "Less",
-       "More (~40-60% more)",
+       "More (5 items: 104 vs 80 bytes; 104 vs 88 on 3.14+)",
        "Tuple"
       ],
       [
@@ -1020,7 +1040,7 @@ EC.receiveLesson({
     {
      "t": "code",
      "lang": "python",
-     "code": "import sys\nimport timeit\n\n# Memory comparison\nt = (1, 2, 3, 4, 5)\nl = [1, 2, 3, 4, 5]\nprint(f\"Tuple: {sys.getsizeof(t)} bytes\")   # 80\nprint(f\"List:  {sys.getsizeof(l)} bytes\")   # 104\n\n# Creation speed\ntuple_time = timeit.timeit(\"(1, 2, 3, 4, 5)\", number=10_000_000)\nlist_time = timeit.timeit(\"[1, 2, 3, 4, 5]\", number=10_000_000)\nprint(f\"Tuple creation: {tuple_time:.3f}s\")\nprint(f\"List creation:  {list_time:.3f}s\")\n\n# Tuple caching — Python reuses small constant tuples\na = (1, 2, 3)\nb = (1, 2, 3)\nprint(a is b)  # May be True (CPython optimization)\n\na = [1, 2, 3]\nb = [1, 2, 3]\nprint(a is b)  # Always False — lists are never cached",
+     "code": "import sys\nimport timeit\n\n# Memory comparison\nt = (1, 2, 3, 4, 5)\nl = [1, 2, 3, 4, 5]\nprint(f\"Tuple: {sys.getsizeof(t)} bytes\")   # 80 (88 on 3.14+)\nprint(f\"List:  {sys.getsizeof(l)} bytes\")   # 104\n\n# Creation speed\ntuple_time = timeit.timeit(\"(1, 2, 3, 4, 5)\", number=10_000_000)\nlist_time = timeit.timeit(\"[1, 2, 3, 4, 5]\", number=10_000_000)\nprint(f\"Tuple creation: {tuple_time:.3f}s\")\nprint(f\"List creation:  {list_time:.3f}s\")\n\n# Tuple caching — Python reuses small constant tuples\na = (1, 2, 3)\nb = (1, 2, 3)\nprint(a is b)  # May be True (CPython optimization)\n\na = [1, 2, 3]\nb = [1, 2, 3]\nprint(a is b)  # Always False — lists are never cached",
      "numbered": false
     },
     {

@@ -172,25 +172,6 @@ html[data-theme="light"] .hero::after  { opacity: .34; }
 .mcard-chev { transition: transform .2s var(--ease); }
 .mcard.open .mcard-chev { transform: rotate(90deg); }
 
-/* ======================================================= fit columns ==== */
-/* The two columns are a yes and a no, so they are tinted accordingly --
-   the one place on the page where good and critical colours appear. */
-
-.split-box {
-  position: relative;
-  overflow: hidden;
-}
-
-.split-box::before {
-  content: "";
-  position: absolute;
-  inset: 0 0 auto 0;
-  height: 2px;
-}
-
-.split-box.yes::before { background: linear-gradient(90deg, var(--good), transparent 85%); }
-.split-box.no::before  { background: linear-gradient(90deg, var(--crit), transparent 85%); }
-
 /* ============================================================ CTA ======= */
 
 .cta.primary {

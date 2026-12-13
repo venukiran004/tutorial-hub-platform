@@ -458,8 +458,25 @@ class UrgentOrderProcessor(OrderProcessor):
 
 
 from collections.abc import Callable, Sequence
+from dataclasses import dataclass, field
 from decimal import Decimal
 from typing import Protocol
+
+
+# ---- the data the service works on ----
+
+@dataclass(frozen=True)
+class Line:
+    qty: int
+    price: str                   # as it arrives from the API; Decimal'd in line_total
+
+
+@dataclass(frozen=True)
+class Order:
+    id: str
+    email: str
+    country: str
+    lines: list[Line] = field(default_factory=list)
 
 
 # ---- S: pure computation, separated from I/O ----

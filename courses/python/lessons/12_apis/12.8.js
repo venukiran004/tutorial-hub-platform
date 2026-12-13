@@ -422,7 +422,12 @@ def get_order(oid: str, user=Depends(current_user)):
       solution: {
         lang: "python",
         title: "app/auth.py",
-        code: `# =========================================================================
+        code: `# EXCERPT: app/auth.py from the service audited in this exercise.
+# It runs inside that project, which provides every name it uses without
+# defining: app, TokenPair, DB, rate_limit, User, settings, db,
+# RefreshToken, new_id, Order, OrderPublic, base64url, and 11 more.
+
+# =========================================================================
 # THE FINDINGS, RANKED
 # =========================================================================
 #
@@ -506,8 +511,26 @@ def get_order(oid: str, user=Depends(current_user)):
 # THE REWRITE
 # =========================================================================
 
+import hashlib
+import hmac
+import logging
+import re
+import secrets
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+from typing import Annotated
+from uuid import UUID
+
+import jwt
 from argon2 import PasswordHasher
 from argon2.exceptions import VerifyMismatchError, VerificationError
+from fastapi import Cookie, Depends, HTTPException, Request, Response
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from pydantic import BaseModel, EmailStr, Field, SecretStr
+from sqlalchemy import select, update
+from sqlalchemy.orm import Session
+
+logger = logging.getLogger(__name__)
 
 ph = PasswordHasher(time_cost=3, memory_cost=65536, parallelism=4)
 

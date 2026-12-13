@@ -58,6 +58,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "1",
+   "level": "advanced",
    "q": "Python Internals",
    "terms": [
     "reference cycles",
@@ -96,7 +97,7 @@ EC.receiveLesson({
     },
     {
      "t": "p",
-     "text": "Python's GC handles **reference cycles** that reference counting alone can't clean up (e.g., two objects referencing each other). It uses a generational tri-colour mark-and-sweep collector with three generations (0, 1, 2). New objects go into gen 0; surviving objects are promoted. Gen 0 is collected most frequently. You can interact with it via the `gc` module: `gc.collect()`, `gc.disable()`, `gc.get_threshold()`."
+     "text": "Python's GC handles **reference cycles** that reference counting alone can't clean up (e.g., two objects referencing each other). It is a generational *cycle detector*, not a classic mark-and-sweep: for the generation being collected it copies each container's refcount, subtracts the references coming from inside that generation, and whatever is still referenced from outside is reachable; everything else is cyclic garbage. There are three generations (0, 1, 2) on 3.13 and on 3.14.5+ (3.14.0–3.14.4 briefly used an incremental collector with two). New objects go into gen 0; surviving objects are promoted. Gen 0 is collected most frequently. You can interact with it via the `gc` module: `gc.collect()`, `gc.disable()`, `gc.get_threshold()`."
     },
     {
      "t": "h4",
@@ -142,7 +143,7 @@ EC.receiveLesson({
     },
     {
      "t": "p",
-     "text": "The Global Interpreter Lock (GIL) is a mutex that protects CPython's internal state. Only one thread can execute Python bytecode at a time. Every `N` bytecodes (default `sys.getswitchinterval() = 0.005s`), the GIL is released and another thread can acquire it. For I/O operations, the GIL is released so other threads can run while waiting."
+     "text": "The Global Interpreter Lock (GIL) is a mutex that protects CPython's internal state. Only one thread can execute Python bytecode at a time. The handoff is time-based, not a bytecode count: a thread waiting for the GIL sets a \"drop request\" after the switch interval (`sys.getswitchinterval()`, default 0.005 s), and the running thread releases the GIL at its next check point. (Python 2 used a count of 100 \"ticks\"; that was replaced in 3.2.) For I/O operations, the GIL is released so other threads can run while waiting."
     },
     {
      "t": "h4",
@@ -163,8 +164,8 @@ EC.receiveLesson({
       "**`concurrent.futures.ProcessPoolExecutor`:** higher-level abstraction over multiprocessing.",
       "**C extensions** that release the GIL (NumPy, Cython).",
       "**`asyncio`:** not parallel, but concurrent I/O via cooperative multitasking.",
-      "**PyPy / Jython:** alternative interpreters without the GIL.",
-      "**Python 3.13+:** experimental \"no-GIL\" build (`--disable-gil`)."
+      "**Jython / IronPython:** no GIL, but they target old Python versions (Jython is still 2.7). PyPy *does* have a GIL.",
+      "**Free-threaded CPython:** experimental in 3.13, officially supported (still optional) from 3.14 as `python3.14t` (PEP 703/779). Since 3.14 there are also subinterpreters (`concurrent.interpreters`, `InterpreterPoolExecutor`), each with its own GIL."
      ]
     },
     {
@@ -205,7 +206,7 @@ EC.receiveLesson({
        "PyPy",
        "Python/RPython",
        "Yes",
-       "Yes (per-thread)",
+       "Yes",
        "3–10× faster for long-running code"
       ],
       [
@@ -253,7 +254,7 @@ EC.receiveLesson({
     },
     {
      "t": "p",
-     "text": "Interning is the practice of reusing existing objects instead of creating new ones. Python automatically interns small integers (typically -5 to 256) and short strings that look like identifiers. You can manually intern strings via `sys.intern()`. Interned objects can be compared with `is` instead of `==` for speed."
+     "text": "Interning is the practice of reusing existing objects instead of creating new ones. Python automatically interns small integers (typically -5 to 256) and short strings that look like identifiers. You can manually intern strings via `sys.intern()`. CPython itself compares interned strings by identity internally (e.g. attribute names), but your code should still use `==`: whether a given string is interned is an implementation detail."
     },
     {
      "t": "h4",
@@ -261,7 +262,7 @@ EC.receiveLesson({
     },
     {
      "t": "p",
-     "text": "CPython pre-allocates integer objects for values in the range **-5 to 256** at startup. Any reference to these values returns the cached object, so `a = 5; b = 5; a is b` is `True`. Outside this range, new objects are created each time (`a = 1000; b = 1000; a is b` is `False` in most contexts)."
+     "text": "CPython pre-allocates integer objects for values in the range **-5 to 256** at startup. Any reference to these values returns the cached object, so `a = 5; b = 5; a is b` is `True`. Outside this range, values built at run time are separate objects (`int(\"1000\") is int(\"1000\")` is `False`). Literals are trickier: `a = 1000; b = 1000` in one script usually gives `a is b == True`, because the compiler stores one constant for the whole code object; on separate REPL lines it is `False`. Never rely on either."
     },
     {
      "t": "h4",
@@ -288,7 +289,7 @@ EC.receiveLesson({
     {
      "t": "ul",
      "items": [
-      "**Stack:** each function call gets a stack frame (`PyFrameObject`) storing local variables, bytecode pointer, etc. Stack frames are allocated on the C stack (and Python's frame heap).",
+      "**Stack:** each function call gets a frame storing local variables, the instruction pointer and the value stack. Since 3.11 these frames live in a per-thread \"data stack\" that CPython manages itself; a full `PyFrameObject` is only created on demand (for tracebacks, `sys._getframe()`, debuggers).",
       "**Heap:** all Python objects live here, managed by `pymalloc` and the GC. Variable names are just references (pointers) to heap objects."
      ]
     },
@@ -301,6 +302,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "2",
+   "level": "advanced",
    "q": "OOP — Senior-Level Python Interview Q&A",
    "terms": [
     "Encapsulation",
@@ -522,11 +524,11 @@ EC.receiveLesson({
     {
      "t": "ul",
      "items": [
-      "**S:** ingle Responsibility: each class has one job. (`UserSerializer` only serialises.)",
-      "**O:** pen/Closed: open for extension, closed for modification. (Extend via subclassing/composition, not editing.)",
-      "**L:** iskov Substitution: subclasses must be substitutable for parents.",
-      "**I:** nterface Segregation: prefer many small interfaces over one large one. (Protocols/ABCs.)",
-      "**D:** ependency Inversion: depend on abstractions, not concretions. (Inject dependencies.)"
+      "**S — Single Responsibility:** each class has one job. (`UserSerializer` only serialises.)",
+      "**O — Open/Closed:** open for extension, closed for modification. (Extend via subclassing/composition, not editing.)",
+      "**L — Liskov Substitution:** subclasses must be substitutable for parents.",
+      "**I — Interface Segregation:** prefer many small interfaces over one large one. (Protocols/ABCs.)",
+      "**D — Dependency Inversion:** depend on abstractions, not concretions. (Inject dependencies.)"
      ]
     }
    ]
@@ -534,6 +536,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "3",
+   "level": "advanced",
    "q": "Dunder / Magic Methods",
    "terms": [
     "not",
@@ -647,6 +650,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "4",
+   "level": "advanced",
    "q": "Functions",
    "body": [
     {
@@ -696,7 +700,7 @@ EC.receiveLesson({
     {
      "t": "code",
      "lang": "python",
-     "code": "def retry(times=3):\n    def decorator(func):\n        @wraps(func)\n        def wrapper(*args, **kwargs):\n            for _ in range(times):\n                try: return func(*args, **kwargs)\n                except Exception: pass\n        return wrapper\n    return decorator",
+     "code": "def retry(times=3):\n    def decorator(func):\n        @wraps(func)\n        def wrapper(*args, **kwargs):\n            for attempt in range(times):\n                try:\n                    return func(*args, **kwargs)\n                except Exception:\n                    if attempt == times - 1:\n                        raise          # out of attempts: surface the real error\n        return wrapper\n    return decorator",
      "numbered": false
     },
     {
@@ -810,6 +814,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "5",
+   "level": "advanced",
    "q": "Iterators & Generators",
    "body": [
     {
@@ -914,6 +919,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "6",
+   "level": "advanced",
    "q": "Collections",
    "terms": [
     "Open addressing with probing",
@@ -1069,6 +1075,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "7",
+   "level": "advanced",
    "q": "Concurrency",
    "terms": [
     "same thread",
@@ -1201,7 +1208,7 @@ EC.receiveLesson({
      "t": "ul",
      "items": [
       "**Identify:** look for circular lock dependencies; use timeout on `lock.acquire(timeout=...)`.",
-      "**Prevent:** acquire locks in a consistent order; use `RLock`; minimise lock scope; use `threading.Timeout`."
+      "**Prevent:** acquire locks in a consistent global order; minimise lock scope; use `lock.acquire(timeout=...)` and back off on failure; use `RLock` only for the special case of a thread re-acquiring its own lock. (There is no `threading.Timeout`.)"
      ]
     },
     {
@@ -1235,7 +1242,7 @@ EC.receiveLesson({
     {
      "t": "ul",
      "items": [
-      "**Async:** single-threaded; explicit yield points; no race conditions on shared state; best for many concurrent I/O operations.",
+      "**Async:** single-threaded; explicit yield points, so code between two `await`s cannot be interrupted, but races are still possible *across* an `await` (read, await, write); use `asyncio.Lock` for those. Best for many concurrent I/O operations.",
       "**Multithreading:** OS-scheduled; preemptive; can have race conditions; good for blocking I/O when you can't use async."
      ]
     },
@@ -1278,7 +1285,7 @@ EC.receiveLesson({
       "Use `asyncpg` for async PostgreSQL, `aiohttp` for HTTP.",
       "Rate-limit with `asyncio.Semaphore`.",
       "Use connection pooling.",
-      "Deploy multiple processes behind a load balancer (e.g., gunicorn with uvicorn workers)."
+      "Deploy multiple processes behind a load balancer (e.g. `uvicorn --workers N`, or one process per container scaled by the orchestrator)."
      ]
     }
    ]
@@ -1286,6 +1293,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "8",
+   "level": "advanced",
    "q": "Memory & Performance",
    "terms": [
     "cProfile / profile",
@@ -1440,7 +1448,7 @@ EC.receiveLesson({
     {
      "t": "ul",
      "items": [
-      "**Reference cycles** not collected by GC (circular with `__del__`).",
+      "**Reference cycles** kept alive longer than expected (they wait for the cycle collector; since 3.4/PEP 442 even cycles with `__del__` are collected, but a disabled GC or C extensions can still leak them).",
       "**Global collections** growing unbounded.",
       "**Caches** without eviction (use `weakref` or `functools.lru_cache` with `maxsize`).",
       "**C extension leaks**.",
@@ -1458,7 +1466,7 @@ EC.receiveLesson({
       "Use `objgraph.show_growth()` to identify which types are accumulating.",
       "Take snapshots over time and compare.",
       "Look for growing global dicts/lists.",
-      "Check for missing `gc.collect()` calls when cycles with `__del__` are present."
+      "Run `gc.collect()` and inspect `gc.garbage` (objects the collector could not free); with `gc.set_debug(gc.DEBUG_SAVEALL)` it keeps everything it finds so you can examine the cycles."
      ]
     }
    ]
@@ -1466,6 +1474,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "9",
+   "level": "expert",
    "q": "Advanced Python",
    "terms": [
     "Class decorator",
@@ -1619,13 +1628,14 @@ EC.receiveLesson({
     },
     {
      "t": "p",
-     "text": "`__slots__` replaces the instance `__dict__` with a fixed set of slot descriptors defined at the class level. Benefits: ~40–50% less memory per instance (no dict overhead), slightly faster attribute access. Drawbacks: no dynamic attributes, can't pickle easily without `__getstate__`/`__setstate__`, multiple inheritance with slots can be tricky. Use for value-object-like classes created in bulk (e.g., data records, nodes)."
+     "text": "`__slots__` replaces the instance `__dict__` with a fixed set of slot descriptors defined at the class level. Benefits: ~40–50% less memory per instance (no dict overhead), slightly faster attribute access. Drawbacks: no dynamic attributes, pickling works with the default protocol (2+), though very old protocols need `__getstate__`/`__setstate__`; you also lose `__weakref__` unless you list it, multiple inheritance with slots can be tricky. Use for value-object-like classes created in bulk (e.g., data records, nodes)."
     }
    ]
   },
   {
    "t": "drill",
    "n": "10",
+   "level": "advanced",
    "q": "Python Coding Questions",
    "body": [
     {
@@ -1685,7 +1695,7 @@ EC.receiveLesson({
     {
      "t": "code",
      "lang": "python",
-     "code": "# 1. Generator-based line processing\ndef process_lines(filepath):\n    with open(filepath, 'r') as f:\n        for line in f:  # file objects are iterators\n            yield line.strip()\n\n# 2. Chunked binary read\ndef read_chunks(filepath, chunk_size=1024*1024):\n    with open(filepath, 'rb') as f:\n        while chunk := f.read(chunk_size):\n            yield chunk\n\n# 3. Memory-mapped files (random access)\nimport mmap\nwith open(filepath, 'r') as f:\n    with mmap.mmap(f.fileno(), 0, access=mmap.ACCESS_READ) as mm:\n        # treat as a byte string, no full load\n        pass",
+     "code": "# 1. Generator-based line processing\ndef process_lines(filepath):\n    with open(filepath, 'r') as f:\n        for line in f:  # file objects are iterators\n            yield line.strip()\n\n# 2. Chunked binary read\ndef read_chunks(filepath, chunk_size=1024*1024):\n    with open(filepath, 'rb') as f:\n        while chunk := f.read(chunk_size):\n            yield chunk\n\n# 3. Memory-mapped files (random access)\nimport mmap\nwith open(filepath, 'rb') as f:\n    with mmap.mmap(f.fileno(), 0, access=mmap.ACCESS_READ) as mm:\n        # treat as a byte string, no full load\n        pass",
      "numbered": false
     },
     {
@@ -1735,7 +1745,7 @@ EC.receiveLesson({
     {
      "t": "code",
      "lang": "python",
-     "code": "def has_cycle(obj, seen=None):\n    if seen is None:\n        seen = set()\n    obj_id = id(obj)\n    if obj_id in seen:\n        return True\n    seen.add(obj_id)\n    if isinstance(obj, dict):\n        children = obj.values()\n    elif isinstance(obj, (list, tuple, set)):\n        children = obj\n    else:\n        return False\n    return any(has_cycle(child, seen) for child in children)",
+     "code": "def has_cycle(obj, path=None):\n    \"\"\"True if obj can reach itself. Tracks only the CURRENT path, so an\n    object shared by two branches (a DAG, not a cycle) is not a false positive.\"\"\"\n    if path is None:\n        path = set()\n    if isinstance(obj, dict):\n        children = obj.values()\n    elif isinstance(obj, (list, tuple, set)):\n        children = obj\n    else:\n        return False\n    if id(obj) in path:\n        return True\n    path.add(id(obj))\n    found = any(has_cycle(child, path) for child in children)\n    path.discard(id(obj))          # backtrack\n    return found\n\nshared = [1]\nprint(has_cycle([shared, shared]))   # False: shared twice, no cycle\nloop = []; loop.append(loop)\nprint(has_cycle(loop))               # True",
      "numbered": false
     },
     {
@@ -1755,7 +1765,7 @@ EC.receiveLesson({
     {
      "t": "code",
      "lang": "python",
-     "code": "import time\nfrom functools import wraps\n\ndef retry(max_attempts=3, delay=1.0, exceptions=(Exception,)):\n    def decorator(func):\n        @wraps(func)\n        def wrapper(*args, **kwargs):\n            for attempt in range(1, max_attempts + 1):\n                try:\n                    return func(*args, **kwargs)\n                except exceptions as e:\n                    if attempt == max_attempts:\n                        raise\n                    time.sleep(delay * attempt)  # exponential-ish backoff\n        return wrapper\n    return decorator",
+     "code": "import time\nfrom functools import wraps\n\ndef retry(max_attempts=3, delay=1.0, exceptions=(Exception,)):\n    def decorator(func):\n        @wraps(func)\n        def wrapper(*args, **kwargs):\n            for attempt in range(1, max_attempts + 1):\n                try:\n                    return func(*args, **kwargs)\n                except exceptions as e:\n                    if attempt == max_attempts:\n                        raise\n                    time.sleep(delay * 2 ** (attempt - 1))  # exponential backoff: 1s, 2s, 4s...\n        return wrapper\n    return decorator",
      "numbered": false
     },
     {
@@ -1773,6 +1783,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "11",
+   "level": "expert",
    "q": "Senior-Level Follow-ups",
    "terms": [
     "Dynamic typing",

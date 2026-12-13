@@ -373,8 +373,12 @@ class Container:
         # get_type_hints, not __annotations__: under
         # "from __future__ import annotations" the raw values are
         # STRINGS, so the dict lookup would silently never match.
+        # For a CLASS provider the parameters belong to __init__ --
+        # get_type_hints(SomeClass) would return the class body's
+        # annotations instead, and every constructor would look bare.
+        target = fn.__init__ if isinstance(fn, type) else _unwrapped(fn)
         try:
-            hints = typing.get_type_hints(_unwrapped(fn))
+            hints = typing.get_type_hints(target)
         except NameError as err:
             # A TYPE_CHECKING-only import leaves nothing to resolve
             # against (Lesson 7.4). Say so precisely.
@@ -488,6 +492,28 @@ class Cache:
         self.hits = 0
 
 
+# Types used in annotations live at MODULE level. Under "from __future__
+# import annotations" every annotation is a string, and get_type_hints
+# resolves strings against the module's globals -- a class defined
+# inside a test function is invisible to it. Real containers (FastAPI's
+# Depends included) have exactly the same rule.
+
+class NotRegistered:
+    """Deliberately never given a provider."""
+
+
+class CycleA: ...
+class CycleB: ...
+
+
+def make_a(b: CycleB) -> CycleA:
+    return CycleA()
+
+
+def make_b(a: CycleA) -> CycleB:
+    return CycleB()
+
+
 def build_container() -> Container:
     c = Container()
     c.provide(Config, Config, singleton=True)
@@ -545,9 +571,10 @@ def test_a_decorator_without_wraps_fails_loudly() -> None:
 
 
 def test_string_annotations_are_resolved() -> None:
-    """This module has "from __future__ import annotations", so every
-    annotation above is a STRING. Reading __annotations__ directly, the
-    dict lookup would never match a type and nothing would resolve."""
+    """A quoted annotation is a STRING (as every annotation is under
+    "from __future__ import annotations"). Reading __annotations__
+    directly, the dict lookup would never match a type and nothing
+    would resolve."""
     def handler(db: "Database") -> str:
         return db.config.dsn
 
@@ -555,8 +582,6 @@ def test_string_annotations_are_resolved() -> None:
 
 
 def test_defaults_win_over_failure() -> None:
-    class NotRegistered: ...
-
     def handler(thing: NotRegistered = None, db: Database = None) -> tuple:
         return thing, db
 
@@ -566,8 +591,6 @@ def test_defaults_win_over_failure() -> None:
 
 
 def test_missing_provider_names_the_parameter() -> None:
-    class NotRegistered: ...
-
     def handler(thing: NotRegistered) -> None: ...
 
     with pytest.raises(ResolutionError) as err:
@@ -580,20 +603,11 @@ def test_missing_provider_names_the_parameter() -> None:
 def test_cycles_are_reported_with_a_path() -> None:
     """Without the explicit check this is a RecursionError a thousand
     frames deep, with nothing indicating which types are involved."""
-    class A: ...
-    class B: ...
-
     container = Container()
-    container.provide(A, lambda b: A(), singleton=False)
-    container.provide(B, lambda a: B(), singleton=False)
+    container.provide(CycleA, make_a)            # A needs B ...
+    container.provide(CycleB, make_b)            # ... and B needs A
 
-    # annotate the lambdas' parameters
-    def make_a(b: B) -> A: return A()
-    def make_b(a: A) -> B: return B()
-    container.provide(A, make_a)
-    container.provide(B, make_b)
-
-    def handler(a: A) -> None: ...
+    def handler(a: CycleA) -> None: ...
 
     with pytest.raises(ResolutionError, match="dependency cycle"):
         container.call(handler)

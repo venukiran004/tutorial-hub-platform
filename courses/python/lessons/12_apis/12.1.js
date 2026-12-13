@@ -398,7 +398,12 @@ def login(creds: Credentials):
       solution: {
         lang: "python",
         title: "routes.py",
-        code: `# =========================================================================
+        code: `# EXCERPT: routes.py from the orders API in this exercise (Lessons 12.4-12.5 build the app).
+# It runs inside that project, which provides every name it uses without
+# defining: app, Refund, idempotency, payments, Order, OrderIn, orders,
+# current_user, User, Credentials, Token, auth, and 1 more.
+
+# =========================================================================
 # THE SEVEN VIOLATIONS
 # =========================================================================
 #

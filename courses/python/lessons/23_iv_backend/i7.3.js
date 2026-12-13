@@ -58,6 +58,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "1",
+   "level": "beginner",
    "q": "What is Pydantic and what problem does it solve?",
    "terms": [
     "Answer",
@@ -87,6 +88,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "2",
+   "level": "intermediate",
    "q": "What changed from Pydantic v1 to v2, and why?",
    "terms": [
     "Answer",
@@ -151,6 +153,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "3",
+   "level": "intermediate",
    "q": "What is the difference between `field_validator` and `model_validator`?",
    "terms": [
     "Answer",
@@ -184,6 +187,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "4",
+   "level": "intermediate",
    "q": "What is the difference between validator `mode=\"before\"` and `mode=\"after\"`?",
    "terms": [
     "Answer",
@@ -220,6 +224,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "5",
+   "level": "beginner",
    "q": "What does `Field()` do? Give common constraints.",
    "terms": [
     "Answer",
@@ -253,6 +258,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "6",
+   "level": "beginner",
    "q": "How do you serialise a Pydantic model?",
    "terms": [
     "Answer",
@@ -278,6 +284,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "7",
+   "level": "beginner",
    "q": "How do you parse external data into a model?",
    "body": [
     {
@@ -303,6 +310,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "8",
+   "level": "intermediate",
    "q": "What is `ConfigDict` and what are common options?",
    "terms": [
     "Answer",
@@ -363,6 +371,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "9",
+   "level": "intermediate",
    "q": "What is strict mode and when would you use it?",
    "terms": [
     "Answer",
@@ -392,6 +401,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "10",
+   "level": "advanced",
    "q": "How do discriminated unions work and why use them?",
    "terms": [
     "Answer",
@@ -426,6 +436,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "11",
+   "level": "intermediate",
    "q": "What are computed fields?",
    "terms": [
     "Answer",
@@ -455,6 +466,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "12",
+   "level": "intermediate",
    "q": "How does `pydantic-settings` resolve configuration values?",
    "terms": [
     "Answer",
@@ -488,6 +500,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "13",
+   "level": "intermediate",
    "q": "How do you handle mutable defaults correctly?",
    "terms": [
     "Answer",
@@ -517,6 +530,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "14",
+   "level": "intermediate",
    "q": "What is `from_attributes` (formerly `orm_mode`)?",
    "terms": [
     "Answer",
@@ -547,6 +561,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "15",
+   "level": "intermediate",
    "q": "How does Pydantic integrate with FastAPI?",
    "terms": [
     "Answer",
@@ -577,6 +592,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "16",
+   "level": "advanced",
    "q": "When would you choose attrs or msgspec over Pydantic?",
    "terms": [
     "Answer",
@@ -607,6 +623,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "17",
+   "level": "intermediate",
    "q": "How do dataclasses compare to Pydantic models?",
    "terms": [
     "Answer",
@@ -631,6 +648,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "18",
+   "level": "advanced",
    "q": "How do you create a reusable custom validated type?",
    "terms": [
     "Answer",
@@ -668,6 +686,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "19",
+   "level": "intermediate",
    "q": "How are validation errors structured, and why is that useful?",
    "terms": [
     "Answer",
@@ -698,6 +717,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "20",
+   "level": "advanced",
    "q": "How would you validate a complex ML/training config at startup?",
    "terms": [
     "Answer",

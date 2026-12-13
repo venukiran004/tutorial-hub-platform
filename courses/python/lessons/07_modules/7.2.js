@@ -170,21 +170,28 @@ for line, row in enumerate(csv.DictReader(f), start=2):
 
     { t: "callout", kind: "trap", title: "Four coercions that do the wrong thing quietly", body: [
       { t: "code", lang: "python", title: "each of these is a production bug", numbered: false, code: `
+from decimal import Decimal
+
 # 1. Booleans. Every non-empty string is truthy.
-bool("False")            # True
-bool("0")                # True
+print(bool("False"))     # True
+print(bool("0"))         # True
 # correct: row["active"].strip().lower() in {"true", "1", "yes"}
 
 # 2. Money as float. Binary floating point has no exact 0.01.
-sum(float(x) for x in ["0.1", "0.2", "0.3"])   # 0.6000000000000001
-sum(Decimal(x) for x in ["0.1", "0.2", "0.3"]) # Decimal("0.6")
+print(float("0.1") + float("0.2") + float("0.3"))      # 0.6000000000000001
+print(repr(sum(Decimal(x) for x in ["0.1", "0.2", "0.3"])))
+# (sum() of floats is compensated since 3.12 and prints 0.6 here --
+#  more accurate, still not exact. See Lesson 1.5.)
 
 # 3. Empty versus missing. A CSV cannot express None.
-float("")                # ValueError, on every blank optional column
+try:
+    float("")            # raises on every blank optional column
+except ValueError as exc:
+    print(f"ValueError: {exc}")
 # correct: Decimal(v) if (v := row["total"].strip()) else None
 
 # 4. Leading zeros are data, not decoration.
-int("00071")             # 71 -- and the account number is now wrong
+print(int("00071"))      # 71 -- and the account number is now wrong
 `,
         out: `True
 True
@@ -334,7 +341,7 @@ print(json.dumps({k: v for k, v in original.items() if k != "tags"}))
 import json
 
 # 1. Integer keys collide with string keys.
-json.loads(json.dumps({1: "a", "1": "b"}))
+print(json.loads(json.dumps({1: "a", "1": "b"})))
 
 # 2. A tuple used as a coordinate pair comes back mutable and unhashable-safe,
 #    so code that did {coords: label} now raises.
@@ -346,7 +353,8 @@ json.dumps({"tags": {"eu"}})
 `,
       out: `{'1': 'b'}
 <class 'list'>
-TypeError: Object of type set is not JSON serializable`,
+TypeError: Object of type set is not JSON serializable
+when serializing dict item 'tags'`,
       hl: [4, 13],
       caption: "Case 1 is data loss with no warning: two distinct keys became one, last-write-wins. Case 3 is the same category of problem reported as an exception. **A `TypeError` from `json.dumps` is a feature** — it is the encoder refusing to guess."
     },
@@ -356,16 +364,18 @@ TypeError: Object of type set is not JSON serializable`,
       { t: "code", lang: "python", title: "valid Python, invalid JSON", numbered: false, code: `
 import json
 
-json.dumps({"score": float("nan"), "cap": float("inf")})
+print(repr(json.dumps({"score": float("nan"), "cap": float("inf")})))
 `,
         out: `'{"score": NaN, "cap": Infinity}'`},
       { t: "p", text: "Python reads that back correctly, so the problem is invisible until a consumer that follows the specification touches it. `JSON.parse` in a browser throws `SyntaxError`. Go's `encoding/json` errors. PostgreSQL's `jsonb` rejects the document. Most JSON schema validators reject it. **The file is only readable by the language that wrote it.**" },
       { t: "p", text: "Where do NaNs come from? Not from you typing them. They come from pandas, where a missing value in a numeric column *is* `NaN` (Lesson 15.2), and from a division that produced no result. So the path is: read a CSV with a blank cell into a DataFrame, `to_dict()`, `json.dumps`, ship it to a JavaScript front end, and the whole payload fails to parse." },
       { t: "p", text: "The defence is one argument:" },
       { t: "code", lang: "python", title: "fail at the encoder, not at the consumer", numbered: false, code: `
+payload = {"score": float("nan")}
 json.dumps(payload, allow_nan=False)
 `,
-        out: `ValueError: Out of range float values are not JSON compliant`},
+        out: `ValueError: Out of range float values are not JSON compliant: nan
+when serializing dict item 'score'`},
       { t: "p", text: "Now the failure happens in your process, with your stack trace, before the payload leaves the building. Set it on every boundary that emits JSON to something you do not control." }
     ]},
 
@@ -606,7 +616,8 @@ def run(src: Path, out: Path, rejects: Path) -> int:
                 bad.append((line, exc.column, exc.reason))
                 continue
             f_out.write(
-                json.dumps(asdict(order), default=encode_extra, allow_nan=False)
+                json.dumps(asdict(order), default=encode_extra, allow_nan=False,
+                           ensure_ascii=False)
                 + "\\n"
             )
             accepted += 1

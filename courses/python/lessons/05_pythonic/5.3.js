@@ -405,16 +405,34 @@ def import_files(paths, db):
 # ---- the fix ------------------------------------------------------------
 
 
+import csv
+import io
 import logging
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Protocol
 
 logger = logging.getLogger(__name__)
 
 
 class ParseError(ValueError):
     """A file's contents could not be parsed."""
+
+
+class Database(Protocol):
+    def insert(self, row: dict) -> None: ...
+
+
+def parse(text: str) -> list[dict]:
+    """CSV with a header row. Raises ParseError -- a narrow, named type --
+    so the caller can catch "bad file" without catching "database down"."""
+    reader = csv.DictReader(io.StringIO(text))
+    rows = list(reader)
+    for number, row in enumerate(rows, start=2):
+        if None in row or None in row.values():
+            raise ParseError(f"line {number} has the wrong number of fields")
+    return rows
 
 
 @dataclass

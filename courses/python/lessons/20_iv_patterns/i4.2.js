@@ -6,9 +6,9 @@
    ========================================================================= */
 EC.receiveLesson({
  "id": "i4.2",
- "lede": "**16 interview questions on creational patterns**, with the answers folded away. Say your answer out loud first — recognising an answer and being able to give one are different skills, and only the second survives a follow-up.",
+ "lede": "**12 interview questions on creational patterns**, with the answers folded away. Say your answer out loud first — recognising an answer and being able to give one are different skills, and only the second survives a follow-up.",
  "objectives": [
-  "Answer 16 questions on creational patterns without prompting",
+  "Answer 12 questions on creational patterns without prompting",
   "Name the force each pattern resolves, not only its shape",
   "Say when the pattern is the wrong choice",
   "Give the Python-idiomatic form rather than the textbook one"
@@ -61,6 +61,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "1",
+   "level": "intermediate",
    "q": "How do you implement a Factory in Python, and why is a registry dict preferred over if/elif?",
    "terms": [
     "Answer",
@@ -92,6 +93,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "2",
+   "level": "advanced",
    "q": "Factory Method vs Abstract Factory — what's the difference?",
    "terms": [
     "Answer",
@@ -128,6 +130,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "3",
+   "level": "intermediate",
    "q": "Show the Pythonic Builder pattern. Why return `self`?",
    "terms": [
     "Answer",
@@ -158,6 +161,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "4",
+   "level": "intermediate",
    "q": "What are the ways to implement a Singleton, and which is best?",
    "terms": [
     "Answer",
@@ -194,6 +198,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "5",
+   "level": "advanced",
    "q": "Why are Singletons often considered an anti-pattern, and what's the alternative?",
    "terms": [
     "Answer",
@@ -224,6 +229,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "6",
+   "level": "intermediate",
    "q": "What is the Prototype pattern and when do you use it?",
    "terms": [
     "Answer",
@@ -254,6 +260,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "7",
+   "level": "advanced",
    "q": "When would you use an Object Pool?",
    "terms": [
     "Answer",
@@ -285,6 +292,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "8",
+   "level": "intermediate",
    "q": "Implement Singleton in Python (3 ways: `__new__`, metaclass, module).",
    "body": [
     {
@@ -330,6 +338,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "9",
+   "level": "intermediate",
    "q": "Factory pattern in Python.",
    "body": [
     {
@@ -351,6 +360,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "10",
+   "level": "intermediate",
    "q": "Builder pattern with method chaining.",
    "terms": [
     "method chaining",
@@ -376,6 +386,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "11",
+   "level": "advanced",
    "q": "Implement a thread-safe singleton with double-checked locking.",
    "terms": [
     "Answer",
@@ -401,70 +412,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "12",
-   "q": "What is the Singleton design pattern in Python?",
-   "body": [
-    {
-     "t": "code",
-     "lang": "python",
-     "code": "class Singleton:\n    _instance = None\n\n    def __new__(cls):\n        if cls._instance is None:\n            cls._instance = super().__new__(cls)\n        return cls._instance",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "Ensures only one instance of the class is created."
-    }
-   ]
-  },
-  {
-   "t": "drill",
-   "n": "13",
-   "q": "What is the Factory design pattern?",
-   "body": [
-    {
-     "t": "p",
-     "text": "A creational pattern where a factory function or class creates objects without specifying the exact class:"
-    },
-    {
-     "t": "code",
-     "lang": "python",
-     "code": "def create_shape(shape_type):\n    if shape_type == \"circle\":   return Circle()\n    if shape_type == \"square\":   return Square()",
-     "numbered": false
-    }
-   ]
-  },
-  {
-   "t": "drill",
-   "n": "14",
-   "q": "What is the Singleton pattern in Python?",
-   "body": [
-    {
-     "t": "code",
-     "lang": "python",
-     "code": "class Singleton(type):\n    _instances = {}\n    def __call__(cls, *args, **kwargs):\n        if cls not in cls._instances:\n            cls._instances[cls] = super().__call__(*args, **kwargs)\n        return cls._instances[cls]\n\nclass Config(metaclass=Singleton):\n    pass",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "Or use a module-level variable (Python modules are singletons by nature)."
-    }
-   ]
-  },
-  {
-   "t": "drill",
-   "n": "15",
-   "q": "What is the Factory pattern in Python?",
-   "body": [
-    {
-     "t": "code",
-     "lang": "python",
-     "code": "class AnimalFactory:\n    @staticmethod\n    def create(animal_type: str):\n        animals = {\"dog\": Dog, \"cat\": Cat, \"bird\": Bird}\n        if animal_type not in animals:\n            raise ValueError(f\"Unknown animal: {animal_type}\")\n        return animals[animal_type]()\n\nanimal = AnimalFactory.create(\"dog\")",
-     "numbered": false
-    }
-   ]
-  },
-  {
-   "t": "drill",
-   "n": "16",
+   "level": "intermediate",
    "q": "Trace an Object Pool implementation: what does acquire/release print?",
    "terms": [
     "Answer",

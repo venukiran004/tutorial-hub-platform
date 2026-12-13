@@ -376,7 +376,12 @@ def order_report(request):
       solution: {
         lang: "python",
         title: "views.py",
-        code: `# =========================================================================
+        code: `# EXCERPT: views.py from the web app in this exercise.
+# It runs inside that project, which provides every name it uses without
+# defining: load_config, session, Order, Code, extract, render_row,
+# HttpResponse.
+
+# =========================================================================
 # WHERE THE 40 SECONDS WENT — 500 orders, ~2 ms per round trip
 # =========================================================================
 #
@@ -399,7 +404,11 @@ from __future__ import annotations
 import functools
 from decimal import Decimal
 
+import logging
+
 from sqlalchemy.orm import selectinload
+
+logger = logging.getLogger(__name__)
 
 VALID_STATUSES = ("paid", "shipped", "delivered")
 

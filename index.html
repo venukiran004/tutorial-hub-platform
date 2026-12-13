@@ -87,8 +87,7 @@
     <div class="sec-kicker">All topics</div>
     <div class="sec-h"><h2>The full catalogue</h2></div>
     <p class="sec-lede">
-      Every subject area, with what it covers. Live topics are written and readable now; the rest
-      are scheduled — the shape of the whole thing is visible from day one.
+      Every subject area, with what it covers.
     </p>
     <div class="topics" id="topics-grid"></div>
   </section>
@@ -253,7 +252,7 @@
       '<div class="topic-top">' +
         '<span class="topic-mark">' + k.ic + "</span>" +
         '<span class="topic-t">' + EC.esc(k.t) + "</span>" +
-        (k.live ? '<span class="topic-live">Live</span>' : '<span class="badge">Soon</span>') +
+        (k.live ? "" : '<span class="badge">Soon</span>') +
       "</div>" +
       '<p class="topic-d">' + EC.esc(k.d) + "</p>" +
       '<div class="topic-tags">' + tags + "</div>" +

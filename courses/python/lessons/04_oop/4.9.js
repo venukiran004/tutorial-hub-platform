@@ -52,6 +52,9 @@ EC.receiveLesson({
     { t: "p", text: "If you write one dunder method on a class, write this one. It is what appears in the debugger, in a failed test's assertion output, in a log line and in every `print` of a list of your objects." },
 
     { t: "code", lang: "python", title: "the difference it makes", code: `
+from decimal import Decimal
+
+
 class Order:
     def __init__(self, order_id: str, total: Decimal) -> None:
         self.order_id, self.total = order_id, total
@@ -64,6 +67,9 @@ print(orders)
     },
 
     { t: "code", lang: "python", title: "one method, and the object becomes debuggable", code: `
+from decimal import Decimal
+
+
 class Order:
     def __init__(self, order_id: str, total: Decimal) -> None:
         self.order_id, self.total = order_id, total
@@ -154,7 +160,7 @@ print(Point(1, 2) == Point(1, 2))
 {Point(1, 2)}
 `,
       out: `True
-TypeError: unhashable type: 'Point'`
+TypeError: cannot use 'Point' as a set element (unhashable type: 'Point')`
     },
 
     { t: "callout", kind: "trap", title: "Why Python does that to you", body: [

@@ -102,6 +102,9 @@ def fetch(url: str) -> dict: ...
 
     { t: "callout", kind: "trap", title: "Without `functools.wraps`, the function disappears", body: [
       { t: "code", lang: "python", title: "what is lost", numbered: false, code: `
+import inspect
+
+
 def bare(fn):
     def wrapper(*a, **k):
         return fn(*a, **k)
@@ -115,12 +118,13 @@ def charge(amount: int) -> str:
 
 print(charge.__name__)                # 'wrapper'
 print(charge.__doc__)                 # None
-print(charge.__module__)              # the DECORATOR's module
+print(charge.__module__)              # where wrapper was DEFINED: the decorator's module
 print(inspect.signature(charge))      # (*a, **k)`,
         out: `wrapper
 None
 mydecorators
-(*a, **k)`},
+(*a, **k)`,
+        caption: "Output with `bare` imported from a module named `mydecorators`. Paste both into one file and the third line reads `__main__`, because there the decorator and the function share a module."},
       { t: "ul", items: [
         "**Logs and tracebacks say `wrapper`**, so every decorated function in the system looks identical in an error tracker.",
         "**`help()` and generated documentation show nothing.**",
@@ -534,6 +538,7 @@ def instrumented(
 
 import inspect
 import pickle
+import sys
 
 import pytest
 
@@ -598,7 +603,9 @@ def test_signature_is_preserved_exactly() -> None:
 
     assert list(sig.parameters) == ["a", "b"]
     assert sig.parameters["b"].default == 0
-    assert sig.return_annotation is int
+    # This module uses "from __future__ import annotations", so the raw
+    # annotation is the STRING 'int'; eval_str resolves it to the type.
+    assert inspect.signature(add, eval_str=True).return_annotation is int
 
 
 def test_it_works_on_methods_and_descriptors() -> None:
@@ -638,9 +645,8 @@ def test_failure_is_logged_with_a_traceback_and_reraised(caplog) -> None:
 
 def test_disabled_returns_the_original_function(monkeypatch) -> None:
     """Zero overhead means IDENTITY, not a cheap wrapper."""
-    monkeypatch.setattr(
-        "instrumentation.INSTRUMENTATION_ENABLED", False
-    )
+    # Patch THIS module's flag, whatever the file happens to be called.
+    monkeypatch.setattr(sys.modules[__name__], "INSTRUMENTATION_ENABLED", False)
 
     def original() -> int:
         return 1

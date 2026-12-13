@@ -42,6 +42,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "1",
+   "level": "intermediate",
    "q": "What are design patterns and why do they still matter in Python?",
    "terms": [
     "Answer",
@@ -75,6 +76,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "2",
+   "level": "intermediate",
    "q": "How are GoF patterns simplified by Python's dynamic features?",
    "terms": [
     "Answer",
@@ -127,6 +129,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "3",
+   "level": "intermediate",
    "q": "How do you decide which pattern (or none) to use?",
    "terms": [
     "Answer",
@@ -156,6 +159,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "4",
+   "level": "intermediate",
    "q": "(Bonus) What are the SOLID principles in the context of Python OOP?",
    "terms": [
     "one reason to change",
@@ -221,7 +225,7 @@ EC.receiveLesson({
     {
      "t": "code",
      "lang": "python",
-     "code": "# BAD: one fat interface\nclass Worker(ABC):\n    @abstractmethod\n    def work(self): ...\n    @abstractmethod\n    def eat(self): ...        # robots don't eat!\n\n# GOOD: segregated protocols\nclass Workable(Protocol):\n    def work(self) -> None: ...\n\nclass Eatable(Protocol):\n    def eat(self) -> None: ...\n\nclass Human:\n    def work(self): ...\n    def eat(self): ...\n\nclass Robot:\n    def work(self): ...\n    # No eat() — and that's fine",
+     "code": "from abc import ABC, abstractmethod\nfrom typing import Protocol\n\n# BAD: one fat interface\nclass Worker(ABC):\n    @abstractmethod\n    def work(self): ...\n    @abstractmethod\n    def eat(self): ...        # robots don't eat!\n\n# GOOD: segregated protocols\nclass Workable(Protocol):\n    def work(self) -> None: ...\n\nclass Eatable(Protocol):\n    def eat(self) -> None: ...\n\nclass Human:\n    def work(self): ...\n    def eat(self): ...\n\nclass Robot:\n    def work(self): ...\n    # No eat() — and that's fine",
      "numbered": false
     },
     {
@@ -243,6 +247,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "5",
+   "level": "intermediate",
    "q": "What are the SOLID and DRY/KISS/YAGNI principles?",
    "terms": [
     "Answer",

@@ -381,7 +381,9 @@ update(rec, notes=None)    # notes explicitly cleared`,
       solution: {
         lang: "python",
         title: "report.py",
-        code: `# ---- the original ------------------------------------------------------
+        code: `from __future__ import annotations   # must be the first statement in the file
+
+# ---- the original ------------------------------------------------------
 
 def build_report(data, out, header, index, compress, email, sep, recipients):
     ...
@@ -399,9 +401,7 @@ def build_report(data, out, header, index, compress, email, sep, recipients):
 
 # ---- the redesign ------------------------------------------------------
 
-from __future__ import annotations
-
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from enum import Enum
 from pathlib import Path
@@ -439,6 +439,11 @@ class Delivery:
             raise ValueError(f"invalid recipient in {self.recipients}")
 
 
+def send(path: Path, delivery: Delivery) -> None:
+    """Stand-in for the mail integration, so this file runs on its own."""
+    print(f"  would email {path} to {', '.join(delivery.recipients)}")
+
+
 def build_report(
     rows: Iterable[Sequence],
     destination: Path,
@@ -448,18 +453,19 @@ def build_report(
     separator: str = ",",
     compression: Compression = Compression.NONE,
     delivery: Delivery | None = None,
-    **template_vars: str,
+    title_vars: Mapping[str, str] | None = None,
 ) -> Path:
     """Write rows to destination and return the path actually written.
 
     rows and destination are positional-only: their names carry no
     information a caller needs, and keeping them out of the API leaves us
-    free to rename them. It also means a template variable called "rows"
-    or "destination" cannot collide with a parameter.
+    free to rename them.
 
-    template_vars are substituted into the report title. Unknown keys are
-    accepted deliberately -- the set is open-ended -- while every real
-    option above is named, so a typo in one raises TypeError.
+    title_vars are substituted into the report title. The set of keys is
+    open-ended, so it is an explicit mapping rather than **kwargs: with
+    **kwargs, a misspelled OPTION (layuot=...) would be swallowed as one
+    more template variable. Every real option is named, so a typo in one
+    raises TypeError.
     """
     if compression is Compression.GZIP:
         destination = destination.with_suffix(destination.suffix + ".gz")
@@ -495,8 +501,7 @@ if __name__ == "__main__":
         layout=Layout.WITH_INDEX,
         compression=Compression.GZIP,
         delivery=Delivery(recipients=("finance@example.com",)),
-        quarter="Q1",
-        region="EMEA",
+        title_vars={"quarter": "Q1", "region": "EMEA"},
     )
 
     # Calls that used to be legal and are now impossible:
@@ -511,7 +516,8 @@ if __name__ == "__main__":
             print(f"  blocked ({why}): {type(exc).__name__}")`,
         notes: [
           { t: "p", text: "**The enum is the change that adds the most safety.** Four booleans describe sixteen states; if `header`, `index` and `plain` are mutually exclusive, twelve of those are invalid and nothing in the old signature said so. `Layout` makes the invalid states unrepresentable, and mypy checks it — a class of bug removed rather than documented." },
-          { t: "p", text: "**Positional-only on `rows` and `destination` does two jobs.** It keeps their names out of the public API, so they can be renamed freely. And because `**template_vars` is present, it removes the collision hazard entirely — a caller can pass `rows=\"Q1 rows\"` as a template variable without a `TypeError`." },
+          { t: "p", text: "**Positional-only on `rows` and `destination` keeps their names out of the public API**, so they can be renamed freely, and calling them by keyword is now an error the test checks." },
+          { t: "p", text: "**The open-ended title variables are a mapping, not `**kwargs`.** That was a deliberate correction: with `**template_vars` in the signature, `layuot=Layout.PLAIN` is not a `TypeError` at all — it becomes a template variable called `layuot`, and the report silently keeps the default layout. An explicit `title_vars={...}` keeps the flexibility and leaves every keyword argument meaning a real option." },
           { t: "p", text: "**`Delivery` groups parameters that only make sense together.** `recipients` and `subject` are meaningless individually; passing them separately means every caller and every layer must carry both. Frozen with a tuple, it also cannot become the shared-mutable-default bug the original `[]` was." },
           { t: "callout", kind: "insight", title: "The test at the end is the real deliverable", body: [
             { t: "p", text: "Asserting that the *previously legal* calls now raise is what proves the redesign did its job. It is easy to make a signature prettier; the question is whether the wrong call is now impossible to write." },

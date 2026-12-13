@@ -581,8 +581,11 @@ def test_metadata_is_preserved() -> None:
 
     assert add.__name__ == "add"
     assert add.__doc__ == "Return the sum."
-    # The real signature, not (*args, **kwargs) -- this is what wraps buys
-    assert str(inspect.signature(add)) == "(a: int, b: int) -> int"
+    # The real signature, not (*args, **kwargs) -- this is what wraps buys.
+    # Compare Signature objects, not strings: with the __future__ import the
+    # annotations render as 'int' in quotes, and the text varies by version.
+    assert inspect.signature(add) == inspect.signature(add.__wrapped__)
+    assert list(inspect.signature(add).parameters) == ["a", "b"]
 
 
 def test_return_value_is_unchanged() -> None:

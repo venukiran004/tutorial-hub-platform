@@ -112,21 +112,6 @@
     <div id="curriculum-list"></div>
   </section>
 
-  <!-- --------------------------------------------------------- audience -- -->
-  <section class="sec">
-    <div class="sec-kicker">Fit</div>
-    <div class="sec-h"><h2>Who this is for</h2></div>
-    <div class="split">
-      <div class="split-box yes">
-        <div class="split-h">A good fit if</div>
-        <ul id="fit-yes"></ul>
-      </div>
-      <div class="split-box no">
-        <div class="split-h">Not the right course if</div>
-        <ul id="fit-no"></ul>
-      </div>
-    </div>
-  </section>
 
   <footer class="foot">
     <span>Tutorial Hub — Generative AI and LLMs</span>
@@ -153,18 +138,6 @@
     icon: I.target,
     badge: "Course 09 · Generative AI and LLMs",
     startLabel: "Start with the sampler",
-    fitYes: [
-      "You call an LLM API and set <code>temperature=0.7</code> because someone else did, and want to see what that number actually does to a distribution.",
-      "You are building on top of a model — RAG, agents, a chat feature — and want the failure modes, the costs and the evaluation before the incident rather than after it.",
-      "You can say what DPO is for but could not derive it, and want the algebra done once so the method stops being a library call.",
-      "You are preparing for interviews where the question after <em>what is RAG</em> is <em>your retrieval recall is 0.9 and faithfulness is 0.4 — what is wrong</em>, and want the banks to practise on."
-    ],
-    fitNo: [
-      "You have not met the transformer. Attention, KV caching and positional encoding are assumed here and derived in the NLP &amp; Transformers course.",
-      "You want LangChain, LangGraph or agent frameworks. The model is controlled and served here; composition is the next course.",
-      "You want a provider API reference. The parameters are explained, but the documentation is faster for looking up an argument's exact name.",
-      "You want to pretrain a model. The post-training stack is here; the cluster, the data pipeline and the deployment are MLOps."
-    ]
   });
 
 })();

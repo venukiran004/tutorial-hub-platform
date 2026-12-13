@@ -406,7 +406,13 @@ def process(order_id, apply_discount=False, send_receipt=True,
       solution: {
         lang: "python",
         title: "app/pricing/",
-        code: `# =========================================================================
+        code: `# EXCERPT: app/pricing/ from the service in this exercise: several modules shown in one listing.
+# It runs inside that project, which provides every name it uses without
+# defining: OrderLine, CustomerTier, Order, UnitOfWork, OrderNotFound,
+# NotificationError, line, InMemoryOrderRepository, an_order, FakeGateway,
+# BrokenNotifier, NullUnitOfWork, and 3 more.
+
+# =========================================================================
 # WHY EVERY CHANGE IS DANGEROUS
 # =========================================================================
 #
@@ -529,7 +535,18 @@ def process(order_id, apply_discount=False, send_receipt=True,
 
 # ---- app/pricing/rules.py -- PURE. Imports nothing. ---------------
 
+import logging
+from collections.abc import Sequence
+from dataclasses import dataclass
 from decimal import Decimal, ROUND_HALF_UP
+from importlib import reload
+from pathlib import Path
+from typing import Protocol
+from uuid import UUID
+
+import pytest
+
+logger = logging.getLogger(__name__)
 
 PENNY = Decimal("0.01")
 

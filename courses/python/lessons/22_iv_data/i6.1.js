@@ -39,6 +39,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "1",
+   "level": "beginner",
    "q": "What is an `ndarray` and how does it differ from a Python list?",
    "terms": [
     "Answer",
@@ -99,6 +100,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "2",
+   "level": "intermediate",
    "q": "Why is NumPy faster than pure Python?",
    "terms": [
     "Answer",
@@ -138,6 +140,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "3",
+   "level": "beginner",
    "q": "What is `dtype` and why does it matter?",
    "terms": [
     "Answer",
@@ -167,6 +170,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "4",
+   "level": "intermediate",
    "q": "Explain `shape`, `ndim`, `size`, `strides`, and `nbytes`.",
    "terms": [
     "Answer",
@@ -192,6 +196,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "5",
+   "level": "intermediate",
    "q": "What is the difference between a view and a copy? When does each occur?",
    "terms": [
     "Answer",
@@ -252,6 +257,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "6",
+   "level": "intermediate",
    "q": "What is the difference between `ravel()` and `flatten()`?",
    "terms": [
     "Answer",
@@ -283,6 +289,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "7",
+   "level": "intermediate",
    "q": "Explain broadcasting and give an example where it fails.",
    "terms": [
     "Answer",
@@ -323,6 +330,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "8",
+   "level": "intermediate",
    "q": "What does the `axis` parameter mean in aggregations?",
    "terms": [
     "Answer",
@@ -353,6 +361,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "9",
+   "level": "intermediate",
    "q": "What are universal functions (ufuncs)?",
    "terms": [
     "Answer",
@@ -382,6 +391,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "10",
+   "level": "intermediate",
    "q": "What is the difference between `*`, `np.dot`, `np.matmul`, and `@`?",
    "terms": [
     "Answer",
@@ -420,6 +430,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "11",
+   "level": "intermediate",
    "q": "What is fancy indexing and how does it differ from basic indexing?",
    "terms": [
     "Answer",
@@ -450,6 +461,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "12",
+   "level": "beginner",
    "q": "What is boolean indexing?",
    "terms": [
     "Answer",
@@ -479,6 +491,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "13",
+   "level": "intermediate",
    "q": "What does `np.where` do, and how does `np.select` extend it?",
    "terms": [
     "Answer",
@@ -508,6 +521,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "14",
+   "level": "intermediate",
    "q": "What is `np.newaxis` / `np.expand_dims` used for?",
    "terms": [
     "Answer",
@@ -537,6 +551,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "15",
+   "level": "advanced",
    "q": "What is `np.einsum` and when would you use it?",
    "terms": [
     "Answer",
@@ -566,6 +581,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "16",
+   "level": "advanced",
    "q": "Explain C-order vs F-order (memory layout). Why does it matter?",
    "terms": [
     "Answer",
@@ -600,6 +616,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "17",
+   "level": "expert",
    "q": "What are strides, and how do they enable zero-copy tricks?",
    "terms": [
     "Answer",
@@ -629,6 +646,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "18",
+   "level": "intermediate",
    "q": "`np.random.seed` vs `np.random.default_rng(seed)` — which should you use?",
    "terms": [
     "Answer",
@@ -659,6 +677,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "19",
+   "level": "intermediate",
    "q": "How do you handle `nan` and `inf` values?",
    "terms": [
     "Answer",
@@ -684,6 +703,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "20",
+   "level": "advanced",
    "q": "How would you write a numerically stable softmax?",
    "terms": [
     "Answer",
@@ -713,6 +733,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "21",
+   "level": "advanced",
    "q": "How do you compute pairwise Euclidean distances efficiently?",
    "terms": [
     "Answer",
@@ -742,6 +763,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "22",
+   "level": "intermediate",
    "q": "What is the difference between `np.sum` and Python's built-in `sum` on an array?",
    "terms": [
     "Answer",
@@ -771,6 +793,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "23",
+   "level": "intermediate",
    "q": "Is `np.vectorize` a performance optimisation?",
    "body": [
     {
@@ -796,6 +819,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "24",
+   "level": "beginner",
    "q": "How do you reshape an array, and what are the constraints?",
    "terms": [
     "Answer",
@@ -825,6 +849,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "25",
+   "level": "beginner",
    "q": "How do you stack and concatenate arrays?",
    "terms": [
     "Answer",
@@ -852,6 +877,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "26",
+   "level": "intermediate",
    "q": "How do you solve a linear system Ax = b?",
    "terms": [
     "Answer",
@@ -877,6 +903,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "27",
+   "level": "advanced",
    "q": "What is SVD and why is it important in ML?",
    "terms": [
     "Answer",
@@ -906,6 +933,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "28",
+   "level": "advanced",
    "q": "What is `np.linalg.eig` vs `np.linalg.eigh`?",
    "terms": [
     "Answer",
@@ -935,6 +963,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "29",
+   "level": "advanced",
    "q": "How do you broadcast to compute group/segment sums quickly?",
    "terms": [
     "Answer",
@@ -964,6 +993,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "30",
+   "level": "advanced",
    "q": "What are `np.argpartition` and `np.argsort`? When prefer one?",
    "terms": [
     "Answer",
@@ -993,6 +1023,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "31",
+   "level": "intermediate",
    "q": "How do you create a one-hot encoding with NumPy?",
    "terms": [
     "Answer",
@@ -1018,6 +1049,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "32",
+   "level": "intermediate",
    "q": "What is the difference between `np.copy`, assignment, and a view in practice?",
    "terms": [
     "Answer",
@@ -1047,6 +1079,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "33",
+   "level": "beginner",
    "q": "How do you count elements satisfying a condition?",
    "terms": [
     "Answer",
@@ -1072,6 +1105,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "34",
+   "level": "beginner",
    "q": "What is `np.clip` and how does it relate to `np.maximum`/`np.minimum`?",
    "terms": [
     "Answer",
@@ -1101,6 +1135,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "35",
+   "level": "advanced",
    "q": "How would you reduce the memory footprint of a large NumPy array?",
    "terms": [
     "Answer",
@@ -1138,6 +1173,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "36",
+   "level": "advanced",
    "q": "What are structured (record) arrays?",
    "terms": [
     "Answer",
@@ -1167,6 +1203,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "37",
+   "level": "advanced",
    "q": "What is a masked array (`np.ma`)?",
    "terms": [
     "Answer",
@@ -1196,6 +1233,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "38",
+   "level": "advanced",
    "q": "How do you do an FFT and read its output?",
    "terms": [
     "Answer",
@@ -1225,6 +1263,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "39",
+   "level": "advanced",
    "q": "What's the difference between `np.convolve`, `np.correlate`, and the `'valid'/'same'/'full'` modes?",
    "terms": [
     "Answer",
@@ -1254,6 +1293,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "40",
+   "level": "intermediate",
    "q": "How do you build a coordinate grid to evaluate a 2D function?",
    "terms": [
     "Answer",
@@ -1284,6 +1324,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "41",
+   "level": "advanced",
    "q": "How do you compute Gini impurity and entropy with NumPy?",
    "body": [
     {
@@ -1309,6 +1350,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "42",
+   "level": "advanced",
    "q": "Why subtract the max in softmax and clip the input to sigmoid?",
    "terms": [
     "Answer",
@@ -1338,6 +1380,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "43",
+   "level": "advanced",
    "q": "How do Xavier and He initialisation differ?",
    "terms": [
     "Answer",

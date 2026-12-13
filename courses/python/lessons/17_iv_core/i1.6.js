@@ -88,6 +88,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "1",
+   "level": "intermediate",
    "q": "What are the common loop anti-patterns to avoid?",
    "body": [
     {
@@ -186,12 +187,12 @@ EC.receiveLesson({
     },
     {
      "t": "p",
-     "text": "**10. Using exception for normal flow control**"
+     "text": "**10. try/except where the \"exception\" is the common case**"
     },
     {
      "t": "code",
      "lang": "python",
-     "code": "# ❌ Exceptions for expected conditions\nfor key in keys:\n    try:\n        value = d[key]\n        process(value)\n    except KeyError:\n        pass\n\n# ✅ Check first or use .get()\nfor key in keys:\n    if key in d:\n        process(d[key])\n# or\nfor key in keys:\n    value = d.get(key)\n    if value is not None:\n        process(value)",
+     "code": "# ❌ If MOST keys are missing: a raised exception costs far more than a\n#    dict lookup. (When misses are rare, this EAFP form is idiomatic and\n#    fine -- Lesson 5.3.)\nfor key in keys:\n    try:\n        value = d[key]\n        process(value)\n    except KeyError:\n        pass\n\n# ✅ Check first when misses are frequent\nfor key in keys:\n    if key in d:\n        process(d[key])\n# Careful with d.get(key) + \"is not None\": it also skips keys whose\n# stored value IS None, which the two versions above do not.",
      "numbered": false
     }
    ]
@@ -199,6 +200,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "2",
+   "level": "intermediate",
    "q": "How to optimise loops in Python? (list comprehension, map, vectorisation)",
    "body": [
     {
@@ -341,6 +343,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "3",
+   "level": "intermediate",
    "q": "What is the difference between if-elif-else and match-case?",
    "body": [
     {
@@ -412,6 +415,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "4",
+   "level": "beginner",
    "q": "How does for-else work? When is else executed?",
    "body": [
     {
@@ -472,6 +476,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "5",
+   "level": "beginner",
    "q": "What is the difference between break, continue, and pass?",
    "body": [
     {
@@ -518,6 +523,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "6",
+   "level": "advanced",
    "q": "How does Python's for loop work internally? (Iteration protocol)",
    "body": [
     {
@@ -579,6 +585,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "7",
+   "level": "intermediate",
    "q": "What is structural pattern matching (match/case)?",
    "body": [
     {
@@ -658,6 +665,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "8",
+   "level": "intermediate",
    "q": "Can you modify a collection while iterating over it?",
    "body": [
     {
@@ -703,6 +711,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "9",
+   "level": "beginner",
    "q": "What is the difference between range() in Python 2 vs 3?",
    "body": [
     {
@@ -789,6 +798,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "10",
+   "level": "intermediate",
    "q": "How does Python handle nested loop breaking?",
    "body": [
     {
@@ -824,6 +834,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "11",
+   "level": "intermediate",
    "q": "What are the performance implications of nested loops?",
    "body": [
     {
@@ -904,6 +915,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "12",
+   "level": "beginner",
    "q": "How does short-circuit evaluation work with and/or?",
    "body": [
     {
@@ -969,6 +981,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "13",
+   "level": "intermediate",
    "q": "What is the walrus operator and how is it used in loops?",
    "body": [
     {
@@ -1008,6 +1021,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "14",
+   "level": "advanced",
    "q": "What is the difference between iter(obj) and iter(callable, sentinel)?",
    "body": [
     {
@@ -1088,6 +1102,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "15",
+   "level": "advanced",
    "q": "How does enumerate() work internally?",
    "body": [
     {

@@ -58,6 +58,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "1",
+   "level": "beginner",
    "q": "What are the core data structures in Pandas?",
    "terms": [
     "Answer",
@@ -94,6 +95,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "2",
+   "level": "beginner",
    "q": "What is the difference between `loc` and `iloc`?",
    "terms": [
     "Answer",
@@ -126,6 +128,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "3",
+   "level": "intermediate",
    "q": "What are `at` and `iat`, and when are they preferable?",
    "terms": [
     "Answer",
@@ -156,6 +159,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "4",
+   "level": "beginner",
    "q": "Why do you need parentheses with `&` and `|` when filtering?",
    "terms": [
     "Answer",
@@ -190,7 +194,8 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "5",
-   "q": "What is the difference between a view and a copy? What is `SettingWithCopyWarning`?",
+   "level": "advanced",
+   "q": "What is the difference between a view and a copy? What was `SettingWithCopyWarning`, and what replaced it?",
    "terms": [
     "Answer",
     "view",
@@ -204,23 +209,24 @@ EC.receiveLesson({
     },
     {
      "t": "p",
-     "text": "A **view** shares data with the original; a **copy** is independent. Pandas can't always tell whether a slice is a view, so modifying a slice raises `SettingWithCopyWarning` — the write may not propagate."
+     "text": "A **view** shares data with the original; a **copy** is independent. In pandas 1.x/2.x, pandas often couldn't tell whether a slice was a view, so writing to one raised `SettingWithCopyWarning` and the write might or might not reach the original. **pandas 3.0 (2026) made Copy-on-Write the only behaviour:** every indexing result behaves as a copy, a chained assignment *never* updates the original, and pandas emits `ChainedAssignmentError` instead (`SettingWithCopyWarning` no longer exists)."
     },
     {
      "t": "code",
      "lang": "python",
-     "code": "sub = df[df['age'] > 25].copy()   # explicit copy -> safe\nsub['flag'] = 1                   # no warning\n\n# df[df['age'] > 25]['flag'] = 1  # chained indexing -> warning, may not write",
+     "code": "sub = df[df['age'] > 25].copy()   # explicit copy -> safe\nsub['flag'] = 1                   # no warning\n\n# df[df['age'] > 25]['flag'] = 1  # chained assignment: pandas 3 never writes to df\n#                                  # (ChainedAssignmentError warning)\ndf.loc[df['age'] > 25, 'flag'] = 1   # the correct single-step write",
      "numbered": false
     },
     {
      "t": "p",
-     "text": "**Key takeaway:** Avoid chained indexing; use `df.loc[cond, 'col'] = ...`, and `.copy()` when you intend to mutate a subset. Pandas 2.0+ Copy-on-Write removes much of this ambiguity."
+     "text": "**Key takeaway:** Avoid chained indexing; use `df.loc[cond, 'col'] = ...`, and `.copy()` when you intend to mutate a subset. Under pandas 3's Copy-on-Write, `.copy()` is no longer needed for safety, only for clarity: copies are made lazily, on first write."
     }
    ]
   },
   {
    "t": "drill",
    "n": "6",
+   "level": "intermediate",
    "q": "How is `NaN` different from `None`?",
    "terms": [
     "Answer",
@@ -250,6 +256,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "7",
+   "level": "intermediate",
    "q": "What is the difference between `apply`, `map`, and `transform`?",
    "terms": [
     "Answer",
@@ -286,6 +293,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "8",
+   "level": "intermediate",
    "q": "What is vectorisation and why is it preferred over `apply`?",
    "terms": [
     "Answer",
@@ -315,6 +323,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "9",
+   "level": "intermediate",
    "q": "How does `groupby` work internally (split-apply-combine)?",
    "terms": [
     "Answer",
@@ -351,6 +360,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "10",
+   "level": "advanced",
    "q": "What is the difference between `agg`, `transform`, `filter`, and `apply` in groupby?",
    "terms": [
     "Answer",
@@ -401,6 +411,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "11",
+   "level": "intermediate",
    "q": "What is `pd.NamedAgg` / named aggregation?",
    "terms": [
     "Answer",
@@ -430,6 +441,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "12",
+   "level": "intermediate",
    "q": "What is the difference between `merge`, `join`, and `concat`?",
    "terms": [
     "Answer",
@@ -466,6 +478,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "13",
+   "level": "beginner",
    "q": "What are the join types in `merge`?",
    "terms": [
     "Answer",
@@ -516,6 +529,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "14",
+   "level": "intermediate",
    "q": "What is the difference between `pivot` and `pivot_table`?",
    "terms": [
     "Answer",
@@ -545,6 +559,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "15",
+   "level": "intermediate",
    "q": "What do `melt`, `stack`, and `unstack` do?",
    "terms": [
     "Answer",
@@ -581,6 +596,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "16",
+   "level": "beginner",
    "q": "How do you handle missing data?",
    "terms": [
     "Answer",
@@ -611,6 +627,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "17",
+   "level": "intermediate",
    "q": "What is the `category` dtype and why use it?",
    "terms": [
     "Answer",
@@ -640,6 +657,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "18",
+   "level": "advanced",
    "q": "How do you optimise the memory usage of a DataFrame?",
    "terms": [
     "Answer",
@@ -679,6 +697,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "19",
+   "level": "intermediate",
    "q": "Why is Parquet preferred over CSV?",
    "terms": [
     "Answer",
@@ -708,6 +727,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "20",
+   "level": "intermediate",
    "q": "What is `query()` and when is it useful?",
    "terms": [
     "Answer",
@@ -737,6 +757,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "21",
+   "level": "advanced",
    "q": "What does `transform` enable that `agg` cannot?",
    "terms": [
     "Answer",
@@ -766,6 +787,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "22",
+   "level": "intermediate",
    "q": "How do you get the top-N rows per group?",
    "terms": [
     "Answer",
@@ -791,6 +813,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "23",
+   "level": "intermediate",
    "q": "What is the difference between `nlargest`/`nsmallest` and sorting?",
    "terms": [
     "Answer",
@@ -820,6 +843,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "24",
+   "level": "intermediate",
    "q": "How do you work with datetimes and time-based slicing?",
    "terms": [
     "Answer",
@@ -845,6 +869,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "25",
+   "level": "intermediate",
    "q": "How do you resample time series, and what is up- vs down-sampling?",
    "terms": [
     "Answer",
@@ -876,6 +901,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "26",
+   "level": "intermediate",
    "q": "What is `shift` and how do you build lag features?",
    "terms": [
     "Answer",
@@ -905,6 +931,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "27",
+   "level": "intermediate",
    "q": "What are rolling, expanding, and ewm windows?",
    "terms": [
     "Answer",
@@ -941,6 +968,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "28",
+   "level": "beginner",
    "q": "What is the difference between `df['col']` and `df[['col']]`?",
    "terms": [
     "Answer",
@@ -972,6 +1000,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "29",
+   "level": "intermediate",
    "q": "What is the `.str` accessor and how do you extract patterns?",
    "terms": [
     "Answer",
@@ -1001,6 +1030,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "30",
+   "level": "intermediate",
    "q": "What is the difference between `where` and `mask`?",
    "terms": [
     "Answer",
@@ -1031,6 +1061,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "31",
+   "level": "beginner",
    "q": "How do you remove duplicate rows?",
    "terms": [
     "Answer",
@@ -1056,6 +1087,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "32",
+   "level": "intermediate",
    "q": "What is `pd.cut` vs `pd.qcut`?",
    "terms": [
     "Answer",
@@ -1085,6 +1117,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "33",
+   "level": "beginner",
    "q": "What is `pd.get_dummies` (one-hot encoding)?",
    "terms": [
     "Answer",
@@ -1118,6 +1151,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "34",
+   "level": "intermediate",
    "q": "What is `explode` and when is it used?",
    "terms": [
     "Answer",
@@ -1147,6 +1181,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "35",
+   "level": "intermediate",
    "q": "What is `pd.json_normalize`?",
    "terms": [
     "Answer",
@@ -1176,6 +1211,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "36",
+   "level": "intermediate",
    "q": "Should you use `inplace=True`?",
    "terms": [
     "Answer",
@@ -1198,13 +1234,14 @@ EC.receiveLesson({
     },
     {
      "t": "p",
-     "text": "**Key takeaway:** Favour reassignment / method chaining over `inplace`; it is being deprecated for many methods."
+     "text": "**Key takeaway:** Favour reassignment / method chaining over `inplace`; the pandas maintainers actively discourage it."
     }
    ]
   },
   {
    "t": "drill",
    "n": "37",
+   "level": "advanced",
    "q": "What are common Pandas performance anti-patterns?",
    "terms": [
     "Answer",
@@ -1234,6 +1271,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "38",
+   "level": "advanced",
    "q": "How do you read a file too large for memory?",
    "terms": [
     "Answer",
@@ -1263,6 +1301,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "39",
+   "level": "intermediate",
    "q": "How do you read from and write to a SQL database?",
    "terms": [
     "Answer",
@@ -1288,6 +1327,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "40",
+   "level": "advanced",
    "q": "What is the PyArrow backend in Pandas 2.0+?",
    "terms": [
     "Answer",
@@ -1310,13 +1350,14 @@ EC.receiveLesson({
     },
     {
      "t": "p",
-     "text": "**Key takeaway:** The Arrow backend speeds up string-heavy workloads and unifies null handling."
+     "text": "**Key takeaway:** The Arrow backend speeds up string-heavy workloads and unifies null handling. **pandas 3.0 went further:** text columns now get a dedicated `str` dtype by default (Arrow-backed when PyArrow is installed) instead of `object`, so `pd.Series(['a']).dtype` prints `str`. Code that checks `dtype == object` to find text columns must change to `pd.api.types.is_string_dtype`."
     }
    ]
   },
   {
    "t": "drill",
    "n": "41",
+   "level": "intermediate",
    "q": "How do you compute correlation, and which method?",
    "terms": [
     "Answer",
@@ -1342,6 +1383,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "42",
+   "level": "advanced",
    "q": "When should you move from Pandas to Polars, Dask, or Spark?",
    "terms": [
     "Answer",
@@ -1386,6 +1428,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "43",
+   "level": "advanced",
    "q": "What is a MultiIndex and how do you access data in it?",
    "terms": [
     "Answer",
@@ -1415,6 +1458,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "44",
+   "level": "intermediate",
    "q": "What is the difference between `map` and `replace` for value substitution?",
    "terms": [
     "Answer",
@@ -1446,6 +1490,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "45",
+   "level": "intermediate",
    "q": "How do you apply a function element-wise across an entire DataFrame?",
    "terms": [
     "Answer",
@@ -1475,6 +1520,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "46",
+   "level": "advanced",
    "q": "What is the Sparse dtype and when does it help?",
    "terms": [
     "Answer",
@@ -1504,6 +1550,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "47",
+   "level": "intermediate",
    "q": "How do you take a random sample or bootstrap from a DataFrame?",
    "terms": [
     "Answer",
@@ -1533,6 +1580,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "48",
+   "level": "intermediate",
    "q": "How do you build a cohort or period column from dates?",
    "terms": [
     "Answer",
@@ -1562,6 +1610,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "49",
+   "level": "intermediate",
    "q": "How do you safely convert messy columns to numbers/dates?",
    "terms": [
     "Answer",

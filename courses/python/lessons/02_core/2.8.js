@@ -319,11 +319,14 @@ import sys
 py_list = list(range(100_000))
 compact = array.array("i", range(100_000))
 
-print(sys.getsizeof(py_list))       # pointers + the int objects themselves
-print(sys.getsizeof(compact))       # 4 bytes per value, contiguous
+print(sys.getsizeof(py_list))       # the 8-byte POINTERS only (getsizeof is shallow)
+print(sys.getsizeof(py_list) + sum(sys.getsizeof(n) for n in py_list))  # plus every int
+print(sys.getsizeof(compact))       # 4 bytes per value, contiguous (plus spare capacity)
 `,
-          out: `800984
-400064`},
+          out: `800056
+3600056
+408360`,
+          caption: "Measured on CPython 3.14, 64-bit. The second line adds the int objects the pointers lead to, 28 bytes each (an overestimate by a few hundred bytes, because 0 to 256 are shared cached objects). The `array` holds the same numbers in about a ninth of the memory."},
         { t: "p", text: "A list stores pointers to heap objects (Lesson 2.1); `array` and `numpy.ndarray` store raw values contiguously. For millions of numbers this is several times less memory and enables vectorised operations. Use NumPy over `array` in practice — Lesson 15.1." }
       ]}
     ]},

@@ -58,6 +58,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "1",
+   "level": "expert",
    "q": "Small-int cache + getrefcount",
    "terms": [
     "Answer",
@@ -79,6 +80,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "2",
+   "level": "advanced",
    "q": "Counting references with aliases",
    "terms": [
     "Answer",
@@ -100,6 +102,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "3",
+   "level": "expert",
    "q": "String interning of concatenations and joins",
    "terms": [
     "Answer",
@@ -121,6 +124,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "4",
+   "level": "advanced",
    "q": "Object sizes of empty containers",
    "terms": [
     "Answer",
@@ -135,13 +139,14 @@ EC.receiveLesson({
     },
     {
      "t": "p",
-     "text": "**Answer:** (typical 64-bit) `int: 28`, `float: 24`, `str_empty: 49`, `str_a: 50`, `list_empty: 56`, `dict_empty: 64`, `tuple_empty: 40`, `set_empty: 216` **Explanation:** Every Python object carries header overhead. Tuples are leaner than lists; an empty set is surprisingly large because of its hash-table backing."
+     "text": "**Answer:** (64-bit CPython 3.13) `int: 28`, `float: 24`, `str_empty: 41`, `str_a: 42`, `list_empty: 56`, `dict_empty: 64`, `tuple_empty: 40`, `set_empty: 216`. On 3.14 `tuple_empty` is `48` (tuples now cache their hash). Before 3.12 the two strings were `49` and `50` **Explanation:** Every Python object carries header overhead. Tuples are leaner than lists; an empty set is surprisingly large because of its hash-table backing."
     }
    ]
   },
   {
    "t": "drill",
    "n": "5",
+   "level": "advanced",
    "q": "`__slots__` vs regular instance — `__dict__`",
    "terms": [
     "Answer",
@@ -163,6 +168,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "6",
+   "level": "advanced",
    "q": "Adding an undeclared attribute to a slotted instance",
    "terms": [
     "Answer",
@@ -177,13 +183,14 @@ EC.receiveLesson({
     },
     {
      "t": "p",
-     "text": "**Answer:** `Error: 'SlottedPoint' object has no attribute 'z'` **Explanation:** `__slots__` restricts instances to the declared attribute names only."
+     "text": "**Answer:** `Error: 'SlottedPoint' object has no attribute 'z'` (3.14 adds: `and no __dict__ for setting new attributes`) **Explanation:** `__slots__` restricts instances to the declared attribute names only."
     }
    ]
   },
   {
    "t": "drill",
    "n": "7",
+   "level": "advanced",
    "q": "Collecting a circular reference",
    "terms": [
     "Answer",
@@ -205,6 +212,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "8",
+   "level": "advanced",
    "q": "Weakref before and after deletion",
    "terms": [
     "Answer",
@@ -226,6 +234,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "9",
+   "level": "advanced",
    "q": "WeakValueDictionary auto-eviction",
    "terms": [
     "Answer",
@@ -247,6 +256,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "10",
+   "level": "intermediate",
    "q": "Generator vs list memory",
    "terms": [
     "Answer",
@@ -261,13 +271,14 @@ EC.receiveLesson({
     },
     {
      "t": "p",
-     "text": "**Answer:** `List: ~8856 bytes`, `Generator: ~200 bytes`, `Ratio: ~44.3x` **Explanation:** Generators hold only current state (O(1)); the list materialises all elements (O(n))."
+     "text": "**Answer:** `List: 8856 bytes`, `Generator: 200 bytes`, `Ratio: 44.3x` on 3.13 (3.14: `208 bytes`, `42.6x`) **Explanation:** Generators hold only current state (O(1)); the list materialises all elements (O(n))."
     }
    ]
   },
   {
    "t": "drill",
    "n": "11",
+   "level": "intermediate",
    "q": "String `+=` vs `join` timing",
    "terms": [
     "Answer",
@@ -289,6 +300,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "12",
+   "level": "advanced",
    "q": "`lru_cache` hit/miss stats for fib(50)",
    "terms": [
     "Answer",
@@ -310,6 +322,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "13",
+   "level": "advanced",
    "q": "`array.array` vs list memory",
    "terms": [
     "Answer",
@@ -324,13 +337,14 @@ EC.receiveLesson({
     },
     {
      "t": "p",
-     "text": "**Answer:** `List: ~120 bytes`, `Array: ~84 bytes`, `[1, 2, 3, 4, 5, 6]` **Explanation:** `array.array` stores raw typed values with no per-element object overhead, unlike a list of int objects."
+     "text": "**Answer:** `List: 104 bytes`, `Array: 100 bytes`, `[1, 2, 3, 4, 5, 6]` **Explanation:** For five items the headers dominate, so the sizes are close. The real gap is per element: the list holds 8-byte pointers *to separate 28-byte int objects*, while the array stores raw 4-byte C ints. At a million items that is roughly 36 MB versus 4 MB."
     }
    ]
   },
   {
    "t": "drill",
    "n": "14",
+   "level": "intermediate",
    "q": "Membership testing: list vs set vs dict",
    "terms": [
     "Answer",
@@ -352,6 +366,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "15",
+   "level": "advanced",
    "q": "LazyProperty descriptor — compute once",
    "body": [
     {
@@ -379,6 +394,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "16",
+   "level": "advanced",
    "q": "namedtuple vs dict vs tuple memory",
    "terms": [
     "Answer",
@@ -393,13 +409,14 @@ EC.receiveLesson({
     },
     {
      "t": "p",
-     "text": "**Answer:** `Dict: ~232 bytes`, `Tuple: 64 bytes`, `NamedTuple: 64 bytes` **Explanation:** A namedtuple is as small as a plain tuple — far smaller than a dict — while still giving named fields."
+     "text": "**Answer:** `Dict: 184 bytes`, `Tuple: 64 bytes`, `NamedTuple: 64 bytes` on 3.13 (both tuples are `72` on 3.14, which caches the tuple hash) **Explanation:** A namedtuple is as small as a plain tuple — far smaller than a dict — while still giving named fields."
     }
    ]
   },
   {
    "t": "drill",
    "n": "17",
+   "level": "intermediate",
    "q": "Chunked processing equivalence",
    "terms": [
     "Answer",
@@ -421,6 +438,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "18",
+   "level": "intermediate",
    "q": "Infinite generator + islice",
    "terms": [
     "Answer",
@@ -435,13 +453,14 @@ EC.receiveLesson({
     },
     {
      "t": "p",
-     "text": "**Answer:** `[0, 1, 1, 2, 3, 5, 8, 13, 21, 34]`, `Generator size: ~200 bytes` **Explanation:** The generator keeps only its current state — constant memory regardless of sequence length."
+     "text": "**Answer:** `[0, 1, 1, 2, 3, 5, 8, 13, 21, 34]`, `Generator size: 200 bytes` (208 on 3.14) **Explanation:** The generator keeps only its current state — constant memory regardless of sequence length."
     }
    ]
   },
   {
    "t": "drill",
    "n": "19",
+   "level": "intermediate",
    "q": "Dict comprehension vs dict(zip(...))",
    "terms": [
     "Answer",
@@ -456,13 +475,14 @@ EC.receiveLesson({
     },
     {
      "t": "p",
-     "text": "**Answer:** Times vary; the dict comprehension is typically faster. **Explanation:** The comprehension avoids building an intermediate list and a zip iterator."
+     "text": "**Answer:** Times vary, but on CPython 3.13/3.14 `dict(zip(...))` is usually the faster one (about 20% here), even though it builds an extra list. **Explanation:** `dict()` fills the table from the zip in C, while the comprehension runs a bytecode `MAP_ADD` per item. The difference is small; choose whichever reads better."
     }
    ]
   },
   {
    "t": "drill",
    "n": "20",
+   "level": "intermediate",
    "q": "Generator pipeline filtering",
    "terms": [
     "Answer",
@@ -484,6 +504,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "21",
+   "level": "advanced",
    "q": "`@dataclass(slots=True)` vs plain dataclass",
    "terms": [
     "Answer",
@@ -505,6 +526,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "22",
+   "level": "advanced",
    "q": "Tuple vs list memory for same data",
    "terms": [
     "Answer",
@@ -526,6 +548,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "23",
+   "level": "expert",
    "q": "`__slots__` inheritance across three levels",
    "terms": [
     "Answer",
@@ -547,6 +570,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "24",
+   "level": "advanced",
    "q": "LRU eviction ordering",
    "terms": [
     "Answer",
@@ -566,7 +590,7 @@ EC.receiveLesson({
     {
      "t": "code",
      "lang": "text",
-     "code": "Computing 0²\nComputing 1²\nComputing 2²\nComputing 3²\n---\n---\nComputing 1²",
+     "code": "Computing 0²\nComputing 1²\nComputing 2²\nComputing 3²\n---\nComputing 4²\n---\nComputing 1²",
      "numbered": false
     },
     {
@@ -578,6 +602,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "25",
+   "level": "advanced",
    "q": "`sys.intern` for long strings",
    "terms": [
     "Answer",
@@ -599,6 +624,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "26",
+   "level": "advanced",
    "q": "Sparse matrix storage",
    "terms": [
     "Answer",
@@ -620,6 +646,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "27",
+   "level": "advanced",
    "q": "tracemalloc on a comprehension",
    "body": [
     {
@@ -630,13 +657,14 @@ EC.receiveLesson({
     },
     {
      "t": "p",
-     "text": "**Answer:** (varies) e.g. `Number of blocks: 1` for the list line, with a KB-scale size. **Explanation:** `tracemalloc` attributes allocations to source lines, exposing size and block count."
+     "text": "**Answer:** about `Number of blocks: 9900` (9984 on 3.13, 9885 on 3.14; it varies slightly) **Explanation:** `tracemalloc` attributes every allocation to the line that made it. That line allocates the list *and* one int object per square: only 0, 1, 4, 9 … 256 come from the small-int cache, so roughly 9,980 squares are new objects. The list itself is just one of those blocks."
     }
    ]
   },
   {
    "t": "drill",
    "n": "28",
+   "level": "advanced",
    "q": "Flyweight shared instances",
    "terms": [
     "Answer",
@@ -658,6 +686,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "29",
+   "level": "intermediate",
    "q": "deque vs list for FIFO",
    "terms": [
     "Answer",
@@ -679,6 +708,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "30",
+   "level": "intermediate",
    "q": "Generator vs list sum result",
    "terms": [
     "Answer",
@@ -700,6 +730,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "31",
+   "level": "advanced",
    "q": "Dict overhead by key type",
    "terms": [
     "Answer",
@@ -714,13 +745,14 @@ EC.receiveLesson({
     },
     {
      "t": "p",
-     "text": "**Answer:** The dict structures are similar in size; total memory differs because str/tuple key objects are larger. **Explanation:** `getsizeof` on the dict counts the hash table, not the key/value objects it references."
+     "text": "**Answer:** `4688 3328 4688` (3.13 and 3.14) **Explanation:** `getsizeof` counts the hash table, not the key/value objects. The all-`str`-keys dict is smaller because CPython uses a compact \"unicode keys\" table that omits the stored hash per entry (strings cache their own hash). The key objects themselves (`'0'`…`'99'`, the tuples) are extra memory `getsizeof` never shows."
     }
    ]
   },
   {
    "t": "drill",
    "n": "32",
+   "level": "expert",
    "q": "Descriptor cache keyed by id",
    "terms": [
     "Answer",
@@ -742,6 +774,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "33",
+   "level": "intermediate",
    "q": "Three ways to build a string",
    "terms": [
     "Answer",
@@ -763,6 +796,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "34",
+   "level": "intermediate",
    "q": "range vs list memory and membership",
    "terms": [
     "Answer",
@@ -784,6 +818,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "35",
+   "level": "advanced",
    "q": "Storage class with __slots__ holding a dict",
    "terms": [
     "Answer",
@@ -805,6 +840,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "36",
+   "level": "intermediate",
    "q": "Counter vs manual vs defaultdict",
    "terms": [
     "Answer",
@@ -826,6 +862,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "37",
+   "level": "advanced",
    "q": "Int memory by magnitude",
    "terms": [
     "30, 2",
@@ -841,13 +878,14 @@ EC.receiveLesson({
     },
     {
      "t": "p",
-     "text": "**Answer:** `Small ints: [28, 28, 28, 28]`, `Large ints: [28, 28, 32, 32]` (varies) **Explanation:** Python ints are arbitrary precision; size grows in 4-byte digits as magnitude increases."
+     "text": "**Answer:** `Small ints: [28, 28, 28, 28]`, `Large ints: [28, 28, 32, 36]` (64-bit CPython) **Explanation:** Python ints are arbitrary precision, stored in 30-bit \"digits\" of 4 bytes each: up to `2**30 - 1` fits one digit (28 bytes), `2**30` needs two (32), `2**60` needs three (36)."
     }
    ]
   },
   {
    "t": "drill",
    "n": "38",
+   "level": "intermediate",
    "q": "Set intersection equals multiples of 6",
    "terms": [
     "Answer",
@@ -869,6 +907,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "39",
+   "level": "advanced",
    "q": "Memoize decorator hit rate",
    "terms": [
     "Answer",
@@ -890,6 +929,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "40",
+   "level": "intermediate",
    "q": "for-loop vs map vs comprehension",
    "terms": [
     "Answer",
@@ -904,13 +944,14 @@ EC.receiveLesson({
     },
     {
      "t": "p",
-     "text": "**Answer:** `True`; the comprehension is usually fastest, then map, then the manual loop. **Explanation:** Comprehensions are optimised at the bytecode level; `map(lambda ...)` pays per-call overhead."
+     "text": "**Answer:** `True`. The comprehension is clearly fastest (about 2.5x here); the manual loop and `map(lambda ...)` are roughly tied, and the lambda version is often the slowest. **Explanation:** Comprehensions are inlined (PEP 709, 3.12+) and append with a dedicated opcode; `map(lambda ...)` pays a Python function call per item, which cancels out map's C loop. `map` only wins with a C function such as `map(str, data)`."
     }
    ]
   },
   {
    "t": "drill",
    "n": "41",
+   "level": "intermediate",
    "q": "Generator file parsing with comment skip",
    "terms": [
     "Answer",
@@ -932,6 +973,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "42",
+   "level": "intermediate",
    "q": "Three dict-merge idioms",
    "body": [
     {
@@ -949,6 +991,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "43",
+   "level": "intermediate",
    "q": "itemgetter vs lambda key",
    "terms": [
     "Answer",
@@ -970,6 +1013,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "44",
+   "level": "advanced",
    "q": "Acyclic garbage needs no GC",
    "terms": [
     "Answer",
@@ -991,6 +1035,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "45",
+   "level": "intermediate",
    "q": "chain.from_iterable vs extend loop",
    "terms": [
     "Answer",
@@ -1012,6 +1057,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "46",
+   "level": "advanced",
    "q": "Local vs global access speed",
    "terms": [
     "Answer",
@@ -1033,6 +1079,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "47",
+   "level": "advanced",
    "q": "EfficientRecord with __slots__",
    "terms": [
     "Answer",
@@ -1054,6 +1101,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "48",
+   "level": "intermediate",
    "q": "any/loop/in for membership",
    "terms": [
     "Answer",
@@ -1075,6 +1123,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "49",
+   "level": "intermediate",
    "q": "Batch counting with a final partial batch",
    "terms": [
     "Answer",

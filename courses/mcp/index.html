@@ -115,21 +115,6 @@
     <div id="curriculum-list"></div>
   </section>
 
-  <!-- --------------------------------------------------------- audience -- -->
-  <section class="sec">
-    <div class="sec-kicker">Fit</div>
-    <div class="sec-h"><h2>Who this is for</h2></div>
-    <div class="split">
-      <div class="split-box yes">
-        <div class="split-h">A good fit if</div>
-        <ul id="fit-yes"></ul>
-      </div>
-      <div class="split-box no">
-        <div class="split-h">Not the right course if</div>
-        <ul id="fit-no"></ul>
-      </div>
-    </div>
-  </section>
 
   <footer class="foot">
     <span>Tutorial Hub — Model Context Protocol</span>
@@ -158,18 +143,6 @@
     startLabel: "Start with what MCP is",
     statTail: "Executed",
     statTailLabel: "Every trace and API",
-    fitYes: [
-      "You want to publish a capability your team owns so other teams can use it from whatever framework they are on.",
-      "You are wiring someone else’s MCP server into an agent and need to know what you are trusting and how to bound it.",
-      "Your server works over stdio on a laptop and now has to be a service, with identity, authentication and a version policy.",
-      "You keep seeing MCP described as a plugin standard and want the protocol read off the wire instead."
-    ],
-    fitNo: [
-      "You want to build an agent. MCP is how an agent reaches tools it does not own — the agent itself is the ADK and LangGraph courses.",
-      "You want the A2A protocol. That is agent-to-agent rather than agent-to-tools, and it lives in the ADK course.",
-      "You have not written async Python. Every client and server here is async; the Python course's concurrency module comes first.",
-      "You are looking for a list of available servers. This is how the protocol works and how to write and operate one."
-    ]
   });
 
 })();

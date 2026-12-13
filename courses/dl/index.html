@@ -112,21 +112,6 @@
     <div id="curriculum-list"></div>
   </section>
 
-  <!-- --------------------------------------------------------- audience -- -->
-  <section class="sec">
-    <div class="sec-kicker">Fit</div>
-    <div class="sec-h"><h2>Who this is for</h2></div>
-    <div class="split">
-      <div class="split-box yes">
-        <div class="split-h">A good fit if</div>
-        <ul id="fit-yes"></ul>
-      </div>
-      <div class="split-box no">
-        <div class="split-h">Not the right course if</div>
-        <ul id="fit-no"></ul>
-      </div>
-    </div>
-  </section>
 
   <footer class="foot">
     <span>Tutorial Hub — Deep Learning</span>
@@ -153,18 +138,6 @@
     icon: I.bulb,
     badge: "Course 07 · Deep Learning",
     startLabel: "Start with the perceptron",
-    fitYes: [
-      "You can train a model in PyTorch and want to know what <code>loss.backward()</code> did — the derivation, on paper, on numbers.",
-      "You have a run that will not train — a NaN at step 300, a loss that spikes, a ReLU layer gone quiet — and want the cause named from the symptom.",
-      "You know the names — ResNet, LSTM, attention, CTC, Whisper — and want each one built or worked by hand once so the framework version stops being magic.",
-      "You are preparing for interviews where the question after <em>what is batch normalisation</em> is <em>derive the backward pass</em>, and want the bank of two hundred to practise on."
-    ],
-    fitNo: [
-      "You want the transformer at scale — BERT, GPT, tokenisers, fine-tuning. The transformer is built here once and used for translation; the NLP &amp; Transformers course takes it from there.",
-      "You want a PyTorch API reference. The library is used in every lesson and sixty-seven programs are run, but the documentation is faster for looking up an argument.",
-      "You have not met NumPy, matrix calculus or the machine-learning basics — bias–variance, cross-validation, metrics. The Mathematics and Machine Learning courses come first.",
-      "You want a GPU-cluster course — distributed training, sharding, serving at scale. The failures appear in one lesson here; the tooling is the MLOps course."
-    ]
   });
 
 })();

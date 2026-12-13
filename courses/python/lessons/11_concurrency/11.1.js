@@ -334,7 +334,11 @@ def aggregate(lines):
       solution: {
         lang: "python",
         title: "assessment.py",
-        code: `# =========================================================================
+        code: `# EXCERPT: assessment.py: measurements of the four workloads defined in this exercise.
+# It runs inside that project, which provides every name it uses without
+# defining: urls, scrape, paths, fingerprint, orders, aggregate, lines.
+
+# =========================================================================
 # A — SCRAPE 500 PAGES                                        I/O-BOUND
 # =========================================================================
 #

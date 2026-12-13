@@ -367,7 +367,11 @@ GET /orders/o-1?fields=id,total_including_tax
       solution: {
         lang: "python",
         title: "review.md",
-        code: `# =========================================================================
+        code: `# EXCERPT: the review's contract tests for the API in this exercise.
+# It runs inside that project, which provides every name it uses without
+# defining: seed_orders, VALID, app.
+
+# =========================================================================
 # THE CLASSIFICATION
 # =========================================================================
 #
@@ -611,6 +615,10 @@ GET /orders/o-1?fields=id,total_including_tax
 # =========================================================================
 # TESTS
 # =========================================================================
+
+import json
+from pathlib import Path
+
 
 def test_deprecated_fields_are_still_populated(client):
     """The whole additive strategy rests on this: the old field must

@@ -221,7 +221,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "2518",
-   "q": "Program 2518: Comparing floats for equality — output of `total = sum([0.1] * 10)`",
+   "q": "Program 2518: Comparing floats for equality — output of adding 0.1 ten times",
    "body": [
     {
      "t": "p",
@@ -235,14 +235,14 @@ EC.receiveLesson({
     },
     {
      "t": "p",
-     "text": "**Explanation:** Ten binary approximations of 0.1 do not add to exactly 1.0. That is the output through Python 3.11; from 3.12, `sum()` compensates for rounding on floats and prints `1.0`, `True`, `True`. The rule does not change: never write `==` between computed floats; compare with a tolerance or `math.isclose`."
+     "text": "**Explanation:** Ten binary approximations of 0.1 do not add to exactly 1.0, because each `+=` rounds. This output is the same on every Python version. A trap for the follow-up: from 3.12 the built-in `sum([0.1] * 10)` uses compensated summation and gives exactly `1.0`, so the same numbers summed two ways now disagree. The rule does not change: never write `==` between computed floats; compare with a tolerance or `math.isclose`."
     }
    ],
    "prompt": [
     {
      "t": "code",
      "lang": "python",
-     "code": "total = sum([0.1] * 10)\nprint(total)\nprint(total == 1.0)\nprint(abs(total - 1.0) < 1e-9)",
+     "code": "total = 0.0\nfor _ in range(10):\n    total += 0.1\nprint(total)\nprint(total == 1.0)\nprint(abs(total - 1.0) < 1e-9)",
      "numbered": false
     }
    ],

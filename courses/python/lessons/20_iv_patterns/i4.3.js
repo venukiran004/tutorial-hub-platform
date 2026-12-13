@@ -61,6 +61,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "1",
+   "level": "intermediate",
    "q": "Distinguish the structural Decorator pattern from Python's `@decorator` syntax.",
    "terms": [
     "Answer",
@@ -97,6 +98,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "2",
+   "level": "intermediate",
    "q": "How does Adapter differ from Decorator and Proxy?",
    "terms": [
     "Answer",
@@ -124,6 +126,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "3",
+   "level": "intermediate",
    "q": "When would you use a Facade?",
    "terms": [
     "Answer",
@@ -153,6 +156,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "4",
+   "level": "intermediate",
    "q": "Give a real use case for the Proxy pattern.",
    "terms": [
     "Answer",
@@ -186,6 +190,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "5",
+   "level": "intermediate",
    "q": "Explain the Composite pattern with an example.",
    "terms": [
     "Answer",
@@ -219,6 +224,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "6",
+   "level": "advanced",
    "q": "What problem does the Bridge pattern solve?",
    "terms": [
     "Answer",
@@ -253,6 +259,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "7",
+   "level": "intermediate",
    "q": "Proxy / decorator structural pattern",
    "terms": [
     "Proxy",
@@ -291,6 +298,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "8",
+   "level": "advanced",
    "q": "What problem does Flyweight solve, and what is the Python-idiomatic form?",
    "terms": [
     "Answer",

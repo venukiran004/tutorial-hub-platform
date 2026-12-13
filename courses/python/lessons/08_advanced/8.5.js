@@ -364,7 +364,7 @@ class Field[T]:
     hold rather than being advisory.
     """
 
-    __slots__ = ("_type", "_validator", "_default", "_read_only", "_name", "_slot")
+    __slots__ = ("_type", "_validator", "_default", "_read_only", "_message", "_name", "_slot")
 
     def __init__(
         self,

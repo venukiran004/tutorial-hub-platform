@@ -202,7 +202,7 @@ except ValueError as exc:
 print(max([], default=None))      # state the empty case explicitly
 print(max([], default=0))`,
         out: `0
-ValueError: max() arg is an empty sequence
+ValueError: max() iterable argument is empty
 None
 0`},
       { t: "p", text: "This is the behaviour change that turns a loop-to-built-in refactor into a bug (Lesson 2.7). A hand-written \"track the best so far\" loop returns `None` for empty input; `max()` raises. **Always pass `default=` when the input can be empty** — it makes the empty case a stated decision rather than an inherited accident." },

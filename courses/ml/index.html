@@ -110,21 +110,6 @@
     <div id="curriculum-list"></div>
   </section>
 
-  <!-- --------------------------------------------------------- audience -- -->
-  <section class="sec">
-    <div class="sec-kicker">Fit</div>
-    <div class="sec-h"><h2>Who this is for</h2></div>
-    <div class="split">
-      <div class="split-box yes">
-        <div class="split-h">A good fit if</div>
-        <ul id="fit-yes"></ul>
-      </div>
-      <div class="split-box no">
-        <div class="split-h">Not the right course if</div>
-        <ul id="fit-no"></ul>
-      </div>
-    </div>
-  </section>
 
   <footer class="foot">
     <span>Tutorial Hub — Machine Learning</span>
@@ -150,20 +135,7 @@
   EC.renderCoursePage({
     icon: I.brain,
     badge: "Course 06 · Machine Learning",
-    startLabel: "Start with what a model learns",
-    fitYes: [
-    "You can call <code>fit</code> and <code>predict</code> and want to know what happened in between — the derivation, on paper, on five numbers.",
-    "You have a model with a good score and a nagging feeling: the split, the metric, the leak, the threshold.",
-    "You are choosing between XGBoost, LightGBM and CatBoost by habit and want reasons.",
-    "You need time series, anomaly detection or a recommender and have only ever done classification.",
-    "You are preparing for interviews where the question after <em>what is bias–variance</em> is <em>derive it</em>."
-  ],
-    fitNo: [
-    "You want deep learning. The MLP appears here from the ML side; backpropagation at depth, CNNs, RNNs and transformers are the next two courses.",
-    "You want a scikit-learn API reference. The library is used in every lesson, but the documentation is faster for looking up a parameter.",
-    "You have not met NumPy, pandas or the maths of probability and gradients. The Data Handling and Mathematics courses come first.",
-    "You want MLOps tooling — orchestration, registries, CI/CD in depth. Serving and monitoring are covered here as design; the tooling is a later course."
-  ]
+    startLabel: "Start with what a model learns"
   });
 
 })();

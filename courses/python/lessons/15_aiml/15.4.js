@@ -325,7 +325,11 @@ for month in months_to_process:
       solution: {
         lang: "python",
         title: "the rescue",
-        code: `# =========================================================================
+        code: `# EXCERPT: the rescued analysis: a module and its tests shown in one listing.
+# It runs inside that project, which provides every name it uses without
+# defining: frame, sample_orders.
+
+# =========================================================================
 # WHY IT CANNOT BE REPRODUCED
 # =========================================================================
 #
@@ -432,6 +436,12 @@ for month in months_to_process:
 # =========================================================================
 
 # --- src/analytics/revenue.py -- the logic, tested ----------------
+
+import pandas as pd
+from decimal import Decimal
+
+import pytest
+
 
 VAT_RATE = Decimal("1.20")
 

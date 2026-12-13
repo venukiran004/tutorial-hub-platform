@@ -433,7 +433,11 @@ def create_order(payload: dict):
       solution: {
         lang: "python",
         title: "handler.py",
-        code: `# =========================================================================
+        code: `# EXCERPT: handler.py from the orders API in this exercise.
+# It runs inside that project, which provides every name it uses without
+# defining: app, catalogue, orders.
+
+# =========================================================================
 # THE THREE BUGS THE CHECKS MISS
 # =========================================================================
 #

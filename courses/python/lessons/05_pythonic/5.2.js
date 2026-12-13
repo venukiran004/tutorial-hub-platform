@@ -370,10 +370,12 @@ counter += 1
 
 # Retry three times                 <- restates a named constant
 for attempt in range(MAX_ATTEMPTS):
+    ...
 
 # The gateway rate-limits per merchant, not per connection, so parallel
 # workers do not help here -- measured 2024-11, ticket BILL-3312.
 for attempt in range(MAX_ATTEMPTS):
+    ...
 `,
       caption: "The third comment cannot be derived from the code, is the reason the code has its current shape, and is what stops the next engineer from \"optimising\" it with a thread pool. Dating it and citing the ticket makes it verifiable rather than folklore."
     },
@@ -410,7 +412,9 @@ for attempt in range(MAX_ATTEMPTS):
       solution: {
         lang: "python",
         title: "retry_client.py",
-        code: `from __future__ import annotations
+        code: `# EXCERPT: retry_client.py from the payments service in this exercise.
+
+from __future__ import annotations
 # ============================ BEFORE =====================================
 #
 # from config import *

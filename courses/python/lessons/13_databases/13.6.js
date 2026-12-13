@@ -420,7 +420,13 @@ Limit  (cost=284913.22..284913.35 rows=50) (actual time=3821.4..3821.5 rows=50 l
       solution: {
         lang: "python",
         title: "app/api.py",
-        code: `# =========================================================================
+        code: `# EXCERPT: app/api.py from the activity endpoint in this exercise.
+# It runs inside that project, which provides every name it uses without
+# defining: ActivityOrder, app, DB, CurrentUser, Order, OrderItem,
+# decode_cursor, OrderEvent, ItemOut, encode_cursor, seed_orders, ACCOUNT,
+# and 2 more.
+
+# =========================================================================
 # READING THE PLAN
 # =========================================================================
 #
@@ -530,6 +536,16 @@ Limit  (cost=284913.22..284913.35 rows=50) (actual time=3821.4..3821.5 rows=50 l
 # =========================================================================
 # THE REWRITE
 # =========================================================================
+
+import json
+from typing import Annotated
+from uuid import UUID
+
+from fastapi import HTTPException, Query
+from pydantic import BaseModel
+from sqlalchemy import func, select, text, tuple_
+from sqlalchemy.orm import joinedload, selectinload
+
 
 class ActivityPage(BaseModel):
     orders: list[ActivityOrder]

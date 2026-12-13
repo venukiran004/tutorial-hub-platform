@@ -39,6 +39,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "1",
+   "level": "intermediate",
    "q": "What is a closure and how does it work?",
    "body": [
     {
@@ -68,6 +69,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "2",
+   "level": "intermediate",
    "q": "What is a decorator? How is `@decorator` syntax desugared?",
    "body": [
     {
@@ -105,6 +107,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "3",
+   "level": "intermediate",
    "q": "Why do we need `functools.wraps`?",
    "body": [
     {
@@ -146,7 +149,7 @@ EC.receiveLesson({
       ],
       [
        "`__dict__`",
-       "Function attributes"
+       "Function attributes (merged in, not replaced)"
       ],
       [
        "`__wrapped__`",
@@ -156,13 +159,14 @@ EC.receiveLesson({
     },
     {
      "t": "p",
-     "text": "This matters for: - **Debugging** — tracebacks show the real function name - **Documentation** — `help()` shows correct docstrings - **Introspection** — tools like `inspect` work correctly - **Testing** — you can access the original via `func.__wrapped__`"
+     "text": "It also copies the annotations (`__annotations__`; on 3.14, the lazy `__annotate__` function) and, from 3.12, `__type_params__`.\nThis matters for: - **Debugging** — tracebacks show the real function name - **Documentation** — `help()` shows correct docstrings - **Introspection** — tools like `inspect` work correctly - **Testing** — you can access the original via `func.__wrapped__`"
     }
    ]
   },
   {
    "t": "drill",
    "n": "4",
+   "level": "advanced",
    "q": "How to write a decorator with arguments?",
    "body": [
     {
@@ -184,6 +188,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "5",
+   "level": "advanced",
    "q": "What is the difference between function-based and class-based decorators?",
    "body": [
     {
@@ -249,6 +254,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "6",
+   "level": "advanced",
    "q": "How does decorator stacking work? What's the execution order?",
    "body": [
     {
@@ -276,6 +282,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "7",
+   "level": "advanced",
    "q": "What is `@property` and how does it use descriptors?",
    "body": [
     {
@@ -307,6 +314,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "8",
+   "level": "intermediate",
    "q": "Difference between `@staticmethod` and `@classmethod`?",
    "body": [
     {
@@ -359,6 +367,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "9",
+   "level": "advanced",
    "q": "What is `@lru_cache` and how does it work internally?",
    "body": [
     {
@@ -384,6 +393,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "10",
+   "level": "advanced",
    "q": "What is `@singledispatch`? How is it different from method overloading?",
    "body": [
     {
@@ -439,6 +449,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "11",
+   "level": "advanced",
    "q": "How do closures capture variables? By reference or value?",
    "body": [
     {
@@ -480,6 +491,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "12",
+   "level": "expert",
    "q": "How to create a decorator that works both with and without arguments?",
    "body": [
     {
@@ -511,6 +523,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "13",
+   "level": "intermediate",
    "q": "What is `@total_ordering`?",
    "body": [
     {
@@ -532,6 +545,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "14",
+   "level": "advanced",
    "q": "How to implement a retry decorator with exponential backoff?",
    "body": [
     {
@@ -549,6 +563,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "15",
+   "level": "expert",
    "q": "What is the descriptor protocol and how do property decorators use it?",
    "body": [
     {
@@ -598,6 +613,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "16",
+   "level": "intermediate",
    "q": "Can you decorate a class? Give an example.",
    "body": [
     {
@@ -627,6 +643,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "17",
+   "level": "intermediate",
    "q": "What is `@contextmanager` decorator?",
    "body": [
     {
@@ -652,6 +669,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "18",
+   "level": "expert",
    "q": "How to preserve type hints through decorators? (`ParamSpec`)",
    "body": [
     {
@@ -683,6 +701,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "19",
+   "level": "intermediate",
    "q": "What are practical real-world uses of decorators?",
    "body": [
     {
@@ -754,7 +773,7 @@ EC.receiveLesson({
        "Test setup and mocking"
       ],
       [
-       "**Serialisation**",
+       "**Boilerplate generation**",
        "`@dataclass`",
        "Data models"
       ],
@@ -802,7 +821,7 @@ EC.receiveLesson({
     {
      "t": "code",
      "lang": "python",
-     "code": "from fastapi import FastAPI, Depends\n\napp = FastAPI()\n\ndef verify_token(token: str):\n    if token != \"secret\":\n        raise HTTPException(401)\n\n@app.get(\"/users/{user_id}\")     # routing decorator\n@cache(expire=60)                # caching decorator\nasync def get_user(\n    user_id: int,\n    token: str = Depends(verify_token)   # dependency injection (decorator-like)\n):\n    return {\"user_id\": user_id}",
+     "code": "from fastapi import Depends, FastAPI, HTTPException\nfrom fastapi_cache.decorator import cache    # third-party: fastapi-cache2\n\napp = FastAPI()\n\ndef verify_token(token: str):\n    if token != \"secret\":\n        raise HTTPException(401)\n\n@app.get(\"/users/{user_id}\")     # routing decorator\n@cache(expire=60)                # caching decorator\nasync def get_user(\n    user_id: int,\n    token: str = Depends(verify_token)   # dependency injection (decorator-like)\n):\n    return {\"user_id\": user_id}",
      "numbered": false
     }
    ]

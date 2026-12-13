@@ -453,7 +453,13 @@ async def classify(ticket_id: str):
       solution: {
         lang: "python",
         title: "app/classify.py",
-        code: `# =========================================================================
+        code: `# EXCERPT: app/classify.py from the support-ticket service in this exercise.
+# It runs inside that project, which provides every name it uses without
+# defining: settings, app, DB, classification_cache_hits, llm_tokens,
+# build_prompt, SYSTEM_PROMPT, llm_validation_failures, DAILY_TOKEN_LIMIT,
+# TICKET, valid_classification, valid, and 7 more.
+
+# =========================================================================
 # THE PROBLEMS
 # =========================================================================
 #
@@ -556,6 +562,25 @@ async def classify(ticket_id: str):
 # =========================================================================
 # THE REWRITE
 # =========================================================================
+
+import asyncio
+import logging
+import random
+from datetime import date
+from hashlib import sha256
+from typing import Literal
+from uuid import UUID
+
+import anthropic
+import httpx
+import pytest
+import redis
+from anthropic import APIConnectionError, APITimeoutError, AuthenticationError, BadRequestError, InternalServerError, RateLimitError
+from fastapi import HTTPException
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
+
+logger = logging.getLogger(__name__)
+
 
 class Classification(BaseModel):
     """The schema is the contract, and it is enforced -- problem 2."""
@@ -795,7 +820,7 @@ def test_an_auth_error_is_not_retried(mock_llm):
     assert mock_llm.call_count == 1
 
 
-def test_the_event_loop_is_not_blocked():
+async def test_the_event_loop_is_not_blocked(mock_llm):
     """Problem 5 -- the hangs. A slow generation must not stall
     other requests on the worker."""
     with mock_llm.slow(seconds=5):

@@ -382,7 +382,13 @@ Nobody currently on the team trained it.`},
       solution: {
         lang: "python",
         title: "recovery-plan.md",
-        code: `# =========================================================================
+        code: `# EXCERPT: the recovery plan's training script and checks, from this exercise.
+# It runs inside that project, which provides every name it uses without
+# defining: extract_features, git_is_dirty, set_seeds, SEED,
+# fit_and_evaluate, git_sha, sha256_of, installed_versions, CV,
+# save_artifacts, dirty_working_tree, overwrite, and 6 more.
+
+# =========================================================================
 # THE LOAD ERROR
 # =========================================================================
 #
@@ -536,6 +542,16 @@ Nobody currently on the team trained it.`},
 # THE PERMANENT FIX
 # =========================================================================
 
+import numpy as np
+from dataclasses import dataclass
+from datetime import date
+from pathlib import Path
+from uuid import uuid4
+
+import pytest
+from pydantic import ValidationError
+
+
 @dataclass(frozen=True)
 class ModelCard:
     model_id: str
@@ -637,9 +653,10 @@ def train_and_register(cutoff: date) -> ModelCard:
 # TESTS
 # =========================================================================
 
-def test_a_model_cannot_be_saved_without_a_complete_card():
+def test_a_model_cannot_be_saved_without_a_complete_card(tmp_path):
+    # The incomplete card is rejected before the pipeline is ever touched.
     with pytest.raises(ValidationError):
-        save_artifacts(pipeline, ModelCard(model_id="x"), path)
+        save_artifacts(None, ModelCard(model_id="x"), tmp_path)
 
 
 def test_training_refuses_to_run_with_uncommitted_changes():

@@ -420,6 +420,10 @@ import argparse
 import sys
 from collections.abc import Sequence
 
+from mylib import __version__
+from mylib.client import Client
+from mylib.errors import ApiError
+
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(

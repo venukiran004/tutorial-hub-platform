@@ -299,10 +299,12 @@ def parse_quantity(raw: str) -> int:
 print(parse_quantity("12"))    # the good value was computed, then discarded
 print(parse_quantity("abc"))   # the ValueError was raised, then discarded
 `,
-      out: `-1
+      out: `parse.py:5: SyntaxWarning: 'return' in a 'finally' block
+  return -1              # every path ends here
+-1
 -1`,
       hl: [5],
-      caption: "No traceback, no warning, no log line. The `ValueError` existed and was thrown away by a `return` in a cleanup block — and the correct answer for `\"12\"` was thrown away too."
+      caption: "No traceback and no log line at run time. The `ValueError` existed and was thrown away by a `return` in a cleanup block — and the correct answer for `\"12\"` was thrown away too. **From Python 3.14 the compiler warns (PEP 765)**, as the first two lines show; 3.13 and earlier print only the two `-1`s. The warning appears once, when the file is compiled, so a cached `.pyc` or a filtered warnings configuration hides it: do not rely on it."
     },
 
     { t: "code", lang: "python", title: "break and continue do the same thing", code: `
@@ -310,16 +312,18 @@ for raw in ["1", "x", "3"]:
     try:
         print(int(raw))
     finally:
-        continue               # legal since 3.8 -- and it swallows the error
+        continue               # legal since 3.8, warned about since 3.14
 `,
-      out: `1
+      out: `loop.py:5: SyntaxWarning: 'continue' in a 'finally' block
+  continue               # legal since 3.8, warned about since 3.14
+1
 3`,
-      caption: "The `ValueError` from `int(\"x\")` was discarded by `continue`. Before Python 3.8 this was a `SyntaxError`, which was arguably the friendlier behaviour."
+      caption: "The `ValueError` from `int(\"x\")` was discarded by `continue`. Before Python 3.8 this was a `SyntaxError`; 3.8 made it legal, and 3.14 added the `SyntaxWarning` above (PEP 765) because the pattern is almost always a bug."
     },
 
     { t: "callout", kind: "trap", title: "finally is for cleanup, never for control flow", body: [
       { t: "ul", items: [
-        "**Never `return` from `finally`.** It discards both the pending exception and the pending return value. `ruff` flags it as `B012`; treat it as a hard rule.",
+        "**Never `return` from `finally`.** It discards both the pending exception and the pending return value. `ruff` flags it as `B012`, and Python 3.14 itself emits a `SyntaxWarning` for it (PEP 765); treat it as a hard rule.",
         "**Never `break` or `continue` from `finally`** in a loop wrapping fallible work — same mechanism, same silent loss.",
         "**Do not raise from `finally` casually.** A new exception raised there replaces the one in flight, which becomes its `__context__`; the original is still in the chained traceback but is no longer what handlers see (Lesson 6.3)."
       ]},
@@ -562,6 +566,7 @@ def settle_order(order_id: int, conn, gateway):
         code: `"""Settlement, with each failure owned by exactly one handler."""
 
 import logging
+from dataclasses import dataclass
 from decimal import Decimal
 
 logger = logging.getLogger(__name__)
@@ -573,6 +578,39 @@ class SettlementDeferred(Exception):
 
 class SettlementRefused(Exception):
     """The card was declined. Retrying will not help."""
+
+
+# ---- stand-ins for the rest of the settlement module, so this runs -------
+
+@dataclass(frozen=True)
+class Receipt:
+    id: str
+    amount: Decimal
+
+
+@dataclass(frozen=True)
+class OrderRow:
+    payment_ref: str
+    total: Decimal
+    email: str
+
+
+class EmailError(Exception):
+    """The mail provider rejected the message or timed out."""
+
+
+def fetch_order(cursor, order_id: int) -> OrderRow:
+    cursor.execute("SELECT payment_ref, total, email FROM orders WHERE id = ?", (order_id,))
+    return OrderRow(f"pay_{order_id}", Decimal("10.00"), "ada@example.com")
+
+
+def write_audit(cursor, order_id: int, receipt_id: str) -> None:
+    cursor.execute("INSERT INTO audit (order_id, receipt_id) VALUES (?, ?)",
+                   (order_id, receipt_id))
+
+
+def send_receipt_email(to: str, receipt: Receipt) -> None:
+    """The real one calls the mail provider and can raise EmailError."""
 
 
 # =====================================================================

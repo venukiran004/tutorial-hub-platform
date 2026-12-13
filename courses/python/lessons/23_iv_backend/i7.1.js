@@ -39,6 +39,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "1",
+   "level": "beginner",
    "q": "What is FastAPI and why is it \"fast\"?",
    "terms": [
     "Answer",
@@ -79,6 +80,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "2",
+   "level": "intermediate",
    "q": "What is ASGI and how does it differ from WSGI?",
    "terms": [
     "Answer",
@@ -113,6 +115,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "3",
+   "level": "intermediate",
    "q": "How does FastAPI decide if a parameter is a path, query, or body parameter?",
    "terms": [
     "Answer",
@@ -163,6 +166,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "4",
+   "level": "intermediate",
    "q": "What happens when you use `def` vs `async def` for an endpoint?",
    "terms": [
     "Answer",
@@ -195,6 +199,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "5",
+   "level": "beginner",
    "q": "What is the role of Pydantic in FastAPI?",
    "terms": [
     "Answer",
@@ -228,6 +233,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "6",
+   "level": "intermediate",
    "q": "Explain dependency injection in FastAPI.",
    "terms": [
     "Answer",
@@ -262,6 +268,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "7",
+   "level": "intermediate",
    "q": "What is `yield` in a dependency and when is it useful?",
    "terms": [
     "Answer",
@@ -293,6 +300,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "8",
+   "level": "advanced",
    "q": "How do you implement JWT authentication in FastAPI?",
    "terms": [
     "Answer",
@@ -314,7 +322,7 @@ EC.receiveLesson({
     },
     {
      "t": "p",
-     "text": "Libraries: `python-jose` (JWT), `passlib[bcrypt]` (password hashing)."
+     "text": "Libraries: `PyJWT` (JWT) and `pwdlib[argon2]` (password hashing), which is what the current FastAPI tutorial uses. Older tutorials use `python-jose` and `passlib`; both are now poorly maintained, and `passlib` breaks with recent `bcrypt` releases, so avoid them in new code."
     },
     {
      "t": "code",
@@ -331,6 +339,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "9",
+   "level": "beginner",
    "q": "What is the difference between HTTP 401 and 403?",
    "terms": [
     "Answer",
@@ -365,6 +374,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "10",
+   "level": "intermediate",
    "q": "How do you handle role-based authorisation?",
    "terms": [
     "Answer",
@@ -394,6 +404,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "11",
+   "level": "intermediate",
    "q": "What is middleware and how do you add it?",
    "terms": [
     "Answer",
@@ -424,6 +435,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "12",
+   "level": "intermediate",
    "q": "How do you enable CORS, and why is it needed?",
    "terms": [
     "Answer",
@@ -453,6 +465,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "13",
+   "level": "intermediate",
    "q": "How do you customise error handling?",
    "terms": [
     "Answer",
@@ -486,6 +499,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "14",
+   "level": "intermediate",
    "q": "When should you use `BackgroundTasks` vs Celery?",
    "terms": [
     "Answer",
@@ -540,6 +554,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "15",
+   "level": "advanced",
    "q": "How do you implement real-time streaming in FastAPI?",
    "terms": [
     "Answer",
@@ -568,6 +583,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "16",
+   "level": "intermediate",
    "q": "How do you handle file uploads?",
    "terms": [
     "Answer",
@@ -601,6 +617,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "17",
+   "level": "intermediate",
    "q": "How do you integrate SQLAlchemy with FastAPI?",
    "terms": [
     "Answer",
@@ -632,6 +649,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "18",
+   "level": "intermediate",
    "q": "What is `from_attributes=True` (formerly `orm_mode`)?",
    "terms": [
     "Answer",
@@ -662,6 +680,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "19",
+   "level": "intermediate",
    "q": "How do you test a FastAPI application?",
    "terms": [
     "Answer",
@@ -691,6 +710,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "20",
+   "level": "intermediate",
    "q": "What are Lifespan events and why use them?",
    "terms": [
     "Answer",
@@ -720,6 +740,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "21",
+   "level": "beginner",
    "q": "What is `APIRouter` and why use it?",
    "terms": [
     "Answer",
@@ -749,6 +770,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "22",
+   "level": "intermediate",
    "q": "How do you version an API?",
    "terms": [
     "Answer",
@@ -785,6 +807,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "23",
+   "level": "intermediate",
    "q": "What is `response_model_exclude_unset` and when is it used?",
    "terms": [
     "Answer",
@@ -814,6 +837,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "24",
+   "level": "beginner",
    "q": "What is the difference between PUT and PATCH?",
    "terms": [
     "Answer",
@@ -850,6 +874,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "25",
+   "level": "intermediate",
    "q": "Offset vs cursor pagination — when to use which?",
    "terms": [
     "Answer",
@@ -878,6 +903,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "26",
+   "level": "beginner",
    "q": "How does FastAPI auto-generate documentation?",
    "terms": [
     "Answer",
@@ -904,6 +930,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "27",
+   "level": "advanced",
    "q": "Explain the FastAPI request lifecycle.",
    "terms": [
     "Answer",
@@ -929,6 +956,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "28",
+   "level": "advanced",
    "q": "What is rate limiting and how do you implement it?",
    "terms": [
     "Answer",
@@ -957,6 +985,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "29",
+   "level": "intermediate",
    "q": "How do you handle environment-specific configuration?",
    "terms": [
     "Answer",
@@ -986,6 +1015,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "30",
+   "level": "intermediate",
    "q": "How do you serve an ML model with FastAPI?",
    "terms": [
     "Answer",
@@ -1016,6 +1046,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "31",
+   "level": "advanced",
    "q": "What deployment setup do you use in production?",
    "terms": [
     "Answer",
@@ -1030,17 +1061,18 @@ EC.receiveLesson({
     },
     {
      "t": "p",
-     "text": "Run **Gunicorn** managing **Uvicorn workers** (`gunicorn -k uvicorn.workers.UvicornWorker -w <2*cores+1>`), packaged in a slim multi-stage Docker image with a non-root user, fronted by Nginx/Traefik for HTTPS and load balancing. Add health checks, env-based config, structured JSON logging, and graceful shutdown via lifespan."
+     "text": "Run Uvicorn with several worker processes: `fastapi run --workers 4` or `uvicorn main:app --workers 4` (Uvicorn now supervises and restarts workers itself). The older `gunicorn -k uvicorn.workers.UvicornWorker` setup still works, but that worker class is deprecated in favour of the separate `uvicorn-worker` package. On Kubernetes, prefer **one worker per container** and let the orchestrator scale replicas. Package it in a slim multi-stage Docker image with a non-root user, fronted by Nginx/Traefik for HTTPS and load balancing. Add health checks, env-based config, structured JSON logging, and graceful shutdown via lifespan."
     },
     {
      "t": "p",
-     "text": "**Key takeaway:** Uvicorn for the ASGI loop, Gunicorn for process management, reverse proxy for TLS/load balancing — that is the canonical production stack."
+     "text": "**Key takeaway:** Uvicorn for the ASGI loop, process management from Uvicorn's `--workers` (or Gunicorn, or the container orchestrator), and a reverse proxy for TLS/load balancing."
     }
    ]
   },
   {
    "t": "drill",
    "n": "32",
+   "level": "advanced",
    "q": "REST vs gRPC — when would you choose gRPC?",
    "terms": [
     "Answer",
@@ -1064,6 +1096,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "33",
+   "level": "intermediate",
    "q": "Why FastAPI over Flask or Django?",
    "terms": [
     "Answer",
@@ -1131,6 +1164,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "34",
+   "level": "advanced",
    "q": "What are the four gRPC communication patterns?",
    "terms": [
     "Answer",
@@ -1163,6 +1197,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "35",
+   "level": "intermediate",
    "q": "What HTTP headers should a rate-limited API return?",
    "terms": [
     "Answer",
@@ -1188,6 +1223,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "36",
+   "level": "intermediate",
    "q": "Rate limiting vs throttling — what's the difference?",
    "terms": [
     "Answer",
@@ -1222,6 +1258,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "37",
+   "level": "advanced",
    "q": "What performance optimisations apply to a FastAPI app?",
    "terms": [
     "Answer",
@@ -1253,6 +1290,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "38",
+   "level": "advanced",
    "q": "How do you handle graceful shutdown?",
    "terms": [
     "Answer",
@@ -1286,6 +1324,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "39",
+   "level": "beginner",
    "q": "PUT vs PATCH, and URL vs URI?",
    "terms": [
     "Answer",

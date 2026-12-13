@@ -39,6 +39,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "1",
+   "level": "beginner",
    "q": "What is PEP 8 and why does it matter?",
    "terms": [
     "Answer",
@@ -69,6 +70,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "2",
+   "level": "beginner",
    "q": "What does \"Pythonic\" mean? Give examples.",
    "body": [
     {
@@ -98,6 +100,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "3",
+   "level": "intermediate",
    "q": "Explain EAFP vs LBYL and why Python prefers EAFP.",
    "terms": [
     "Answer",
@@ -132,6 +135,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "4",
+   "level": "intermediate",
    "q": "What are the most common Python anti-patterns?",
    "terms": [
     "Answer",
@@ -155,6 +159,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "5",
+   "level": "intermediate",
    "q": "Explain the late-binding closure gotcha in loops.",
    "terms": [
     "Answer",
@@ -185,6 +190,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "6",
+   "level": "beginner",
    "q": "When should you use `is` vs `==`?",
    "terms": [
     "Answer",
@@ -216,6 +222,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "7",
+   "level": "intermediate",
    "q": "How should you handle exceptions well?",
    "terms": [
     "Answer",
@@ -246,6 +253,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "8",
+   "level": "beginner",
    "q": "What are docstrings and what conventions apply?",
    "terms": [
     "Answer",
@@ -271,6 +279,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "9",
+   "level": "intermediate",
    "q": "How do you structure a production Python project?",
    "terms": [
     "Answer",
@@ -295,6 +304,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "10",
+   "level": "intermediate",
    "q": "What standard library modules should every Python developer know?",
    "terms": [
     "Answer",
@@ -318,6 +328,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "11",
+   "level": "intermediate",
    "q": "When would you use the standard library vs a third-party package?",
    "terms": [
     "Answer",
@@ -343,6 +354,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "12",
+   "level": "intermediate",
    "q": "How do you correctly handle datetimes and time zones?",
    "terms": [
     "Answer",
@@ -362,7 +374,7 @@ EC.receiveLesson({
     {
      "t": "code",
      "lang": "python",
-     "code": "from datetime import datetime, timezone\nutc = datetime.now(timezone.utc)              # store this\nlocal = utc.astimezone(ZoneInfo(\"Asia/Kolkata\"))  # display this",
+     "code": "from datetime import datetime, timezone\nfrom zoneinfo import ZoneInfo\nutc = datetime.now(timezone.utc)              # store this\nlocal = utc.astimezone(ZoneInfo(\"Asia/Kolkata\"))  # display this",
      "numbered": false
     },
     {
@@ -374,6 +386,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "13",
+   "level": "intermediate",
    "q": "How do you prevent SQL injection in Python?",
    "terms": [
     "Answer",
@@ -408,6 +421,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "14",
+   "level": "intermediate",
    "q": "What's the difference between `subprocess.run()` and `subprocess.Popen()`?",
    "terms": [
     "Answer",
@@ -433,6 +447,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "15",
+   "level": "intermediate",
    "q": "Why use `secrets` instead of `random` for security?",
    "terms": [
     "Answer",
@@ -467,6 +482,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "16",
+   "level": "intermediate",
    "q": "What is Ruff and why has it replaced multiple tools?",
    "terms": [
     "Answer",
@@ -492,6 +508,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "17",
+   "level": "advanced",
    "q": "What is mypy strict mode and how do you adopt it?",
    "terms": [
     "Answer",
@@ -516,6 +533,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "18",
+   "level": "intermediate",
    "q": "What is `pyproject.toml` and why is it preferred over `setup.py`?",
    "terms": [
     "Answer",
@@ -539,6 +557,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "19",
+   "level": "intermediate",
    "q": "Compare pip+requirements.txt, Poetry, and uv.",
    "terms": [
     "Answer",
@@ -556,18 +575,19 @@ EC.receiveLesson({
      "items": [
       "**pip + requirements.txt:** universal, simple, no lockfile by default. Good for scripts, Docker images, minimal setups (add pip-tools for locking).",
       "**Poetry:** lockfile (`poetry.lock`), automatic venv management, dependency resolution, and PyPI publishing. Good for applications and libraries.",
-      "**uv:** ultra-fast (Rust, by the Ruff team) — 10–100× faster installs/resolves; does venv + pip-compile + pip-sync in one tool. Great for CI speed and large dep trees."
+      "**uv:** ultra-fast (Rust, by the Ruff team) — 10–100× faster installs/resolves; covers venvs, locking (`uv.lock`), `uv add`/`uv run`, building, publishing and installing Python itself. Now the common default for new projects."
      ]
     },
     {
      "t": "p",
-     "text": "**Key takeaway:** pip for simple cases, Poetry for full project management, uv when speed matters."
+     "text": "**Key takeaway:** pip for simple cases; uv (or Poetry) for full project management, with uv the faster and increasingly standard choice."
     }
    ]
   },
   {
    "t": "drill",
    "n": "20",
+   "level": "intermediate",
    "q": "What's the difference between `^1.2.3` and `~1.2.3` in Poetry?",
    "terms": [
     "Answer",
@@ -599,6 +619,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "21",
+   "level": "intermediate",
    "q": "When should you commit `poetry.lock` / a lock file?",
    "terms": [
     "Answer",
@@ -613,7 +634,7 @@ EC.receiveLesson({
     },
     {
      "t": "p",
-     "text": "Lock files pin **all** dependencies (direct + transitive) with exact versions and hashes, guaranteeing identical environments everywhere. **Commit it for applications** (APIs/services) for reproducibility across dev, CI, and production. **Don't commit it for libraries** — let consumers resolve their own dependency tree against their other packages."
+     "text": "Lock files pin **all** dependencies (direct + transitive) with exact versions and hashes, guaranteeing identical environments everywhere. **Always commit it for applications** (APIs/services) for reproducibility across dev, CI, and production. For **libraries**, consumers never see your lock file (they resolve against your declared ranges), so committing it only pins *your own* dev and CI environment. Poetry and uv both recommend committing it; if you do, also run CI against the newest allowed versions so your ranges stay honest."
     },
     {
      "t": "p",
@@ -624,6 +645,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "22",
+   "level": "advanced",
    "q": "What is `py.typed` / PEP 561?",
    "terms": [
     "Answer",
@@ -647,6 +669,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "23",
+   "level": "intermediate",
    "q": "Why use pre-commit hooks, and what would you put in them?",
    "terms": [
     "Answer",
@@ -670,6 +693,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "24",
+   "level": "beginner",
    "q": "How does pytest improve on unittest?",
    "terms": [
     "Answer",
@@ -701,6 +725,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "25",
+   "level": "intermediate",
    "q": "How do you set up a modern Python project from scratch?",
    "terms": [
     "Answer",
@@ -726,6 +751,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "26",
+   "level": "intermediate",
    "q": "What is the difference between shallow and deep copy?",
    "terms": [
     "Answer",
@@ -757,6 +783,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "27",
+   "level": "intermediate",
    "q": "What is the `with` statement / context manager protocol, and why use it?",
    "terms": [
     "Answer",
@@ -786,6 +813,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "28",
+   "level": "intermediate",
    "q": "What does `functools.wraps` do and why is it important in decorators?",
    "terms": [
     "Answer",
@@ -816,6 +844,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "29",
+   "level": "intermediate",
    "q": "What's the difference between `==` for dicts and merging strategies, and how do you merge dicts cleanly?",
    "terms": [
     "Answer",
@@ -849,6 +878,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "30",
+   "level": "advanced",
    "q": "Which Ruff rules would you enable for a production project?",
    "terms": [
     "Answer",
@@ -872,6 +902,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "31",
+   "level": "advanced",
    "q": "When would you use `unittest.mock.patch` vs dependency injection?",
    "terms": [
     "Answer",
@@ -903,6 +934,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "32",
+   "level": "intermediate",
    "q": "What is `uv` and how does it compare to pip?",
    "terms": [
     "Answer",
@@ -916,7 +948,7 @@ EC.receiveLesson({
     },
     {
      "t": "p",
-     "text": "`uv` is an ultra-fast package manager written in Rust by the Ruff team. It's **10–100× faster** than pip for installs and resolution, and folds in pip, pip-tools (`compile`/`sync`), and virtualenv creation. It follows PEP 621. Use it when CI/CD speed matters, dependency trees are large, or you want one tool for venv + compile + sync. It does not (yet) publish to PyPI — use Poetry/Hatch for that."
+     "text": "`uv` is an ultra-fast package manager written in Rust by the Ruff team. It's **10–100× faster** than pip for installs and resolution, and folds in pip, pip-tools (`compile`/`sync`), and virtualenv creation. It follows PEP 621. Use it when CI/CD speed matters, dependency trees are large, or you want one tool for venv + compile + sync. It is also a full project manager now: `uv init`, `uv add`, `uv lock` (a cross-platform `uv.lock`), `uv run`, `uv build`, `uv publish`, and `uv python install` to fetch interpreters, so for many projects it replaces Poetry and pyenv as well."
     },
     {
      "t": "code",
@@ -933,6 +965,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "33",
+   "level": "intermediate",
    "q": "What is the difference between `subprocess.run()` list form and `shell=True`?",
    "terms": [
     "Answer",
@@ -965,6 +998,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "34",
+   "level": "intermediate",
    "q": "How do pytest fixtures and their scopes work?",
    "terms": [
     "Answer",

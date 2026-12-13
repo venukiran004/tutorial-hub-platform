@@ -58,6 +58,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "1",
+   "level": "beginner",
    "q": "What is the difference between `re.match()` and `re.search()`?",
    "body": [
     {
@@ -104,6 +105,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "2",
+   "level": "beginner",
    "q": "What is the purpose of raw strings (`r\"...\"`) in regex?",
    "body": [
     {
@@ -129,6 +131,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "3",
+   "level": "intermediate",
    "q": "Explain greedy vs non-greedy (lazy) matching with an example.",
    "body": [
     {
@@ -187,6 +190,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "4",
+   "level": "intermediate",
    "q": "What are named groups and why are they useful?",
    "body": [
     {
@@ -212,6 +216,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "5",
+   "level": "advanced",
    "q": "Explain lookahead and lookbehind assertions. When would you use them?",
    "body": [
     {
@@ -271,6 +276,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "6",
+   "level": "intermediate",
    "q": "How would you validate an email address using regex?",
    "body": [
     {
@@ -296,6 +302,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "7",
+   "level": "intermediate",
    "q": "What are the benefits of `re.compile()`?",
    "body": [
     {
@@ -334,6 +341,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "8",
+   "level": "beginner",
    "q": "What are character classes and how do they work?",
    "body": [
     {
@@ -356,13 +364,14 @@ EC.receiveLesson({
     },
     {
      "t": "p",
-     "text": "**Shorthand equivalents:** - `\\d` = `[0-9]` - `\\w` = `[a-zA-Z0-9_]` - `\\s` = `[ \\t\\n\\r\\f\\v]`"
+     "text": "**Shorthands are Unicode-aware on `str` patterns:** `\\d` matches any Unicode decimal digit (Arabic-Indic `٣` included), `\\w` any Unicode letter, digit or underscore, `\\s` any Unicode whitespace. They equal `[0-9]`, `[a-zA-Z0-9_]` and `[ \\t\\n\\r\\f\\v]` only with the `re.ASCII` flag (or on `bytes` patterns) — so validate numeric input with `[0-9]` or `re.ASCII`."
     }
    ]
   },
   {
    "t": "drill",
    "n": "9",
+   "level": "intermediate",
    "q": "How does `re.sub()` work with a callable (function) replacement?",
    "body": [
     {
@@ -398,6 +407,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "10",
+   "level": "intermediate",
    "q": "What are common pitfalls when using regex in Python?",
    "body": [
     {
@@ -469,6 +479,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "11",
+   "level": "intermediate",
    "q": "Explain the `re.VERBOSE` flag with an example.",
    "body": [
     {
@@ -494,6 +505,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "12",
+   "level": "intermediate",
    "q": "What is the difference between `re.findall()` and `re.finditer()`?",
    "body": [
     {
@@ -545,6 +557,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "13",
+   "level": "advanced",
    "q": "What are backreferences and how are they used?",
    "body": [
     {
@@ -573,13 +586,14 @@ EC.receiveLesson({
     },
     {
      "t": "p",
-     "text": "**Use cases:** - Finding duplicate/repeated words - Matching opening and closing HTML tags: `<(\\w+)>.*?<!--\\1-->` - Reformatting text (swapping parts)"
+     "text": "**Use cases:** - Finding duplicate/repeated words - Matching an opening tag to its closing tag: `<(\\w+)>.*?</\\1>` - Reformatting text (swapping parts)"
     }
    ]
   },
   {
    "t": "drill",
    "n": "14",
+   "level": "intermediate",
    "q": "How would you extract data from HTML using regex? Is it recommended?",
    "body": [
     {
@@ -613,6 +627,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "15",
+   "level": "intermediate",
    "q": "How do you handle multiline text with regex?",
    "body": [
     {
@@ -666,6 +681,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "16",
+   "level": "intermediate",
    "q": "What is `re.escape()` and when would you use it?",
    "body": [
     {
@@ -679,7 +695,7 @@ EC.receiveLesson({
     {
      "t": "code",
      "lang": "python",
-     "code": "# Problem: Special characters in user input\nuser_input = \"price is $10.00 (USD)\"\n# This fails — $, ., (, ) are special\nprint(re.search(user_input, \"The price is $10.00 (USD) today\"))  # Error or wrong match\n\n# Solution: Escape the input\nsafe_pattern = re.escape(user_input)\nprint(repr(safe_pattern))   # 'price\\\\ is\\\\ \\\\$10\\\\.00\\\\ \\\\(USD\\\\)'\nprint(re.search(safe_pattern, \"The price is $10.00 (USD) today\"))  # Match!",
+     "code": "# Problem: Special characters in user input\nuser_input = \"price is $10.00 (USD)\"\n# Silently fails — $, ., (, ) are special characters\nprint(re.search(user_input, \"The price is $10.00 (USD) today\"))  # None\n\n# Solution: Escape the input\nsafe_pattern = re.escape(user_input)\nprint(repr(safe_pattern))   # 'price\\\\ is\\\\ \\\\$10\\\\.00\\\\ \\\\(USD\\\\)'\nprint(re.search(safe_pattern, \"The price is $10.00 (USD) today\"))  # Match!",
      "numbered": false
     },
     {
@@ -697,6 +713,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "17",
+   "level": "intermediate",
    "q": "How would you use regex for text preprocessing in an NLP/ML pipeline?",
    "body": [
     {
@@ -706,7 +723,7 @@ EC.receiveLesson({
     {
      "t": "code",
      "lang": "python",
-     "code": "def preprocess_text(text):\n    \"\"\"Standard NLP text preprocessing pipeline using regex.\"\"\"\n    # 1. Lowercase\n    text = text.lower()\n    \n    # 2. Remove URLs\n    text = re.sub(r\"https?://\\S+|www\\.\\S+\", \"\", text)\n    \n    # 3. Remove HTML tags\n    text = re.sub(r\"<[^>]+>\", \"\", text)\n    \n    # 4. Remove email addresses\n    text = re.sub(r\"\\S+@\\S+\\.\\S+\", \"\", text)\n    \n    # 5. Remove mentions and hashtags\n    text = re.sub(r\"[@#]\\w+\", \"\", text)\n    \n    # 6. Remove punctuation (keep apostrophes for contractions)\n    text = re.sub(r\"[^\\w\\s']\", \"\", text)\n    \n    # 7. Normalize whitespace\n    text = re.sub(r\"\\s+\", \" \", text).strip()\n    \n    return text\n\nraw = \"Check https://example.com! Contact @admin or user@test.com #ML <b>Great</b> isn't it???\"\nprint(preprocess_text(raw))\n# check  contact  or   great isn't it",
+     "code": "def preprocess_text(text):\n    \"\"\"Standard NLP text preprocessing pipeline using regex.\"\"\"\n    # 1. Lowercase\n    text = text.lower()\n    \n    # 2. Remove URLs\n    text = re.sub(r\"https?://\\S+|www\\.\\S+\", \"\", text)\n    \n    # 3. Remove HTML tags\n    text = re.sub(r\"<[^>]+>\", \"\", text)\n    \n    # 4. Remove email addresses\n    text = re.sub(r\"\\S+@\\S+\\.\\S+\", \"\", text)\n    \n    # 5. Remove mentions and hashtags\n    text = re.sub(r\"[@#]\\w+\", \"\", text)\n    \n    # 6. Remove punctuation (keep apostrophes for contractions)\n    text = re.sub(r\"[^\\w\\s']\", \"\", text)\n    \n    # 7. Normalize whitespace\n    text = re.sub(r\"\\s+\", \" \", text).strip()\n    \n    return text\n\nraw = \"Check https://example.com! Contact @admin or user@test.com #ML <b>Great</b> isn't it???\"\nprint(preprocess_text(raw))\n# check contact or great isn't it",
      "numbered": false
     },
     {
@@ -755,6 +772,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "18",
+   "level": "intermediate",
    "q": "What is the difference between `\\b` and `\\B`? Give practical examples.",
    "body": [
     {
@@ -771,7 +789,7 @@ EC.receiveLesson({
     {
      "t": "code",
      "lang": "python",
-     "code": "text = \"cat concatenate category caterpillar\"\n\n# \\b — match 'cat' as a whole word only\nprint(re.findall(r\"\\bcat\\b\", text))     # ['cat']\n\n# \\B — match 'cat' NOT at a word boundary (inside words)\nprint(re.findall(r\"\\Bcat\\B\", text))     # ['cat']  (from 'concatenate')\n\n# Match 'cat' at the START of a word (but not the whole word)\nprint(re.findall(r\"\\bcat\\B\", text))     # ['cat', 'cat', 'cat'] — category, caterpillar, concatenate start\n# Actually:\nfor m in re.finditer(r\"\\bcat\\B\", text):\n    # Find the full word containing this match\n    word_match = re.search(r\"\\S+\", text[m.start():])\n    print(f\"  '{m.group()}' in word starting at {m.start()}: {word_match.group()}\")",
+     "code": "text = \"cat concatenate category caterpillar\"\n\n# \\b — match 'cat' as a whole word only\nprint(re.findall(r\"\\bcat\\b\", text))     # ['cat']\n\n# \\B — match 'cat' NOT at a word boundary (inside words)\nprint(re.findall(r\"\\Bcat\\B\", text))     # ['cat']  (from 'concatenate')\n\n# Match 'cat' at the START of a word (but not the whole word)\nprint(re.findall(r\"\\bcat\\B\", text))     # ['cat', 'cat'] — category, caterpillar\n# (concatenate starts with 'con', so it is not matched here)",
      "numbered": false
     },
     {
@@ -789,6 +807,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "19",
+   "level": "advanced",
    "q": "How do you handle Unicode text in Python regex?",
    "body": [
     {
@@ -822,7 +841,7 @@ EC.receiveLesson({
     {
      "t": "code",
      "lang": "python",
-     "code": "# Remove non-Latin characters (keep ASCII + accented Latin)\ntext = \"café 你好 hello мир\"\nlatin_only = re.sub(r\"[^\\x00-\\x7F\\u00C0-\\u024F\\s]\", \"\", text).strip()\nlatin_only = re.sub(r\"\\s+\", \" \", latin_only)\nprint(latin_only)   # café  hello",
+     "code": "# Remove non-Latin characters (keep ASCII + accented Latin)\ntext = \"café 你好 hello мир\"\nlatin_only = re.sub(r\"[^\\x00-\\x7F\\u00C0-\\u024F\\s]\", \"\", text).strip()\nlatin_only = re.sub(r\"\\s+\", \" \", latin_only)\nprint(latin_only)   # café hello",
      "numbered": false
     }
    ]
@@ -830,6 +849,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "20",
+   "level": "advanced",
    "q": "Write a regex to validate and parse a URL into its components.",
    "body": [
     {

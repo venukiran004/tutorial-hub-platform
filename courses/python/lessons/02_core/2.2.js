@@ -61,14 +61,15 @@ cache[("users", 42, "profile")] = {"name": "Ada"}
 # A list cannot:
 # cache[["users", 42]] = ...   ->  TypeError: unhashable type: 'list'
 
-# 2. Tuples are slightly smaller and faster to create.
+# 2. Tuples are smaller and faster to create.
+#    (3.14 tuples also cache their hash, which costs 8 bytes: 72 here, 64 on 3.13.)
 import sys
 print(sys.getsizeof((1, 2, 3)), sys.getsizeof([1, 2, 3]))
 
 # 3. They signal intent: this will not change.
 CONNECTION = ("localhost", 5432)
 `,
-      out: `64 88`
+      out: `72 88`
     },
 
     { t: "callout", kind: "trap", title: "The single-element tuple", body: [

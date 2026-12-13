@@ -39,11 +39,12 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "1",
+   "level": "beginner",
    "q": "What are Python's key characteristics?",
    "body": [
     {
      "t": "p",
-     "text": "Python is **interpreted** (executed line by line via bytecode), **dynamically typed** (types are checked at runtime, not compile time), **garbage-collected** (uses reference counting + cyclic GC), and supports **multiple paradigms** (procedural, object-oriented, functional). Everything in Python is an object, including functions, classes, and modules."
+     "text": "Python is **compiled to bytecode, then interpreted** (CPython compiles the whole module to bytecode first — a syntax error anywhere stops the file before line 1 runs — and a virtual machine executes that bytecode), **dynamically typed** (types are checked at runtime, not compile time), **garbage-collected** (uses reference counting + cyclic GC), and supports **multiple paradigms** (procedural, object-oriented, functional). Everything in Python is an object, including functions, classes, and modules."
     },
     {
      "t": "code",
@@ -57,7 +58,7 @@ EC.receiveLesson({
      "body": [
       {
        "t": "p",
-       "text": "Interpreted, dynamically typed, garbage-collected, multi-paradigm (OOP + functional), high readability, extensive standard library, large ecosystem. Runs on CPython (reference), PyPy, Jython."
+       "text": "Compiled to bytecode and interpreted, dynamically typed, garbage-collected, multi-paradigm (OOP + functional), high readability, extensive standard library, large ecosystem. Runs on CPython (the reference implementation) and PyPy; Jython and IronPython exist but lag several language versions behind."
       }
      ]
     }
@@ -66,6 +67,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "2",
+   "level": "beginner",
    "q": "What is the difference between list, tuple, and set?",
    "body": [
     {
@@ -126,11 +128,12 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "3",
+   "level": "advanced",
    "q": "How is `dict` implemented internally?",
    "body": [
     {
      "t": "p",
-     "text": "Python `dict` is implemented as a **hash table**. Keys are hashed to find their bucket, giving **O(1) average** time for get/set/delete. Since Python 3.7+, dictionaries **preserve insertion order** as a language guarantee (CPython did this since 3.6 as an implementation detail)."
+     "text": "Python `dict` is a **hash table with open addressing**: a key's hash picks a slot in a sparse index array, collisions probe further slots in a pseudo-random sequence, and the index points into a dense, insertion-ordered entries array (the \"compact dict\" design from 3.6). That gives **O(1) average** get/set/delete, O(n) only in pathological collision cases, and it is why iteration follows insertion order cheaply. Since Python 3.7+, dictionaries **preserve insertion order** as a language guarantee (CPython did this since 3.6 as an implementation detail)."
     },
     {
      "t": "code",
@@ -147,6 +150,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "4",
+   "level": "beginner",
    "q": "What is the difference between `==` and `is`?",
    "body": [
     {
@@ -187,6 +191,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "5",
+   "level": "beginner",
    "q": "What are mutable and immutable types, and why does it matter?",
    "body": [
     {
@@ -208,6 +213,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "6",
+   "level": "intermediate",
    "q": "How does Python manage memory?",
    "body": [
     {
@@ -239,6 +245,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "7",
+   "level": "beginner",
    "q": "What is `None` and how should you test for it?",
    "body": [
     {
@@ -256,6 +263,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "8",
+   "level": "beginner",
    "q": "Explain Python's truthiness rules.",
    "body": [
     {
@@ -287,6 +295,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "9",
+   "level": "intermediate",
    "q": "What is integer caching/interning?",
    "body": [
     {
@@ -308,11 +317,12 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "10",
+   "level": "intermediate",
    "q": "What is string interning?",
    "body": [
     {
      "t": "p",
-     "text": "Python automatically interns strings that look like valid identifiers (containing only letters, digits, and underscores). Interned strings are stored once in memory, and all references point to the same object. This speeds up dictionary lookups and attribute access. You can manually intern strings using `sys.intern()`."
+     "text": "CPython automatically interns string **literals** in source code that look like identifiers (letters, digits, underscores), plus names such as attribute and variable names. Strings built at run time are not interned automatically. Interned strings are stored once in memory, and all references point to the same object. This speeds up dictionary lookups and attribute access. You can manually intern strings using `sys.intern()`."
     },
     {
      "t": "code",
@@ -325,6 +335,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "11",
+   "level": "intermediate",
    "q": "What is the difference between shallow copy and deep copy?",
    "body": [
     {
@@ -346,6 +357,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "12",
+   "level": "intermediate",
    "q": "What is type coercion in Python?",
    "body": [
     {
@@ -363,6 +375,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "13",
+   "level": "beginner",
    "q": "How does Python handle integer overflow?",
    "body": [
     {
@@ -380,6 +393,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "14",
+   "level": "intermediate",
    "q": "What is the difference between `bytes` and `bytearray`?",
    "body": [
     {
@@ -401,6 +415,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "15",
+   "level": "advanced",
    "q": "What is `memoryview` and when should you use it?",
    "body": [
     {
@@ -422,6 +437,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "16",
+   "level": "beginner",
    "q": "What are the numeric types in Python?",
    "body": [
     {
@@ -443,6 +459,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "17",
+   "level": "intermediate",
    "q": "How does floating point comparison work?",
    "body": [
     {
@@ -460,6 +477,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "18",
+   "level": "intermediate",
    "q": "What is the `decimal` module and when should you use it?",
    "body": [
     {
@@ -481,6 +499,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "19",
+   "level": "intermediate",
    "q": "What is the `fractions` module?",
    "body": [
     {
@@ -502,6 +521,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "20",
+   "level": "intermediate",
    "q": "What is operator overloading in Python?",
    "body": [
     {
@@ -519,6 +539,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "21",
+   "level": "intermediate",
    "q": "How do augmented assignments work?",
    "body": [
     {
@@ -536,6 +557,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "22",
+   "level": "beginner",
    "q": "What is short-circuit evaluation?",
    "body": [
     {
@@ -553,6 +575,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "23",
+   "level": "intermediate",
    "q": "What are bitwise operations and their use cases in Python?",
    "body": [
     {
@@ -570,6 +593,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "24",
+   "level": "beginner",
    "q": "What is the walrus operator (`:=`)?",
    "body": [
     {
@@ -579,7 +603,7 @@ EC.receiveLesson({
     {
      "t": "code",
      "lang": "python",
-     "code": "# without\nx=10\nif x==10: print(\"Hello\")\n\n#with walruns\nif x:=10: print(\"hello\")\n\n\n\n# Without walrus\nline = input()\nwhile line != \"quit\":\n    process(line)\n    line = input()\n\n# With walrus — cleaner\nwhile (line := input()) != \"quit\":\n    process(line)\n\n# In list comprehensions\ndata = [1, 5, 12, 3, 18, 7]\nresults = [y for x in data if (y := x * 2) > 10]\nprint(results)  # [24, 36, 14]",
+     "code": "# Without walrus\nline = input()\nwhile line != \"quit\":\n    process(line)\n    line = input()\n\n# With walrus — cleaner\nwhile (line := input()) != \"quit\":\n    process(line)\n\n# In list comprehensions\ndata = [1, 5, 12, 3, 18, 7]\nresults = [y for x in data if (y := x * 2) > 10]\nprint(results)  # [24, 36, 14]",
      "numbered": false
     }
    ]
@@ -587,6 +611,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "25",
+   "level": "beginner",
    "q": "What is the difference between `type()` and `isinstance()`?",
    "body": [
     {
@@ -604,6 +629,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "26",
+   "level": "beginner",
    "q": "What is duck typing?",
    "body": [
     {
@@ -635,6 +661,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "27",
+   "level": "intermediate",
    "q": "Explain Python's number hierarchy.",
    "body": [
     {
@@ -656,6 +683,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "28",
+   "level": "intermediate",
    "q": "What are sentinel values and how to use them?",
    "body": [
     {
@@ -677,11 +705,12 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "29",
+   "level": "advanced",
    "q": "How does `hash()` work for immutable types?",
    "body": [
     {
      "t": "p",
-     "text": "`hash()` returns an integer hash value for an object. Only **immutable** (and thus hashable) objects can be used as dict keys or set elements. Two objects that compare equal (`==`) must have the same hash. The converse is not required (hash collisions are allowed)."
+     "text": "`hash()` returns an integer hash value for an object. Only **hashable** objects can be dict keys or set elements: they need `__hash__` plus an `__eq__` consistent with it, and a hash that never changes while the object is stored. The built-in immutable types are hashable (a tuple only if everything in it is), the built-in mutable containers are not, and a plain user-defined class is hashable by identity by default. Two objects that compare equal (`==`) must have the same hash. The converse is not required (hash collisions are allowed)."
     },
     {
      "t": "code",
@@ -698,6 +727,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "30",
+   "level": "intermediate",
    "q": "What is the `id()` function and when would you use it?",
    "body": [
     {

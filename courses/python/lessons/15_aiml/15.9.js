@@ -410,7 +410,13 @@ async def summarise(ticket):
       solution: {
         lang: "python",
         title: "jobs/summarise_tickets.py",
-        code: `# =========================================================================
+        code: `# EXCERPT: jobs/summarise_tickets.py from the support platform in this exercise.
+# It runs inside that project, which provides every name it uses without
+# defining: RunStats, DualRateLimiter, TicketRow, mark_failed, Ticket,
+# Summary, db, cache_hits, truncate_middle, count_tokens, SUMMARY_PROMPT,
+# client, and 8 more.
+
+# =========================================================================
 # THE FAILURE, TRACED
 # =========================================================================
 #
@@ -491,6 +497,20 @@ async def summarise(ticket):
 # =========================================================================
 # THE REWRITE
 # =========================================================================
+
+import asyncio
+import logging
+import random
+from datetime import date, timedelta
+from hashlib import sha256
+from uuid import UUID
+
+import redis
+from anthropic import APIConnectionError, APITimeoutError, InternalServerError, RateLimitError
+from sqlalchemy import select, text
+
+logger = logging.getLogger(__name__)
+
 
 CONCURRENCY = 15
 BATCH_SIZE = 500          # database batch, not API batch

@@ -97,6 +97,9 @@ isinstance(some_object, Closeable)     # only with @runtime_checkable
 
     { t: "callout", kind: "trap", title: "`runtime_checkable` checks names, not signatures", body: [
       { t: "code", lang: "python", title: "what isinstance actually verifies", numbered: false, code: `
+from typing import Protocol, runtime_checkable
+
+
 @runtime_checkable
 class Reader(Protocol):
     def read(self, size: int = -1) -> bytes: ...
@@ -106,7 +109,7 @@ class Wrong:
     def read(self, a, b, c, d):        # completely different signature
         ...
 
-isinstance(Wrong(), Reader)            # True. Only the NAME is checked.`,
+print(isinstance(Wrong(), Reader))     # True. Only the NAME is checked.`,
         out: `True`},
       { t: "p", text: "`isinstance` against a runtime-checkable protocol verifies that the attributes exist — nothing about their signatures or their types. It is a weaker check than it looks." },
       { t: "p", text: "**Use it sparingly.** The static check is the real one; a runtime `isinstance` on a protocol is appropriate for a plugin loader validating something it just imported, and misleading almost everywhere else." }
@@ -609,10 +612,9 @@ def test_result_type_survives_the_call() -> None:
 def test_third_party_class_satisfies_the_protocol() -> None:
     """CsvExporter imports nothing from this module. Structural typing
     is the only thing that makes that possible."""
-    import inspect
-
-    source = inspect.getsource(CsvExporter)
-    assert "Exporter" not in source             # no inheritance, no import
+    # No inheritance: its only base is object, so the protocol cannot
+    # have been satisfied by subclassing it.
+    assert CsvExporter.__bases__ == (object,)
     assert isinstance(CsvExporter(), ExporterLike)
 
 

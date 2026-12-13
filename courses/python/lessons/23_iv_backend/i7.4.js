@@ -58,6 +58,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "1",
+   "level": "intermediate",
    "q": "What is an ORM and what are its trade-offs?",
    "terms": [
     "Answer",
@@ -93,6 +94,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "2",
+   "level": "intermediate",
    "q": "What is the N+1 query problem and how do you fix it?",
    "terms": [
     "Answer",
@@ -133,6 +135,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "3",
+   "level": "beginner",
    "q": "What does ACID stand for?",
    "terms": [
     "Answer",
@@ -162,13 +165,14 @@ EC.receiveLesson({
     },
     {
      "t": "p",
-     "text": "**Key takeaway:** ACID is why relational databases are trusted for money/orders — a transaction is an indivisible, durable unit of work. See [[database-transaction-isolation]]."
+     "text": "**Key takeaway:** ACID is why relational databases are trusted for money/orders — a transaction is an indivisible, durable unit of work. (Isolation levels are Q5.)"
     }
    ]
   },
   {
    "t": "drill",
    "n": "4",
+   "level": "intermediate",
    "q": "When should you add an index, and what's the downside?",
    "terms": [
     "Answer",
@@ -198,6 +202,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "5",
+   "level": "advanced",
    "q": "What is a database transaction isolation level?",
    "terms": [
     "Answer",
@@ -250,6 +255,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "6",
+   "level": "intermediate",
    "q": "What is the difference between SQLAlchemy Core and the ORM?",
    "terms": [
     "Answer",
@@ -283,6 +289,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "7",
+   "level": "intermediate",
    "q": "What is a connection pool and why does it matter?",
    "terms": [
     "Answer",
@@ -317,6 +324,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "8",
+   "level": "intermediate",
    "q": "What is the Session in SQLAlchemy and how should its lifecycle be managed?",
    "terms": [
     "Answer",
@@ -353,6 +361,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "9",
+   "level": "intermediate",
    "q": "How does an ORM protect against SQL injection?",
    "terms": [
     "Answer",
@@ -376,13 +385,14 @@ EC.receiveLesson({
     },
     {
      "t": "p",
-     "text": "**Key takeaway:** Always pass values as parameters, never via f-strings/concatenation — parameterisation is what neutralises SQL injection. See [[best-practices-security]]."
+     "text": "**Key takeaway:** Always pass values as parameters, never via f-strings/concatenation — parameterisation is what neutralises SQL injection."
     }
    ]
   },
   {
    "t": "drill",
    "n": "10",
+   "level": "beginner",
    "q": "What is a database migration and why not just edit tables manually?",
    "terms": [
     "Answer",
@@ -418,6 +428,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "11",
+   "level": "advanced",
    "q": "What is the difference between `joinedload` and `selectinload`?",
    "terms": [
     "Answer",
@@ -452,6 +463,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "12",
+   "level": "intermediate",
    "q": "When would you choose NoSQL over a relational database?",
    "terms": [
     "Answer",
@@ -481,6 +493,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "13",
+   "level": "intermediate",
    "q": "What is normalisation vs denormalisation?",
    "terms": [
     "Answer",
@@ -509,6 +522,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "14",
+   "level": "intermediate",
    "q": "What is eager vs lazy loading?",
    "terms": [
     "Answer",
@@ -537,6 +551,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "15",
+   "level": "intermediate",
    "q": "What is the difference between `flush` and `commit`?",
    "terms": [
     "Answer",
@@ -577,6 +592,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "16",
+   "level": "advanced",
    "q": "What is the identity map and the unit-of-work pattern?",
    "terms": [
     "Answer",
@@ -606,13 +622,14 @@ EC.receiveLesson({
     },
     {
      "t": "p",
-     "text": "**Key takeaway:** The Session is an identity map + unit of work — one object per row, automatic change tracking, batched SQL on commit. See [[database-session-lifecycle]]."
+     "text": "**Key takeaway:** The Session is an identity map + unit of work — one object per row, automatic change tracking, batched SQL on commit."
     }
    ]
   },
   {
    "t": "drill",
    "n": "17",
+   "level": "advanced",
    "q": "Optimistic vs pessimistic locking — how do you prevent lost updates?",
    "terms": [
     "Answer",
@@ -645,13 +662,14 @@ EC.receiveLesson({
     },
     {
      "t": "p",
-     "text": "**Key takeaway:** Optimistic locking (version column, 409 on conflict) scales for rare conflicts; pessimistic (`FOR UPDATE`) suits hot, high-stakes rows. See the worked scenarios in [[fastapi-threading-orm-scenarios]]."
+     "text": "**Key takeaway:** Optimistic locking (version column, 409 on conflict) scales for rare conflicts; pessimistic (`FOR UPDATE`) suits hot, high-stakes rows."
     }
    ]
   },
   {
    "t": "drill",
    "n": "18",
+   "level": "advanced",
    "q": "What do relationship cascades control?",
    "terms": [
     "Answer",
@@ -690,6 +708,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "19",
+   "level": "advanced",
    "q": "How do you efficiently insert/update thousands of rows?",
    "body": [
     {
@@ -719,6 +738,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "20",
+   "level": "advanced",
    "q": "How do you diagnose a slow query?",
    "terms": [
     "Answer",
@@ -756,6 +776,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "21",
+   "level": "advanced",
    "q": "How does a composite index work, and what's the leftmost-prefix rule?",
    "terms": [
     "Answer",
@@ -815,6 +836,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "22",
+   "level": "advanced",
    "q": "How do you scale a database for reads and for writes?",
    "terms": [
     "Answer",
@@ -846,6 +868,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "23",
+   "level": "advanced",
    "q": "What is a detached instance / `DetachedInstanceError`?",
    "terms": [
     "Answer",
@@ -877,6 +900,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "24",
+   "level": "advanced",
    "q": "What changes when you use async SQLAlchemy?",
    "terms": [
     "Answer",
@@ -900,7 +924,7 @@ EC.receiveLesson({
     },
     {
      "t": "p",
-     "text": "**Key takeaway:** Async ORM removes the \"lazy load just works\" safety net — `await` everything and eager-load relationships explicitly. See the worked async pitfalls in [[fastapi-threading-orm-scenarios]]."
+     "text": "**Key takeaway:** Async ORM removes the \"lazy load just works\" safety net — `await` everything and eager-load relationships explicitly."
     }
    ]
   }

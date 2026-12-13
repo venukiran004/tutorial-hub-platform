@@ -401,7 +401,12 @@ def test_checkout(mock_client, db, seeded):
       solution: {
         lang: "python",
         title: "conftest.py + tests",
-        code: `# =========================================================================
+        code: `# EXCERPT: the orders service integration suite from this exercise.
+# It runs inside that project, which provides every name it uses without
+# defining: run_migrations, Customer, Order, checkout, HEAD_REVISION,
+# SANDBOX_URL, SANDBOX_PAYLOAD.
+
+# =========================================================================
 # WHAT WAS WRONG
 # =========================================================================
 #
@@ -435,6 +440,7 @@ import pytest
 import respx
 from factory.alchemy import SQLAlchemyModelFactory
 from sqlalchemy import create_engine, text
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, scoped_session, sessionmaker
 from testcontainers.postgres import PostgresContainer
 

@@ -66,6 +66,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "1",
+   "level": "beginner",
    "q": "What are the different file modes in Python? Explain `r`, `w`, `a`, and `x`.",
    "body": [
     {
@@ -112,6 +113,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "2",
+   "level": "beginner",
    "q": "What is a context manager? Why should we use one?",
    "body": [
     {
@@ -133,6 +135,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "3",
+   "level": "intermediate",
    "q": "How do `__enter__` and `__exit__` work? What does `__exit__` return?",
    "body": [
     {
@@ -165,6 +168,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "4",
+   "level": "intermediate",
    "q": "How does the `@contextmanager` decorator work?",
    "body": [
     {
@@ -186,6 +190,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "5",
+   "level": "beginner",
    "q": "What is `pathlib`? Why prefer it over `os.path`?",
    "body": [
     {
@@ -240,6 +245,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "6",
+   "level": "beginner",
    "q": "How do you serialise and deserialise JSON in Python?",
    "body": [
     {
@@ -297,6 +303,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "7",
+   "level": "intermediate",
    "q": "How do you read large files efficiently in Python?",
    "body": [
     {
@@ -348,6 +355,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "8",
+   "level": "beginner",
    "q": "What is the difference between text mode and binary mode?",
    "body": [
     {
@@ -399,6 +407,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "9",
+   "level": "intermediate",
    "q": "What do `seek()` and `tell()` do?",
    "body": [
     {
@@ -452,6 +461,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "10",
+   "level": "advanced",
    "q": "What is `ExitStack` and when would you use it?",
    "body": [
     {
@@ -483,6 +493,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "11",
+   "level": "beginner",
    "q": "What is the difference between `read()`, `readline()`, and `readlines()`?",
    "body": [
     {
@@ -535,6 +546,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "12",
+   "level": "beginner",
    "q": "How do you handle CSV files in Python?",
    "body": [
     {
@@ -556,7 +568,8 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "13",
-   "q": "How do you copy a file in Python?",
+   "level": "beginner",
+   "q": "Can the `with` statement handle multiple context managers?",
    "body": [
     {
      "t": "p",
@@ -597,16 +610,17 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "14",
+   "level": "advanced",
    "q": "What happens if `__exit__` raises an exception?",
    "body": [
     {
      "t": "p",
-     "text": "**A:** If `__exit__` raises an exception: - The **original** exception (if any) from the `with` body is **lost** (replaced). - The new exception from `__exit__` propagates."
+     "text": "**A:** If `__exit__` raises an exception: - The new exception from `__exit__` propagates and **replaces** the original as the exception handlers see. - The original is not destroyed: it is attached as the new exception's `__context__`, and the traceback prints it under \"During handling of the above exception, another exception occurred\"."
     },
     {
      "t": "code",
      "lang": "python",
-     "code": "class Broken:\n    def __enter__(self):\n        return self\n    def __exit__(self, *args):\n        raise RuntimeError(\"exit failed\")\n\ntry:\n    with Broken():\n        raise ValueError(\"original\")\nexcept RuntimeError as e:\n    print(e)    # \"exit failed\" — original ValueError is lost",
+     "code": "class Broken:\n    def __enter__(self):\n        return self\n    def __exit__(self, *args):\n        raise RuntimeError(\"exit failed\")\n\ntry:\n    with Broken():\n        raise ValueError(\"original\")\nexcept RuntimeError as e:\n    print(e)                    # \"exit failed\"\n    print(repr(e.__context__))  # ValueError('original') -- still reachable",
      "numbered": false
     },
     {
@@ -618,6 +632,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "15",
+   "level": "advanced",
    "q": "How do you write a custom context manager that suppresses exceptions?",
    "body": [
     {
@@ -653,6 +668,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "16",
+   "level": "intermediate",
    "q": "What is `contextlib.suppress`? Give a use case.",
    "body": [
     {
@@ -674,6 +690,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "17",
+   "level": "intermediate",
    "q": "What is `contextlib.redirect_stdout`?",
    "body": [
     {
@@ -695,6 +712,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "18",
+   "level": "intermediate",
    "q": "What is `contextlib.nullcontext`?",
    "body": [
     {
@@ -712,6 +730,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "19",
+   "level": "beginner",
    "q": "How do you read and write JSON files?",
    "body": [
     {
@@ -733,6 +752,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "20",
+   "level": "beginner",
    "q": "What is the difference between `json.dump` and `json.dumps`?",
    "body": [
     {
@@ -784,6 +804,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "21",
+   "level": "intermediate",
    "q": "What are `NamedTemporaryFile` and `TemporaryDirectory`?",
    "body": [
     {
@@ -797,7 +818,7 @@ EC.receiveLesson({
     {
      "t": "code",
      "lang": "python",
-     "code": "import tempfile\n\nwith tempfile.NamedTemporaryFile(mode=\"w\", suffix=\".csv\", delete=True) as f:\n    f.write(\"data\")\n    print(f.name)    # /tmp/tmp_xyz.csv\n# File is auto-deleted when closed (delete=True is default)",
+     "code": "import tempfile\n\nwith tempfile.NamedTemporaryFile(mode=\"w\", suffix=\".csv\", delete=True) as f:\n    f.write(\"data\")\n    print(f.name)    # /tmp/tmp_xyz.csv\n# File is auto-deleted when closed (delete=True is default).\n# On Windows another process cannot reopen it while it is open; from 3.12,\n# delete_on_close=False keeps it until the with-block ends so it can be.",
      "numbered": false
     },
     {
@@ -807,7 +828,7 @@ EC.receiveLesson({
     {
      "t": "code",
      "lang": "python",
-     "code": "with tempfile.TemporaryDirectory() as tmpdir:\n    path = Path(tmpdir) / \"file.txt\"\n    path.write_text(\"hello\")\n# Entire directory tree is auto-deleted",
+     "code": "from pathlib import Path\n\nwith tempfile.TemporaryDirectory() as tmpdir:\n    path = Path(tmpdir) / \"file.txt\"\n    path.write_text(\"hello\")\n# Entire directory tree is auto-deleted",
      "numbered": false
     },
     {
@@ -819,6 +840,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "22",
+   "level": "intermediate",
    "q": "What is `r+` mode? How does it differ from `w+`?",
    "body": [
     {
@@ -859,7 +881,8 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "23",
-   "q": "Can the `with` statement handle multiple context managers?",
+   "level": "beginner",
+   "q": "How do you copy a file in Python?",
    "body": [
     {
      "t": "p",
@@ -900,6 +923,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "24",
+   "level": "intermediate",
    "q": "What is the purpose of `newline=\"\"` when opening CSV files?",
    "body": [
     {
@@ -921,6 +945,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "25",
+   "level": "advanced",
    "q": "What are async context managers? When do you need them?",
    "body": [
     {
@@ -952,6 +977,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "26",
+   "level": "intermediate",
    "q": "What is `encoding` parameter in `open()`? What happens if you don't specify it?",
    "body": [
     {
@@ -981,6 +1007,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "27",
+   "level": "beginner",
    "q": "How do you handle file not found errors gracefully?",
    "body": [
     {
@@ -1002,6 +1029,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "28",
+   "level": "intermediate",
    "q": "What does `f.flush()` do? How is it different from `f.close()`?",
    "body": [
     {
@@ -1018,12 +1046,12 @@ EC.receiveLesson({
     {
      "t": "code",
      "lang": "python",
-     "code": "with open(\"log.txt\", \"w\") as f:\n    f.write(\"Important log entry\")\n    f.flush()               # Ensures data reaches disk immediately\n    # File is still open for more writes\n    f.write(\" - more data\")\n# close() is called automatically by the context manager",
+     "code": "with open(\"log.txt\", \"w\") as f:\n    f.write(\"Important log entry\")\n    f.flush()               # Hands Python's buffer to the OS: other processes\n                            # can now read it. NOT a durability guarantee --\n                            # add os.fsync(f.fileno()) for that.\n    # File is still open for more writes\n    f.write(\" - more data\")\n# close() is called automatically by the context manager",
      "numbered": false
     },
     {
      "t": "p",
-     "text": "**Use case for `flush()`:** Real-time logging where you want data to be visible immediately without closing the file."
+     "text": "**Use case for `flush()`:** Real-time logging where you want data to be visible to readers immediately without closing the file. If it must survive a power cut, follow it with `os.fsync(f.fileno())`."
     }
    ]
   }

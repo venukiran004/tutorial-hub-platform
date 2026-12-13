@@ -458,6 +458,11 @@ from collections import deque
 from dataclasses import dataclass
 from datetime import datetime, timezone
 
+
+def build_report(db, template: str, rows: int) -> str:
+    """Stand-in for the app's renderer, so this file runs on its own."""
+    return f"{template}: {rows} rows"
+
 log = logging.getLogger(__name__)
 
 

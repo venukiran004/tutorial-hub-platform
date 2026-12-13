@@ -401,7 +401,12 @@ def score_all(records):
       solution: {
         lang: "python",
         title: "scoring.py",
-        code: `# =========================================================================
+        code: `# EXCERPT: scoring.py from the scoring pipeline in this exercise.
+# It runs inside that project, which provides every name it uses without
+# defining: CATEGORIES, WEIGHTS, MEAN, STD, realistic_inputs, as_records,
+# score_one, score_chunked, measure_peak_rss.
+
+# =========================================================================
 # THE NUMERICAL BUG
 # =========================================================================
 #
@@ -461,6 +466,7 @@ def score_all(records):
 # =========================================================================
 
 import numpy as np
+import pytest
 from scipy.special import expit
 
 

@@ -334,7 +334,7 @@ print(o.log_level, o.order_id, bool(o.created_at))`,
 
     { t: "h2", n: "04", text: "When C3 refuses", id: "c3-errors" },
 
-    {"kind": "trace", "title": "C3 refuses rather than guessing, and the error names the bases", "caption": "**`TypeError: Cannot create a consistent method resolution order (MRO) for bases X, Y` — raised at class *definition* time, not at a call.** Which is the good news in this section: **the one inheritance mistake Python catches for you is an impossible linearisation**, because C3 requires that each base's own order is preserved and that a class precedes its parents. **Two hierarchies that disagree about the order of X and Y cannot both be honoured, so it refuses rather than picking one** — and the fix is always to make the orders agree.", "left": "what happens", "codeW": 190, "vars": ["when", "value"], "steps": [{"code": "class Z(X, Y) with conflicting orders", "state": ["at definition", "TypeError"], "tone": "crit"}, {"code": "the message", "state": ["-", "consistent MRO for bases X, Y"], "changed": [0, 1], "tone": "violet"}, {"code": "why", "state": ["C3 preserves each base's order", "and both cannot hold"], "changed": [0, 1], "tone": "accent"}, {"code": "so", "state": ["it refuses rather than guessing", "make the orders agree"], "changed": [0, 1], "tone": "good"}], "t": "diagram", "id": "dg-4_5-04-2"},
+    {"kind": "trace", "title": "C3 refuses rather than guessing, and the error names the conflicting ancestors", "caption": "**`TypeError: Cannot create a consistent method resolution order (MRO) for bases A, B` — raised at class *definition* time, not at a call.** Note which names it reports: not `X` and `Y` from the line that failed, but `A` and `B`, the ancestors whose order the two parents disagree about. That is where to look. Which is the good news in this section: **the one inheritance mistake Python catches for you is an impossible linearisation**, because C3 requires that each base's own order is preserved and that a class precedes its parents. **Two parents that disagree about the order of A and B cannot both be honoured, so it refuses rather than picking one** — and the fix is always to make the orders agree.", "left": "what happens", "codeW": 190, "vars": ["when", "value"], "steps": [{"code": "class Z(X, Y) with conflicting orders", "state": ["at definition", "TypeError"], "tone": "crit"}, {"code": "the message", "state": ["-", "consistent MRO for bases A, B"], "changed": [0, 1], "tone": "violet"}, {"code": "why", "state": ["C3 preserves each base's order", "and both cannot hold"], "changed": [0, 1], "tone": "accent"}, {"code": "so", "state": ["it refuses rather than guessing", "make the orders agree"], "changed": [0, 1], "tone": "good"}], "t": "diagram", "id": "dg-4_5-04-2"},
 
 
 
@@ -360,7 +360,7 @@ class Y(B, A): pass
 class Z(X, Y): pass
 `,
       out: `TypeError: Cannot create a consistent method resolution
-order (MRO) for bases X, Y`,
+order (MRO) for bases A, B`,
       caption: "`X` requires A before B; `Y` requires B before A. No linearisation satisfies both, so Python refuses to create the class. This is C3 doing its job — the alternative would be an arbitrary order that silently produces wrong behaviour."
     },
 
@@ -573,7 +573,7 @@ class Report(CacheableMixin, AuditableMixin):
 #   class HybridReport(FastReport, AuditFirstReport): ...
 #
 #     TypeError: Cannot create a consistent method resolution order (MRO)
-#     for bases FastReport, AuditFirstReport
+#     for bases CacheableMixin, AuditableMixin     <- the ancestors in conflict
 #
 # FastReport requires Cacheable before Auditable.
 # AuditFirstReport requires Auditable before Cacheable.
@@ -664,12 +664,13 @@ def test_unknown_keyword_raises() -> None:
 
     This is why the cooperative pattern is safe: a typo in a keyword
     fails loudly instead of being silently dropped somewhere in the
-    chain.
+    chain. Loudly, but not helpfully: the message blames object.__init__
+    and never names the bad keyword, so the traceback is where you look.
     """
     try:
         Report("Q1", cache_siz=256)      # typo
     except TypeError as exc:
-        assert "cache_siz" in str(exc), exc
+        assert "object.__init__() takes exactly one argument" in str(exc), exc
     else:
         raise AssertionError("expected TypeError for unknown keyword")
 

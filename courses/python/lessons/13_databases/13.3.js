@@ -451,7 +451,12 @@ def get_report():
       solution: {
         lang: "python",
         title: "app/db.py",
-        code: `# =========================================================================
+        code: `# EXCERPT: app/db.py from the reporting service in this exercise.
+# It runs inside that project, which provides every name it uses without
+# defining: settings, read_csv, Result, EventRow, process, seed_orders,
+# ACCOUNT, count_rows, make_rows, seed_events, process_rss.
+
+# =========================================================================
 # THE NINE
 # =========================================================================
 #
@@ -532,7 +537,16 @@ def get_report():
 # THE REWRITE
 # =========================================================================
 
+import itertools
+from collections.abc import Iterable, Iterator
 from contextlib import contextmanager
+from dataclasses import dataclass
+from datetime import datetime
+from decimal import Decimal
+from pathlib import Path
+from uuid import UUID
+
+import pytest
 from psycopg import sql
 from psycopg.rows import class_row
 from psycopg_pool import ConnectionPool

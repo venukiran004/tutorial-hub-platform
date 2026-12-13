@@ -515,7 +515,12 @@ def health():
       solution: {
         lang: "python",
         title: "main.py",
-        code: `# =========================================================================
+        code: `# EXCERPT: main.py from the orders API in this exercise.
+# It runs inside that project, which provides every name it uses without
+# defining: SessionLocal, User, auth, app, OrderPublic, OrderId, Order,
+# RefundPublic, Refund, payments, failing_database.
+
+# =========================================================================
 # THE SIX PROBLEMS
 # =========================================================================
 #

@@ -58,6 +58,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "1",
+   "level": "beginner",
    "q": "What is a lambda function? What are its limitations?",
    "body": [
     {
@@ -126,6 +127,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "2",
+   "level": "beginner",
    "q": "When should you use `lambda` vs `def`?",
    "body": [
     {
@@ -176,6 +178,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "3",
+   "level": "beginner",
    "q": "How does `map()` work? What does it return?",
    "body": [
     {
@@ -236,6 +239,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "4",
+   "level": "beginner",
    "q": "Difference between `map()` and list comprehension?",
    "body": [
     {
@@ -312,6 +316,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "5",
+   "level": "beginner",
    "q": "How does `filter()` work? What does `filter(None, ...)` do?",
    "body": [
     {
@@ -361,6 +366,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "6",
+   "level": "intermediate",
    "q": "Why was `reduce()` moved to `functools`?",
    "body": [
     {
@@ -432,6 +438,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "7",
+   "level": "intermediate",
    "q": "What is the `operator` module and how to use it with `map`/`reduce`?",
    "body": [
     {
@@ -496,6 +503,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "8",
+   "level": "intermediate",
    "q": "Explain the concept of higher-order functions with examples.",
    "body": [
     {
@@ -539,6 +547,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "9",
+   "level": "advanced",
    "q": "What is currying in Python? How to implement with lambda?",
    "body": [
     {
@@ -551,7 +560,7 @@ EC.receiveLesson({
     },
     {
      "t": "p",
-     "text": "f→f(x)(y)z"
+     "text": "`f(x, y, z)` becomes `f(x)(y)(z)`"
     },
     {
      "t": "h4",
@@ -580,7 +589,7 @@ EC.receiveLesson({
     {
      "t": "code",
      "lang": "python",
-     "code": "from functools import wraps\nimport inspect\n\ndef curry(func):\n    \"\"\"Auto-curry a function.\"\"\"\n    @wraps(func)\n    def curried(*args, **kwargs):\n        sig = inspect.signature(func)\n        try:\n            sig.bind(*args, **kwargs)\n            return func(*args, **kwargs)\n        except TypeError:\n            return lambda *more_args, **more_kwargs: curried(\n                *args, *more_args, **kwargs, **more_kwargs\n            )\n    return curried\n\n@curry\ndef add(x, y, z):\n    return x + y + z\n\nprint(add(1)(2)(3))    # 6\nprint(add(1, 2)(3))    # 6\nprint(add(1)(2, 3))    # 6\nprint(add(1, 2, 3))    # 6",
+     "code": "from functools import wraps\nimport inspect\n\ndef curry(func):\n    \"\"\"Auto-curry a function.\"\"\"\n    @wraps(func)\n    def curried(*args, **kwargs):\n        sig = inspect.signature(func)\n        try:\n            sig.bind(*args, **kwargs)     # only the BINDING is guarded...\n        except TypeError:\n            return lambda *more_args, **more_kwargs: curried(\n                *args, *more_args, **kwargs, **more_kwargs\n            )\n        return func(*args, **kwargs)      # ...so a TypeError inside func propagates\n    return curried\n\n@curry\ndef add(x, y, z):\n    return x + y + z\n\nprint(add(1)(2)(3))    # 6\nprint(add(1, 2)(3))    # 6\nprint(add(1)(2, 3))    # 6\nprint(add(1, 2, 3))    # 6",
      "numbered": false
     },
     {
@@ -592,6 +601,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "10",
+   "level": "advanced",
    "q": "What is the late binding problem with lambda in loops?",
    "body": [
     {
@@ -644,6 +654,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "11",
+   "level": "intermediate",
    "q": "How does `functools.partial()` differ from `lambda`?",
    "body": [
     {
@@ -704,7 +715,7 @@ EC.receiveLesson({
       ],
       [
        "**Updates**",
-       "Can modify via `.args`, `.keywords`",
+       "`.args` is read-only; `.keywords` is a live dict (mutating it changes the partial)",
        "Immutable"
       ]
      ]
@@ -724,6 +735,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "12",
+   "level": "intermediate",
    "q": "What is the difference between `map()`/`filter()` and generator expressions?",
    "body": [
     {
@@ -809,6 +821,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "13",
+   "level": "intermediate",
    "q": "How to implement a simple pipeline using functional tools?",
    "body": [
     {
@@ -854,6 +867,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "14",
+   "level": "advanced",
    "q": "What is `functools.singledispatch`?",
    "body": [
     {
@@ -899,6 +913,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "15",
+   "level": "advanced",
    "q": "Functional programming in Python vs truly functional languages — limitations?",
    "body": [
     {
@@ -1091,6 +1106,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "16",
+   "level": "beginner",
    "q": "Quick Revision Table",
    "body": [
     {

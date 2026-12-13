@@ -294,7 +294,7 @@ True
 
     { t: "h2", n: "04", text: "__slots__ changes the model", id: "slots" },
 
-    {"kind": "trace", "title": "152 bytes to 56, and the object can no longer grow an attribute", "caption": "**`__slots__` removes the per-instance `__dict__` — 152 bytes becomes 56, a 2.7× reduction — and the trade is in the next two rows.** `hasattr(obj, \"__dict__\")` is now `False`, **so assigning an attribute the class did not declare raises `AttributeError` instead of silently creating one.** Which is a feature for a data class and a problem for anything that patches attributes on at runtime: **a mixin, a cache attribute, `functools.cached_property` and most ORM instrumentation all need the dict that slots removed.**", "left": "what you measure", "codeW": 180, "vars": ["without slots", "with slots"], "steps": [{"code": "instance size", "state": ["152 bytes", "56 bytes"], "tone": "good", "note": "2.7x"}, {"code": "has a __dict__?", "state": ["True", "False"], "changed": [0, 1], "tone": "accent"}, {"code": "obj.z = 1 on an undeclared name", "state": ["works silently", "AttributeError"], "changed": [0, 1], "tone": "violet"}, {"code": "so a mixin or cached_property", "state": ["works", "needs the dict back"], "changed": [0, 1], "tone": "crit"}], "t": "diagram", "id": "dg-4_2-04-2"},
+    {"kind": "trace", "title": "88 bytes to 48, and the object can no longer grow an attribute", "caption": "**`__slots__` removes the per-instance `__dict__` — 88 bytes becomes 48 on CPython 3.13, or 152 becomes 48 once anything has touched the dict — and the trade is in the next two rows.** `hasattr(obj, \"__dict__\")` is now `False`, **so assigning an attribute the class did not declare raises `AttributeError` instead of silently creating one.** Which is a feature for a data class and a problem for anything that patches attributes on at runtime: **a mixin, a cache attribute, `functools.cached_property` and most ORM instrumentation all need the dict that slots removed.**", "left": "what you measure", "codeW": 180, "vars": ["without slots", "with slots"], "steps": [{"code": "bytes per instance", "state": ["88 (152 with dict)", "48 bytes"], "tone": "good", "note": "1.8-3x"}, {"code": "has a __dict__?", "state": ["True", "False"], "changed": [0, 1], "tone": "accent"}, {"code": "obj.z = 1 on an undeclared name", "state": ["works silently", "AttributeError"], "changed": [0, 1], "tone": "violet"}, {"code": "so a mixin or cached_property", "state": ["works", "needs the dict back"], "changed": [0, 1], "tone": "crit"}], "t": "diagram", "id": "dg-4_2-04-2"},
 
 
 
@@ -310,6 +310,7 @@ True
 
     { t: "code", lang: "python", title: "no instance dict at all", code: `
 import sys
+import tracemalloc
 
 
 class Plain:
@@ -324,19 +325,41 @@ class Slotted:
         self.x, self.y = x, y
 
 
-p, s = Plain(1, 2), Slotted(1, 2)
+def bytes_per_instance(cls: type, touch_dict: bool = False, n: int = 100_000) -> int:
+    """Measure what n instances really allocate, then divide.
 
-print(sys.getsizeof(p.__dict__) + sys.getsizeof(p))
-print(sys.getsizeof(s))
+    sys.getsizeof(obj.__dict__) is unreliable on 3.11+: CPython keeps
+    attribute values inline and only builds the dict when you ask for it.
+    """
+    tracemalloc.start()
+    objs = [cls(1, 2) for _ in range(n)]
+    if touch_dict:
+        for obj in objs:
+            obj.__dict__                 # forces the real dict into existence
+    used, _ = tracemalloc.get_traced_memory()
+    tracemalloc.stop()
+    return round((used - sys.getsizeof(objs)) / n)
+
+
+print(bytes_per_instance(Plain))
+print(bytes_per_instance(Plain, touch_dict=True))
+print(bytes_per_instance(Slotted))
+
+s = Slotted(1, 2)
 print(hasattr(s, "__dict__"))
-
 s.z = 3
 `,
-      out: `152
-56
+      out: `88
+152
+48
 False
-AttributeError: 'Slotted' object has no attribute 'z'`
+AttributeError: 'Slotted' object has no attribute 'z' and no __dict__ for setting new attributes`,
+      caption: "Measured on CPython 3.13 and 3.14, 64-bit; 3.11 prints the same sizes and a shorter error message. A plain instance costs 88 bytes while nothing looks at its `__dict__`, and 152 once something does (`vars()`, `pickle`, many serialisers and debuggers). A slotted one costs 48 either way."
     },
+
+    { t: "callout", kind: "trap", title: "`sys.getsizeof(obj.__dict__)` gives a different answer every time", body: [
+      { t: "p", text: "Since 3.11, CPython stores a plain instance's attributes **inline**, using keys shared by every instance of the class, and only builds a real dict object when code asks for `obj.__dict__`. So measuring the dict *creates* it, and the number you get depends on the class's history: the first instance of a two-attribute class reports 296 bytes, the second 288, and an instance of a class that already has thousands reports 88. To measure memory, allocate many objects under `tracemalloc` and divide, as above (Lesson 10.3)." }
+    ]},
 
     { t: "callout", kind: "tradeoff", title: "What `__slots__` buys and costs", body: [
       { t: "ul", items: [

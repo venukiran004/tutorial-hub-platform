@@ -544,7 +544,7 @@ if __name__ == "__main__":
         out: `CacheInfo(hits=1, misses=2, size=2)
 [8, 8, 8]
 [2, 4, 8]
-unhashable argument: unhashable type: 'list'`,
+unhashable argument: cannot use 'tuple' as a dict key (unhashable type: 'list')`,
         notes: [
           { t: "p", text: "**The three failure modes are why `lru_cache` looks the way it does.** `maxsize` exists because of the memory problem, the hashability constraint is documented rather than solved, and there is deliberately no TTL — because a time-based cache is a different tool with different correctness properties, and conflating them produces caches nobody can reason about." },
           { t: "p", text: "**Failure mode 3 is the one that causes incidents.** An unbounded cache eventually shows up in a memory graph; a stale cache returns confidently wrong data with no signal at all. The rule is worth stating plainly: **memoise pure functions**. Anything reading a database, a file or the clock needs explicit invalidation." },

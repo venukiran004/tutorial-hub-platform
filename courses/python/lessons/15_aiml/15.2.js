@@ -373,7 +373,12 @@ def monthly_report(month):
       solution: {
         lang: "python",
         title: "monthly_report.py",
-        code: `# =========================================================================
+        code: `# EXCERPT: monthly_report.py and its tests, from this exercise.
+# It runs inside that project, which provides every name it uses without
+# defining: frame, seed_orders, build_report_frame,
+# seed_orders_with_missing_countries, seed_order, measure_peak_rss.
+
+# =========================================================================
 # THE BUGS
 # =========================================================================
 #
@@ -484,7 +489,12 @@ def monthly_report(month):
 # =========================================================================
 
 import pandas as pd
+import logging
 from datetime import date
+
+import pytest
+
+logger = logging.getLogger(__name__)
 
 DTYPES = {
     "order_id": "int64",
@@ -682,6 +692,7 @@ def test_the_month_filter_is_a_half_open_range():
 
 def test_the_customer_merge_cannot_change_the_row_count():
     """Bug 3. validate= turns a fan-out into an exception."""
+    orders = frame([{"order_id": 1, "customer_id": 1, "total": 100.0}])
     customers = frame([{"customer_id": 1, "country": "UK"},
                        {"customer_id": 1, "country": "DE"}])  # dup
 

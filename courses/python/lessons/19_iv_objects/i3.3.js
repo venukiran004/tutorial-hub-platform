@@ -58,6 +58,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "1",
+   "level": "intermediate",
    "q": "Is Python compiled or interpreted?",
    "terms": [
     "Answer",
@@ -89,6 +90,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "2",
+   "level": "advanced",
    "q": "Walk through the full lifecycle of running `python hello.py`.",
    "terms": [
     "Answer",
@@ -129,6 +131,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "3",
+   "level": "advanced",
    "q": "What is the PVM and why is it \"stack-based\"?",
    "terms": [
     "Answer",
@@ -153,6 +156,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "4",
+   "level": "intermediate",
    "q": "What is a `.pyc` file and when is it reused?",
    "terms": [
     "Answer",
@@ -183,6 +187,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "5",
+   "level": "advanced",
    "q": "What is a frame object?",
    "terms": [
     "Answer",
@@ -201,7 +206,7 @@ EC.receiveLesson({
     {
      "t": "code",
      "lang": "python",
-     "code": "import sys\ndef inner():\n    f = sys._getframe()\n    print(f.f_code.co_name, f.f_back.f_code.co_name)  # 'inner' 'outer'\ndef outer():\n    inner()\nouter()",
+     "code": "import sys\ndef inner():\n    f = sys._getframe()\n    print(f.f_code.co_name, f.f_back.f_code.co_name)  # inner outer\ndef outer():\n    inner()\nouter()",
      "numbered": false
     },
     {
@@ -213,6 +218,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "6",
+   "level": "intermediate",
    "q": "What is reference counting?",
    "terms": [
     "Answer",
@@ -244,7 +250,8 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "7",
-   "q": "Why is `sys.getrefcount(x)` always one higher than expected?",
+   "level": "advanced",
+   "q": "Why is `sys.getrefcount(x)` usually one higher than expected?",
    "terms": [
     "Answer",
     "Key takeaway"
@@ -266,13 +273,14 @@ EC.receiveLesson({
     },
     {
      "t": "p",
-     "text": "**Key takeaway:** Subtract 1 to get the \"real\" count outside the call."
+     "text": "**Key takeaway:** Subtract 1 to get the \"real\" count outside the call, but treat the number as a hint, not a contract. On 3.14 the interpreter often holds *borrowed* references to locals, so inside a function `getrefcount` can print 1, and the free-threaded build counts differently again. Never write logic that depends on exact refcounts."
     }
    ]
   },
   {
    "t": "drill",
    "n": "8",
+   "level": "intermediate",
    "q": "What is a circular reference and how does Python handle it?",
    "terms": [
     "Answer",
@@ -303,6 +311,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "9",
+   "level": "advanced",
    "q": "Explain the generations in Python's garbage collector.",
    "terms": [
     "Answer",
@@ -335,6 +344,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "10",
+   "level": "expert",
    "q": "How does the GC's cycle-detection algorithm work?",
    "terms": [
     "Answer",
@@ -358,6 +368,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "11",
+   "level": "advanced",
    "q": "When would you disable the garbage collector?",
    "terms": [
     "Answer",
@@ -398,6 +409,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "12",
+   "level": "intermediate",
    "q": "What is the difference between `del x` and garbage collection?",
    "terms": [
     "Answer",
@@ -422,6 +434,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "13",
+   "level": "advanced",
    "q": "What is `__del__` and why is it discouraged for cleanup?",
    "terms": [
     "Answer",
@@ -453,6 +466,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "14",
+   "level": "advanced",
    "q": "What are weak references and when do you use them?",
    "terms": [
     "Answer",
@@ -486,6 +500,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "15",
+   "level": "advanced",
    "q": "What does `__slots__` do and what are its trade-offs?",
    "terms": [
     "Answer",
@@ -516,6 +531,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "16",
+   "level": "advanced",
    "q": "Explain small-integer caching and string interning.",
    "terms": [
     "Answer",
@@ -547,6 +563,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "17",
+   "level": "expert",
    "q": "How does CPython's memory allocator (pymalloc) work?",
    "terms": [
     "Answer",
@@ -571,6 +588,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "18",
+   "level": "advanced",
    "q": "Why doesn't Python compile straight to machine code like C?",
    "terms": [
     "Answer",
@@ -598,6 +616,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "19",
+   "level": "advanced",
    "q": "What is the GIL and how does it relate to memory management?",
    "terms": [
     "Answer",
@@ -615,13 +634,14 @@ EC.receiveLesson({
     },
     {
      "t": "p",
-     "text": "**Key takeaway:** The GIL keeps refcounting safe and simple but serialises bytecode execution."
+     "text": "**Key takeaway:** The GIL keeps refcounting safe and simple but serialises bytecode execution. The optional free-threaded build (3.13+, officially supported in 3.14) removes it by making refcounting thread-safe another way: *biased reference counting* (cheap non-atomic updates for the owning thread, atomic ones for others) plus immortal objects."
     }
    ]
   },
   {
    "t": "drill",
    "n": "20",
+   "level": "intermediate",
    "q": "How do you measure the memory size of a Python object?",
    "terms": [
     "Answer",
@@ -652,6 +672,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "21",
+   "level": "intermediate",
    "q": "Tuple vs list — why is a tuple smaller and is it faster?",
    "terms": [
     "Answer",
@@ -682,6 +703,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "22",
+   "level": "intermediate",
    "q": "Why is a generator more memory-efficient than a list comprehension?",
    "terms": [
     "Answer",
@@ -712,6 +734,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "23",
+   "level": "intermediate",
    "q": "Why is `''.join(...)` preferred over `+=` for building strings?",
    "terms": [
     "Answer",
@@ -742,6 +765,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "24",
+   "level": "advanced",
    "q": "Why is local variable access faster than global access?",
    "terms": [
     "Answer",
@@ -771,6 +795,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "25",
+   "level": "advanced",
    "q": "How do you find and debug a memory leak in Python?",
    "terms": [
     "Answer",
@@ -796,6 +821,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "26",
+   "level": "intermediate",
    "q": "How do you profile CPU performance, and what's the golden rule?",
    "terms": [
     "Answer",
@@ -825,6 +851,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "27",
+   "level": "intermediate",
    "q": "What are `lru_cache` / memoization and when do they help?",
    "terms": [
     "Answer",
@@ -855,6 +882,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "28",
+   "level": "intermediate",
    "q": "Compare CPython, PyPy, Jython, and IronPython.",
    "terms": [
     "Answer",
@@ -894,13 +922,13 @@ EC.receiveLesson({
        "**Jython**",
        "JVM",
        "JVM garbage collector",
-       "Java interop"
+       "Java interop; still Python 2.7 only"
       ],
       [
        "**IronPython**",
        ".NET",
        "CLR garbage collector",
-       ".NET interop"
+       ".NET interop; Python 3.4-level"
       ]
      ]
     },
@@ -917,6 +945,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "29",
+   "level": "advanced",
    "q": "After deleting a big list, why doesn't my process memory shrink?",
    "terms": [
     "Answer",
@@ -941,6 +970,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "30",
+   "level": "advanced",
    "q": "How does `weakref.WeakValueDictionary` differ from a normal dict cache?",
    "terms": [
     "Answer",
@@ -972,6 +1002,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "31",
+   "level": "intermediate",
    "q": "What is the difference between shallow and deep copy, memory-wise?",
    "terms": [
     "Answer",
@@ -1003,6 +1034,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "32",
+   "level": "advanced",
    "q": "What practical techniques reduce a Python program's memory footprint?",
    "terms": [
     "Answer",

@@ -122,7 +122,7 @@ import config          # prints once
 import config          # prints nothing -- served from the cache
 from config import SETTINGS
 `,
-      out: `False
+      out: `True
 True
 True`,
       caption: "**`SETTINGS` is computed once**, at first import, in whatever order imports happen to occur. That is convenient for a constant and a serious problem for anything that touches the network or the clock."
@@ -390,7 +390,7 @@ class Customer:
       caption: "`TYPE_CHECKING` is `False` when the program runs, so the import never executes and the cycle does not exist at runtime. It **requires** either `from __future__ import annotations` or quoted annotations, otherwise evaluating the annotation raises `NameError`."
     },
 
-    { t: "h2", n: "05", text: "Two more things worth knowing", id: "more" },
+    { t: "h2", n: "05", text: "Three more things worth knowing", id: "more" },
 
     { t: "tabs", items: [
       { label: "Dynamic import", blocks: [
@@ -422,6 +422,29 @@ myapp/
 # Both are importable as myapp.plugins.*`},
         { t: "p", text: "Useful for plugin systems where separate distributions contribute to one namespace. Everywhere else it is a hazard: a missing `__init__.py` silently creates a namespace package instead of raising, so a typo in a directory name produces a package that imports and contains nothing." },
         { t: "p", text: "**Include `__init__.py` in regular packages**, even when empty. It makes the package explicit and stops test collectors guessing." }
+      ]},
+      { label: "Lazy imports (3.15)", blocks: [
+        { t: "p", text: "Everything in section 01 happens at the `import` line: find, load, execute the whole module body. For a command-line tool that imports pandas, boto3 and a dozen others but runs `--help`, that is seconds of startup spent on modules the run never touches. **Python 3.15 added explicit lazy imports (PEP 810)**: `lazy import x` binds the name immediately but defers the real import until the name is first used." },
+        { t: "code", lang: "python", title: "the import happens at first use", numbered: false, code: `
+import sys
+
+lazy import json                       # 3.15+: bound now, loaded on first use
+lazy import missing_optional_dependency
+
+print("json" in sys.modules)           # nothing has been imported yet
+print(json.dumps({"ok": True}))        # first use triggers the real import
+print("json" in sys.modules)
+
+try:
+    missing_optional_dependency.run()  # the ImportError surfaces HERE, at first use
+except ImportError as exc:
+    print(type(exc).__name__, exc)`,
+          out: `False
+{"ok": true}
+True
+ModuleNotFoundError No module named 'missing_optional_dependency'`,
+          caption: "Measured on a CPython 3.15.0 pre-release (3.15.0b4); on 3.14 and earlier `lazy import` is a `SyntaxError`." },
+        { t: "p", text: "**The trade is where errors appear.** A missing or broken module now fails at its first use, possibly deep inside a request, instead of at startup where a deploy check would catch it. So use `lazy import` for heavy, optional or rarely used dependencies in entry points and CLIs, keep eager imports for what every code path needs, and make sure a test exercises each lazily imported name. Before 3.15 the same effect needed an `import` inside the function that uses the module." }
       ]}
     ]},
 
@@ -523,6 +546,8 @@ class Order:
 
 
 # ---- shop/services.py -- depends on models, one direction ---------------
+
+from decimal import Decimal
 
 from shop.models import Order
 
@@ -652,6 +677,7 @@ __version__ = "1.4.0"
 
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 
@@ -659,7 +685,7 @@ def test_models_imports_without_the_rest_of_the_package() -> None:
     """If this needs a web framework installed, the layering is broken."""
     result = subprocess.run(
         [sys.executable, "-c", "import shop.models"],
-        capture_output=True, cwd="/tmp",
+        capture_output=True, cwd=tempfile.gettempdir(),   # outside the project
     )
     assert result.returncode == 0, result.stderr.decode()
 
@@ -682,7 +708,7 @@ def test_import_graph_is_acyclic() -> None:
     for module in ("shop.models", "shop.services", "shop.api", "shop.mailer"):
         result = subprocess.run(
             [sys.executable, "-c", f"import {module}"],
-            capture_output=True, cwd="/tmp",
+            capture_output=True, cwd=tempfile.gettempdir(),   # outside the project
         )
         assert result.returncode == 0, f"{module}: {result.stderr.decode()}"
 

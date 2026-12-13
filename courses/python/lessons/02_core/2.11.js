@@ -282,10 +282,23 @@ print(transposed)
       caption: "Two `for` clauses read top-to-bottom like nested loops. A comprehension nested in the output expression reads inside-out — which is why the transpose version is harder, and why `list(zip(*matrix))` is the better way to write it."
     },
 
+    { t: "callout", kind: "note", title: "Python 3.15: flatten with a star instead of a second for", body: [
+      { t: "p", text: "PEP 798 lets the output expression of a comprehension use `*` and `**` unpacking, the same way a list display or a dict merge already could. Flattening one level no longer needs the second `for` clause:" },
+      { t: "code", lang: "python", title: "unpacking inside a comprehension (3.15+)", numbered: false, code: `
+matrix = [[1, 2], [3, 4], [5, 6]]
+print([*row for row in matrix])            # same as the two-for version above
+
+layers = [{"timeout": 30}, {"retries": 3}, {"timeout": 5}]
+print({**layer for layer in layers})       # later layers win, like {**a, **b}`,
+        out: `[1, 2, 3, 4, 5, 6]
+{'timeout': 5, 'retries': 3}`},
+      { t: "p", text: "Measured on a CPython 3.15.0 pre-release; it is a `SyntaxError` on 3.14 and earlier, so library code that supports older interpreters keeps the two-`for` form or `itertools.chain.from_iterable`." }
+    ]},
+
     /* ================================================================== */
     { t: "h2", n: "04", text: "Generator expressions", id: "generators" },
 
-    {"kind": "trace", "title": "Dropping two brackets took 8,448,728 bytes to 200", "caption": "**A list comprehension over a million items allocates 8,448,728 bytes; the generator expression is 200 bytes, because it holds a recipe rather than a result** — a 42,000× difference, and the sum over it is identical. So the rule is about what happens next: **use a generator when you are feeding `sum`, `any`, `max` or a `for` loop, and a list when you need to index it, measure its length, or iterate it more than once.** The last point is the trap: **a generator is consumed once, and the second pass sees nothing.**", "left": "expression", "codeW": 190, "vars": ["bytes", "note"], "steps": [{"code": "[x * x for x in range(1_000_000)]", "state": ["8,448,728", "the result"], "tone": "crit"}, {"code": "(x * x for x in range(1_000_000))", "state": ["200", "a recipe"], "changed": [0, 1], "tone": "violet", "note": "42,000x"}, {"code": "sum of either", "state": ["333332833333500000", "identical"], "changed": [0, 1], "tone": "good"}, {"code": "iterating the generator twice", "state": ["nothing the second time", "consumed once"], "changed": [0, 1], "tone": "crit"}], "t": "diagram", "id": "dg-2_11-04-3"},
+    {"kind": "trace", "title": "Dropping two brackets took 8,448,728 bytes to about 200", "caption": "**A list comprehension over a million items allocates 8,448,728 bytes; the generator expression is about 200 bytes (208 on CPython 3.14), because it holds a recipe rather than a result** — a 42,000× difference, and the sum over it is identical. So the rule is about what happens next: **use a generator when you are feeding `sum`, `any`, `max` or a `for` loop, and a list when you need to index it, measure its length, or iterate it more than once.** The last point is the trap: **a generator is consumed once, and the second pass sees nothing.**", "left": "expression", "codeW": 190, "vars": ["bytes", "note"], "steps": [{"code": "[x * x for x in range(1_000_000)]", "state": ["8,448,728", "the result"], "tone": "crit"}, {"code": "(x * x for x in range(1_000_000))", "state": ["200", "a recipe"], "changed": [0, 1], "tone": "violet", "note": "42,000x"}, {"code": "sum of either", "state": ["333332833333500000", "identical"], "changed": [0, 1], "tone": "good"}, {"code": "iterating the generator twice", "state": ["nothing the second time", "consumed once"], "changed": [0, 1], "tone": "crit"}], "t": "diagram", "id": "dg-2_11-04-3"},
 
 
 
@@ -318,7 +331,7 @@ print(sys.getsizeof(squares_gen))
 print(sum(x * x for x in range(1_000_000)))
 `,
       out: `8448728
-200
+208
 333332833333500000`
     },
 
@@ -332,7 +345,7 @@ print(sum(x * x for x in range(1_000_000)))
           ["You are returning it from a function", "You are feeding `sum`, `any`, `max`, a `for` loop"]
         ]
       },
-      { t: "p", text: "The most consequential case is feeding another function. `sum([...])` builds the entire list and then adds it up; `sum(...)` adds as it goes, in constant memory. For a million rows that is the difference between 8 MB and 200 bytes — and for a file or a cursor it is the difference between streaming and an OOM kill." }
+      { t: "p", text: "The most consequential case is feeding another function. `sum([...])` builds the entire list and then adds it up; `sum(...)` adds as it goes, in constant memory. For a million rows that is the difference between 8 MB and about 200 bytes — and for a file or a cursor it is the difference between streaming and an OOM kill." }
     ]},
 
     { t: "callout", kind: "warn", title: "Never use a comprehension for side effects", body: [

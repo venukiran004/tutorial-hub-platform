@@ -349,7 +349,7 @@ def checkout(total: Decimal, discount: Discount = lambda t: t) -> Decimal:
 
 print(checkout(Decimal("100"), percent_off(Decimal("0.2"))))
 `,
-      out: `80.00`
+      out: `80.0`
     },
 
     { t: "callout", kind: "tradeoff", title: "When the class is still the right answer", body: [

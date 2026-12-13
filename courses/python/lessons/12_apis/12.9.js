@@ -267,9 +267,28 @@ print(62 ** 7, encode_base62(62 ** 7 - 1))` },
       requirements: ["The four numbers", "Three decisions, each tied to a number", "One sentence on what you would cache and what you would never put in the database"],
       hint: "20M × 2 MB a day is 40 TB a day of photos.",
       solution: { lang: "python", title: "Solution",
-        code: `print(estimate(dau=20_000_000, actions_per_user_per_day=1, bytes_per_action=500, read_write_ratio=50))
-# {'write_qps_avg': 231, 'write_qps_peak': 463, 'read_qps_avg': 11574, 'storage_per_year_tb': 3.6}
-photos_per_year_pb = 20_000_000 * 2e6 * 365 / 1e15      # ≈ 14.6 PB`,
+        code: `def estimate(dau, actions_per_user_per_day, bytes_per_action, read_write_ratio=100):
+    """The back-of-envelope function from section 02."""
+    writes_per_day = dau * actions_per_user_per_day
+    write_qps = writes_per_day / 86_400
+    read_qps = write_qps * read_write_ratio
+    daily_storage_gb = (writes_per_day * bytes_per_action) / 1e9
+    return {
+        "write_qps_avg": round(write_qps),
+        "write_qps_peak": round(write_qps * 2),
+        "read_qps_avg": round(read_qps),
+        "storage_per_year_tb": round(daily_storage_gb * 365 / 1000, 1),
+    }
+
+
+# Metadata: 20M uploads a day, 500 bytes each, read 50x more than written
+print(estimate(dau=20_000_000, actions_per_user_per_day=1, bytes_per_action=500, read_write_ratio=50))
+
+# The photos themselves: 2 MB each
+photos_per_year_pb = 20_000_000 * 2e6 * 365 / 1e15
+print(f"{photos_per_year_pb:.1f} PB of photos a year")`,
+        out: `{'write_qps_avg': 231, 'write_qps_peak': 463, 'read_qps_avg': 11574, 'storage_per_year_tb': 3.6}
+14.6 PB of photos a year`,
         notes: [{ t: "p", text: "Metadata is small — 3.6 TB a year fits one well-indexed PostgreSQL with replicas for the 11,500 reads/s. The photos are 40 TB a day, 14.6 PB a year: object storage behind a CDN, never the database. Uploads at 231/s peak 463/s are fine for a direct-to-storage pre-signed URL flow; feed reads are cached per user. The three decisions: object store + CDN for bytes, Postgres + replicas + cache for metadata, and asynchronous processing (thumbnails, feed fan-out) through a queue." }] } },
 
     { t: "callout", kind: "scenario", title: "Real-world scenario", body: [

@@ -429,7 +429,9 @@ def test_totals(self):
       solution: {
         lang: "python",
         title: "tests/api/test_utils.py — repaired",
-        code: `"""Seven problems, seven mechanisms.
+        code: `# EXCERPT: the checkout API test suite from this exercise; checkout.py is the code under test.
+
+"""Seven problems, seven mechanisms.
 
  1. class TestCheckout has __init__       -> pytest cannot instantiate it per
                                              test, so it SKIPS the class with a

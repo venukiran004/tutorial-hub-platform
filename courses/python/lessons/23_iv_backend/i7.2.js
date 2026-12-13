@@ -58,6 +58,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "1",
+   "level": "beginner",
    "q": "Why do we need task queues / background jobs at all?",
    "terms": [
     "Answer",
@@ -92,6 +93,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "2",
+   "level": "intermediate",
    "q": "What is a message broker and what role does it play?",
    "terms": [
     "Answer",
@@ -123,6 +125,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "3",
+   "level": "intermediate",
    "q": "What is the difference between a broker and a result backend in Celery?",
    "terms": [
     "Answer",
@@ -155,6 +158,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "4",
+   "level": "intermediate",
    "q": "Compare Celery vs RQ vs FastAPI BackgroundTasks. When do you use each?",
    "terms": [
     "Answer",
@@ -211,6 +215,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "5",
+   "level": "intermediate",
    "q": "Why must background tasks be idempotent?",
    "terms": [
     "Answer",
@@ -242,6 +247,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "6",
+   "level": "intermediate",
    "q": "How do retries work and what is the danger of naive retries?",
    "body": [
     {
@@ -275,6 +281,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "7",
+   "level": "intermediate",
    "q": "What is a dead-letter queue (DLQ)?",
    "terms": [
     "Answer",
@@ -299,6 +306,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "8",
+   "level": "intermediate",
    "q": "What's the difference between `.delay()` and `.apply_async()` in Celery?",
    "terms": [
     "Answer",
@@ -331,6 +339,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "9",
+   "level": "intermediate",
    "q": "How do you schedule periodic/recurring tasks?",
    "terms": [
     "Answer",
@@ -368,6 +377,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "10",
+   "level": "advanced",
    "q": "How do task queues let you scale, and what is a concurrency model?",
    "terms": [
     "Answer",
@@ -388,7 +398,7 @@ EC.receiveLesson({
     },
     {
      "t": "p",
-     "text": "Celery worker concurrency models: - **prefork** (default): multiple OS processes — best for **CPU-bound** work, sidesteps the GIL. - **eventlet/gevent**: green threads — best for **I/O-bound** work (many concurrent network calls). - **solo**: single process — debugging only."
+     "text": "Celery worker concurrency models: - **prefork** (default): multiple OS processes — best for **CPU-bound** work, sidesteps the GIL. - **gevent** (or the older **eventlet**, whose maintainers now recommend migrating away): green threads — best for **I/O-bound** work (many concurrent network calls). - **threads**: a real thread pool — a simple I/O-bound option with no monkey-patching. - **solo**: single process — debugging only."
     },
     {
      "t": "p",
@@ -399,6 +409,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "11",
+   "level": "advanced",
    "q": "What is task acknowledgement, and what does `acks_late` do?",
    "terms": [
     "Answer",
@@ -433,6 +444,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "12",
+   "level": "intermediate",
    "q": "What data should you pass to a task — the whole object or just an ID?",
    "terms": [
     "Answer",
@@ -468,6 +480,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "13",
+   "level": "advanced",
    "q": "How do you monitor and observe task queues in production?",
    "terms": [
     "Answer",
@@ -501,6 +514,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "14",
+   "level": "intermediate",
    "q": "What serialisation format should tasks use, and why not `pickle`?",
    "terms": [
     "Answer",
@@ -526,6 +540,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "15",
+   "level": "advanced",
    "q": "What happens if the broker (e.g. Redis) goes down?",
    "terms": [
     "Answer",

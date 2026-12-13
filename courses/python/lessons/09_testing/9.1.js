@@ -388,7 +388,9 @@ def test_refund_logs(caplog):
       solution: {
         lang: "python",
         title: "test_refunds.py — after triage",
-        code: `"""Refund suite after triage.
+        code: `# EXCERPT: the refunds test suite from this exercise; refunds.py is the code under test.
+
+"""Refund suite after triage.
 
 VERDICTS
   test_refund_service_init      DELETE   asserts that constructor assignment works
@@ -411,7 +413,7 @@ from decimal import Decimal
 
 import pytest
 
-from refunds import AlreadyRefunded, RefundService
+from refunds import AlreadyRefunded, InMemoryRepo, RefundService
 
 
 # ---- a fake, not a mock: it enforces the gateway's real contract --------

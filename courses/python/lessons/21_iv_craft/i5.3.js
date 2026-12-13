@@ -58,6 +58,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "1",
+   "level": "beginner",
    "q": "What is the difference between `unittest` and `pytest`?",
    "terms": [
     "Answer",
@@ -123,6 +124,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "2",
+   "level": "intermediate",
    "q": "Explain the test pyramid.",
    "terms": [
     "Answer",
@@ -153,6 +155,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "3",
+   "level": "intermediate",
    "q": "What is a fixture in pytest, and how does scope work?",
    "terms": [
     "Answer",
@@ -186,6 +189,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "4",
+   "level": "intermediate",
    "q": "What are the different kinds of test doubles?",
    "terms": [
     "Answer",
@@ -225,6 +229,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "5",
+   "level": "intermediate",
    "q": "What is the difference between `Mock` and `MagicMock`?",
    "terms": [
     "Answer",
@@ -255,6 +260,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "6",
+   "level": "advanced",
    "q": "How does `patch` work, and what's the \"patch where it's used\" rule?",
    "terms": [
     "Answer",
@@ -288,6 +294,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "7",
+   "level": "intermediate",
    "q": "What does code coverage measure, and is 100% coverage enough?",
    "terms": [
     "Answer",
@@ -322,6 +329,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "8",
+   "level": "intermediate",
    "q": "What is parameterised testing and why use it?",
    "terms": [
     "Answer",
@@ -355,6 +363,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "9",
+   "level": "intermediate",
    "q": "What is property-based testing? How does it differ from example-based testing?",
    "terms": [
     "Answer",
@@ -390,6 +399,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "10",
+   "level": "beginner",
    "q": "How do you test code that raises exceptions?",
    "terms": [
     "Answer",
@@ -415,6 +425,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "11",
+   "level": "intermediate",
    "q": "How do you test functions that depend on the current time or randomness?",
    "terms": [
     "Answer",
@@ -444,6 +455,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "12",
+   "level": "intermediate",
    "q": "What's the difference between `pytest.approx` and `assertAlmostEqual`?",
    "terms": [
     "Answer",
@@ -474,6 +486,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "13",
+   "level": "intermediate",
    "q": "How do you debug a Python program interactively?",
    "terms": [
     "Answer",
@@ -507,6 +520,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "14",
+   "level": "intermediate",
    "q": "What is post-mortem debugging?",
    "terms": [
     "Answer",
@@ -536,6 +550,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "15",
+   "level": "advanced",
    "q": "How do you debug code running on a remote server?",
    "terms": [
     "Answer",
@@ -569,6 +584,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "16",
+   "level": "beginner",
    "q": "When should you use logging instead of print for debugging?",
    "terms": [
     "Answer",
@@ -602,6 +618,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "17",
+   "level": "intermediate",
    "q": "How do you find performance bottlenecks in Python?",
    "terms": [
     "Answer",
@@ -639,6 +656,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "18",
+   "level": "intermediate",
    "q": "Why is `pickle.loads()` on untrusted data dangerous, and what are safe alternatives?",
    "terms": [
     "Answer",
@@ -675,6 +693,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "19",
+   "level": "intermediate",
    "q": "How do you prevent SQL injection and command injection in Python?",
    "terms": [
     "Answer",
@@ -770,6 +789,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "20",
+   "level": "intermediate",
    "q": "What is the OWASP Top 10 and how does it apply to Python?",
    "terms": [
     "Answer",
@@ -797,6 +817,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "21",
+   "level": "intermediate",
    "q": "How do you manage secrets securely in a Python application?",
    "terms": [
     "Answer",
@@ -832,6 +853,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "22",
+   "level": "intermediate",
    "q": "What's the difference between hashing for checksums and hashing for passwords?",
    "terms": [
     "Answer",
@@ -869,6 +891,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "23",
+   "level": "advanced",
    "q": "How do you keep tests fast, isolated, and non-flaky?",
    "terms": [
     "Answer",
@@ -901,6 +924,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "24",
+   "level": "advanced",
    "q": "How would you debug intermittent / hard-to-reproduce failures?",
    "terms": [
     "Answer",

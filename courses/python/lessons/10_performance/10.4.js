@@ -334,7 +334,12 @@ def format_currency(amount: Decimal, code: str) -> str:
       solution: {
         lang: "python",
         title: "caches.py",
-        code: `# =========================================================================
+        code: `# EXCERPT: caches.py from the reporting service in this exercise.
+# It runs inside that project, which provides every name it uses without
+# defining: Report, Result, _run_search, SYMBOLS, _search_cache_info,
+# geocode, FakeDB.
+
+# =========================================================================
 # 1. monthly_report — A SECURITY ISSUE, not a performance one
 # =========================================================================
 #
@@ -406,8 +411,9 @@ class ReportService:
 # It survived review because it is written longhand and does not look
 # like a cache. Nobody greps for "dict that is never deleted from".
 
-from cachetools import TTLCache, cached
 from threading import Lock
+
+from cachetools import TTLCache, cached
 
 # Bounded on BOTH axes: size, so it cannot grow without limit, and time,
 # because search results go stale as the index changes.

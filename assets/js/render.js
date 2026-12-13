@@ -388,11 +388,17 @@
       ? '<div class="drill-prompt">' + render(b.prompt) + "</div>"
       : "";
 
+    // Difficulty, when the drill states one: beginner | intermediate |
+    // advanced | expert. Shown as a badge and used by the drill bar's filter.
+    var lv = /^(beginner|intermediate|advanced|expert)$/.test(b.level || "") ? b.level : "";
+    var badge = lv ? '<span class="drill-lv lv-' + lv + '">' + lv + "</span>" : "";
+
     return '<details class="drill' + (b.kind ? " " + b.kind : "") + '"' +
-      (id ? ' id="' + esc(id) + '"' : "") + ">" +
+      (id ? ' id="' + esc(id) + '"' : "") + (lv ? ' data-level="' + lv + '"' : "") + ">" +
       "<summary>" +
         '<span class="drill-n">' + esc(b.n || "") + "</span>" +
         '<span class="drill-q">' + inline(b.q) + "</span>" +
+        badge +
         '<span class="drill-cue">Reveal</span>' +
         prompt +
       "</summary>" +

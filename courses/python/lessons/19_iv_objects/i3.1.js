@@ -39,6 +39,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "1",
+   "level": "beginner",
    "q": "What are the four pillars of OOP? Explain with Python examples.",
    "terms": [
     "Encapsulation",
@@ -75,6 +76,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "2",
+   "level": "beginner",
    "q": "What is `self`? Is it a keyword?",
    "body": [
     {
@@ -100,6 +102,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "3",
+   "level": "intermediate",
    "q": "Class vs instance variables — explain with shadowing example.",
    "terms": [
     "Class variables",
@@ -129,6 +132,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "4",
+   "level": "intermediate",
    "q": "`@classmethod` vs `@staticmethod` vs instance method — when to use each?",
    "terms": [
     "When to use each",
@@ -185,6 +189,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "5",
+   "level": "intermediate",
    "q": "What are factory methods? Show an example with `@classmethod`.",
    "body": [
     {
@@ -194,7 +199,7 @@ EC.receiveLesson({
     {
      "t": "code",
      "lang": "python",
-     "code": "import json\n\nclass User:\n    def __init__(self, name: str, age: int):\n        self.name = name\n        self.age = age\n\n    @classmethod\n    def from_dict(cls, data: dict):\n        \"\"\"Factory: create User from a dictionary.\"\"\"\n        return cls(data[\"name\"], data[\"age\"])\n\n    @classmethod\n    def from_json(cls, json_str: str):\n        \"\"\"Factory: create User from a JSON string.\"\"\"\n        data = json.loads(json_str)\n        return cls(data[\"name\"], data[\"age\"])\n\n    @classmethod\n    def guest(cls):\n        \"\"\"Factory: create a default guest user.\"\"\"\n        return cls(\"Guest\", 0)\n\n    def __repr__(self):\n        return f\"User(name={self.name!r}, age={self.age})\"\n\n# Different ways to construct a User\nu1 = User(\"Alice\", 30)\nu2 = User.from_dict({\"name\": \"Bob\", \"age\": 25})\nu3 = User.from_json('{\"name\": \"Charlie\", \"age\": 28}')\nu4 = User.guest()\n\nprint(u1, u2, u3, u4)\n\n# Subclass-safe: cls is the subclass\nclass Admin(User):\n    pass\n\na = Admin.from_dict({\"name\": \"Root\", \"age\": 99})\nprint(type(a))   # <class 'Admin'> — not User!",
+     "code": "import json\n\nclass User:\n    def __init__(self, name: str, age: int):\n        self.name = name\n        self.age = age\n\n    @classmethod\n    def from_dict(cls, data: dict):\n        \"\"\"Factory: create User from a dictionary.\"\"\"\n        return cls(data[\"name\"], data[\"age\"])\n\n    @classmethod\n    def from_json(cls, json_str: str):\n        \"\"\"Factory: create User from a JSON string.\"\"\"\n        data = json.loads(json_str)\n        return cls(data[\"name\"], data[\"age\"])\n\n    @classmethod\n    def guest(cls):\n        \"\"\"Factory: create a default guest user.\"\"\"\n        return cls(\"Guest\", 0)\n\n    def __repr__(self):\n        return f\"User(name={self.name!r}, age={self.age})\"\n\n# Different ways to construct a User\nu1 = User(\"Alice\", 30)\nu2 = User.from_dict({\"name\": \"Bob\", \"age\": 25})\nu3 = User.from_json('{\"name\": \"Charlie\", \"age\": 28}')\nu4 = User.guest()\n\nprint(u1, u2, u3, u4)\n\n# Subclass-safe: cls is the subclass\nclass Admin(User):\n    pass\n\na = Admin.from_dict({\"name\": \"Root\", \"age\": 99})\nprint(type(a))   # <class '__main__.Admin'> — not User!",
      "numbered": false
     },
     {
@@ -206,6 +211,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "6",
+   "level": "intermediate",
    "q": "Explain `@property` — getter, setter, deleter with validation example.",
    "terms": [
     "Key points",
@@ -231,6 +237,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "7",
+   "level": "beginner",
    "q": "What is the difference between `__repr__` and `__str__`?",
    "terms": [
     "Audience",
@@ -289,6 +296,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "8",
+   "level": "intermediate",
    "q": "Explain operator overloading with `__add__`, `__mul__`, `__radd__`.",
    "terms": [
     "reflected",
@@ -318,6 +326,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "9",
+   "level": "intermediate",
    "q": "What is `__call__`? When would you make a class callable?",
    "body": [
     {
@@ -339,6 +348,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "10",
+   "level": "intermediate",
    "q": "How does name mangling work? (`_var`, `__var`, `__var__`)",
    "terms": [
     "Why name mangling exists",
@@ -377,7 +387,7 @@ EC.receiveLesson({
     {
      "t": "code",
      "lang": "python",
-     "code": "class Account:\n    def __init__(self, owner, balance):\n        self.owner = owner         # public\n        self._id = id(self)        # \"protected\" by convention\n        self.__balance = balance   # name-mangled → _Account__balance\n\n    def get_balance(self):\n        return self.__balance      # works inside the class\n\na = Account(\"Alice\", 1000)\n\n# Public — accessible\nprint(a.owner)               # Alice\n\n# Protected — accessible but signals \"internal\"\nprint(a._id)                 # some id\n\n# Name-mangled — AttributeError if accessed as __balance\n# print(a.__balance)         # AttributeError!\nprint(a._Account__balance)   # 1000 — still accessible if you know the mangled name\n\n# Dunders — reserved by Python for protocols\nprint(a.__class__)           # <class 'Account'> — not mangled (has trailing __)",
+     "code": "class Account:\n    def __init__(self, owner, balance):\n        self.owner = owner         # public\n        self._id = id(self)        # \"protected\" by convention\n        self.__balance = balance   # name-mangled → _Account__balance\n\n    def get_balance(self):\n        return self.__balance      # works inside the class\n\na = Account(\"Alice\", 1000)\n\n# Public — accessible\nprint(a.owner)               # Alice\n\n# Protected — accessible but signals \"internal\"\nprint(a._id)                 # some id\n\n# Name-mangled — AttributeError if accessed as __balance\n# print(a.__balance)         # AttributeError!\nprint(a._Account__balance)   # 1000 — still accessible if you know the mangled name\n\n# Dunders — reserved by Python for protocols\nprint(a.__class__)           # <class '__main__.Account'> — not mangled (has trailing __)",
      "numbered": false
     },
     {
@@ -395,6 +405,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "11",
+   "level": "beginner",
    "q": "Single vs multiple inheritance.",
    "terms": [
     "Single inheritance",
@@ -428,6 +439,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "12",
+   "level": "advanced",
    "q": "What is MRO? Explain C3 Linearisation with diamond problem example.",
    "terms": [
     "MRO (Method Resolution Order)",
@@ -464,6 +476,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "13",
+   "level": "advanced",
    "q": "How does `super()` work? Does it always call the parent?",
    "terms": [
     "not",
@@ -490,6 +503,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "14",
+   "level": "advanced",
    "q": "What is cooperative multiple inheritance?",
    "body": [
     {
@@ -517,6 +531,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "15",
+   "level": "advanced",
    "q": "What is the Mixin pattern? Rules for writing mixins?",
    "terms": [
     "mixin",
@@ -546,6 +561,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "16",
+   "level": "intermediate",
    "q": "`isinstance()` vs `type()` — why prefer `isinstance`?",
    "terms": [
     "exact",
@@ -579,6 +595,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "17",
+   "level": "advanced",
    "q": "What makes an object hashable? What's the relationship between `__hash__` and `__eq__`?",
    "terms": [
     "hashable",
@@ -603,7 +620,7 @@ EC.receiveLesson({
     {
      "t": "code",
      "lang": "python",
-     "code": "# Without __hash__, defining __eq__ makes object unhashable:\nclass Bad:\n    def __eq__(self, other):\n        return True\n\n# {Bad()}  → TypeError: unhashable type: 'Bad'",
+     "code": "# Without __hash__, defining __eq__ makes object unhashable:\nclass Bad:\n    def __eq__(self, other):\n        return True\n\n# {Bad()}  → TypeError: unhashable type: 'Bad'\n#            (3.14 words it: cannot use 'Bad' as a set element (unhashable type: 'Bad'))",
      "numbered": false
     }
    ]
@@ -611,6 +628,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "18",
+   "level": "intermediate",
    "q": "How do you make a class iterable? (`__iter__` and `__next__`)",
    "terms": [
     "iterator protocol",
@@ -652,6 +670,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "19",
+   "level": "intermediate",
    "q": "Explain the container protocol (`__len__`, `__getitem__`, `__contains__`).",
    "body": [
     {
@@ -708,6 +727,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "20",
+   "level": "intermediate",
    "q": "How do context managers work? (`__enter__` / `__exit__`)",
    "body": [
     {
@@ -729,6 +749,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "21",
+   "level": "advanced",
    "q": "`__new__` vs `__init__` — when to use `__new__`?",
    "terms": [
     "creates",
@@ -760,6 +781,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "22",
+   "level": "advanced",
    "q": "Explain `__getattr__` vs `__getattribute__`.",
    "terms": [
     "every",
@@ -801,7 +823,7 @@ EC.receiveLesson({
     {
      "t": "code",
      "lang": "python",
-     "code": "class Logged:\n    def __init__(self, x):\n        self.x = x\n\n    def __getattribute__(self, name):\n        \"\"\"Called on EVERY attribute access, including self.x in __init__.\"\"\"\n        print(f\"Accessing '{name}'\")\n        return super().__getattribute__(name)  # MUST call super to avoid recursion!\n\nobj = Logged(42)\nprint(obj.x)\n# Accessing 'x'\n# 42",
+     "code": "class Logged:\n    def __init__(self, x):\n        self.x = x\n\n    def __getattribute__(self, name):\n        \"\"\"Called on EVERY attribute READ (self.x = x in __init__ is a write,\n        which goes through __setattr__, not this).\"\"\"\n        print(f\"Accessing '{name}'\")\n        return super().__getattribute__(name)  # MUST call super to avoid recursion!\n\nobj = Logged(42)\nprint(obj.x)\n# Accessing 'x'\n# 42",
      "numbered": false
     },
     {
@@ -813,6 +835,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "23",
+   "level": "advanced",
    "q": "How does `__iadd__` (`+=`) work differently from `__add__`?",
    "terms": [
     "new",
@@ -850,6 +873,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "24",
+   "level": "advanced",
    "q": "What are descriptors? Data vs non-data descriptor.",
    "terms": [
     "descriptor",
@@ -902,6 +926,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "25",
+   "level": "expert",
    "q": "What is a metaclass? When would you use one?",
    "terms": [
     "metaclass",
@@ -941,6 +966,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "26",
+   "level": "advanced",
    "q": "Explain `__init_subclass__` and when to prefer it over metaclasses.",
    "terms": [
     "parent class",
@@ -980,6 +1006,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "27",
+   "level": "advanced",
    "q": "What are `__slots__`? Memory benefits and trade-offs.",
    "terms": [
     "Benefits",
@@ -993,12 +1020,12 @@ EC.receiveLesson({
     {
      "t": "code",
      "lang": "python",
-     "code": "import sys\n\nclass WithDict:\n    def __init__(self, x, y):\n        self.x = x\n        self.y = y\n\nclass WithSlots:\n    __slots__ = (\"x\", \"y\")\n    def __init__(self, x, y):\n        self.x = x\n        self.y = y\n\nd = WithDict(1, 2)\ns = WithSlots(1, 2)\n\nprint(sys.getsizeof(d) + sys.getsizeof(d.__dict__))  # ~152 bytes\nprint(sys.getsizeof(s))                                # ~56 bytes\n\n# No __dict__ means no dynamic attributes:\n# s.z = 3     # AttributeError: 'WithSlots' object has no attribute 'z'",
+     "code": "import sys\n\nclass WithDict:\n    def __init__(self, x, y):\n        self.x = x\n        self.y = y\n\nclass WithSlots:\n    __slots__ = (\"x\", \"y\")\n    def __init__(self, x, y):\n        self.x = x\n        self.y = y\n\nd = WithDict(1, 2)\ns = WithSlots(1, 2)\n\n# Measured with tracemalloc on CPython 3.13/3.14 (getsizeof misleads here:\n# since 3.11 a plain instance keeps attributes inline and only builds\n# __dict__ when asked, so measuring the dict creates it):\n#   WithDict   ~88 bytes per instance (~152 once anything touches __dict__)\n#   WithSlots  ~48 bytes per instance\n\n# No __dict__ means no dynamic attributes:\n# s.z = 3     # AttributeError: 'WithSlots' object has no attribute 'z'",
      "numbered": false
     },
     {
      "t": "p",
-     "text": "**Benefits:** - ~40-60% memory reduction per instance. - Faster attribute access (direct offset instead of dict lookup). - Prevents accidental attribute creation (catches typos)."
+     "text": "**Benefits:** - ~45% less memory per instance on 3.13/3.14 (about 3x less if the dict would otherwise be materialised). - Faster attribute access (direct offset instead of dict lookup). - Prevents accidental attribute creation (catches typos)."
     },
     {
      "t": "p",
@@ -1015,6 +1042,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "28",
+   "level": "intermediate",
    "q": "`@dataclass` — what does it auto-generate? Explain `frozen`, `slots`, `field()`.",
    "terms": [
     "Auto-generated methods",
@@ -1088,6 +1116,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "29",
+   "level": "intermediate",
    "q": "`__post_init__` in dataclasses — use cases.",
    "body": [
     {
@@ -1119,6 +1148,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "30",
+   "level": "advanced",
    "q": "ABC vs Protocol — nominal vs structural typing.",
    "terms": [
     "Typing style",
@@ -1178,6 +1208,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "31",
+   "level": "intermediate",
    "q": "`@abstractmethod` — can you instantiate an ABC?",
    "terms": [
     "cannot",
@@ -1214,6 +1245,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "32",
+   "level": "advanced",
    "q": "What is `@runtime_checkable` Protocol?",
    "terms": [
     "static",
@@ -1252,6 +1284,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "33",
+   "level": "advanced",
    "q": "How do you make a class immutable?",
    "body": [
     {
@@ -1303,6 +1336,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "34",
+   "level": "intermediate",
    "q": "Explain method chaining — how to implement it.",
    "body": [
     {
@@ -1334,6 +1368,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "35",
+   "level": "intermediate",
    "q": "How would you implement a custom dict with dot notation access?",
    "body": [
     {
@@ -1365,6 +1400,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "36",
+   "level": "intermediate",
    "q": "What is monkey patching? Is it good practice?",
    "terms": [
     "Monkey patching",
@@ -1430,6 +1466,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "37",
+   "level": "intermediate",
    "q": "Composition vs Inheritance — when to prefer which?",
    "terms": [
     "Inheritance",
@@ -1496,6 +1533,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "38",
+   "level": "intermediate",
    "q": "What is duck typing? How does it relate to Protocols?",
    "terms": [
     "behaviour",
@@ -1549,6 +1587,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "39",
+   "level": "advanced",
    "q": "How do you prevent a class from being subclassed?",
    "body": [
     {
@@ -1608,6 +1647,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "40",
+   "level": "expert",
    "q": "(Bonus) What is `__class_getitem__` and how is it used for generic types?",
    "body": [
     {
@@ -1629,6 +1669,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "41",
+   "level": "advanced",
    "q": "(Bonus) Explain `__del__` — destructor, pitfalls, and alternatives.",
    "terms": [
     "cannot predict when",
@@ -1651,7 +1692,7 @@ EC.receiveLesson({
     },
     {
      "t": "p",
-     "text": "**Pitfalls of `__del__`:** 1. **No guaranteed call order** — during interpreter shutdown, objects may be deleted in any order. 2. **Circular references** — objects in cycles may not have `__del__` called (prior to Python 3.4 with PEP 442). 3. **Exceptions are ignored** — if `__del__` raises, the error is printed to stderr but swallowed. 4. **Resurrection** — if `__del__` creates a new reference to `self`, the object isn't collected."
+     "text": "**Pitfalls of `__del__`:** 1. **No guaranteed call order** — during interpreter shutdown, objects may be deleted in any order. 2. **Circular references** — `__del__` only runs when the cycle collector gets round to the cycle, not at `del` time. (Before Python 3.4 such cycles were never freed at all; PEP 442 fixed that.). 3. **Exceptions are ignored** — if `__del__` raises, the error is printed to stderr but swallowed. 4. **Resurrection** — if `__del__` creates a new reference to `self`, the object isn't collected."
     },
     {
      "t": "code",
@@ -1668,6 +1709,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "42",
+   "level": "advanced",
    "q": "(Bonus) How does Python's garbage collection work with OOP? (Reference counting + cycle collector)",
    "terms": [
     "reference counting",
@@ -1685,7 +1727,7 @@ EC.receiveLesson({
     {
      "t": "code",
      "lang": "python",
-     "code": "import sys\nimport gc\n\nclass Node:\n    def __init__(self, name):\n        self.name = name\n        self.ref = None\n\n    def __repr__(self):\n        return f\"Node({self.name})\"\n\n# Reference counting\na = Node(\"A\")\nprint(sys.getrefcount(a))   # 2 (a + getrefcount arg)\n\nb = a                        # refcount → 3\ndel b                        # refcount → 2\n\n# Circular reference — refcount alone can't handle this\nn1 = Node(\"1\")\nn2 = Node(\"2\")\nn1.ref = n2                  # n1 → n2\nn2.ref = n1                  # n2 → n1 (cycle!)\n\ndel n1, n2                   # refcounts drop to 1, not 0 — NOT collected!\n\n# Cyclic GC collects them\ngc.collect()                 # forces cycle detection and cleanup\n\n# Check GC stats\nprint(gc.get_stats())        # shows collections per generation",
+     "code": "import sys\nimport gc\n\nclass Node:\n    def __init__(self, name):\n        self.name = name\n        self.ref = None\n\n    def __repr__(self):\n        return f\"Node({self.name})\"\n\n# Reference counting\na = Node(\"A\")\nprint(sys.getrefcount(a))   # 2 at module level (a + the call's argument);\n                            # inside a function 3.14 can print 1 (borrowed refs)\n\nb = a                        # refcount → 3\ndel b                        # refcount → 2\n\n# Circular reference — refcount alone can't handle this\nn1 = Node(\"1\")\nn2 = Node(\"2\")\nn1.ref = n2                  # n1 → n2\nn2.ref = n1                  # n2 → n1 (cycle!)\n\ndel n1, n2                   # refcounts drop to 1, not 0 — NOT collected!\n\n# Cyclic GC collects them\ngc.collect()                 # forces cycle detection and cleanup\n\n# Check GC stats\nprint(gc.get_stats())        # shows collections per generation",
      "numbered": false
     },
     {
@@ -1703,6 +1745,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "43",
+   "level": "expert",
    "q": "(Bonus) What is `__prepare__` in metaclasses?",
    "body": [
     {
@@ -1712,7 +1755,7 @@ EC.receiveLesson({
     {
      "t": "code",
      "lang": "python",
-     "code": "class OrderedMeta(type):\n    @classmethod\n    def __prepare__(mcs, name, bases):\n        from collections import OrderedDict\n        return OrderedDict()          # class body uses OrderedDict\n\n    def __new__(mcs, name, bases, namespace):\n        cls = super().__new__(mcs, name, bases, dict(namespace))\n        cls._field_order = list(namespace.keys())\n        return cls\n\nclass Form(metaclass=OrderedMeta):\n    name = \"text\"\n    email = \"email\"\n    age = \"number\"\n\nprint(Form._field_order)\n# ['__module__', '__qualname__', 'name', 'email', 'age']\n# Fields appear in definition order (guaranteed in Python 3.7+ dicts anyway)",
+     "code": "class OrderedMeta(type):\n    @classmethod\n    def __prepare__(mcs, name, bases):\n        from collections import OrderedDict\n        return OrderedDict()          # class body uses OrderedDict\n\n    def __new__(mcs, name, bases, namespace):\n        cls = super().__new__(mcs, name, bases, dict(namespace))\n        cls._field_order = list(namespace.keys())\n        return cls\n\nclass Form(metaclass=OrderedMeta):\n    name = \"text\"\n    email = \"email\"\n    age = \"number\"\n\nprint(Form._field_order)\n# 3.13+: ['__module__', '__qualname__', '__firstlineno__', 'name', 'email', 'age', '__static_attributes__']\n# (3.12 and older show only __module__, __qualname__ and the three fields)\n# Fields appear in definition order (guaranteed in Python 3.7+ dicts anyway)",
      "numbered": false
     },
     {

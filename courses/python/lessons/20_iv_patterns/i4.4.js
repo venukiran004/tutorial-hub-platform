@@ -6,9 +6,9 @@
    ========================================================================= */
 EC.receiveLesson({
  "id": "i4.4",
- "lede": "**19 interview questions on behavioural patterns**, with the answers folded away. Say your answer out loud first — recognising an answer and being able to give one are different skills, and only the second survives a follow-up.",
+ "lede": "**15 interview questions on behavioural patterns**, with the answers folded away. Say your answer out loud first — recognising an answer and being able to give one are different skills, and only the second survives a follow-up.",
  "objectives": [
-  "Answer 19 questions on behavioural patterns without prompting",
+  "Answer 15 questions on behavioural patterns without prompting",
   "Name the force each pattern resolves, not only its shape",
   "Say when the pattern is the wrong choice",
   "Give the Python-idiomatic form rather than the textbook one"
@@ -61,6 +61,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "1",
+   "level": "intermediate",
    "q": "Implement the Observer pattern. How is it different from Mediator?",
    "terms": [
     "Answer",
@@ -96,6 +97,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "2",
+   "level": "intermediate",
    "q": "Why is Strategy almost trivial in Python?",
    "terms": [
     "Answer",
@@ -129,6 +131,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "3",
+   "level": "intermediate",
    "q": "Strategy vs Template Method — how do they differ?",
    "terms": [
     "Answer",
@@ -165,6 +168,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "4",
+   "level": "intermediate",
    "q": "How does the Command pattern enable undo/redo?",
    "terms": [
     "Answer",
@@ -194,6 +198,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "5",
+   "level": "intermediate",
    "q": "What's the idiomatic way to implement the Iterator pattern in Python?",
    "terms": [
     "Answer",
@@ -228,6 +233,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "6",
+   "level": "intermediate",
    "q": "Explain the State pattern. How does it beat a big if/elif?",
    "terms": [
     "Answer",
@@ -261,6 +267,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "7",
+   "level": "intermediate",
    "q": "What is Chain of Responsibility and where is it used?",
    "terms": [
     "Answer",
@@ -295,6 +302,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "8",
+   "level": "advanced",
    "q": "What is the Specification pattern and how do you make it composable in Python?",
    "terms": [
     "Answer",
@@ -324,6 +332,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "9",
+   "level": "advanced",
    "q": "How do Observer, Pub/Sub, and Mediator relate?",
    "terms": [
     "Answer",
@@ -354,6 +363,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "10",
+   "level": "intermediate",
    "q": "Observer / event pattern.",
    "body": [
     {
@@ -375,6 +385,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "11",
+   "level": "intermediate",
    "q": "Strategy pattern — Pythonic approach.",
    "terms": [
     "first-class functions",
@@ -406,67 +417,7 @@ EC.receiveLesson({
   {
    "t": "drill",
    "n": "12",
-   "q": "What is the Observer design pattern?",
-   "body": [
-    {
-     "t": "p",
-     "text": "Defines a one-to-many dependency: when one object (subject) changes state, all its observers are notified and updated automatically. Used heavily in event systems, GUI frameworks."
-    }
-   ]
-  },
-  {
-   "t": "drill",
-   "n": "13",
-   "q": "What is the Strategy design pattern?",
-   "body": [
-    {
-     "t": "p",
-     "text": "Define a family of algorithms, encapsulate each, and make them interchangeable. In Python, often implemented by passing functions/callables:"
-    },
-    {
-     "t": "code",
-     "lang": "python",
-     "code": "def sort_by_name(items): return sorted(items, key=lambda x: x.name)\ndef sort_by_price(items): return sorted(items, key=lambda x: x.price)\n\nsorter = sort_by_price  # Swap strategy at runtime",
-     "numbered": false
-    },
-    {
-     "t": "hr"
-    },
-    {
-     "t": "p",
-     "text": "Functional Programming & Itertools (Q46–Q60)"
-    }
-   ]
-  },
-  {
-   "t": "drill",
-   "n": "14",
-   "q": "What is the Observer pattern in Python?",
-   "body": [
-    {
-     "t": "code",
-     "lang": "python",
-     "code": "class EventEmitter:\n    def __init__(self):\n        self._listeners: dict[str, list] = defaultdict(list)\n\n    def on(self, event: str, callback):\n        self._listeners[event].append(callback)\n\n    def emit(self, event: str, *args, **kwargs):\n        for callback in self._listeners[event]:\n            callback(*args, **kwargs)\n\nemitter = EventEmitter()\nemitter.on(\"data\", lambda x: print(f\"Received: {x}\"))\nemitter.emit(\"data\", 42)",
-     "numbered": false
-    }
-   ]
-  },
-  {
-   "t": "drill",
-   "n": "15",
-   "q": "What is the Strategy pattern in Python?",
-   "body": [
-    {
-     "t": "code",
-     "lang": "python",
-     "code": "from typing import Protocol\n\nclass SortStrategy(Protocol):\n    def sort(self, data: list) -> list: ...\n\nclass QuickSort:\n    def sort(self, data): return sorted(data)  # Simplified\n\nclass MergeSort:\n    def sort(self, data): ...\n\nclass Sorter:\n    def __init__(self, strategy: SortStrategy):\n        self.strategy = strategy\n    def sort(self, data):\n        return self.strategy.sort(data)",
-     "numbered": false
-    }
-   ]
-  },
-  {
-   "t": "drill",
-   "n": "16",
+   "level": "intermediate",
    "q": "What is the Command pattern in Python?",
    "body": [
     {
@@ -483,7 +434,8 @@ EC.receiveLesson({
   },
   {
    "t": "drill",
-   "n": "17",
+   "n": "13",
+   "level": "advanced",
    "q": "What is the Interpreter pattern, and when is a small language the right answer?",
    "terms": [
     "Answer",
@@ -518,7 +470,8 @@ EC.receiveLesson({
   },
   {
    "t": "drill",
-   "n": "18",
+   "n": "14",
+   "level": "advanced",
    "q": "Explain Memento. What does it give you that saving fields by hand does not?",
    "terms": [
     "Answer",
@@ -553,7 +506,8 @@ EC.receiveLesson({
   },
   {
    "t": "drill",
-   "n": "19",
+   "n": "15",
+   "level": "advanced",
    "q": "What does Visitor buy you, and why is it rare in Python?",
    "terms": [
     "Answer",
