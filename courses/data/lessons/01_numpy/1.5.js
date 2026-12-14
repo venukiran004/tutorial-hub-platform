@@ -203,7 +203,7 @@ def child_generators(seed, n_workers):
 
 gens = child_generators(42, 4)
 [g.random(2).round(4).tolist() for g in gens]
-# [[0.4359, 0.026], [0.1497, 0.7302], [0.6072, 0.0993], [0.2385, 0.5843]]
+# [[0.9167, 0.911], [0.4675, 0.0464], [0.0712, 0.7102], [0.7639, 0.9713]]
 #
 # Reproducible AND independent. Rerunning with seed=42 gives the same
 # four streams, and no two of them overlap.
@@ -245,7 +245,7 @@ rng.random(5)                          # advance
 rng.bit_generator.state = state        # rewind
 rng.random(5)                          # the same five values again
 `,
-      hl: [14, 36, 42, 51],
+      hl: [14, 37, 42, 52],
       caption: "**Spawn one sequence per replicate, not per worker.** Then changing the pool size from 4 to 8 leaves the results bit-identical — otherwise the answer depends on the machine's core count."
     },
 

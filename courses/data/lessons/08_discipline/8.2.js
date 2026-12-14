@@ -145,7 +145,7 @@ print(PCA().fit(Z).explained_variance_ratio_.round(2))   # [0.4  0.2  0.2  0.2  
     { t: "p", text: "The second consequence of ranking by variance is worse than the first. **PCA never looks at the target.** A column that alone determines the label but happens to have small variance is, to PCA, the least interesting direction in the data — and the 95 % rule discards it with a clear conscience." },
 
     { t: "code", lang: "python", title: "Variance is not signal",
-      hl: [8, 14, 15, 16],
+      hl: [8, 15, 16],
       code: `from sklearn.linear_model import LogisticRegression
 from sklearn.model_selection import cross_val_score
 from sklearn.pipeline import make_pipeline

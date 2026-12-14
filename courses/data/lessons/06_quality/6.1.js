@@ -195,7 +195,7 @@ miss.sum(axis=1).value_counts().sort_index()
 miss[miss.sum(axis=1) == 12].sum().sort_values(ascending=False).head(12)
 #   -> which twelve columns, together
 `,
-      hl: [4, 29, 51, 82],
+      hl: [4, 29, 52, 82],
       caption: "**Read everything as string first.** Type inference is a decision you have not yet made — `dtype=str` keeps the sentinels visible so step 3 can find them, instead of letting the parser turn `-999` into a number you will later call an outlier."
     },
 
@@ -544,6 +544,19 @@ def convert(s, role):
     return s.astype("string")
 
 
+def _as_text(df):
+    """A DataFrame rendered the way a CSV holds it: -999.0 -> "-999",
+    NaN -> "". A plain astype(str) writes "-999.0", which no sentinel
+    list matches, and in pandas 3 it keeps NaN as NaN, not text."""
+    def cell(v):
+        if v is None or (isinstance(v, float) and np.isnan(v)):
+            return ""
+        if isinstance(v, float) and v.is_integer():
+            return str(int(v))
+        return str(v)
+    return df.map(cell)
+
+
 # =========================================================================
 # THE PROFILE
 # =========================================================================
@@ -551,7 +564,7 @@ def convert(s, role):
 def profile(path_or_df, *, key=None, expected_rows=None, invariants=None,
             reference_totals=None):
     raw = (pd.read_csv(path_or_df, dtype=str, keep_default_na=False)
-           if isinstance(path_or_df, str) else path_or_df.astype(str))
+           if isinstance(path_or_df, str) else _as_text(path_or_df))
     n = len(raw)
     findings = []
 

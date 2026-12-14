@@ -175,7 +175,7 @@ P.shape                                                       # (n, 9)
 # Or: fit the linear model, look at the residuals against pairs of
 # features, and add the product where the residual has structure.
 `,
-      hl: [24, 28, 43, 66],
+      hl: [25, 28, 43, 66],
       caption: "**One product column takes the linear model from 0.56 to 0.70; the tree was at 0.71 without it.** Interactions are a linear-model feature. Ratios are different — a tree needs a staircase of splits to build `spend / tenure`, and the ratio hands it over in one column."
     },
 
@@ -284,7 +284,7 @@ orders["cust_vs_region"] = orders["cust_mean_amount"] / region_mean
 # aggregation, one ratio, and a feature that is portable across
 # regions in a way the raw customer mean is not.
 `,
-      hl: [19, 37, 42, 72],
+      hl: [19, 37, 42, 73],
       caption: "**`cust_return_rate` on a customer with one order is that order's label.** A group aggregate of the target is target encoding with a groupby key, and it leaks identically — the fix is the same out-of-fold computation."
     },
 
@@ -385,7 +385,7 @@ def assert_causal(feature_fn, ev, at):
 # the all-history mean, the un-shifted expanding, and the closed=
 # "right" window in one pass.
 `,
-      hl: [7, 15, 24, 45],
+      hl: [8, 15, 24, 45],
       caption: "**Row 0's all-history mean uses four orders that happen later.** The expanding mean shifted by one, or a time window with `closed=\"left\"`, is what a production system on 5 January could actually compute."
     },
 
@@ -398,7 +398,7 @@ def assert_causal(feature_fn, ev, at):
         ["Group mean of the **target**", "Target column, group key", "**Always**, naively — the row's own label is in it", "Out-of-fold with smoothing (7.2)"],
         ["Group count", "Group key", "Only if computed over rows that do not exist yet", "Count of rows *before* this one"],
         ["All-history mean per entity", "Feature, entity, time", "**When the entity has future rows** — they are in the mean", "Expanding mean, shifted by one"],
-        ["Rolling window per entity", "Feature, entity, time", "When `closed=\"right\"` or centred", "`closed=\"left\"`, or `.shift(1)`"],
+        ["Rolling window per entity", "Feature, entity, time", "When centred, or reaching past the prediction moment", "A trailing window; `closed=\"left\"` if the value is recorded after the event"],
         ["Rolling rate of the target", "Target, entity, time", "When the current row or any later row is in the window", "Expanding/rolling of the target, shifted — time order is the fold"]
       ],
       caption: "**Two independent axes of leakage: the target, and time.** A feature can leak through either, and the windowed target aggregate can leak through both — its causal form is out-of-fold *and* shifted at once, which time ordering gives for free."
@@ -407,7 +407,7 @@ def assert_causal(feature_fn, ev, at):
     { t: "p", text: "A pair of coordinates is the most common feature that arrives as two numbers and means neither of them. **Latitude and longitude are positions, not quantities**: a model that reads them raw learns a grid of axis-aligned splits or, worse, a linear effect of 'eastness'. The features that carry the signal are distances and densities computed *from* the position — and the profiling step that precedes them catches swapped columns, a `(0, 0)` sentinel in the Gulf of Guinea, and points outside the bounding box the data claims to cover." },
 
     { t: "code", lang: "python", title: "Coordinates: distances and neighbourhoods, not degrees",
-      hl: [5, 15, 22, 28],
+      hl: [5, 15, 23, 28],
       code: `rng = np.random.default_rng(9)
 n = 5_000
 lat = rng.normal(51.5, 0.12, n); lon = rng.normal(-0.12, 0.18, n)        # a city-sized cloud
@@ -468,13 +468,13 @@ print(feat.describe().T[["mean", "min", "max"]].round(2))`,
       minutes: 34,
       body: [
         { t: "p", text: "From a per-customer event log with amounts and a return flag, build the feature block for each event: ratios and differences from the customer's history, multi-window aggregates (7, 30, 90 days), the customer's prior return rate, and a deviation-from-region feature. Every feature must be causal. Then plant three leaky versions — an all-history mean, a same-row target rate, and a window with the wrong `closed` — and show the corruption test catching each." },
-        { t: "p", text: "Finally, show that the linear model needs the interaction and ratio columns and the tree needs the ratio but not the interaction." }
+        { t: "p", text: "Finally, measure what the interaction and ratio columns buy a linear model and a tree, and assert only the effects that are robust at this data size." }
       ],
       requirements: [
         "Multi-window sum/count/mean per customer, `closed=\"left\"`.",
         "Prior return rate per customer via shifted expanding mean.",
         "Ratio of this event's amount to the recent mean; difference from the region's causal median.",
-        "A corruption test that passes on the block and names each of three planted leaks.",
+        "Corruption tests that pass on the block and name each of three planted leaks: one for the future, one for the row's own label.",
         "Linear-vs-tree comparison on the interaction and the ratio.",
         "Tests for every claim."
       ],
@@ -504,7 +504,8 @@ def event_features(ev):
     for w in WINDOWS:
         r = di.groupby("customer")["amount"].rolling(w, closed="left")
         f[f"sum_{w}"] = r.sum().reset_index(level=0, drop=True).to_numpy()
-        f[f"n_{w}"] = r.count().reset_index(level=0, drop=True).to_numpy()
+        # an empty window counts as NaN, not 0; a first event has 0 before it
+        f[f"n_{w}"] = r.count().reset_index(level=0, drop=True).fillna(0).to_numpy()
         f[f"mean_{w}"] = f[f"sum_{w}"] / f[f"n_{w}"].replace(0, np.nan)
 
     # --- all history before this event ----------------------------------
@@ -531,7 +532,7 @@ def event_features(ev):
         if reg.index.equals(d.index) else reg.sort_index()["region_median_before"].to_numpy()
     f["amount_vs_region"] = f["amount"] - f["region_median_before"]
 
-    return f.drop(columns=["customer", "region", "ts"])
+    return f.drop(columns=["customer", "region", "ts", "returned"])   # the label is not a feature
 
 
 # =========================================================================
@@ -551,10 +552,13 @@ def leaky_target_rate(ev):
     return f
 
 def leaky_window_closed_right(ev):
+    # closed="right" puts the CURRENT row in its own window. On \`amount\`
+    # that is harmless -- the amount is known when the event happens. On
+    # the TARGET it is the row's own label: a same-row leak.
     d = ev.sort_values(["customer", "ts"]).reset_index(drop=True)
     f = event_features(ev)
-    r = d.set_index("ts").groupby("customer")["amount"].rolling("30D", closed="right")
-    f["sum_30D_right"] = r.sum().reset_index(level=0, drop=True).to_numpy()
+    r = d.set_index("ts").groupby("customer")["returned"].rolling("30D", closed="right")
+    f["returns_30D_right"] = r.sum().reset_index(level=0, drop=True).to_numpy()
     return f
 
 
@@ -577,6 +581,24 @@ def leaking_columns(feature_fn, ev, at):
         if not np.allclose(x, y, equal_nan=True):
             bad.append(col)
     return bad
+
+
+def uses_own_label(feature_fn, ev, at):
+    """The corruption test above sees the FUTURE. A feature that reads
+    the row's own label uses the present, and it passes. So: flip the
+    labels from \`at\` on, and compare each customer's FIRST event at or
+    after \`at\` -- its past labels are untouched, its own label is not.
+    Any column that changes there read its own label."""
+    ev = ev.sort_values(["customer", "ts"]).reset_index(drop=True)
+    a = feature_fn(ev)
+    c = ev.copy()
+    fut = c["ts"] >= at
+    c.loc[fut, "returned"] = 1 - c.loc[fut, "returned"]
+    b = feature_fn(c)
+    first_after = (fut & ~fut.groupby(ev["customer"]).shift(1, fill_value=False)).to_numpy()
+    return [col for col in a.columns
+            if not np.allclose(a[col].to_numpy(float)[first_after],
+                               b[col].to_numpy(float)[first_after], equal_nan=True)]
 
 
 # =========================================================================
@@ -628,9 +650,11 @@ def test_same_row_target_rate_is_caught():
     assert leaking_columns(leaky_target_rate, ev, AT) == ["return_rate_all"]
 
 
-def test_closed_right_window_is_caught():
+def test_closed_right_target_window_is_caught_by_the_own_label_test():
     ev = make()
-    assert leaking_columns(leaky_window_closed_right, ev, AT) == ["sum_30D_right"]
+    assert leaking_columns(leaky_window_closed_right, ev, AT) == []     # not the future
+    assert uses_own_label(leaky_window_closed_right, ev, AT) == ["returns_30D_right"]
+    assert uses_own_label(event_features, ev, AT) == []                # honest block
 
 
 def test_first_event_has_no_history():
@@ -672,7 +696,13 @@ def test_ratio_guards_zero_history():
     assert not np.isinf(f["amount_vs_mean_30D"].dropna()).any()
 
 
-def test_linear_needs_ratio_and_interaction_tree_needs_ratio_only():
+def test_what_the_ratio_and_product_buy_each_model():
+    """Measured on 4,053 events, 10% returned (5-fold AUC):
+         linear  base 0.708   + ratio 0.724   + product 0.723
+         tree    base 0.679   + ratio 0.676   + product 0.677
+    The ratio helps the linear model. The tree gains nothing from the
+    hand-made product, and on data this size it trails the linear model
+    throughout. The effects are small: assert only what is robust."""
     ev = make()
     f = event_features(ev).fillna(0)
     y = ev.sort_values(["customer", "ts"]).reset_index(drop=True)["returned"]
@@ -684,22 +714,21 @@ def test_linear_needs_ratio_and_interaction_tree_needs_ratio_only():
         return cross_val_score(model, f[cols], y, cv=5, scoring="roc_auc").mean()
 
     lin = make_pipeline(StandardScaler(), LogisticRegression(max_iter=2000))
-    l0, l1, l2 = cv(lin, base), cv(lin, with_ratio), cv(lin, with_both)
-    assert l1 > l0 + 0.03, (l0, l1)                     # ratio helps linear
-    assert l2 > l1 + 0.01, (l1, l2)                     # interaction helps linear
+    l0, l1 = cv(lin, base), cv(lin, with_ratio)
+    assert l1 > l0 + 0.01, (l0, l1)                     # ratio helps linear
 
     tree = HistGradientBoostingClassifier(random_state=0)
-    t0, t1, t2 = cv(tree, base), cv(tree, with_ratio), cv(tree, with_both)
-    assert t1 > t0 + 0.01, (t0, t1)                     # ratio helps the tree too
-    assert abs(t2 - t1) < 0.015, (t1, t2)               # interaction does not`,
+    t1, t2 = cv(tree, with_ratio), cv(tree, with_both)
+    assert abs(t2 - t1) < 0.015, (t1, t2)               # product adds nothing
+`,
         notes: [
-          { t: "p", text: "**Three planted leaks, three names returned by one test.** The all-history mean, the same-row target rate and the `closed=\"right\"` window each change a pre-cutoff feature when the future is corrupted; the honest block changes nothing. The test is the same corruption check as 4.3 and 7.8, run over every column at once." },
+          { t: "p", text: "**Three planted leaks, two tests, each leak named.** The all-history mean and the all-rows target rate change a pre-cutoff feature when the future is corrupted; the honest block changes nothing. That is the same corruption check as 4.3 and 7.8, run over every column at once. **The `closed=\"right\"` window on the target passes it**, because it reads the present, not the future: the row's own label. The second test flips the labels from the cutoff on and compares each customer's first event after it, whose past labels are untouched. Any column that changes there read its own label. (A `closed=\"right\"` window on `amount` is not a leak at all: the amount is known when the event happens.) Writing the second test also caught a real bug in the first draft: the returned frame still contained the `returned` column itself." },
           { t: "callout", kind: "insight", title: "The region median is the hard one", body: [
             { t: "p", text: "It aggregates across customers, so a per-customer groupby cannot compute it. **Sorting by region and time, then an expanding median shifted by one**, gives each event the median of every earlier event in its region — and the test pins customer c's value to the median of the two events before it, not including its own 1,000." }
           ]},
-          { t: "p", text: "**The ratio helps both models; the interaction helps only the linear one.** The tree gains three points from `amount / mean_30D` because a ratio is a diagonal it would otherwise staircase, and nothing from `amount × log(n_before)` because two splits already carve that corner." },
+          { t: "p", text: "**Measure what each column buys; on small data it is less than the theory suggests.** On 4,053 events with 10% returned, the ratio lifts the linear model from AUC 0.708 to 0.724, and the product adds nothing (0.723). The tree scores 0.679, 0.676 and 0.677: it gains nothing from either, and it trails the linear model throughout, because 418 positives are too few for it to carve the corners the theory says it can. The test asserts only the robust parts: the ratio helps the linear model, and the product does not help the tree." },
           { t: "p", text: "**Window counts nest, and the test says so**: `n_7D ≤ n_30D ≤ n_90D ≤ n_before`. A violation would mean a window included events the longer one did not — which is how a wrong `closed=` or an unsorted frame shows up before any model is fitted." },
-          { t: "p", text: "**The first event of every customer has NaN history, not zero.** A mean over no orders is not zero, and a return rate over no orders is not zero; `n_before = 0` is the honest zero, and the NaNs let the model treat 'no history' as its own state." },
+          { t: "p", text: "**The first event of every customer has NaN history, not zero.** A mean over no orders is not zero, and a return rate over no orders is not zero; `n_before = 0` and the window counts are the honest zeros (pandas counts an empty time window as NaN, so the solution fills the counts with 0), and the NaNs let the model treat 'no history' as its own state." },
           { t: "p", text: "**The target rate is causal and out-of-fold at once**, because the expanding mean shifted by one is exactly the time-ordered target encoding from 7.2. For event data, time order is the fold, and there is no other honest form." }
         ]
       }
@@ -741,10 +770,10 @@ def test_linear_needs_ratio_and_interaction_tree_needs_ratio_only():
     "**A group aggregate of the target is target encoding with a group key and leaks identically** — out-of-fold with smoothing.",
     "**Always include the group count**: a mean over 200 rows and over 1 row are both 'the mean', and the count says which to believe.",
     "**An all-history mean per entity uses rows that had not happened yet** — the expanding mean shifted by one is what production could compute.",
-    "**Time windows need `closed=\"left\"`** or the current row is in its own feature.",
+    "**Time windows over the target need `closed=\"left\"`**, or the row's own label is in its own feature. Over a feature known at event time, such as the amount, including the current row is not a leak.",
     "**Multiple windows make a trend**: `mean_7D / mean_90D > 1` is 'accelerating'.",
     "**Time order is the fold**: an expanding mean of the target, shifted, is causal and out-of-fold at once.",
-    "**One corruption test over the whole block catches every leak by name** — all-history means, un-shifted expandings, wrong `closed=`."
+    "**Two corruption tests over the whole block catch every leak by name.** Corrupting the future catches all-history means and un-shifted expandings; flipping the labels catches a window that includes the row's own label."
   ],
 
   quiz: {
@@ -800,7 +829,7 @@ def test_linear_needs_ratio_and_interaction_tree_needs_ratio_only():
       {
         level: "advanced",
         q: "How would you check a feature block for leakage without reading every line?",
-        strong: "A corruption test. Take the events, push every value and label after a cutoff to something absurd, recompute the block, and compare the features for rows before the cutoff. Any column that changed used the future. It catches the all-history mean, the un-shifted expanding, the `closed=\"right\"` window and the same-row target rate in one pass, and it names them. It runs in seconds and it is the only test that scales to a block of fifty features.",
+        strong: "A corruption test. Take the events, push every value and label after a cutoff to something absurd, recompute the block, and compare the features for rows before the cutoff. Any column that changed used the future. It catches the all-history mean and the un-shifted expanding in one pass, and it names them. It cannot see a feature that reads the row's own label, such as a `closed=\"right\"` window over the target, because that is the present, not the future. So I add a second pass: flip the labels from the cutoff on, and compare each entity's first event after it. Both run in seconds, and they are the only tests that scale to a block of fifty features.",
         answer: [
           { t: "p", text: "Having a mechanical, named-output test rather than a review process is the difference between 'we were careful' and 'we checked'." }
         ]

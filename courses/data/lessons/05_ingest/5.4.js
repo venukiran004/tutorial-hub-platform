@@ -156,7 +156,7 @@ pd.read_parquet("typed.parquet").dtypes
 # bytes, on every row.
 os.path.getsize("typed.parquet") / 1e6     # smaller still with category
 `,
-      hl: [25, 30, 40, 51],
+      hl: [25, 30, 40, 52],
       caption: "**`usecols` on CSV still parses every byte and discards columns afterwards.** Parquet never reads the other 24 columns. Two columns of 26: 18 seconds against 0.12."
     },
 
@@ -247,7 +247,7 @@ pq.read_schema("data.parquet")
 # Column names and types, from the footer, in milliseconds. The way
 # to inspect a 50 GB file.
 `,
-      hl: [5, 22, 33, 60],
+      hl: [5, 23, 33, 60],
       caption: "**Statistics only help when they are narrow.** A random `region` column has min \"east\" and max \"west\" in every row group, so a region filter skips nothing — sort by the column you filter on most before writing."
     },
 
@@ -355,7 +355,7 @@ pd.read_parquet("data.parquet", dtype_backend="pyarrow")
 # read from Parquet and mostly filtered and aggregated, this is faster
 # and smaller than the NumPy backend.
 `,
-      hl: [3, 24, 47, 57],
+      hl: [3, 25, 47, 57],
       caption: "**A thousand 50 KB files read slower than one 50 MB file.** Partition on one or two low-cardinality columns that appear in most filters, and target files of 100 MB to 1 GB."
     },
 
@@ -495,7 +495,10 @@ def convert(csv_glob, out_dir, *, row_group_size=200_000):
             partition_cols=["year", "month"],
             compression="zstd",
             row_group_size=row_group_size,
-            existing_data_behavior="overwrite_or_ignore",
+            # delete_matching REPLACES a partition that already exists.
+            # "overwrite_or_ignore" writes a new uniquely named file next
+            # to the old one, so a rerun silently doubles the month.
+            existing_data_behavior="delete_matching",
         )
         stats["rows"] += len(month_df)
         stats["partitions"].add(str(month))
@@ -557,8 +560,12 @@ def _make_archive(root, days=90, rows_per_day=2000, seed=0):
 
 
 def test_conversion_preserves_rows(tmp="t_arch"):
+    import shutil
+    shutil.rmtree(tmp, ignore_errors=True)          # a clean start for the suite
     _make_archive(f"{tmp}/csv")
-    stats = convert(f"{tmp}/csv/*.csv", f"{tmp}/pq")
+    # Small row groups so the miniature months (~60k rows) have several
+    # each; at the 200k default every file would be a single row group.
+    stats = convert(f"{tmp}/csv/*.csv", f"{tmp}/pq", row_group_size=10_000)
 
     assert stats["files_in"] == 90
     assert stats["rows"] == 90 * 2000
@@ -574,7 +581,7 @@ def test_dtypes_survive(tmp="t_arch"):
     back = pd.read_parquet(f"{tmp}/pq")
     assert str(back["region"].dtype) == "category"
     assert back["count"].dtype == np.int32
-    assert back["date"].dtype == "datetime64[ns]"
+    assert pd.api.types.is_datetime64_dtype(back["date"])   # unit is us in pandas 3, ns before
 
 
 def test_query_b_touches_one_file(tmp="t_arch"):
@@ -620,7 +627,14 @@ def test_reconciles_to_csv(tmp="t_arch"):
     csv_total = sum(pd.read_csv(f)["count"].sum()
                     for f in glob.glob(f"{tmp}/csv/*.csv"))
     pq_total = pd.read_parquet(f"{tmp}/pq", columns=["count"])["count"].sum()
-    assert csv_total == pq_total`,
+    assert csv_total == pq_total
+
+def test_rerun_is_idempotent(tmp="t_arch"):
+    """Converting the same archive twice must not double the data."""
+    convert(f"{tmp}/csv/*.csv", f"{tmp}/pq", row_group_size=10_000)
+    assert len(glob.glob(f"{tmp}/pq/**/*.parquet", recursive=True)) == 3
+    assert len(pd.read_parquet(f"{tmp}/pq", columns=["id"])) == 90 * 2000
+`,
         notes: [
           { t: "p", text: "**Partition by the column both queries filter on; sort by the column only one of them filters on.** Month directories serve both query shapes; sorting by region within each file clusters it into row groups so the region filter skips most of the month via statistics — without the cost to Query B of opening four files per month." },
           { t: "callout", kind: "insight", title: "One file per month, not thirty", body: [

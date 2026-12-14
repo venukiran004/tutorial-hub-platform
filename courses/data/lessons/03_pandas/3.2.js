@@ -4,14 +4,14 @@
 EC.receiveLesson({
   id: "3.2",
 
-  lede: "**`SettingWithCopyWarning` is not a style complaint — it is pandas telling you it does not know whether your write will land.** Understanding why requires understanding chained indexing, and understanding that makes the rest of pandas selection stop being a matter of trial and error.",
+  lede: "**Since pandas 3.0, copy-on-write is always on: a chained write never reaches the original frame, and a write to a filtered subset changes only the subset — usually with no warning at all.** Knowing exactly which object each write lands in is what makes pandas selection stop being a matter of trial and error.",
 
   objectives: [
     "Choose between `.loc`, `.iloc` and `[]` for a given task",
     "Explain why `.loc` slices are inclusive and `.iloc` slices are not",
-    "Describe what chained indexing does and why the outcome is unpredictable",
-    "Read `SettingWithCopyWarning` as a specific diagnosis rather than noise",
-    "Write selection code that is correct regardless of pandas version"
+    "Describe what chained indexing does, and why under copy-on-write it never changes the original",
+    "Read `ChainedAssignmentError` as a specific diagnosis, and spot the silent writes that raise nothing",
+    "Write selection code that behaves the same on pandas 2 and pandas 3"
   ],
 
   prerequisites: ["3.1"],
@@ -33,7 +33,7 @@ EC.receiveLesson({
       ["`.iloc[rows, cols]`", "Position-based. Takes integers and integer slices only. Slices are **exclusive of the endpoint**, like Python."],
       ["`df[...]`", "Context-dependent: a string selects a **column**, a slice selects **rows**, a boolean mask selects **rows**, a list selects **columns**."],
       ["`.at` / `.iat`", "Single-value access by label and by position. Faster than `.loc` / `.iloc` for one scalar, and useless for anything else."],
-      ["Chained indexing", "Two consecutive `[]` operations — `df[\"col\"][3]` or `df[mask][\"col\"]`. Whether the second acts on a view or a copy is not determined by the source you wrote."]
+      ["Chained indexing", "Two consecutive `[]` operations — `df[\"col\"][3]` or `df[mask][\"col\"]`. Since pandas 3.0 the first one always behaves as a copy, so writing through the second never changes the original."]
     ]},
 
     { t: "code", lang: "python", title: "the selectors, side by side", code: `
@@ -108,19 +108,20 @@ df.iat[1, 0]                  # 20
       caption: "**`.loc` slices are inclusive because labels have no \"one past the end\".** With dates or strings there is no way to name the element after the last one you want."
     },
 
-    { t: "h2", n: "02", text: "Chained indexing and the warning", id: "chained" },
+    { t: "h2", n: "02", text: "Chained indexing and copy-on-write", id: "chained" },
 
-    {"kind": "steps", "title": "Why chained indexing is a coin flip", "caption": "`df[\"col\"][3] = 0` is two separate operations, and whether the first returns a view or a copy depends on the frame's internal block layout — which you neither control nor can see. The warning is pandas telling you it cannot promise what your assignment did.", "items": [{"label": "df[mask]", "desc": "the first [] runs and returns something", "code": "1", "tone": "accent"}, {"label": "a view, or a copy", "desc": "decided by the internal block layout", "code": "?", "tone": "crit"}, {"label": "['col'] = 0", "desc": "the second [] writes into whatever it got", "code": "2", "tone": "warn"}, {"label": "The original changed, or it did not", "desc": "SettingWithCopyWarning: pandas cannot promise", "code": "coin", "tone": "crit"}, {"label": "df.loc[mask, 'col'] = 0", "desc": "one operation; writes to the original, always", "code": "fix", "tone": "good"}], "t": "diagram", "id": "dg-3_2-02-1"},
-
-
+    {"kind": "steps", "title": "Why a chained write never lands", "caption": "`df[mask][\"col\"] = 0` is two separate operations. Before pandas 3 the first one returned a view or a copy depending on the frame's internal block layout, so the write sometimes landed. Since pandas 3.0 every selection behaves as a copy, so the write always goes into a temporary that is thrown away — and pandas emits a `ChainedAssignmentError` warning to say so.", "items": [{"label": "df[mask]", "desc": "the first [] runs and returns a new object", "code": "1", "tone": "accent"}, {"label": "an independent object", "desc": "copy-on-write: it never shares writes with df", "code": "CoW", "tone": "warn"}, {"label": "['col'] = 0", "desc": "the second [] writes into that temporary", "code": "2", "tone": "warn"}, {"label": "The original never changes", "desc": "ChainedAssignmentError warning; nothing written", "code": "lost", "tone": "crit"}, {"label": "df.loc[mask, 'col'] = 0", "desc": "one operation; writes to the original, always", "code": "fix", "tone": "good"}], "t": "diagram", "id": "dg-3_2-02-1"},
 
 
 
-    { t: "p", text: "**Chained indexing means two separate `[]` operations, and the first one may return a view or a copy** — pandas decides based on the frame's internal block layout, which you neither control nor can see. Writing through the second one is therefore a coin flip." },
+
+
+    { t: "p", text: "**Chained indexing means two separate `[]` operations.** In pandas 2 the first one could return a view or a copy depending on the frame's internal block layout, so a write through the second was a coin flip, flagged by `SettingWithCopyWarning`. **pandas 3.0 made copy-on-write permanent and removed that warning**: every selection now behaves as an independent object, so a chained write *never* reaches the original, and pandas emits a `ChainedAssignmentError` warning instead." },
+    { t: "p", text: "**Copy-on-write also changes writes that are not chained.** A subset or a column you saved in a variable is now independent of the frame it came from: writing to it changes only it, and pandas says nothing, because that is a legitimate thing to do. The defect is when you meant to change the original." },
 
     { t: "viz",
-      title: "Why a chained write may or may not land",
-      caption: "The first operation returns something pandas chooses; the write goes to whatever that was. One call to `.loc` addresses the original frame directly and has no such ambiguity.",
+      title: "Why a chained write never lands",
+      caption: "The first operation returns a new object, and the write goes into it. One call to `.loc` addresses the original frame directly, so there is no intermediate for the write to get lost in.",
       svg: `<svg viewBox="0 0 880 300" role="img" aria-label="A chained indexing write going into a temporary, against a single loc write going into the frame">
   <text x="30" y="26" class="s-label" style="fill:var(--crit)">df[df.x &gt; 5]["y"] = 0    — two operations</text>
   <rect x="30" y="42" width="130" height="46" rx="5" style="fill:none;stroke:var(--line);stroke-width:1.5"/>
@@ -128,14 +129,14 @@ df.iat[1, 0]                  # 20
   <line x1="160" y1="65" x2="230" y2="65" style="stroke:var(--crit);stroke-width:1.5" marker-end="url(#ci-c)"/>
   <text x="164" y="56" class="s-sub" style="fill:var(--ink-3)">[mask]</text>
   <rect x="236" y="42" width="170" height="46" rx="5" style="fill:var(--warn);fill-opacity:.16;stroke:var(--warn);stroke-width:2"/>
-  <text x="252" y="62" class="s-sub" style="fill:var(--ink-2)">view OR copy?</text>
-  <text x="252" y="80" class="s-sub" style="fill:var(--warn)">pandas decides</text>
+  <text x="252" y="62" class="s-sub" style="fill:var(--ink-2)">a new object</text>
+  <text x="252" y="80" class="s-sub" style="fill:var(--warn)">copy-on-write</text>
   <line x1="406" y1="65" x2="476" y2="65" style="stroke:var(--crit);stroke-width:1.5" marker-end="url(#ci-c)"/>
   <text x="412" y="56" class="s-sub" style="fill:var(--ink-3)">["y"] = 0</text>
   <rect x="482" y="42" width="150" height="46" rx="5" style="fill:var(--crit);fill-opacity:.14;stroke:var(--crit);stroke-width:2"/>
   <text x="498" y="70" class="s-sub" style="fill:var(--ink-2)">the write lands here</text>
-  <text x="660" y="60" class="s-sub" style="fill:var(--crit)">…which might be</text>
-  <text x="660" y="80" class="s-sub" style="fill:var(--crit)">a discarded temporary</text>
+  <text x="660" y="60" class="s-sub" style="fill:var(--crit)">…a temporary that is</text>
+  <text x="660" y="80" class="s-sub" style="fill:var(--crit)">thrown away at once</text>
 
   <text x="30" y="150" class="s-label" style="fill:var(--good)">df.loc[df.x &gt; 5, "y"] = 0    — one operation</text>
   <rect x="30" y="166" width="130" height="46" rx="5" style="fill:none;stroke:var(--line);stroke-width:1.5"/>
@@ -147,7 +148,7 @@ df.iat[1, 0]                  # 20
 
   <line x1="30" y1="240" x2="850" y2="240" style="stroke:var(--line);stroke-dasharray:3 3"/>
   <text x="30" y="264" class="s-sub" style="fill:var(--ink-3)">No intermediate object exists, so there is nothing for the write to go missing into.</text>
-  <text x="30" y="286" class="s-sub" style="fill:var(--ink-3)">Copy-on-Write (pandas 3.0) makes the chained form reliably do nothing — clearer, but still wrong.</text>
+  <text x="30" y="286" class="s-sub" style="fill:var(--ink-3)">Before pandas 3 the chained form sometimes landed. Since 3.0 it never does, and warns ChainedAssignmentError.</text>
 
   <defs>
     <marker id="ci-c" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto"><path d="M0 0 L8 4 L0 8 z" style="fill:var(--crit)"/></marker>
@@ -156,71 +157,63 @@ df.iat[1, 0]                  # 20
 </svg>`
     },
 
-    { t: "code", lang: "python", title: "the warning, and what it is actually saying", code: `
+    { t: "code", lang: "python", title: "four writes, and which ones reach df (pandas 3.1)", code: `import warnings
+import pandas as pd
+
+warnings.simplefilter("always")     # show every warning, every time
+
 df = pd.DataFrame({"x": [1, 2, 3, 4], "y": [10, 20, 30, 40]})
 
-# CHAINED -- two operations, unpredictable outcome:
-df[df.x > 2]["y"] = 0
-# SettingWithCopyWarning: A value is trying to be set on a copy of a
-# slice from a DataFrame
-df["y"].tolist()              # [10, 20, 30, 40] -- NOTHING HAPPENED
-#
-# THE WARNING IS PRECISE. pandas is saying: "the object you wrote to
-# was probably a copy, so your write probably went nowhere". It is
-# not saying the code is untidy.
+# CHAINED -- two operations. df[df.x > 2] returns a new object; the
+# second [] writes into it; the temporary is then thrown away.
+with warnings.catch_warnings(record=True) as caught:
+    df[df.x > 2]["y"] = 0
+print("chained write :", df["y"].tolist(),
+      "| warning:", type(caught[0].message).__name__)
 
-# THE CORRECT FORM -- one operation:
+# THE CORRECT FORM -- one operation on df itself:
 df.loc[df.x > 2, "y"] = 0
-df["y"].tolist()              # [10, 20, 0, 0] -- landed
+print("one .loc write:", df["y"].tolist())
 
-# THE SAME TRAP THROUGH A VARIABLE, which is how it survives review:
-subset = df[df.x > 2]         # a new frame, probably a copy
-subset["y"] = 999             # SettingWithCopyWarning
-df["y"].tolist()              # unchanged -- and often that IS intended
-#
-# The warning fires because pandas cannot tell whether you meant to
-# modify df or only subset. If you meant only subset, say so:
-subset = df[df.x > 2].copy()  # explicit -- no warning, no ambiguity
-subset["y"] = 999
+# THE SAME TRAP THROUGH A VARIABLE -- and here pandas says NOTHING:
+df = pd.DataFrame({"x": [1, 2, 3, 4], "y": [10, 20, 30, 40]})
+subset = df[df.x > 2]
+with warnings.catch_warnings(record=True) as caught:
+    subset["y"] = 999
+print("subset write  :", "df.y =", df["y"].tolist(), "| subset.y =",
+      subset["y"].tolist(), "| warnings:", len(caught))
 
-# THE FUNCTION-BOUNDARY VERSION, the hardest to spot:
+# A COLUMN PULLED OUT IS ALSO INDEPENDENT NOW:
+col = df["y"]
+col.iloc[0] = -1
+print("column write  :", "df.y =", df["y"].tolist(), "| col =", col.tolist())
+
+# THE FUNCTION-BOUNDARY VERSION -- the result depends on the caller:
 def add_flag(frame):
-    frame["flag"] = frame.x > 2      # warns if frame is a slice
+    frame["flag"] = frame.x > 2     # mutates whatever it was given
     return frame
 
-add_flag(df[df.x > 1])        # SettingWithCopyWarning
-#
-# The function is fine in isolation. Whether it warns depends on what
-# the caller passed, which is why this survives unit tests and
-# appears only in the pipeline.
+add_flag(df[df.x > 1])              # mutates a temporary; result ignored
+print("after slice   :", df.columns.tolist())
+add_flag(df)                        # mutates df itself
+print("after df      :", df.columns.tolist())
 
-# THE READ-ONLY CHAIN IS FINE, and worth distinguishing:
-value = df[df.x > 2]["y"].mean()      # NO warning -- reading only
-#
-# Chained indexing is only dangerous when you WRITE through it. It is
-# still slower for reads, because it builds an intermediate.
-
-# COPY-ON-WRITE (default from pandas 3.0) CHANGES THE OUTCOME:
-#   pd.options.mode.copy_on_write = True
-#
-# Under CoW, every indexing operation behaves as if it returned a
-# copy. The chained write then RELIABLY does nothing, and the warning
-# is replaced by a ChainedAssignmentError.
-#
-# That is an improvement -- deterministic beats unpredictable -- but
-# the code is still wrong. It just fails the same way every time.
-
-# THE RULE THAT SURVIVES EVERY VERSION:
-#   ONE indexing operation when writing. Always .loc or .iloc.
-#   .copy() when you want an independent frame, stated explicitly.
-`,
-      hl: [9, 15, 26, 44],
-      caption: "**The warning is a precise diagnosis, not a style note.** \"A value is trying to be set on a copy\" means your write probably went nowhere — and `df[\"y\"].tolist()` confirms it did."
+# READING THROUGH A CHAIN IS FINE -- nothing is written:
+print("chained read  :", df[df.x > 2]["y"].mean())`,
+      out: `chained write : [10, 20, 30, 40] | warning: ChainedAssignmentError
+one .loc write: [10, 20, 0, 0]
+subset write  : df.y = [10, 20, 30, 40] | subset.y = [999, 999] | warnings: 0
+column write  : df.y = [10, 20, 30, 40] | col = [-1, 20, 30, 40]
+after slice   : ['x', 'y']
+after df      : ['x', 'y', 'flag']
+chained read  : 35.0`,
+      hl: [11, 16, 23, 29],
+      caption: "**Only the single `.loc` write and the call that passed `df` itself changed `df`.** The chained write warned and did nothing; the subset write and the column write changed only their own objects, silently — correct if that is what you meant, a lost update if it is not."
     },
 
     { t: "callout", kind: "trap", title: "It depends on the caller, not on the function", body: [
-      { t: "p", text: "A helper that does `frame[\"flag\"] = ...` is perfectly correct when handed a real DataFrame and warns — possibly silently failing — when handed a filtered slice. **The defect is not in the function you are looking at.**" },
-      { t: "p", text: "That is why this survives unit tests: the fixture is a fresh frame, and the pipeline passes a slice." },
+      { t: "p", text: "A helper that does `frame[\"flag\"] = ...` changes the caller's frame when handed the frame itself, and changes only a throwaway temporary when handed `df[mask]` — with no warning in pandas 3. **The defect is not in the function you are looking at.**" },
+      { t: "p", text: "That is why this survives unit tests: the fixture is a fresh frame, and the pipeline passes a selection." },
       { t: "p", text: "**Make functions that modify take a copy at the boundary, or return a new frame instead of mutating.** Returning is better: it removes the question entirely and composes into a method chain." }
     ]},
 
@@ -293,7 +286,7 @@ df.amount.mask(df.amount < 0, 0)       # REPLACE where True
 # selects the first argument where it holds. Mixing them up is a
 # routine source of inverted logic.
 `,
-      hl: [26, 40, 58, 62],
+      hl: [27, 40, 58, 63],
       caption: "**`Series.where` keeps values where the condition is `True`; `np.where` selects its first argument where it is `True`.** The two read the same and mean opposite things."
     },
 
@@ -301,11 +294,11 @@ df.amount.mask(df.amount < 0, 0)       # REPLACE where True
       title: "Adding a derived column to a filtered subset",
       rungs: [
         { level: "bad", label: "Chained write", code: `high = df[df.amount > 500]
-high["tier"] = "premium"     # SettingWithCopyWarning`,
-          note: "**Ambiguous by construction.** pandas cannot tell whether you meant to modify `df` or only `high`, so it warns — and whether the write lands depends on the frame's internal block layout." },
+high["tier"] = "premium"     # changes high only; df untouched`,
+          note: "**Ambiguous by construction.** Fine if you meant only `high`, a lost update if you meant `df` — and pandas 3 raises no warning either way, so the code does not say which you intended. (pandas 2 warned `SettingWithCopyWarning` here.)" },
         { level: "ok", label: "Explicit copy", code: `high = df[df.amount > 500].copy()
 high["tier"] = "premium"`,
-          note: "**Correct and clear**: you have said the subset is independent. The cost is a full copy of the selected rows, which only matters when the subset is large." },
+          note: "**Correct and clear**: you have said the subset is independent, and pandas 2 needed it to avoid the warning. On pandas 3 it is optional — copy-on-write copies on the first write anyway — so it costs an eager copy that would otherwise be delayed, which only matters when the subset is large." },
         { level: "best", label: "Write into the original, or chain", code: `# modify in place, no intermediate at all
 df.loc[df.amount > 500, "tier"] = "premium"
 
@@ -325,7 +318,7 @@ result = (df
       difficulty: "core",
       minutes: 26,
       body: [
-        { t: "p", text: "A cleaning function is supposed to fix negative amounts and flag suspicious rows. Downstream reports still contain negative amounts, and the flag column is missing entirely from some runs." },
+        { t: "p", text: "A cleaning function is supposed to fix negative amounts and flag suspicious rows. Downstream reports still contain negative amounts, nothing is ever flagged, and some runs crash with a `KeyError`." },
         { t: "code", lang: "python", numbered: false, title: "clean.py", code: `
 import pandas as pd
 import numpy as np
@@ -343,12 +336,12 @@ def clean(df):
             recent["region"][i] = "other"
 
     return recent`},
-        { t: "p", text: "Find every defect. Explain which writes land, which do not, and why the behaviour is not consistent between runs. Then rewrite it." }
+        { t: "p", text: "Find every defect. Explain which writes land on pandas 3, which do not, and why the behaviour is not consistent between runs. Then rewrite it." }
       ],
       requirements: [
         "Identify each defect and say whether it fails silently or loudly.",
         "Explain why the loop raises on some data and not on other data.",
-        "Explain why the result differs under Copy-on-Write.",
+        "Say which writes would have behaved differently on pandas 2, and why.",
         "Rewrite without chained indexing and without a loop.",
         "Keep the same intended behaviour.",
         "Include tests, including one that would have caught the silent failure."
@@ -365,21 +358,23 @@ import numpy as np
 # THE DEFECTS
 # =========================================================================
 #
-# 1. recent = df[df["date"] >= ...] IS A SLICE.
-#    Every subsequent write to it is a write to something pandas may
-#    have created as a copy. All three writes below inherit this.
+# 1. recent = df[df["date"] >= ...] IS A NEW OBJECT.
+#    Under copy-on-write (always on since pandas 3.0) it never shares
+#    writes with df. Writing to recent is fine -- it is what the
+#    function returns -- but nothing here ever changes df.
 #
 # 2. recent["amount"][mask] = 0  -- CHAINED WRITE.
-#    Two operations: select the column, then set into it. Whether the
-#    first returns a view of recent's data is a block-layout detail.
-#    SILENT FAILURE: no exception, negative amounts survive.
+#    Two operations: select the column, then set into it. The column
+#    is a temporary, so the write is thrown away. pandas 3 emits a
+#    ChainedAssignmentError WARNING, not an exception: the run carries
+#    on and the negative amounts survive.
 #
-# 3. recent["suspicious"] = False  -- this one usually DOES land,
-#    because assigning a whole new column takes a different code path.
-#    Which is exactly why the bug is confusing: some writes work.
+# 3. recent["suspicious"] = False  -- this one DOES land, because it is
+#    ONE operation on recent itself. Which is exactly why the bug is
+#    confusing: some writes work.
 #
 # 4. recent["suspicious"][mask] = True  -- CHAINED again.
-#    SILENT FAILURE: the column exists and is all False.
+#    Warns and does nothing: the column exists and is all False.
 #
 # 5. recent["region"][i] -- THIS IS NOT A COPY PROBLEM.
 #    Series [] with an integer uses the LABEL, not the position. After
@@ -399,10 +394,11 @@ import numpy as np
 #    clean() mutates its argument. Under the old behaviour it
 #    sometimes did.
 #
-# UNDER COPY-ON-WRITE (pandas 3.0 default):
-#    Every chained write raises ChainedAssignmentError instead of
-#    warning. The function fails loudly and consistently rather than
-#    silently and intermittently -- better, but still broken.
+# ON PANDAS 2 (copy-on-write off by default):
+#    The chained writes warned SettingWithCopyWarning and landed or not
+#    depending on the internal block layout, so the same code could
+#    behave differently on different data. pandas 3 made the outcome
+#    consistent -- they never land -- but the code is equally wrong.
 
 
 def demonstrate():
@@ -567,12 +563,12 @@ def test_empty_after_filter():
     assert len(out) == 0
     assert "suspicious" in out.columns          # schema is still correct`,
         notes: [
-          { t: "p", text: "**Some writes land and some do not, which is what makes this confusing.** `recent[\"suspicious\"] = False` creates a whole new column and usually works; `recent[\"suspicious\"][mask] = True` is chained and usually does not — so the column appears, full of `False`, and looks like a logic error rather than a write that vanished." },
+          { t: "p", text: "**Some writes land and some do not, which is what makes this confusing.** `recent[\"suspicious\"] = False` is one operation on `recent` and works; `recent[\"suspicious\"][mask] = True` is chained and never does — so the column appears, full of `False`, and looks like a logic error rather than a write that vanished." },
           { t: "callout", kind: "trap", title: "The loop bug has nothing to do with copies", body: [
             { t: "p", text: "`recent[\"region\"][i]` uses the **label** `i`, not position `i`. After filtering, labels are a sparse subset like `[4, 9, 17]` — so `i = 0` raises `KeyError` and `i = 4` silently reads the wrong row." },
             { t: "p", text: "**That is why the behaviour changes between runs**: whether it raises depends entirely on which dates survived the filter. A dataset where row 0 happens to be recent runs clean; the next day's does not." }
           ]},
-          { t: "p", text: "**Under Copy-on-Write the chained writes raise `ChainedAssignmentError` instead of warning.** That is a real improvement — deterministic beats intermittent — but the code is equally wrong either way, and relying on the version to catch it is not a fix." },
+          { t: "p", text: "**On pandas 3 every chained write warns `ChainedAssignmentError` and does nothing, every time.** That is a real improvement over pandas 2, where the same code landed or not depending on the block layout — but it is a warning, not an exception, so the job still finishes with wrong data unless your tests turn it into an error." },
           { t: "p", text: "**Returning a new frame removes the question entirely.** With no mutation of the input there is no view-or-copy ambiguity anywhere in the function, and the caller can see the contract from the signature." },
           { t: "p", text: "**`assign` evaluates every lambda against the original frame**, not the partially-updated one — so `suspicious` cannot see the clipped `amount` without repeating the `clip`. When that repetition gets awkward, splitting into two `assign` calls is the clearer answer." },
           { t: "p", text: "**The empty-result test matters more than it looks.** A filter that matches nothing should still produce the right columns, or the next step in the pipeline fails on a missing key rather than on an empty frame." }
@@ -581,7 +577,7 @@ def test_empty_after_filter():
     },
 
     { t: "callout", kind: "production", title: "In production", body: [
-      { t: "p", text: "**Turn `SettingWithCopyWarning` into an error in CI**: `pd.options.mode.chained_assignment = \"raise\"`. It is the only warning in pandas that reliably indicates a real defect, and it costs nothing to enforce." },
+      { t: "p", text: "**Turn `ChainedAssignmentError` into an error in tests**: `pytest -W error::pandas.errors.ChainedAssignmentError`, or `warnings.filterwarnings(\"error\", category=pd.errors.ChainedAssignmentError)`. A chained write never works on pandas 3, so the warning always marks a real defect. The old `pd.options.mode.chained_assignment = \"raise\"` has had no effect since pandas 3.0." },
       { t: "p", text: "**Prefer functions that return new frames over functions that mutate.** A mutating helper is correct or incorrect depending on what its caller passed, which unit tests with clean fixtures will not reveal." },
       { t: "p", text: "**Assert the effect, not the call.** A test that checks `clean()` ran is useless here; a test that checks no negative amounts remain is the one that catches a write going nowhere." }
     ]},
@@ -589,8 +585,8 @@ def test_empty_after_filter():
     { t: "callout", kind: "scenario", title: "Incident: a price correction that silently did nothing",
       body: [
         { t: "p", text: "**Symptom.** A data-cleaning job meant to cap prices at 10,000 left every outlier in place, and logged a warning that nobody read." },
-        { t: "p", text: "**Mechanism.** The code was `df[df.price > 10000]['price'] = 10000`. The first indexing step returned a copy, so the assignment wrote into a temporary that was discarded, and pandas raised `SettingWithCopyWarning`." },
-        { t: "p", text: "**Fix.** The assignment uses one `.loc` call — `df.loc[df.price > 10000, 'price'] = 10000` — and the job runs with copy-on-write enabled and warnings treated as errors in tests." }
+        { t: "p", text: "**Mechanism.** The code was `df[df.price > 10000]['price'] = 10000`. The first indexing step returned a new object, so the assignment wrote into a temporary that was discarded. pandas logged a warning — `SettingWithCopyWarning` on the old version, `ChainedAssignmentError` after the upgrade to pandas 3 — and the job finished normally." },
+        { t: "p", text: "**Fix.** The assignment uses one `.loc` call — `df.loc[df.price > 10000, 'price'] = 10000` — the test suite runs with `-W error::pandas.errors.ChainedAssignmentError`, and a test asserts that no price above 10,000 remains." }
       ] }
   ],
 
@@ -598,15 +594,15 @@ def test_empty_after_filter():
     "**`.loc` is label-based and its slices include the endpoint**; `.iloc` is position-based and excludes it, like Python.",
     "**`.loc` is inclusive because labels have no \"one past the end\"** — you cannot name the date after the last one you want.",
     "**`[]` is context-dependent**: a string gives a column, a slice gives rows, a mask gives rows, a list gives columns.",
-    "**Chained indexing is two `[]` operations**, and whether the first returns a view or a copy is an internal block-layout detail.",
-    "**`SettingWithCopyWarning` is a diagnosis, not a style note** — it means your write probably went nowhere.",
-    "**Assigning a whole new column usually works while a chained write usually does not**, which is exactly why the bug is confusing.",
+    "**Chained indexing is two `[]` operations**, and since pandas 3.0 the first always behaves as a copy, so a write through the second never reaches the original.",
+    "**`ChainedAssignmentError` is a diagnosis, not a style note** — it replaced `SettingWithCopyWarning` in pandas 3 and means your write went nowhere.",
+    "**A subset or column saved in a variable is independent under copy-on-write** — writing to it changes only it, with no warning.",
     "**Whether a mutating helper is correct depends on its caller**, so unit tests with fresh fixtures will not catch it.",
     "**`Series[i]` on an integer index uses the label, not the position** — after a filter, labels are sparse and `i = 0` may not exist.",
     "**Use `.copy()` to state that a subset is independent**, and `.loc[mask, col] = value` to write into the original.",
     "**`str.contains` needs `na=False`** — a `NaN` in a boolean mask raises on indexing rather than being treated as `False`.",
     "**`Series.where` keeps values where the condition holds; `np.where` selects its first argument** — the two read alike and mean opposites.",
-    "**Under Copy-on-Write chained writes raise instead of warning** — deterministic, still wrong, and not a substitute for writing it correctly."
+    "**`ChainedAssignmentError` is a warning, not an exception** — escalate it in tests, because the old `chained_assignment` option no longer does anything."
   ],
 
   quiz: {
@@ -622,7 +618,7 @@ def test_empty_after_filter():
         stem: "`df[df.x > 2][\"y\"] = 0` warns and the values are unchanged. Why?",
         options: ["The boolean mask selected no rows", "Two steps: the write hit a copy", "`.loc` is required for numeric columns", "The column's dtype blocked assignment"],
         answer: 1,
-        why: "The first `[]` may return a view or a copy depending on internal block layout, so writing through the second is a coin flip. `df.loc[df.x > 2, \"y\"] = 0` is a single `__setitem__` on `df` itself and always lands."
+        why: "The first `[]` returns a new object — always, under pandas 3's copy-on-write — so the second writes into a temporary that is thrown away, and pandas warns `ChainedAssignmentError`. `df.loc[df.x > 2, \"y\"] = 0` is a single `__setitem__` on `df` itself and always lands."
       },
       {
         stem: "After `recent = df[df.date >= cutoff]`, why does `recent[\"region\"][0]` sometimes raise KeyError?",
@@ -631,10 +627,10 @@ def test_empty_after_filter():
         why: "Filtering preserves labels, so the index might be `[4, 9, 17]`. This has nothing to do with views or copies: it raises when label 0 is gone and silently reads the wrong row when it survives — which is why the behaviour changes with the data."
       },
       {
-        stem: "A helper does `frame[\"flag\"] = ...` and warns only when called from the pipeline. What is the fix?",
+        stem: "A helper does `frame[\"flag\"] = ...` and returns nothing. The flag appears in tests but not when the pipeline passes `df[df.x > 0]`. What is the fix?",
         options: ["Suppress the warning in the pipeline", "Return a new frame instead of mutating", "Add `.copy()` at every call site", "Use `.iloc` for the assignment instead"],
         answer: 1,
-        why: "The function is correct with a fresh frame and ambiguous with a slice, which is precisely why unit tests miss it. Returning a new frame removes the view-or-copy question entirely and composes into a method chain; copying at the boundary is the acceptable second choice."
+        why: "With the frame itself the helper mutates the caller's object; with a selection it mutates a temporary the caller never sees, and pandas 3 says nothing. That is why unit tests with a fresh frame miss it. Returning a new frame removes the question entirely and composes into a method chain."
       }
     ]
   },
@@ -654,17 +650,17 @@ def test_empty_after_filter():
       },
       {
         level: "advanced",
-        q: "What does SettingWithCopyWarning actually mean?",
-        strong: "That you wrote through two chained indexing operations, and pandas cannot tell whether the intermediate was a view of the original or a copy — so it cannot tell whether the write landed. It is a correctness warning, not a style one. The fix is a single `.loc[mask, col] = value`, or `.copy()` if you genuinely wanted an independent subset.",
+        q: "What happened to SettingWithCopyWarning, and what does ChainedAssignmentError mean?",
+        strong: "pandas 3.0 made copy-on-write permanent and removed `SettingWithCopyWarning`. Every selection now behaves as an independent object, so a write through two chained `[]` operations always lands in a temporary and is lost; pandas warns `ChainedAssignmentError` to say so. The fix is a single `.loc[mask, col] = value`. A write to a subset held in a variable is now silent and changes only the subset, which is correct only if that is what you meant.",
         answer: [
           { t: "p", text: "Framing it as a correctness diagnosis rather than noise to be suppressed is the whole point of the question." },
-          { t: "p", text: "Mentioning that Copy-on-Write turns it into a deterministic error — same wrongness, now consistent — shows you are current." }
+          { t: "p", text: "Adding the silent case — the saved subset that no longer writes back — shows you understand copy-on-write rather than just the warning's new name." }
         ]
       },
       {
         level: "advanced",
         q: "How would you stop this class of bug appearing in a codebase?",
-        strong: "Set `chained_assignment` to raise in CI, and prefer functions that return new frames over functions that mutate their arguments. A mutating helper's correctness depends on what the caller passed, so it passes unit tests with a clean fixture and fails in the pipeline. Tests should assert the effect — no negatives remain — rather than that the function ran.",
+        strong: "Turn `ChainedAssignmentError` into an error in the test run (`-W error::pandas.errors.ChainedAssignmentError`), and prefer functions that return new frames over functions that mutate their arguments. A mutating helper's correctness depends on what the caller passed, so it passes unit tests with a clean fixture and fails in the pipeline. Tests should assert the effect — no negatives remain — rather than that the function ran.",
         answer: [
           { t: "p", text: "The caller-dependence point is the one that shows real experience: it explains why these bugs reach production despite test coverage." },
           { t: "p", text: "Turning the warning into a CI error is cheap, specific and easy to act on, which makes it a good closing suggestion." }

@@ -166,7 +166,7 @@ g.get_group("n")
 # slow version of what groupby does in C. Use it to see what a group
 # looks like, then write the vectorised form.
 `,
-      hl: [16, 30, 43, 62],
+      hl: [16, 30, 44, 62],
       caption: "**`groupby(\"region\")[\"amount\"].sum()` aggregates one column; `groupby(\"region\").sum()[\"amount\"]` aggregates every column and discards all but one.** Select before you aggregate."
     },
 
@@ -324,7 +324,7 @@ def grouped_sum_checked(df, key, col):
     )
     return out
 `,
-      hl: [9, 20, 31, 55],
+      hl: [9, 20, 32, 55],
       caption: "**`observed=False` on two categorical keys with 100 categories each produces 10,000 rows from a 50-row frame.** The zeros mean \"no data\", not \"zero\", and the default is changing between versions — pass it explicitly."
     },
 

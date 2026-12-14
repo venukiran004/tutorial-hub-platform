@@ -4,11 +4,11 @@
 EC.receiveLesson({
   id: "4.5",
 
-  lede: "**The `.str` accessor vectorises string operations, but on the default `object` dtype it is still a Python loop underneath.** The same `.str.contains` runs 30× faster on an Arrow-backed string column — and regex extraction, normalisation and the missing-value behaviour of every method are where the real bugs live.",
+  lede: "**The `.str` accessor vectorises string operations, and how fast it really runs depends on the dtype underneath.** pandas 3 stores text as Arrow-backed `str` by default, where `.str.len()` runs 17× faster than on a legacy `object` column — and regex extraction, normalisation and the missing-value behaviour of every method are where the real bugs live.",
 
   objectives: [
     "Use the `.str` accessor for cleaning, matching and extraction",
-    "Explain why the same operation is 30× faster on one dtype than another",
+    "Explain why the same operation is 4–17× faster on one dtype than another",
     "Extract structured fields from text with regex groups",
     "Normalise strings so that joins and groupbys match what they should",
     "Handle missing values correctly through every string method"
@@ -20,19 +20,19 @@ EC.receiveLesson({
 
     { t: "h2", n: "01", text: "The accessor and what it costs", id: "accessor" },
 
-    {"kind": "matrix", "title": "What the .str accessor costs, and the argument that raises", "caption": "On `object` dtype every `.str` method is a Python loop, one call per element. Arrow-backed strings run the same methods in C. The `na=` row is the one that bites in a filter: `contains` returns `NaN` for a missing input, and a `NaN` inside a boolean mask raises.", "cols": ["Behaviour", "Note"], "rows": ["object dtype", "string[pyarrow]", ".str.contains(na=)", ".str.extract", "named groups"], "cells": [[{"text": "a Python loop per element", "tone": "warn"}, "pointers to str objects"], [{"text": "runs in C", "tone": "good"}, "missing is consistently pd.NA"], [{"text": "NaN by default", "tone": "crit"}, "raises when used as a mask: set na=False"], ["one column per group", "the regex defines the columns"], [{"text": "(?P<name>...)", "tone": "accent"}, "the group name becomes the column name"]], "t": "diagram", "id": "dg-4_5-01-1"},
+    {"kind": "matrix", "title": "What the .str accessor costs, and the argument that raises", "caption": "On `object` dtype every `.str` method is a Python loop, one call per element; the pandas 3 default `str` dtype is Arrow-backed and runs the same methods in C. The `na=` row is the one that bites in a filter: on `object` dtype `contains` returns `NaN` for a missing input, and a `NaN` inside a boolean mask raises.", "cols": ["Behaviour", "Note"], "rows": ["object dtype", "str (pandas 3 default)", ".str.contains(na=)", ".str.extract", "named groups"], "cells": [[{"text": "a Python loop per element", "tone": "warn"}, "pointers to str objects"], [{"text": "runs in C", "tone": "good"}, "Arrow-backed; missing is NaN"], [{"text": "NaN on object dtype", "tone": "crit"}, "raises when used as a mask: set na=False"], ["one column per group", "the regex defines the columns"], [{"text": "(?P<name>...)", "tone": "accent"}, "the group name becomes the column name"]], "t": "diagram", "id": "dg-4_5-01-1"},
 
 
 
 
 
-    { t: "p", text: "`s.str.upper()` applies `upper` to every element and returns a new Series. **On `object` dtype it does that with a Python loop; on `string[pyarrow]` it does it in compiled Arrow code.** Same source, same result, an order of magnitude apart." },
+    { t: "p", text: "`s.str.upper()` applies `upper` to every element and returns a new Series. **On `object` dtype it does that with a Python loop; on the pandas 3 default `str` dtype it does it in compiled Arrow code.** Same source, same result, 4 to 17 times apart." },
 
     { t: "dl", items: [
       ["`.str` accessor", "The namespace for vectorised string methods on a Series: `.str.lower()`, `.str.contains()`, `.str.extract()`. Only available on string-like columns."],
-      ["`object` dtype", "Pointers to Python `str` objects. Every `.str` method loops in Python, one call per element."],
-      ["`string[pyarrow]`", "Arrow-backed variable-length strings. `.str` methods run in C, and missing values are consistently `pd.NA`."],
-      ["`na=`", "What a method returns for a missing input. `contains` returns `NaN` by default, which then **raises** when used as a boolean mask."],
+      ["`object` dtype", "Pointers to Python `str` objects. Every `.str` method loops in Python, one call per element. pandas 3 still produces it for `dtype=object`, mixed columns and older code."],
+      ["`str` dtype", "The pandas 3 default for text: Arrow-backed when pyarrow is installed, `.str` methods run in C, missing is `NaN`, and `contains` returns `False` for a missing input. The older `string` dtype uses `pd.NA` instead."],
+      ["`na=`", "What a method returns for a missing input. On `object` dtype `contains` returns `NaN`, which then **raises** when used as a boolean mask; on `str` it returns `False`; on `string` it returns `<NA>`."],
       ["Regex group", "A parenthesised part of a pattern. `.str.extract` returns one column per group; named groups `(?P<name>...)` become column names."],
       ["Normalisation", "Reducing variants to a canonical form — case, whitespace, accents, punctuation — so that equal things compare equal."]
     ]},
@@ -55,50 +55,54 @@ s.str[:3]                     # slicing works: "  A", "bob", NaN, "Car", ""
 s.str.startswith("b")
 s.str.cat(sep=", ")           # join all into one string, skipping NaN
 
-# MISSING VALUES PASS THROUGH -- with one exception that bites:
+# MISSING VALUES PASS THROUGH -- and contains() depends on the dtype:
 s.str.upper()                 # None stays NaN. Fine.
-s.str.contains("a")           # [True, False, NaN, True, False]
+s.str.contains("a")           # [False, False, False, True, False]
 #
-# That NaN is a problem the moment you index with it:
+# s is the pandas 3 default, str: a missing input does not match, so
+# the mask is plain bool. ("Alice" has no lowercase a; case=False would
+# find it.) The trap is the OBJECT dtype, which dtype=object reads,
+# mixed columns and older pipelines still produce:
+legacy = s.astype(object)
+legacy.str.contains("a")      # [False, False, nan, True, False]
 try:
-    s[s.str.contains("a")]
+    legacy[legacy.str.contains("a")]
 except ValueError as e:
-    print("cannot mask with NA")      # on object dtype: "Cannot mask with
-                                      # non-boolean array containing NA"
-s[s.str.contains("a", na=False)]      # decide: missing does not match
+    print("cannot mask with NA")      # "Cannot mask with non-boolean
+                                      # array containing NA / NaN values"
+legacy[legacy.str.contains("a", na=False)]    # decide: missing does not match
 #
-# na=False is not a default because "does a missing name contain 'a'"
-# has no answer. But every filter on .str.contains needs it, and
-# forgetting produces a ValueError on the first row with a gap.
+# na=False changes nothing on str and saves the object case, so write it
+# on every filter: the line then means the same thing on every dtype.
 
-# THE DTYPE COMPARISON, measured:
+# THE DTYPE COMPARISON, measured (pandas 3.1, best of 3):
 n = 1_000_000
 words = np.random.default_rng(0).choice(["alpha", "beta", "gamma", "delta"], n)
 obj = pd.Series(words, dtype=object)
-arrow = pd.Series(words, dtype="string[pyarrow]")
+st = pd.Series(words)                          # str: Arrow-backed by default
 
-# %timeit obj.str.upper()                     -> ~180 ms
-# %timeit arrow.str.upper()                   -> ~6 ms       30x
-# %timeit obj.str.contains("mm")              -> ~250 ms
-# %timeit arrow.str.contains("mm")            -> ~9 ms
-# %timeit obj.str.len()                       -> ~90 ms
-# %timeit arrow.str.len()                     -> ~2 ms
+# %timeit obj.str.upper()                     -> ~116 ms
+# %timeit st.str.upper()                      -> ~17 ms        7x
+# %timeit obj.str.contains("mm")              -> ~226 ms
+# %timeit st.str.contains("mm")               -> ~57 ms        4x
+# %timeit obj.str.len()                       -> ~125 ms
+# %timeit st.str.len()                        -> ~7 ms        17x
 #
-# The object version calls Python's str.upper a million times. The
+# The object version calls a Python str method a million times. The
 # Arrow version calls a compiled kernel once. Everything in this
 # lesson applies to both; only the speed differs.
 
-# CONVERTING IS ONE LINE, and worth doing at read time (see 3.3):
-obj.astype("string[pyarrow]")
-# pd.read_csv(..., dtype_backend="pyarrow")
+# CONVERTING IS ONE LINE (see 3.3):
+obj.astype("str")
+# pd.read_csv already returns str for text in pandas 3; dtype=object opts out.
 
-# THE OTHER BEHAVIOUR DIFFERENCE: missing is pd.NA, consistently.
-arrow_na = pd.Series(["a", None], dtype="string[pyarrow]")
-arrow_na.str.contains("a")    # [True, <NA>] -- NA, not NaN
-arrow_na.str.contains("a", na=False)      # [True, False]
+# THE THIRD DTYPE: "string" marks missing as pd.NA, not NaN.
+na_s = pd.Series(["a", None], dtype="string")
+na_s.str.contains("a")        # [True, <NA>] -- NA, not NaN
+na_s[na_s.str.contains("a")]  # ['a'] -- an NA in a mask is taken as False
 #
-# Same na= requirement. On the string dtype, comparisons ALSO
-# propagate NA (see 3.4), so (arrow_na == "a") has an NA too.
+# Same advice: na=False says it explicitly. On the string dtype,
+# comparisons ALSO propagate NA (see 3.4), so (na_s == "a") has an NA too.
 
 # WHEN .str IS NOT AVAILABLE:
 pd.Series([1, 2, 3]).str            # AttributeError: Can only use .str
@@ -106,20 +110,21 @@ pd.Series([1, 2, 3]).str            # AttributeError: Can only use .str
 #
 # A column of numbers read from a CSV with mixed content is object
 # dtype and .str works; a column of ints does not. .astype(str) first
-# if you genuinely want "123" as text -- and note that turns NaN into
-# the STRING "nan":
-pd.Series([1.0, np.nan]).astype(str).tolist()          # ['1.0', 'nan']
-pd.Series([1.0, np.nan]).astype("string").tolist()     # ['1.0', <NA>]
+# if you genuinely want "123" as text. In pandas 3 that gives the str
+# dtype and keeps NaN missing:
+pd.Series([1.0, np.nan]).astype(str).tolist()             # ['1.0', nan]
+pd.Series(["x", None], dtype=object).map(str).tolist()     # ['x', 'None']
 #
-# astype(str) is the wrong call on a column with missing values.
-# astype("string") keeps them missing.
+# The trap moved. In pandas 2, astype(str) wrote 'nan' and 'None' as
+# text. Now it is .map(str), .apply(str) and f-strings in a loop, which
+# call Python's str() on the missing value itself.
 `,
-      hl: [21, 25, 38, 66],
-      caption: "**`.astype(str)` turns `NaN` into the string `\"nan\"`.** It then matches nothing, joins with nothing, and shows up as a category called `nan` in every report — `.astype(\"string\")` keeps missing values missing."
+      hl: [22, 25, 38, 67],
+      caption: "**`.map(str)` turns a missing value into the text `None` or `nan`.** It then matches nothing, joins with nothing, and shows up as a category in every report. In pandas 3 `.astype(str)` keeps missing values missing; in pandas 2 it was the culprit."
     },
 
     { t: "callout", kind: "trap", title: "na= is not optional on a filter", body: [
-      { t: "p", text: "`s.str.contains(\"x\")` returns `NaN` for a missing input, and a boolean mask containing `NaN` raises `ValueError` when used to index. The filter works in development on clean data and fails in production on the first row with a gap." },
+      { t: "p", text: "On an `object` column `.str.contains` returns `NaN` for a missing input, and a boolean mask containing `NaN` raises `ValueError` when used to index. pandas 3's default `str` dtype returns `False` instead, so the same filter works on a freshly read CSV and fails on a column that arrived as `dtype=object` from an older pipeline." },
       { t: "p", text: "**`na=False` says a missing value does not match; `na=True` says it does.** Neither is the default because the question has no general answer — but every filter needs one of them." },
       { t: "p", text: "This is the string-method version of the `NaN > 5` problem in 3.4: a comparison against nothing has no boolean answer, and the accessor refuses to guess." }
     ]},
@@ -249,7 +254,7 @@ kv.str.split(": ", n=1, expand=True)         # n=1: split ONCE, at the first
 # 1    age           30
 # 2   note         a: b       <- the second ": " is preserved
 `,
-      hl: [16, 23, 47, 62],
+      hl: [17, 24, 47, 62],
       caption: "**`contains` matches anywhere, `match` matches at the start, `fullmatch` matches the whole string.** Validating an identifier format is `fullmatch`; the other two let malformed values through silently."
     },
 
@@ -287,7 +292,7 @@ def normalise(s):
     order matters: strip accents before lowercasing, collapse
     whitespace after replacing the exotic kinds.
     """
-    s = s.astype("string")               # NOT astype(str) -- keeps NA
+    s = s.astype("string")               # NOT .map(str) -- keeps NA
 
     # 1. UNICODE: decompose accented characters and drop the accents.
     #    NFKD splits "Á" into "A" + combining acute; the encode/decode
@@ -353,10 +358,10 @@ canonical = (df.dropna(subset=["company_key"])
         { level: "bad", label: "apply with a Python function", code: `mask = df["desc"].apply(lambda x: "refund" in x.lower() if x else False)`,
           note: "**A Python call per row, plus a manual None check.** Correct, ~1 s per million rows, and the `if x` guard silently treats an empty string the same as missing." },
         { level: "ok", label: ".str.contains on object dtype", code: `mask = df["desc"].str.contains("refund", case=False, na=False)`,
-          note: "**Vectorised in form, still a loop underneath**: ~250 ms per million on `object` dtype. `na=False` is stated, `case=False` avoids a separate `.lower()` pass. Fine until the frame is large." },
-        { level: "best", label: "Arrow strings, converted once at read", code: `df = pd.read_csv(path, dtype_backend="pyarrow")     # once
-mask = df["desc"].str.contains("refund", case=False, na=False)   # ~9 ms`,
-          note: "**Same line, 30× faster**, because the kernel is compiled. The conversion happens once at ingestion, and every subsequent string operation on the frame benefits — which is the argument for choosing the dtype at read time rather than per query." }
+          note: "**Vectorised in form, still a loop underneath**: ~230 ms per million on `object` dtype. `na=False` is stated, `case=False` avoids a separate `.lower()` pass. Fine until the frame is large." },
+        { level: "best", label: "Arrow strings, from the read", code: `df = pd.read_csv(path)        # pandas 3: text arrives as Arrow-backed str
+mask = df["desc"].str.contains("refund", case=False, na=False)   # ~57 ms`,
+          note: "**Same line, about 4× faster** (7× for `upper`, 17× for `len`), because the kernel is compiled. The conversion happens once at ingestion, and every subsequent string operation on the frame benefits — which is the argument for choosing the dtype at read time rather than per query." }
       ]
     },
 
@@ -474,7 +479,8 @@ def parse_addresses(addr):
 # THE DECISIONS
 # =========================================================================
 #
-# 1. astype("string"), NOT astype(str). The latter turns None into
+# 1. astype("string"), NOT .map(str) (or astype(str) before pandas 3).
+#    The latter turns None into
 #    the string "None" and NaN into "nan", both of which then look
 #    like addresses with no postcode rather than missing addresses.
 #
@@ -573,8 +579,8 @@ def test_original_address_is_untouched():
 
 def test_astype_str_would_have_invented_addresses():
     """The trap the string dtype avoids."""
-    bad = EXAMPLES.astype(str)
-    assert bad[7] == "None"
+    bad = EXAMPLES.map(str)               # astype(str) did this in pandas 2
+    assert bad[7] == "nan"        # None became NaN in the str Series; str(NaN) is 'nan'
     good = EXAMPLES.astype("string")
     assert pd.isna(good[7])
 
@@ -593,9 +599,9 @@ def test_join_to_lookup_works_on_canonical_form():
     assert joined["region"].notna().sum() == 3     # rows 0, 1 and 4`,
         notes: [
           { t: "p", text: "**The inward code is the anchor.** It is always exactly three characters — digit, letter, letter — at the end of the postcode, so matching it and working backwards is more robust than matching the outward code forwards, which has several shapes." },
-          { t: "callout", kind: "trap", title: "astype(str) invents addresses", body: [
+          { t: "callout", kind: "trap", title: "map(str) invents addresses", body: [
             { t: "p", text: "`None` becomes the string `\"None\"` and `NaN` becomes `\"nan\"`. Both then look like **addresses without a postcode** rather than missing addresses, and the parse-failure count is wrong in a way that blames the parser." },
-            { t: "p", text: "`astype(\"string\")` keeps them missing. The test that checks `bad[7] == \"None\"` documents exactly what the wrong call does." }
+            { t: "p", text: "`astype(\"string\")` keeps them missing. The test that checks `bad[7] == \"nan\"` documents exactly what the wrong call does." }
           ]},
           { t: "p", text: "**The postcode is normalised and the address is not.** The postcode is a join key and must be canonical; the address is display text and stays as it arrived. Normalising the address would produce lowercased, de-accented text that is wrong to print on an envelope." },
           { t: "p", text: "**A failed parse is a row with NaN, not a dropped row.** The coverage report says how many failed and shows examples of why. Dropping them would make the join cleaner and the customer count smaller, and nobody would know." },
@@ -632,10 +638,10 @@ def test_join_to_lookup_works_on_canonical_form():
   ],
 
   takeaways: [
-    "**`.str` methods on `object` dtype are a Python loop underneath**; on `string[pyarrow]` they run compiled, 30× faster for the same line.",
+    "**`.str` methods on `object` dtype are a Python loop underneath**; on the pandas 3 default `str` (Arrow-backed) they run compiled, 4–17× faster for the same line.",
     "**Convert to Arrow strings once at read time** and every string operation on the frame benefits.",
-    "**`.str.contains` returns NaN for a missing input**, and a mask with NaN raises on indexing — `na=False` is required on every filter.",
-    "**`.astype(str)` turns NaN into the string `\"nan\"`**; `.astype(\"string\")` keeps missing values missing.",
+    "**On `object` dtype `.str.contains` returns NaN for a missing input**, and a mask with NaN raises on indexing; the `str` default returns False. Write `na=False` on every filter so the line means the same on both.",
+    "**`.map(str)` turns a missing value into the text `None` or `nan`**; in pandas 3 `.astype(str)` keeps it missing (it did not in pandas 2).",
     "**`.str.extract` returns one column per group, named after named groups**, and every column is a string — cast numbers afterwards.",
     "**A row with no match gets NaN across every extracted column**, which is the coverage check.",
     "**`extractall` omits non-matching rows entirely; `extract` gives them NaN** — two conventions for the same absence.",
@@ -650,7 +656,7 @@ def test_join_to_lookup_works_on_canonical_form():
     title: "Knowledge check",
     questions: [
       {
-        stem: "Why is `s.str.upper()` 30× faster on `string[pyarrow]` than on `object` dtype?",
+        stem: "Why is `s.str.upper()` 7× faster on the Arrow-backed `str` dtype than on `object` dtype?",
         options: ["Arrow stores each string in fewer bytes", "One compiled kernel instead of a per-item call", "Arrow caches the results of earlier calls", "Object dtype performs extra validation per item"],
         answer: 1,
         why: "The accessor is vectorised in form on both dtypes, but only the Arrow backend has a compiled implementation. On `object` the per-element Python call dominates. The conversion is one line and is best done at read time so every later operation benefits."
@@ -683,7 +689,7 @@ def test_join_to_lookup_works_on_canonical_form():
       {
         level: "core",
         q: "A string filter works in tests and raises in production. What is the likely cause?",
-        strong: "A missing value. `.str.contains` returns NaN for a missing input, and pandas refuses to use a mask containing NaN — it raises rather than guessing. `na=False` states that a missing value does not match. The test fixture had no gaps, which is why the failure waited for real data.",
+        strong: "A missing value in an `object` column. There `.str.contains` returns NaN for a missing input, and pandas refuses to use a mask containing NaN — it raises rather than guessing. (pandas 3's default `str` dtype returns False, so the failure needs a column that arrived as `object`.) `na=False` states that a missing value does not match. The test fixture had no gaps, which is why the failure waited for real data.",
         answer: [
           { t: "p", text: "Connecting this to the general `NaN > x` behaviour in comparisons shows you see the pattern rather than the instance." }
         ]
@@ -691,7 +697,7 @@ def test_join_to_lookup_works_on_canonical_form():
       {
         level: "advanced",
         q: "String operations are the bottleneck in a pipeline. What would you change?",
-        strong: "The dtype. On `object` columns every `.str` method is a Python loop; on `string[pyarrow]` the same method is a compiled kernel, typically 30× faster. I would convert at read time with `dtype_backend=\"pyarrow\"` so the whole frame benefits, rather than converting per query. Then I would look for `.apply(lambda)` on strings, which is the same loop written by hand, and for regex where a literal would do.",
+        strong: "The dtype. On `object` columns every `.str` method is a Python loop; on the Arrow-backed `str` dtype the same method is a compiled kernel, 4–17× faster in pandas 3.1. pandas 3 already reads text as `str`, so I would find the columns still on `object` — `dtype=object` reads, mixed types, older code — and convert them once, rather than per query. Then I would look for `.apply(lambda)` on strings, which is the same loop written by hand, and for regex where a literal would do.",
         answer: [
           { t: "p", text: "Leading with the dtype rather than with micro-optimisations is the right order of magnitude." }
         ]

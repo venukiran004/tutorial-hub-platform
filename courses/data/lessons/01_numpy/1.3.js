@@ -145,7 +145,7 @@ X[1:3, [0, 2]].base is None       # True
 np.shares_memory(X, X[:, 1])      # True
 np.shares_memory(X, X[:, [1]])    # False
 `,
-      hl: [6, 13, 24, 31],
+      hl: [6, 13, 25, 31],
       caption: "**`a[mask] = 0` writes to the original; `b = a[mask]; b += 1` does not.** The first is one `__setitem__` call on `a`; the second builds a copy and then modifies it."
     },
 
@@ -206,8 +206,8 @@ band = np.where(age < 30, "young", "older")
 capped = np.where(spend > 800, 800, spend)     # same as np.minimum here
 
 # np.where WITH ONE ARGUMENT gives POSITIONS, not values:
-np.where(spend > 600)          # (array([1, 4, 7]),) -- a TUPLE
-np.where(spend > 600)[0]       # array([1, 4, 7])
+np.where(spend > 600)          # (array([1, 2]),) -- a TUPLE
+np.where(spend > 600)[0]       # array([1, 2])
 #
 # The tuple has one entry per dimension, which is what makes it work
 # unchanged on 2-D arrays.
@@ -246,7 +246,7 @@ np.array([1.0, np.nan, 3.0]) > 2      # [False, False, True]
 # So a mask silently EXCLUDES missing values from both branches of a
 # where(). If nan means "unknown" rather than "no", handle it explicitly.
 `,
-      hl: [24, 29, 33, 66],
+      hl: [25, 29, 33, 66],
       caption: "**`&` binds tighter than `>`.** `age > 30 & age < 60` is a genuine parse error waiting to happen — parenthesise every comparison, without exception."
     },
 

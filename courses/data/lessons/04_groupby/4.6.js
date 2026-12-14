@@ -88,14 +88,14 @@ raw = pd.DataFrame({
 # VERSION 1: STATEMENTS. Correct here; fragile in general.
 df = raw.copy()
 df = df[df["status"] == "paid"]
-df["net"] = df["amount"] * 0.8             # SettingWithCopyWarning territory
+df["net"] = df["amount"] * 0.8             # fine in pandas 3; warned in pandas 2
 df["month"] = df["ts"].dt.to_period("M")
 summary = df.groupby(["region", "month"])["net"].sum().reset_index()
 summary = summary[summary["net"] > 500]
 #
 # Five statements, three of which rebind df. A reviewer has to track
-# what df IS at each line. The assignment into a filtered df is the
-# chained-indexing pattern from 3.2.
+# what df IS at each line. The assignment into a filtered df was a
+# SettingWithCopyWarning in pandas 2; pandas 3 makes it safe (3.2).
 
 # VERSION 2: THE CHAIN. Same steps, one expression.
 summary = (
@@ -154,7 +154,7 @@ raw.assign(
 # not always, and the two-call form is unambiguous on every version:
 raw.assign(a=lambda d: d["amount"] * 2).assign(b=lambda d: d["a"] + 1)
 `,
-      hl: [16, 26, 40, 60],
+      hl: [16, 26, 41, 60],
       caption: "**`assign(net=raw[\"amount\"] * 0.8)` computes from the original 200-row frame and aligns onto the filtered one.** The lambda receives the frame at that point in the chain — always the right rows."
     },
 
@@ -342,7 +342,7 @@ captured["paid"].shape             # available after the chain runs
 # they are stages, and stages want to be statements with tests
 # between them.
 `,
-      hl: [4, 23, 40, 68],
+      hl: [4, 24, 40, 68],
       caption: "**The row count at each step is the most useful debugging output there is.** A `pipe(peek)` between every step shows a 40% drop the moment it happens, without dismantling the chain."
     },
 
@@ -435,9 +435,10 @@ import numpy as np
 # =========================================================================
 #
 # 1. df2["net"] = ...  on a filtered frame.
-#    Chained-assignment. Warns, and under Copy-on-Write does nothing.
-#    On the version where it does nothing, "net" is missing and the
-#    next line raises -- so this one at least fails loudly SOMETIMES.
+#    NOT a defect in pandas 3: copy-on-write makes df2 its own frame,
+#    and the write lands in df2 only. pandas 2 raised a
+#    SettingWithCopyWarning here (and still wrote), which is why old
+#    code is full of .copy() after every filter.
 #
 # 2. big = df[df["amount"] > 500]  -- df, NOT df2.
 #    Cancelled orders are back in. big_orders counts cancellations.

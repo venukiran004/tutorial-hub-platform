@@ -155,14 +155,14 @@ top_pairs(df.corr(method="spearman"))
 # ALWAYS WITH n. A correlation of 0.6 on 20 rows and on 20,000 rows
 # are different claims:
 from scipy import stats
-stats.spearmanr(x[:20], y_lin[:20])    # SignificanceResult(statistic=0.9, pvalue=1e-7)
+stats.spearmanr(x[:20], y_lin[:20])    # statistic=0.94, pvalue=6e-10
 stats.spearmanr(x, y_lin)              # statistic=0.95, pvalue=0.0
 #
 # The p-value is the answer to "could this arise by chance at this n".
 # Quote the coefficient, the n, and a confidence interval where it
 # matters. A coefficient alone is a number without a denominator.
 `,
-      hl: [15, 26, 34, 62],
+      hl: [15, 26, 34, 63],
       caption: "**One row moved Pearson from 0.26 to 0.84; Spearman went from 0.25 to 0.25.** On real data — which always has extreme values — Pearson on raw values is a coefficient about the extremes."
     },
 
@@ -178,7 +178,7 @@ n = 2_000
 feat = pd.DataFrame(rng.normal(size=(n, 5)), columns=list("abcde"))
 target = 1.5 * feat.a - feat.b ** 2 + rng.normal(0, 1, n)         # linear in a, U-shaped in b
 
-print(feat.corrwith(target).round(2).to_dict())                     # {'a': 0.65, 'b': -0.02, 'c': 0.01, ...}
+print(feat.corrwith(target).round(2).to_dict())                     # {'a': 0.67, 'b': -0.0, 'c': 0.03, ...}
 print(feat.corrwith(target, method="spearman").round(2).to_dict())  # b still ~0: Spearman is monotonic only
 # corrwith aligns on the index, drops pairs with a missing value per column, and is the first table of a
 # bivariate pass -- and the single-feature scan of 8.3 in another form. b scores like noise under both
@@ -216,14 +216,14 @@ ct = pd.crosstab(cat["region"], cat["tier"])
 ct
 # tier    gold  silver
 # region
-# east      38      92
-# north    102      21
-# south     35      88
-# west      40      84
+# east     142     344
+# north    407      91
+# south    155     372
+# west     140     349
 
 pd.crosstab(cat["region"], cat["tier"], normalize="index")
 #           gold  silver
-# north    0.83    0.17       <- the row proportions show the dependency
+# north    0.82    0.18       <- the row proportions show the dependency
 # east     0.29    0.71
 
 # CHI-SQUARE: "is the table's pattern distinguishable from independence"
@@ -266,9 +266,9 @@ normalized_mutual_info_score(cat["region"], cat["tier"])   # 0.11
 # MI FOR NUMERIC x AGAINST A TARGET -- the U-shape, found:
 mi = mutual_info_regression(np.column_stack([x, y_lin]), y_u, random_state=0)
 mi
-# [0.62, 0.05]   <- x carries a lot of information about y_u;
+# [1.19, 0.58]   <- x carries a lot of information about y_u;
 #                   y_lin (which is just x plus noise) too, but
-#                   estimated lower. And Pearson said 0.0 for both.
+#                   estimated lower. Pearson said under 0.1 for both.
 #
 # mutual_info_regression / mutual_info_classif estimate MI for a
 # numeric feature by a k-nearest-neighbour method. They are noisier
@@ -300,13 +300,13 @@ stats.kruskal(*groups)              # rank-based: assumes neither
 # Kruskal-Wallis is the Spearman of group comparisons -- the one to
 # reach for unless the normality assumption is checked.
 `,
-      hl: [12, 30, 44, 78],
+      hl: [12, 31, 45, 78],
       caption: "**Chi-square says the pattern is real; Cramér's V says how strong it is.** Chi-square grows with n, so a p-value of 10⁻²⁷ on a million rows can describe an association too weak to matter — V is the number to quote."
     },
 
     { t: "h2", n: "03", text: "More than two at once", id: "multivariate" },
 
-    {"kind": "trace", "title": "Nothing above 0.71, and one column is exactly the sum of the other two", "caption": "**A correlation matrix is every pair, one pair at a time — so a feature that is a combination of two others can hide in plain sight.** Here c is a + b almost exactly, and the highest pairwise correlation is 0.71: a “drop anything above 0.9” rule keeps all three, and any linear model with all three has unstable coefficients. **The variance inflation factor is the measure that sees it, because it regresses each feature on all the others rather than on one at a time.** The same blind spot explains Simpson's paradox: a trend that reverses inside every group is invisible pairwise.", "left": "what you look at", "codeW": 200, "vars": ["what it says", "what it misses"], "steps": [{"code": "corr(a, c) and corr(b, c)", "state": ["0.71 and 0.70", "that c is a + b"], "tone": "crit"}, {"code": "a 0.9 correlation cutoff", "state": ["keeps all three", "the exact dependency"], "changed": [0, 1], "tone": "crit"}, {"code": "VIF on c", "state": ["enormous", "nothing - this is the test"], "changed": [0, 1], "tone": "good"}, {"code": "pairwise, across a grouping", "state": ["one overall trend", "a reversal inside every group"], "changed": [0, 1], "tone": "warn"}, {"code": "partial correlation", "state": ["the link with a third held fixed", "-"], "changed": [0, 1], "tone": "violet"}], "t": "diagram", "id": "dg-6_2-03-1"},
+    {"kind": "trace", "title": "Nothing above 0.72, and one column is exactly the sum of the other two", "caption": "**A correlation matrix is every pair, one pair at a time — so a feature that is a combination of two others can hide in plain sight.** Here c is a + b almost exactly, and the highest pairwise correlation is 0.72: a “drop anything above 0.9” rule keeps all three, and any linear model with all three has unstable coefficients. **The variance inflation factor is the measure that sees it, because it regresses each feature on all the others rather than on one at a time.** The same blind spot explains Simpson's paradox: a trend that reverses inside every group is invisible pairwise.", "left": "what you look at", "codeW": 200, "vars": ["what it says", "what it misses"], "steps": [{"code": "corr(a, c) and corr(b, c)", "state": ["0.71 and 0.72", "that c is a + b"], "tone": "crit"}, {"code": "a 0.9 correlation cutoff", "state": ["keeps all three", "the exact dependency"], "changed": [0, 1], "tone": "crit"}, {"code": "VIF on c", "state": ["enormous", "nothing - this is the test"], "changed": [0, 1], "tone": "good"}, {"code": "pairwise, across a grouping", "state": ["one overall trend", "a reversal inside every group"], "changed": [0, 1], "tone": "warn"}, {"code": "partial correlation", "state": ["the link with a third held fixed", "-"], "changed": [0, 1], "tone": "violet"}], "t": "diagram", "id": "dg-6_2-03-1"},
 
 
 
@@ -322,11 +322,11 @@ X = pd.DataFrame({"a": a, "b": b, "c": c})
 
 X.corr().round(2)
 #       a     b     c
-# a  1.00 -0.02  0.71
-# b -0.02  1.00  0.70
-# c  0.71  0.70  1.00
+# a  1.00  0.02  0.71
+# b  0.02  1.00  0.72
+# c  0.71  0.72  1.00
 #
-# Nothing above 0.71. A "drop features correlated above 0.9" rule
+# Nothing above 0.72. A "drop features correlated above 0.9" rule
 # keeps all three. But c IS a + b: any model with all three has an
 # unidentifiable coefficient (see 2.3).
 
@@ -339,9 +339,9 @@ def vif(X):
     return pd.Series(np.diag(np.linalg.pinv(C)), index=X.columns).round(2)
 
 vif(X)
-# a    ~200
-# b    ~200
-# c    ~400
+# a    ~400
+# b    ~410
+# c    ~820
 #
 #   VIF 1       independent of the others
 #   VIF 5       R^2 = 0.8 against the others: worth noting
@@ -349,7 +349,7 @@ vif(X)
 #   VIF 100+    a near-exact linear combination
 #
 # Every feature here is far above 10 because each is predictable from
-# the other two. The pairwise matrix said 0.71 at most.
+# the other two. The pairwise matrix said 0.72 at most.
 # (statsmodels.stats.outliers_influence.variance_inflation_factor
 # gives the same numbers, one column at a time.)
 
@@ -362,7 +362,7 @@ pay = np.where(dept == "A", 60 + 3 * exp_, 30 + 3 * exp_) + rng.normal(0, 2, n)
 s = pd.DataFrame({"dept": dept, "exp": exp_, "pay": pay})
 
 s[["exp", "pay"]].corr().iloc[0, 1]                          # -0.50  overall: NEGATIVE
-s.groupby("dept")[["exp", "pay"]].corr().iloc[0::2, 1]       # A: +0.93, B: +0.93
+s.groupby("dept")[["exp", "pay"]].corr().iloc[0::2, 1]       # A: +0.90, B: +0.91
 #
 # "Experience is negatively correlated with pay" is true of the
 # table and false of every person in it. The third variable -- dept
@@ -415,8 +415,8 @@ def interesting_pairs(df, k=10):
 # A large gap means the shape is not a line. Those are the pairs to
 # plot, and the features that need a transform before a linear model.
 `,
-      hl: [9, 20, 46, 70],
-      caption: "**A \"drop features correlated above 0.9\" rule keeps all three of a, b and a+b.** Pairwise correlation tops out at 0.71; VIF is over 200 for each. Multicollinearity is a property of the set, not of any pair."
+      hl: [9, 20, 46, 71],
+      caption: "**A \"drop features correlated above 0.9\" rule keeps all three of a, b and a+b.** Pairwise correlation tops out at 0.72; VIF is over 400 for each. Multicollinearity is a property of the set, not of any pair."
     },
 
     { t: "table",
@@ -610,7 +610,7 @@ def planted(n=3000, seed=0):
     region = rng.choice(["n", "s", "e", "w"], n)
     seg = rng.choice(["x", "y", "z"], n)
     # target: driven by lin, by the U, by region
-    logit = 1.5 * lin + 1.2 * (u ** 2 - 3) + np.where(region == "n", 1.5, -0.5)
+    logit = 1.5 * lin + 0.5 * (u ** 2 - 3) + np.where(region == "n", 1.5, -0.5)
     target = (rng.uniform(size=n) < 1 / (1 + np.exp(-logit))).astype(int)
     return pd.DataFrame({"lin": lin, "u": u, "a": a, "b": b, "total": total,
                          "noise": noise, "region": region, "seg": seg,
@@ -644,7 +644,7 @@ def test_categorical_predictor_found():
 
 def test_noise_ranks_last():
     r = association_report(planted(), "target")["to_target"]
-    assert r["feature"].iloc[-1] in ("noise", "seg", "a", "b")
+    assert r["feature"].iloc[-1] in ("noise", "seg", "a", "b", "total")   # all unrelated to the target
 
 
 def test_redundancy_found_by_vif_not_correlation():
@@ -759,7 +759,7 @@ def test_label_encoded_correlation_is_meaningless():
         why: "Categorical columns have no order, so correlation is meaningless and label encoding just measures the arbitrary integers you assigned. The contingency table is the object; chi-square tests it against independence and Cramér's V normalises the strength to 0–1."
       },
       {
-        stem: "Three features have pairwise correlations no higher than 0.71, and VIF above 200 for each. What is going on?",
+        stem: "Three features have pairwise correlations no higher than 0.72, and VIF above 400 for each. What is going on?",
         options: ["The VIF values are miscalculated", "One is a linear mix of the other two", "The three features are independent", "The sample is too small for VIF"],
         answer: 1,
         why: "VIF regresses each feature on all the others; `c = a + b` is perfectly predictable from `a` and `b` together while correlating only moderately with each. A \"drop pairs above 0.9\" rule keeps all three, and a linear model on them has unidentifiable coefficients."

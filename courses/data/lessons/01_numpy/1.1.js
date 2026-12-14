@@ -215,7 +215,7 @@ col_major = np.asfortranarray(row_major)
 
 np.ascontiguousarray(d).flags['C_CONTIGUOUS']    # True, at the cost of a copy
 `,
-      hl: [6, 10, 30, 44],
+      hl: [6, 10, 30, 45],
       caption: "**A transpose just swaps the strides.** No element moves, which is why transposing a 10 GB array takes the same time as transposing a 10-element one."
     },
 
@@ -300,9 +300,12 @@ np.full(10_000_000, 0.1, dtype=np.float64).sum()   # 1,000,000.0000000
 # NumPy uses pairwise summation, which limits the damage -- a naive loop
 # would be far worse. But the rule holds: STORE in float32, ACCUMULATE
 # in float64.
-noisy.sum(dtype=np.float64)             # 1,000,000.0 -- one keyword
+noisy.sum(dtype=np.float64)             # 1,000,000.0149 -- one keyword
+#
+# The .0149 is not accumulation error: float32 cannot hold 0.1, so each
+# element is really 0.10000000149, and float64 adds those exactly.
 `,
-      hl: [8, 30, 40, 47],
+      hl: [9, 30, 40, 45],
       caption: "**Store in `float32`, accumulate in `float64`.** The `dtype=` argument on `.sum()` is one keyword and it removes a whole class of quiet precision loss."
     },
 
@@ -585,7 +588,8 @@ def test_float32_rejected_when_magnitude_is_large():
 
 def test_overflow_is_silent_without_the_check():
     """The failure this whole exercise is guarding against."""
-    counts = np.array([200, 100], dtype=np.int8)
+    # NumPy 2 raises on np.array([200], dtype=np.int8); astype still wraps.
+    counts = np.array([200, 100]).astype(np.int8)
 
     assert counts[0] == -56          # no error, no warning
 
@@ -593,7 +597,9 @@ def test_overflow_is_silent_without_the_check():
 def test_accumulator_dtype_matters():
     a = np.full(10_000_000, 0.1, dtype=np.float32)
 
-    assert abs(a.sum() - 1_000_000) > 1
+    # a running float32 total (what a loop or cumsum does) drifts by ~88,000;
+    # .sum() is pairwise and hides most of it, so test the running total.
+    assert abs(a.cumsum()[-1] - 1_000_000) > 1_000
     assert abs(a.sum(dtype=np.float64) - 1_000_000) < 1`,
         notes: [
           { t: "p", text: "**`total_spend` is the column that must not be touched.** `float32` carries about seven significant digits and 84,000.55 already needs seven — so any sum over the column loses pennies, and a total that does not reconcile is a real incident." },

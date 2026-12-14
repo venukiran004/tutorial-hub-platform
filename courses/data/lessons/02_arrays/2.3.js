@@ -108,7 +108,7 @@ np.linalg.norm(A, ord="fro")  # Frobenius, for matrices
 X = np.random.default_rng(0).normal(size=(100, 5))
 X / np.linalg.norm(X, axis=1, keepdims=True)      # unit rows
 `,
-      hl: [10, 25, 40, 60],
+      hl: [10, 25, 40, 61],
       caption: "**`(4,1) * (1,3)` is an outer product.** Nothing raises, and if both operands came from reshapes you now have a matrix where you expected a vector."
     },
 
@@ -202,7 +202,7 @@ def trustworthy(A, tol=1e10):
     return c < tol, f"cond={c:.2e}, ~{int(np.log10(c))} digits lost"
 
 trustworthy(A)                # (True, 'cond=2.62e+00, ~0 digits lost')
-trustworthy(almost)           # (False, 'cond=1.60e+13, ~13 digits lost')
+trustworthy(almost)           # (False, 'cond=2.50e+13, ~13 digits lost')
 
 # THE COMMON SOURCE IN DATA WORK: correlated features.
 rng = np.random.default_rng(0)
@@ -312,7 +312,7 @@ A_, B_, C_ = (np.random.default_rng(i).normal(size=(200, 200))
 #   d appears in both inputs and not the output -> summed over
 #   everything else is carried through
 `,
-      hl: [24, 34, 56, 64],
+      hl: [24, 34, 56, 65],
       caption: "**`optimize=True` on three operands is not a micro-optimisation** — without it einsum builds the full intermediate over every index at once, here 2.6 seconds against 4 milliseconds."
     },
 
@@ -406,7 +406,7 @@ try:
 except np.linalg.LinAlgError:
     print("not positive definite -- correlation above 1 is impossible")
 `,
-      hl: [11, 29, 38, 60],
+      hl: [12, 29, 38, 60],
       caption: "**Centring is not optional in PCA.** Without it the first component points at the mean rather than at the direction of greatest variance, and the result is dominated by an arbitrary offset."
     },
 
@@ -510,7 +510,9 @@ def diagnose(X, names=None, cond_warn=1e3, vif_warn=10.0):
         "rank": rank,
         "rank_deficient": rank < p,
         "condition_number": cond,
-        "digits_lost": int(max(0, np.log10(cond))),
+        # cond is inf when a column is constant (C is exactly singular):
+        # every one of float64's ~16 digits is gone, so cap it there.
+        "digits_lost": int(min(16, max(0, np.log10(cond)))) if np.isfinite(cond) else 16,
         "ill_conditioned": cond > cond_warn,
         "vif": {names[j]: round(float(vif[j]), 2) for j in range(p)},
         "high_vif": [names[j] for j in range(p) if vif[j] > vif_warn],

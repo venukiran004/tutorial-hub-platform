@@ -230,14 +230,22 @@ anti = (orders.merge(customers, on="customer_id", how="left", indicator=True)
 # up constantly: "customers who never ordered", "orders with no
 # matching shipment".
 
-# DTYPE MISMATCH ON THE KEY IS A SILENT ZERO-MATCH:
+# KEY TYPES: AN INT KEY AGAINST A TEXT KEY RAISES -- loud, and fine:
 str_keys = customers.assign(customer_id=customers["customer_id"].astype(str))
-orders.merge(str_keys, on="customer_id", how="left")["tier"].isna().all()
-# True -- int 10 does not equal str "10". EVERY lookup failed.
+try:
+    orders.merge(str_keys, on="customer_id", how="left")
+except ValueError as e:
+    print(e)          # You are trying to merge on int64 and str columns ...
+
+# THE SILENT VERSION: two TEXT keys that look alike and are not equal.
+# One system zero-pads its ids, the other does not:
+padded = customers.assign(customer_id=customers["customer_id"].astype(str).str.zfill(3))
+text_orders = orders.assign(customer_id=orders["customer_id"].astype(str))
+text_orders.merge(padded, on="customer_id", how="left")["tier"].isna().all()
+# True -- "10" is not "010". EVERY lookup failed, and nothing raised.
 #
-# pandas raises for int-vs-float on some versions and for int-vs-str
-# on others, and silently matches nothing on the rest. Check the key
-# dtypes on both sides before merging:
+# Same dtype, different format: only a match-rate check catches it.
+# Check the key dtypes AND the share of rows that matched:
 assert orders["customer_id"].dtype == customers["customer_id"].dtype
 
 # A FUNCTION THAT MERGES THE WAY YOU MEANT:
@@ -255,7 +263,7 @@ def enrich(left, right, on, *, expect="many_to_one", min_match=1.0):
         raise ValueError(f"only {matched:.1%} of rows matched")
     return out.drop(columns="_merge")
 `,
-      hl: [5, 14, 36, 55],
+      hl: [5, 14, 37, 55],
       caption: "**An int key on one side and a string key on the other match nothing.** Every lookup fails, every enriched column is NaN, and depending on the pandas version there may or may not be an error."
     },
 
@@ -349,11 +357,11 @@ pd.merge_asof(trades, quotes, on="time",
       title: "Enriching a transactions table from a customer lookup",
       rungs: [
         { level: "bad", label: "Default merge, no checks", code: `df = transactions.merge(customers, on="customer_id")`,
-          note: "**Inner join by default**, so transactions with an unknown customer vanish. A duplicate in the lookup doubles rows. A dtype mismatch matches nothing. None of these raises." },
+          note: "**Inner join by default**, so transactions with an unknown customer vanish. A duplicate in the lookup doubles rows. Keys formatted differently on each side match nothing. None of these raises." },
         { level: "ok", label: "Left join with a count check", code: `n = len(transactions)
 df = transactions.merge(customers, on="customer_id", how="left")
 assert len(df) == n`,
-          note: "**Catches the duplicate-key explosion**, and the left join keeps unmatched rows. But a failed lookup is now a NaN in `tier` that nothing reports, and a dtype mismatch still fails silently as all-NaN." },
+          note: "**Catches the duplicate-key explosion**, and the left join keeps unmatched rows. But a failed lookup is now a NaN in `tier` that nothing reports, and a key-format mismatch still fails silently as all-NaN." },
         { level: "best", label: "validate, indicator, and a coverage threshold", code: `df = transactions.merge(customers, on="customer_id", how="left",
                         validate="many_to_one", indicator=True)
 coverage = (df["_merge"] == "both").mean()
@@ -361,7 +369,7 @@ if coverage < 0.99:
     unmatched = df.loc[df["_merge"] == "left_only", "customer_id"].unique()
     raise ValueError(f"{coverage:.1%} matched; e.g. {unmatched[:5]}")
 df = df.drop(columns="_merge")`,
-          note: "**Every failure mode is now loud.** A duplicate raises `MergeError` at the merge line; a lookup failure rate above the threshold raises with example keys; and the dtype mismatch shows up as zero coverage. The check costs one uniqueness scan." }
+          note: "**Every failure mode is now loud.** A duplicate raises `MergeError` at the merge line; a lookup failure rate above the threshold raises with example keys; and a key-format mismatch shows up as zero coverage. The check costs one uniqueness scan." }
       ]
     },
 
@@ -432,11 +440,12 @@ import numpy as np
 #    "uk-s" != "UK-S". Those customers match no region and are
 #    dropped by the inner join. Silently.
 #
-# 5. (LATENT) DTYPE MISMATCH ON customer_id
-#    If orders carried it as int and customers as str, EVERYTHING
-#    would fail to match -- which would be a 100% understatement and
-#    would have been noticed. It is on the list because the rewrite
-#    must guard against it.
+# 5. (LATENT) KEY MISMATCH ON customer_id
+#    If orders carried it as int and customers as str, the merge would
+#    raise -- loud, and noticed at once. The quiet variant is two text
+#    columns formatted differently ("10" against "010"): EVERYTHING
+#    fails to match without an error. It is on the list because the
+#    rewrite must guard against it.
 #
 # THE 38%: mechanism 1 adds, mechanisms 2-4 subtract. A net +38% means
 # the duplicated customer's orders exceed everything that was dropped.
@@ -705,7 +714,7 @@ def test_clean_data_gives_full_coverage():
     "**`validate=\"many_to_one\"` on every enrichment merge** costs one uniqueness check and turns a silent doubling into an immediate error.",
     "**`indicator=True` is a free coverage report**: `left_only` counts the failed lookups and names the keys.",
     "**There is no anti-join in pandas** — left join with `indicator`, then filter on `left_only`.",
-    "**A dtype mismatch on the key matches nothing**, and depending on version may not raise; check both sides before merging.",
+    "**An int key against a text key raises; two text keys formatted differently match nothing in silence** — check dtypes and the match rate.",
     "**String keys fail on case and whitespace** — normalise both sides.",
     "**`_x` and `_y` suffixes tell you nothing six lines later**; name them with `suffixes=`.",
     "**`concat` without `ignore_index` produces a duplicated index**, so `.loc[0]` returns two rows and the next index merge doubles.",

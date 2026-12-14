@@ -210,7 +210,7 @@ accuracy(orders, reference_total=125.0)
 # The reconciliation catches "we lost or doubled money"; the other
 # five dimensions catch what it cannot.
 `,
-      hl: [21, 40, 61, 100],
+      hl: [22, 40, 61, 100],
       caption: "**The total reconciles to the penny, and the table contains a duplicated order and a negative amount.** Accuracy of a total is not accuracy of every row — the reconciliation catches lost or doubled money, and the other five dimensions catch what it cannot."
     },
 
@@ -392,7 +392,7 @@ except QualityError as e:
 # history = pd.read_json("quality_history.jsonl", lines=True)
 # history.explode("results") ... -> rate per check per run, plotted
 `,
-      hl: [12, 42, 62, 91],
+      hl: [12, 42, 61, 91],
       caption: "**A check that cannot run is a failure, not a pass.** A schema change that breaks the check's own column reference must raise inside the gate — not silently disable the check and let the pipeline continue."
     },
 
@@ -488,7 +488,7 @@ def plausible(df):
 # not the wrong. An age of 45 for a 32-year-old passes. It is still
 # worth having, because the impossible is common.
 `,
-      hl: [3, 20, 39, 62],
+      hl: [3, 20, 40, 62],
       caption: "**A pipeline with only the first five dimensions faithfully delivers well-formed, unique, timely, consistent, wrong data.** Most pipelines are that pipeline — accuracy needs a reference outside the table."
     },
 
@@ -718,9 +718,9 @@ def test_validity_defect_hard():
 
 
 def test_validity_defect_soft():
-    o, c = _clean(); c.loc[0, "email"] = "not-an-email"
-    rec = run_gate(o, c, _ctx(o))
-    assert "email_format" in rec["soft_failures"]
+    o, c = _clean(); c.loc[:1, "email"] = "not-an-email"   # 2 of 50 = 4%
+    rec = run_gate(o, c, _ctx(o))                          # (1 of 50 is 2%: AT the
+    assert "email_format" in rec["soft_failures"]          #  tolerance, so it passes)
     assert rec["passed"]                              # soft does not block
 
 

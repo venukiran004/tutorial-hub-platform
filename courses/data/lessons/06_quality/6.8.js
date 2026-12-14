@@ -168,7 +168,7 @@ investigate(orders, 19, "amount", group="customer")
 # above a threshold is where the investigation starts, not where the
 # decision is made.
 `,
-      hl: [21, 27, 58, 66],
+      hl: [21, 27, 58, 67],
       caption: "**The ratio says \"unit error\"; the quantity says \"bulk order\".** The same 40,000 is genuine when quantity is 1,000 and an error when quantity is 1 — and only the other columns can tell."
     },
 
@@ -227,9 +227,9 @@ winsorize(df["amount"].to_numpy(), limits=(0.01, 0.01))
 # WHAT IT DID:
 df[["amount", "amount_w"]].describe().loc[["mean", "std", "max"]]
 #          amount  amount_w
-# mean      66.1      62.9
-# std      219.0      54.1      <- the std is a quarter of what it was
-# max   12000.0     240.3      <- the 12,000 is now 240
+# mean      70.0      64.8
+# std      218.3      40.4      <- the std is under a fifth of what it was
+# max   12000.0     219.5      <- the 12,000 is now 219
 #
 # The mean barely moved; the spread collapsed. Every row is still
 # there. The three big orders are now indistinguishable from the
@@ -287,22 +287,22 @@ df["amount"].clip(upper=np.percentile(train["amount"], 99))
 # THE LOG TRANSFORM AS THE ALTERNATIVE (see 7.5):
 df["log_amount"] = np.log1p(df["amount"])
 #
-# After log, 12,000 is 9.4 and 66 is 4.2 -- the extreme is 2x the
-# typical value instead of 180x. The row keeps its magnitude, in
+# After log, 12,000 is 9.4 and 70 is 4.3 -- the extreme is 2x the
+# typical value instead of 170x. The row keeps its magnitude, in
 # compressed form, and the model sees it. For a skewed column with
 # genuine extremes this is usually better than capping: nothing is
 # lost, and the scale becomes one a linear model can use.
 
 # WHAT CAPPING DOES TO A TOTAL:
 df["amount"].sum(), df["amount_w"].sum()
-# (330,600, 314,500)
+# (350,381, 324,341)
 #
-# 16,000 of real revenue is gone from the capped column. If this
+# 26,000 of real revenue is gone from the capped column. If this
 # column feeds a REPORT, it is now wrong. If it feeds a MODEL, it is
 # a feature that has been made better behaved. The same column,
 # right for one use and wrong for the other. Keep both.
 `,
-      hl: [24, 33, 60, 84],
+      hl: [24, 33, 61, 85],
       caption: "**Bounds fit on the full data leak the test rows into the training cap.** Fit on train, apply to both — a test value larger than anything in training gets capped at the training 99th percentile, which is exactly what will happen in production."
     },
 
@@ -325,9 +325,9 @@ x_err, y_err = np.append(x, 9.5), np.append(y, 80)      # a y of 80 where 19 is 
 
 # OLS: squared error, so the error row dominates.
 ols = LinearRegression().fit(x_err[:, None], y_err)
-ols.coef_[0]                                            # 2.14 -- pulled up by 32%
+ols.coef_[0]                                            # 2.14 -- pulled up 7% by one row
 #
-# One row in 201 moved the slope by a third. Its residual is 60, and
+# One row in 201 moved the slope by 7%. Its residual is 60, and
 # 60 squared is 3,600 -- more than the other 200 residuals combined.
 
 # INFLUENCE, measured: how much does each row move the fit?
@@ -342,10 +342,10 @@ def cooks_distance(X, y):
     return (resid ** 2 / (p * mse)) * (h / (1 - h) ** 2)
 
 cd = cooks_distance(x_err[:, None], y_err)
-cd[-1], np.percentile(cd[:-1], 99)                     # (1.5, 0.00)
+cd[-1], np.percentile(cd[:-1], 99)                     # (1.5, 0.0025)
 #
 # Cook's distance above 1 is the conventional "this row changes the
-# fit" threshold; above 4/n is "worth a look". The error row is 100x
+# fit" threshold; above 4/n is "worth a look". The error row is ~600x
 # the 99th percentile of the rest. INFLUENCE IS NOT THE SAME AS
 # OUTLYINGNESS: a row at x = 5 with y = 80 would be equally outlying
 # and far less influential, because it has no leverage.
@@ -393,13 +393,13 @@ gb.predict([[9.5]])                                     # ~19, not pulled toward
 #     - you cannot justify a cap value
 #     - the target has the outliers, not the features
 #
-# And always: the row that moved the OLS slope by a third has a
+# And always: the row that moved the OLS slope by 7% has a
 # residual of 60 on a scale where 1 is typical. That is not an
 # outlier to accommodate; it is an error to investigate. Robust
 # models make the fit survive it. They do not make it right.
 `,
-      hl: [11, 24, 35, 56],
-      caption: "**One row in 201 moved the OLS slope by a third.** Its squared residual is 3,600 — more than the other 200 combined. Huber gives it linear weight and the slope barely moves; a tree gives it one vote in a leaf."
+      hl: [11, 24, 36, 56],
+      caption: "**One row in 201 moved the OLS slope by 7%.** Its squared residual is 3,600 — more than the other 200 combined. Huber gives it linear weight and the slope barely moves; a tree gives it one vote in a leaf."
     },
 
     { t: "callout", kind: "insight", title: "Influence is not outlyingness", body: [
@@ -416,11 +416,11 @@ gb.predict([[9.5]])                                     # ~19, not pulled toward
       difficulty: "advanced",
       minutes: 32,
       body: [
-        { t: "p", text: "Build the treatment step that runs after detection. It takes flagged rows with their evidence, applies a rule per cause — correct unit errors, null sentinels, cap genuine extremes with training-fit bounds, keep and flag the uncertain — and writes a log of every change with the row id, the before and after value, the rule that fired, and the evidence." },
+        { t: "p", text: "Build the treatment step that runs after detection. It takes flagged rows with their evidence, applies a rule per cause — correct unit errors, null sentinels, keep genuine extremes (or cap them with training-fit bounds, for a model that cannot extrapolate), keep and flag the uncertain — and writes a log of every change with the row id, the before and after value, the rule that fired, and the evidence." },
         { t: "p", text: "Then show, on a regression task, the model's error under four policies: remove all flagged, cap all flagged, treat by cause, and keep all with a robust loss." }
       ],
       requirements: [
-        "Rules keyed on the evidence from `investigate`: unit error → correct; sentinel → NaN; impossible → NaN; genuine → cap; uncertain → keep and flag.",
+        "Rules keyed on the evidence from `investigate`: unit error → correct; sentinel → NaN; impossible → NaN; genuine → keep (cap only as an option, with training-fit bounds); uncertain → keep and flag.",
         "Cap bounds fit on the training split only.",
         "A decision log: one row per changed value, reversible.",
         "The four-policy comparison on held-out error.",
@@ -468,7 +468,7 @@ def classify(df, idx, col):
     return "uncertain", ev
 
 
-def treat(df, flags, col, *, train_mask, cap_pct=(1, 99)):
+def treat(df, flags, col, *, train_mask, cap_pct=(1, 99), genuine="keep"):
     """Apply a per-cause rule to every flagged value. Returns the
     treated frame and a reversible log."""
     out = df.copy()
@@ -490,8 +490,11 @@ def treat(df, flags, col, *, train_mask, cap_pct=(1, 99)):
         elif cause in ("sentinel", "impossible"):
             after = np.nan
             rule = "set NaN"
-        elif cause == "genuine":
-            after = float(np.clip(before, lo, hi))
+        elif cause == "genuine" and genuine == "keep":
+            after = before                       # real: the model must see it
+            rule = "keep (genuine)"
+        elif cause == "genuine":                 # genuine="cap": only for a model
+            after = float(np.clip(before, lo, hi))   # that cannot extrapolate
             rule = f"cap to [{lo:.1f}, {hi:.1f}]" if after != before else "keep"
         else:                                                    # uncertain
             after = before
@@ -525,11 +528,13 @@ def make_data(n=3000, seed=0):
     # target depends on amount, with noise
     df["y"] = 0.8 * df["amount"] + rng.normal(0, 10, n)
 
-    # GENUINE EXTREMES: bulk orders. amount == qty x price.
+    # GENUINE EXTREMES: bulk orders. amount == qty x price, and they are
+    # real -- but they earn a lower margin (0.6, not 0.8), so they carry
+    # information the ordinary rows do not.
     bulk = rng.choice(n, 30, replace=False)
     df.loc[bulk, "quantity"] = rng.integers(200, 500, 30)
     df.loc[bulk, "amount"] = (df.loc[bulk, "quantity"] * df.loc[bulk, "unit_price"]).round(2)
-    df.loc[bulk, "y"] = 0.8 * df.loc[bulk, "amount"] + rng.normal(0, 10, 30)
+    df.loc[bulk, "y"] = 0.6 * df.loc[bulk, "amount"] + rng.normal(0, 10, 30)
 
     # UNIT ERRORS: pence for pounds. amount == 100 x qty x price.
     unit = rng.choice(np.setdiff1d(np.arange(n), bulk), 20, replace=False)
@@ -550,7 +555,12 @@ def make_data(n=3000, seed=0):
 def detect(df, col="amount", threshold=3.5):
     x = df[col].to_numpy(float)
     med = np.nanmedian(x); mad = np.nanmedian(np.abs(x - med)) * 1.4826
-    return df.index[np.abs((x - med) / mad) > threshold].tolist()
+    far = np.abs((x - med) / mad) > threshold
+    # RULES AS WELL AS DISTANCE: a negative amount of -84 sits inside the
+    # robust range and a distance test passes it. Impossible values and
+    # sentinels are found by what they are, not by how far away they are.
+    ruled = (x < 0) | np.isin(x, list(SENTINELS))
+    return df.index[far | ruled].tolist()
 
 
 # =========================================================================
@@ -603,26 +613,26 @@ def compare_policies(seed=0):
 
 
 # compare_policies()
-# ({'remove_all': 41.8, 'cap_all': 39.6, 'by_cause': 8.3, 'keep_huber': 12.1}, log)
+# ({'remove_all': 42.23, 'cap_all': 63.64, 'by_cause': 13.92, 'keep_huber': 13.86}, log)
 #
 # READING IT:
 #   remove_all   dropped the 30 bulk orders from training. The model
-#                never saw an amount above ~300, and the test set has
-#                orders at 20,000. MAE 42.
-#   cap_all      capped the bulk orders at the 99th percentile in
-#                training, so the model learned y saturates -- and then
-#                test bulk orders were capped too, and scored at the
-#                saturation value. MAE 40.
-#   by_cause     fixed the unit errors (which were teaching the model
-#                that amount is 100x what it is), nulled the sentinels,
-#                and KEPT the bulk orders. The model saw the full range
-#                and the test bulk orders are predicted correctly.
-#                MAE 8.
-#   keep_huber   left everything in, including 20 unit errors at 100x,
-#                and relied on the loss. Huber limited their influence
-#                but did not remove it; 10 rows at 9999 pulled a
-#                little too. MAE 12. Robust models survive errors;
-#                they do not correct them.
+#                learned the ordinary margin (0.8) and applied it to the
+#                test bulk orders, which earn 0.6. MAE 42.
+#   cap_all      capped every amount at the training 99th percentile --
+#                9,714, a level set by the unit errors themselves -- so
+#                the errors survive at the cap and every bulk order above
+#                it looks the same. MAE 64, the worst: capping destroys
+#                information about exactly the rows that cost the most.
+#   by_cause     fixed the 20 unit errors, nulled the sentinels and
+#                negatives, and KEPT the bulk orders. MAE 14.
+#   keep_huber   left everything in and relied on the loss. MAE 14 too:
+#                20 bad rows among 2,100 were down-weighted enough.
+#                But Huber protects one model's fit; it does not fix the
+#                column. Summed, the untreated amounts overstate revenue
+#                by 23% (861,908 against 699,759), and every report,
+#                feature and join that reads the column inherits that.
+#                Robust models survive errors; they do not correct them.
 
 
 # =========================================================================
@@ -660,8 +670,8 @@ def test_cap_bounds_come_from_training_rows_only():
     df = make_data()
     train_mask = np.zeros(len(df), bool); train_mask[:2000] = True
     df2 = df.copy(); df2.loc[2000:, "amount"] *= 50           # corrupt test rows
-    _, log_a = treat(df, detect(df), "amount", train_mask=train_mask)
-    _, log_b = treat(df2, detect(df2), "amount", train_mask=train_mask)
+    _, log_a = treat(df, detect(df), "amount", train_mask=train_mask, genuine="cap")
+    _, log_b = treat(df2, detect(df2), "amount", train_mask=train_mask, genuine="cap")
     rule_a = log_a[log_a["cause"] == "genuine"]["rule"].iloc[0]
     rule_b = log_b[log_b["cause"] == "genuine"]["rule"].iloc[0]
     assert rule_a == rule_b                                    # same bounds
@@ -687,8 +697,14 @@ def test_removing_genuine_extremes_hurts_where_they_exist():
 
 def test_robust_loss_survives_but_does_not_correct():
     results, _ = compare_policies()
-    assert results["keep_huber"] < results["remove_all"]      # better than dropping
-    assert results["keep_huber"] > results["by_cause"]        # worse than fixing
+    assert results["keep_huber"] < results["remove_all"]      # survives the errors
+    df = make_data()
+    p = df.attrs["planted"]
+    treated, _ = treat(df, detect(df), "amount", train_mask=np.ones(len(df), bool))
+    valid = ~df.index.isin(list(p["sent"]) + list(p["imp"]))
+    truth = (df["quantity"] * df["unit_price"]).round(2)[valid].sum()
+    assert df.loc[valid, "amount"].sum() > 1.2 * truth        # the column is still wrong
+    assert np.isclose(treated.loc[valid, "amount"].sum(), truth)   # fixing corrects it
 
 
 def test_every_log_row_has_evidence_and_rule():
@@ -697,13 +713,13 @@ def test_every_log_row_has_evidence_and_rule():
     assert log["rule"].notna().all() and log["cause"].notna().all()
     assert (log["before"] != log["after"].fillna(-1e18)).any()`,
         notes: [
-          { t: "p", text: "**Treating by cause is five times better than removing everything and five times better than capping everything.** The unit errors were teaching the model that amounts run a hundred times higher than they do; the bulk orders were teaching it the range it needs to predict. One rule per cause fixes the first and keeps the second." },
+          { t: "p", text: "**Treating by cause gives a third of the error of removing everything (MAE 14 against 42) and under a quarter of the error of capping everything (64).** The unit errors were teaching the model that amounts run a hundred times higher than they do; the bulk orders were teaching it that big orders earn a lower margin (0.6, not 0.8). One rule per cause fixes the first and keeps the second." },
           { t: "callout", kind: "trap", title: "\"Remove all flagged\" scores best on the wrong test set", body: [
-            { t: "p", text: "If the test set had also been stripped of extremes, removing them from training would look fine. **The honest test set contains the bulk orders as they really are**, because production does — and a model that never saw an amount above 300 meets one at 20,000 and is wrong by the size of the order." },
+            { t: "p", text: "If the test set had also been stripped of extremes, removing them from training would look fine. **The honest test set contains the bulk orders as they really are**, because production does — and a model that never saw an amount above 300 meets one at 20,000, applies the ordinary margin to it, and is wrong by a fifth of the order." },
             { t: "p", text: "The test is the test. Cleaning it to match the training policy is how a bad policy hides." }
           ]},
           { t: "p", text: "**The cap bounds are fit on training rows that are not themselves flagged.** An escaped sentinel at 9,999 in the training split would otherwise set the 99th percentile, and every genuine bulk order would be capped at a placeholder." },
-          { t: "p", text: "**Huber survives the errors and does not correct them.** It is better than dropping — the model saw the bulk orders — and worse than fixing, because twenty rows at a hundred times the true amount still pull, just linearly rather than quadratically. Robust losses are for genuine extremes, not for errors that a rule could have repaired." },
+          { t: "p", text: "**Huber survives the errors and does not correct them.** Its MAE (13.9) matches treating by cause: twenty bad rows among 2,100 were down-weighted enough for this one model. But the column is still wrong. Summed, the untreated amounts overstate revenue by 23% (861,908 against 699,759), and every report, feature and join that reads the column inherits that. The test asserts both halves. Robust losses protect a fit; rules repair the data." },
           { t: "p", text: "**The log is reversible, and the test proves it.** Every change records the row, the before, the after, the rule and the evidence; `revert` restores the original column exactly. A treatment that cannot be undone is a treatment nobody can review." },
           { t: "p", text: "**The flag column carries the uncertain cases into the model.** For a value the rules could not classify, keeping it with an indicator lets the model decide how much to trust it — the same fill-and-flag logic as missing data, applied to values that are present but suspect." }
         ]

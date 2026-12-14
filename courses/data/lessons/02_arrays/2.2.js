@@ -174,7 +174,7 @@ top10 = top10[np.argsort(big[top10])[::-1]]     # order just those ten
 # larger than everything before it. Sorting the ten survivors costs
 # nothing.
 `,
-      hl: [14, 25, 42, 68],
+      hl: [14, 25, 43, 69],
       caption: "**`np.sort(X, axis=0)` sorts each column independently and destroys every row.** On tabular data the operation you want is `X[np.argsort(X[:, k])]`."
     },
 
@@ -251,7 +251,7 @@ np.searchsorted(reference, new_values) / len(reference)
 # calling searchsorted repeatedly is the difference between a job that
 # scales and one that does not.
 `,
-      hl: [13, 24, 37, 54],
+      hl: [14, 24, 37, 55],
       caption: "**`searchsorted` on sorted period starts is an as-of join** — the correct way to attach the most recent price to a trade, and O(n log p) rather than the nested loop's O(n × p)."
     },
 
@@ -313,7 +313,7 @@ vals[inverse]                             # reconstructs the original
 values = np.array([10, 20, 30, 40, 50, 60])
 groups, inverse = np.unique(labels, return_inverse=True)
 totals = np.bincount(inverse, weights=values)
-dict(zip(groups, totals))                 # {'a': 110.0, 'b': 60.0, 'c': 30.0}
+dict(zip(groups, totals))                 # {'a': 120.0, 'b': 60.0, 'c': 30.0}
 
 # unique ON ROWS, not elements:
 X = np.array([[1, 2], [3, 4], [1, 2], [5, 6]])

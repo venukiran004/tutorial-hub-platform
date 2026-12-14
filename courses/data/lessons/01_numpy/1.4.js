@@ -167,7 +167,7 @@ missing.any(axis=1)           # array([True, False]) -- rows with any nan
 missing.all(axis=0)           # array([False, False]) -- fully nan columns
 missing.sum()                 # 1 -- True counts as 1
 `,
-      hl: [17, 27, 33, 44],
+      hl: [18, 27, 33, 44],
       caption: "**`argmax` returns an index.** `scores[:, best]` selects those columns for *every* row and gives a matrix — the correct form pairs each row with its own index."
     },
 
@@ -236,7 +236,7 @@ softmax(np.array([[1.0, 2.0, 3.0]]))             # sums to 1 per row
 # function breaks on non-square input and silently misbehaves on
 # square input.
 `,
-      hl: [13, 22, 31, 44],
+      hl: [13, 23, 31, 44],
       caption: "**On a square array the wrong axis broadcasts silently.** A 4×4 test case hides the bug that a 100×20 production array would have raised on immediately."
     },
 

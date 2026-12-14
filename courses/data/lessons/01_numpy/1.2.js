@@ -122,7 +122,7 @@ totals = np.bincount(groups, weights=a, minlength=1000)    # ~6 ms
 # For those, np.frompyfunc or numba are the honest answers, not a
 # contrived array expression that materialises five temporaries.
 `,
-      hl: [20, 27, 41, 46],
+      hl: [20, 27, 41, 47],
       caption: "**`np.vectorize` is not vectorisation.** Its own documentation says it exists for convenience rather than speed — it loops in Python and returns an array."
     },
 
@@ -231,7 +231,7 @@ np.broadcast_to(row, (10_000, 10_000)).strides    # (0, 8) -- axis 0 free
 # (10000, 1) - (1, 10000) creates a 10000x10000 float64 array = 800 MB
 # from two 80 KB inputs.
 `,
-      hl: [12, 25, 30, 51],
+      hl: [12, 26, 30, 51],
       caption: "**`(4,1)` against `(4,)` gives you a 4×4 matrix, silently.** This is the single most common broadcasting bug, and it usually arrives as a wrong metric rather than an exception."
     },
 
@@ -374,13 +374,15 @@ def demo(n=2000, model_error=0.02, seed=0):
     return broken, correct
 
 
-demo(model_error=0.02)          # (~13.4, ~1.6)
-demo(model_error=0.20)          # (~13.6, ~15.9)
-demo(model_error=0.50)          # (~14.9, ~39.9)
+demo(model_error=0.01)          # (17.7, 0.8)
+demo(model_error=0.05)          # (18.1, 4.0)
+demo(model_error=0.10)          # (19.3, 8.0)
 #
-# THE MODEL GOT 25x WORSE AND THE BROKEN METRIC MOVED BY 1.5 POINTS.
-# That is the whole failure: it is measuring the target's coefficient
-# of variation, with the model as a rounding error.
+# THE MODEL GOT 10x WORSE AND THE BROKEN METRIC MOVED BY 1.6 POINTS.
+# That is the whole failure: it is measuring the target's relative
+# spread, with the model as a rounding error. (Only when the model's
+# error rivals the target's own spread -- 50% here, (44.3, 40.2) --
+# does the broken number move much.)
 
 
 # =========================================================================
@@ -514,10 +516,10 @@ def test_length_mismatch_raises():
 
 def test_broken_metric_was_measuring_the_target_not_the_model():
     b_good, c_good = demo(model_error=0.01)
-    b_bad, c_bad = demo(model_error=0.50)
+    b_bad, c_bad = demo(model_error=0.10)
 
-    assert c_bad / c_good > 20            # the real metric responds
-    assert b_bad / b_good < 1.5           # the broken one barely moves
+    assert c_bad / c_good > 8             # the real metric responds
+    assert b_bad / b_good < 1.15          # the broken one barely moves
 
 
 def test_zero_actuals_do_not_produce_inf():

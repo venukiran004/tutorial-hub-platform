@@ -120,14 +120,14 @@ m = LogisticRegression().fit(train_naive[["x", "cat_te"]], train_naive["y"])
 roc_auc_score(train_naive["y"], m.predict_proba(train_naive[["x", "cat_te"]])[:, 1])   # 0.78
 roc_auc_score(test_naive["y"], m.predict_proba(test_naive[["x", "cat_te"]])[:, 1])     # 0.63
 #
-# Train 0.86, test 0.69. The gap is the leak. With ~7 rows per
+# Train 0.78, test 0.63. The gap is the leak. With ~7 rows per
 # category in training, each row's own label is 1/7 of its own
 # feature. A category with ONE training row has cat_te == its label.
 # The model learns "trust cat_te", and on test rows -- whose labels
 # are not in the means -- cat_te is just a noisy category average.
 
 # THE COEFFICIENT SHOWS IT:
-m.coef_                        # [[0.8, 4.8]]  -- cat_te dominates x by 10x
+m.coef_                        # [[0.8, 4.8]]  -- cat_te outweighs x 6 to 1
 #
 # The true per-category effect is small (sd 0.3 on the logit). The
 # model gave it a coefficient of 4.1 because in training, cat_te
@@ -149,7 +149,7 @@ train.groupby("cat").size().describe()
 # be done INSIDE the folds.
 `,
       hl: [21, 27, 33, 48],
-      caption: "**Train 0.86, test 0.69, and `cat_te` has a coefficient ten times that of the real feature.** With seven rows per category, each row's own label is a seventh of its own feature; with one, the feature is the label."
+      caption: "**Train 0.78, test 0.63, and `cat_te` has a coefficient six times that of the real feature.** With seven rows per category, each row's own label is a seventh of its own feature; with one, the feature is the label."
     },
 
     { t: "callout", kind: "trap", title: "Cross-validation does not catch an encoding fit before the split", body: [
@@ -236,8 +236,8 @@ m2 = LogisticRegression().fit(train_oof[["x", "cat_te"]], train_oof["y"])
 roc_auc_score(train_oof["y"], m2.predict_proba(train_oof[["x", "cat_te"]])[:, 1])   # 0.69
 roc_auc_score(test_oof["y"], m2.predict_proba(test_oof[["x", "cat_te"]])[:, 1])     # 0.70
 #
-# Train 0.71, test 0.70. The gap is gone. The test score is a little
-# HIGHER than the naive version's (0.70 vs 0.69), because the naive
+# Train 0.69, test 0.70. The gap is gone. The test score is also
+# HIGHER than the naive version's (0.70 vs 0.63), because the naive
 # model had learned to over-trust cat_te and was miscalibrated.
 m2.coef_                       # [[0.76, 0.9]]  -- x is back to its true weight
 
@@ -247,12 +247,12 @@ prior = train["y"].mean()
 stats["smoothed"] = (stats["mean"] * stats["count"] + 10 * prior) / (stats["count"] + 10)
 stats.sort_values("count").head(3)
 #       mean  count  smoothed
-# 1832   1.0      1     0.55       <- one row, label 1: raw says 100%, smoothed says 55%
-# 407    0.0      1     0.45
-# 1101   0.0      2     0.42
+# 311    0.0      1     0.46
+# 1250   1.0      1     0.55       <- one row, label 1: raw says 100%, smoothed says 55%
+# 1453   0.0      1     0.46
 stats.sort_values("count").tail(2)
 #       mean  count  smoothed
-# 88    0.68     19     0.63       <- 19 rows: mostly itself
+# 1932  0.61     18     0.57       <- 18 rows: mostly itself
 #
 # A category seen once has an encoding near the prior. That is the
 # honest statement: one row tells you almost nothing about the
@@ -473,16 +473,18 @@ def quantify_leak(df, col, target="is_fraud"):
         "rows_where_encoding_is_label": int((n_per == 1).sum()),
     }
 
+# On the test data below (_fraud(): 60,000 rows, 8,000 merchants,
+# 100,000 possible devices):
 # quantify_leak(df, "merchant_id")
-# {'n_categories': 40000, 'rows_per_category_median': 6,
-#  'share_singletons': 0.21, 'mean_own_label_share': 0.31, ...}
+# {'n_categories': 7998, 'rows_per_category_median': 8.0,
+#  'share_singletons': 0.0005, 'mean_own_label_share': 0.13, ...}
 # quantify_leak(df, "device_id")
-# {'n_categories': 200000, 'rows_per_category_median': 1,
-#  'share_singletons': 0.68, 'mean_own_label_share': 0.79, ...}
+# {'n_categories': 45036, 'rows_per_category_median': 1.0,
+#  'share_singletons': 0.55, 'mean_own_label_share': 0.75, ...}
 #
-# For device_id, 68% of rows are the ONLY row for their device: the
-# encoding is the label. The average row's own label is 79% of its
-# feature. This is not a leak; it is the target column with a
+# For device_id, 55% of rows are the ONLY row for their device: the
+# encoding is the label. On average a row's own label makes up 75% of
+# its feature. This is not a leak; it is the target column with a
 # different name.
 
 
@@ -496,15 +498,20 @@ def oof_time_encode(df, col, target, ts, m=20):
     d = df[[col, target, ts]].copy()
     d["_order"] = np.arange(len(d))
     d = d.sort_values([ts, "_order"], kind="stable")
-    prior = d[target].mean()
+    # THE PRIOR IS TIME-ORDERED TOO. d[target].mean() would be the
+    # fraud rate over the whole period -- future labels included -- and
+    # every early row would be shrunk toward a number nobody knew yet.
+    # It starts at a 0.5 guess worth 10 rows, so the first rows are not
+    # shrunk toward one early label.
+    seen = np.arange(len(d))                              # rows before this one
+    prior = ((d[target].cumsum() - d[target] + 10 * 0.5) / (seen + 10)).to_numpy()
     g = d.groupby(col)[target]
     # cumsum/cumcount INCLUDE the current row; shift them by one row
     # within the group so the current row is excluded.
     cum_sum = g.cumsum() - d[target]
     cum_cnt = g.cumcount()                                # rows BEFORE this one
     enc = (cum_sum + m * prior) / (cum_cnt + m)
-    return enc.reindex(d.sort_values("_order").index).to_numpy() if False else \\
-           enc.sort_index().to_numpy()
+    return enc.sort_index().to_numpy()                    # back to input order
 
 
 def full_encode(train, test, col, target, ts=None, m=20):
@@ -565,7 +572,7 @@ def shuffled_label_control(df, col, target, m=20):
 def _fraud(n=60_000, seed=0):
     rng = np.random.default_rng(seed)
     merchant = rng.integers(0, 8000, n)
-    device = rng.integers(0, 40000, n)
+    device = rng.integers(0, 100_000, n)          # most devices seen once
     m_eff = rng.normal(0, 0.8, 8000)[merchant]
     amt = rng.lognormal(3, 1, n)
     logit = -4 + m_eff + 0.3 * np.log1p(amt)
@@ -661,12 +668,12 @@ def test_smoothing_pulls_singletons_toward_prior():
     assert a.min() > 0 and a.max() < 1
     assert abs(np.median(a) - prior) < 0.05`,
         notes: [
-          { t: "p", text: "**For `device_id`, 68% of rows are the only row for their device, so the naive encoding *is* the label.** The average row's own label is 79% of its feature. This is not a subtle leak — it is the target column under another name, and the model scored 0.97 by reading it." },
+          { t: "p", text: "**On the test data, 55% of rows are the only row for their device, so for them the naive encoding *is* the label.** On average a row's own label makes up 75% of its feature. This is not a subtle leak — it is the target column under another name, and the model scored 0.97 by reading it." },
           { t: "callout", kind: "trap", title: "Cross-validation measured how well the model reads its own answer sheet", body: [
             { t: "p", text: "The folds were made *after* the encoding existed in the frame, so every validation row was encoded with its own label included. **The CV score was the same lie as a training score, and it looked like generalisation.**" },
             { t: "p", text: "Any transformer that touches `y` belongs inside the fold loop. That is the rule, and target encoding is the case where breaking it costs the most." }
           ]},
-          { t: "p", text: "**Time ordering is required, not optional, because fraud labels arrive late.** K-fold OOF would encode a January transaction using December's outcomes for the same merchant — outcomes nobody knew in January. The corruption test flips every label after the midpoint and asserts the earlier encodings are unchanged." },
+          { t: "p", text: "**Time ordering is required, not optional, because fraud labels arrive late.** K-fold OOF would encode a January transaction using December's outcomes for the same merchant — outcomes nobody knew in January. The corruption test flips every label after the midpoint and asserts the earlier encodings are unchanged. **The prior has to be time-ordered as well.** Shrinking toward the fraud rate of the whole period quietly uses future labels in every early row, and this test fails if you do it. The solution's prior is the running rate of earlier rows." },
           { t: "p", text: "**Smoothing at m = 20 means no training encoding is exactly 0 or 1.** A device seen once sits near the prior; the test asserts the median encoding is within 0.05 of it. Without smoothing, OOF still hands the model a coin flip for every singleton and calls it a probability." },
           { t: "p", text: "**The leak detector is the check that would have caught this before deployment.** An encoded feature's AUC alone, train against test: an honest encoding gives a small gap; the naive one gives a gap over 0.2. The shuffled-label control is the second form — a naive encoder 'predicts' random labels with AUC 0.9, which no real feature can do." },
           { t: "p", text: "**An unseen device gets exactly the prior, not NaN.** New devices are where fraud concentrates, and the original's `map` would have handed the model NaN for precisely the rows that matter most." }

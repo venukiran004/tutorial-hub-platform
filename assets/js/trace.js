@@ -23,6 +23,8 @@
      { t: "trace", kind: "grid", rowLabels: [...], colLabels: [...], frames: [
          { cells: [[0, 1], [1, ""]], cur: [1, 1], from: [[0, 1], [1, 0]],
            good: [[0, 0]], vars, rows, note } ] }
+     A grid frame may carry its own rowLabels and colLabels, for a table whose
+     shape changes between steps (a melt, a join, a dropped column).
 
      { t: "trace", kind: "graph", directed: false, width: 520, height: 260,
        nodes: [{ id: "A", x: 60, y: 60 }], edges: [["A", "B", 4]], frames: [
@@ -152,7 +154,7 @@
   function gridFrame(b, f) {
     var cells = f.cells || [];
     var R = cells.length, C = R ? cells[0].length : 0;
-    var rl = b.rowLabels || [], cl = b.colLabels || [];
+    var rl = f.rowLabels || b.rowLabels || [], cl = f.colLabels || b.colLabels || [];
     var lw = Math.max(24, Math.max.apply(null, rl.map(function (r) { return textW(fmt(r), 7.5); }).concat([0])) + 14);
     var widest = 0;
     cells.forEach(function (row) { row.forEach(function (v) { widest = Math.max(widest, textW(fmt(v), 7.5)); }); });

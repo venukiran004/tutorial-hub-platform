@@ -331,7 +331,7 @@ tr, te = df.issued < "2025-07-01", df.issued >= "2025-07-01"`,
       ],
       requirements: [
         "All feature construction inside one `features(df)` function so the truncation test can rebuild it.",
-        "Single-feature AUC scan flagging any column above 0.9 alone.",
+        "Single-feature AUC scan flagging any column that is near-perfect alone (above 0.98).",
         "Twin share: fraction of validation rows with an exact feature-twin in training, per fold.",
         "Truncation test comparing features built on full versus truncated history, NaN-aware.",
         "Random-CV versus time-split AUC on the same model.",
@@ -385,10 +385,13 @@ def audit(d, window, model=lambda: RandomForestClassifier(200, random_state=0, n
     out = {}
     # 1. single-feature scan (target leakage)
     sfa = {c: max(a, 1 - a) for c in f for a in [roc_auc_score(y, f[c])]}
-    out["single_feature"] = [c for c, a in sfa.items() if a > 0.9]
+    out["single_feature"] = [c for c, a in sfa.items() if a > 0.98]   # near-perfect alone; a good honest feature here reaches 0.92
     # 2. twin share (contamination)
     cv = StratifiedKFold(5, shuffle=True, random_state=0)
-    keys = f.apply(tuple, axis=1)
+    # Twins are judged on the RAW record, not the features: a duplicated
+    # row gets a different lag (its twin is its "previous" row), so its
+    # feature vector differs even though it is the same event.
+    keys = pd.util.hash_pandas_object(d[["cust", "step", "spend", "tenure"]], index=False)
     out["twin_share"] = round(np.mean([keys.iloc[te].isin(keys.iloc[tr]).mean() for tr, te in cv.split(f, y)]), 2)
     # 3. truncation test (temporal leakage)
     cut = d.step.max() - 2
@@ -405,7 +408,7 @@ def audit(d, window, model=lambda: RandomForestClassifier(200, random_state=0, n
 
 before = audit(leaky, "centred")
 print(before)
-# {'single_feature': ['resolution_code'], 'twin_share': 0.33, 'truncation': ['spend_roll'],
+# {'single_feature': ['resolution_code'], 'twin_share': 0.31, 'truncation': ['spend_roll'],
 #  'random_cv': 1.0, 'time_split': 1.0}
 
 # --- the fixes -------------------------------------------------------------
@@ -413,11 +416,15 @@ fixed = leaky.drop(columns="resolution_code")
 fixed = fixed.drop_duplicates(subset=["cust", "step"]).reset_index(drop=True)   # the retry wrote twins
 after = audit(fixed, "trailing")
 print(after)
-# {'single_feature': [], 'twin_share': 0.0, 'truncation': [], 'random_cv': 0.81, 'time_split': 0.79}
+# {'single_feature': [], 'twin_share': 0.0, 'truncation': [], 'random_cv': 0.914, 'time_split': 0.925}
 
 # --- and one more, to show what the time split alone would have hidden ------------
 mid = audit(fixed, "centred")
-print(mid["time_split"], mid["truncation"])    # 0.85 ['spend_roll']  -- passes the split, fails the test
+print(mid["time_split"], mid["truncation"])    # 0.918 ['spend_roll']
+# The centred window looks harmless on the time split -- 0.918 against
+# 0.925 -- because next month's spend adds little to this month's. Only
+# the truncation test says it reads the future. In production the
+# future value does not exist yet and the feature cannot be computed.
 
 # --- assertions -------------------------------------------------------------
 assert before["single_feature"] == ["resolution_code"]
@@ -425,12 +432,13 @@ assert before["twin_share"] > 0.2
 assert before["truncation"] == ["spend_roll"]
 assert after["single_feature"] == [] and after["twin_share"] == 0 and after["truncation"] == []
 assert after["time_split"] < before["time_split"] - 0.05
-assert mid["time_split"] > after["time_split"] and mid["truncation"] == ["spend_roll"]
+assert abs(mid["time_split"] - after["time_split"]) < 0.03     # the split cannot see it
+assert mid["truncation"] == ["spend_roll"]                       # the truncation test can
 print("audit: three kinds planted, three kinds found, honest score", after["time_split"])`,
         notes: [
-          { t: "p", text: "**Each check flags exactly one planted leak, and none of the others.** The scan sees `resolution_code` and not the window; the twin share sees the duplicates and nothing else; the truncation test sees the window and is silent on the code, which does not change when future rows are removed because it was never computed from them." },
-          { t: "p", text: "**The middle audit is the lesson**: with the code dropped and the duplicates gone, the centred window still scores 0.85 on a clean time split — and the truncation test still names it. A time split measures whether the *rows* are ordered honestly, not whether the *features* were built honestly." },
-          { t: "p", text: "**The honest score is 0.79, and the leaky one was 1.0.** Every point between the two was a promise the live model could not keep. The audit is cheap enough to run on every extract, which is where it belongs." }
+          { t: "p", text: "**Each check flags exactly one planted leak, and none of the others.** Two details matter. The scan's threshold is 0.98, not 0.9: in this data the honest `spend` reaches 0.92 on its own, and a leak is near-perfect. And the twin share is computed on the raw record, not the features. A duplicated row's lag is its own twin, so its feature vector differs even though it is the same event. The scan sees `resolution_code` and not the window; the twin share sees the duplicates and nothing else; the truncation test sees the window and is silent on the code, which does not change when future rows are removed because it was never computed from them." },
+          { t: "p", text: "**The middle audit is the lesson**: with the code dropped and the duplicates gone, the centred window scores 0.918 on a clean time split, against 0.925 for the trailing one. The split cannot see it, because next month's spend adds little to this month's. The truncation test still names it, and in production the future value does not exist, so the feature cannot be computed at all. A time split measures whether the *rows* are ordered honestly, not whether the *features* were built honestly." },
+          { t: "p", text: "**The honest score is 0.925, and the leaky one was 1.0.** Every point between the two was a promise the live model could not keep. The audit is cheap enough to run on every extract, which is where it belongs." }
         ]
       }
     },

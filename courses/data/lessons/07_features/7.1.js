@@ -177,7 +177,7 @@ pd.get_dummies(test).columns                     # region_east, region_north
 # first cannot score the second. get_dummies is for exploration;
 # OneHotEncoder is for pipelines.
 `,
-      hl: [24, 34, 40, 63],
+      hl: [25, 34, 40, 63],
       caption: "**Linear models read codes as quantities; trees read them as labels to threshold.** Ordinal encoding a nominal column is a bug for the first and free for the second — encode for the consumer."
     },
 
@@ -206,7 +206,7 @@ n = 10_000
 products = rng.choice([f"p{i}" for i in range(300)], n, p=np.random.default_rng(1).dirichlet(np.ones(300) * 0.3))
 df = pd.DataFrame({"product": products})
 df["product"].nunique()                           # ~222
-df["product"].value_counts().head(3)              # p17 900, p5 700, p42 500
+df["product"].value_counts().head(3)              # p11 581, p63 402, p72 358
 (df["product"].value_counts() < 10).sum()         # ~88 products with < 10 rows
 
 # FREQUENCY ENCODING: replace the label with how often it appears.
@@ -289,7 +289,7 @@ df["product_cat"] = df["product_grouped"].astype("category")
 # Still group rare labels first: a category with 3 rows gives the
 # tree a split that fits those 3 rows exactly.
 `,
-      hl: [11, 22, 36, 73],
+      hl: [11, 23, 37, 73],
       caption: "**Rare-label grouping handles unseen categories for free**: the kept set is the fit, and anything not in it — including a value production has never sent before — maps to `\"other\"`."
     },
 
@@ -389,7 +389,7 @@ OrderedEncoder(["small", "medium", "large"]).fit_transform(pd.DataFrame({"s": ["
 # value gets a sentinel the model can learn is "outside the scale",
 # rather than an error or a silent 0 that means "small".
 `,
-      hl: [17, 46, 52, 76],
+      hl: [17, 46, 53, 76],
       caption: "**Fit on all data and the test rows decide what \"rare\" means.** Categories that reached the threshold only with test rows are one-hot columns in training and would have been `\"other\"` in production."
     },
 

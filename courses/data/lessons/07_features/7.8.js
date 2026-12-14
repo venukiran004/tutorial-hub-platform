@@ -138,7 +138,7 @@ f[["month"]].describe().loc[["min", "max"]]                # 1, 12
 # about the calendar. Section 3 fixes it; but first, the features
 # that matter most.
 `,
-      hl: [21, 33, 42, 50],
+      hl: [22, 33, 42, 50],
       caption: "**A model trained on 2024–2025 has never seen `year = 2026`** and will extrapolate a linear effect that may not exist. Prefer days-since-epoch as a continuous feature and let the model treat it as one."
     },
 
@@ -603,7 +603,7 @@ def test_fit_free_row_independent():
 
 
 def test_year_boundary_is_adjacent_on_the_circle():
-    ts = pd.Series(pd.to_datetime(["2025-12-31 12:00", "2026-01-01 12:00", "2026-07-01 12:00"]))
+    ts = pd.Series(pd.to_datetime(["2025-12-31 12:00", "2026-01-01 12:00", "2025-07-01 12:00"]))   # all before AS_OF
     f = datetime_features(ts, as_of=AS_OF)
     d_adjacent = np.hypot(f.loc[0, "year_sin1"] - f.loc[1, "year_sin1"],
                           f.loc[0, "year_cos1"] - f.loc[1, "year_cos1"])

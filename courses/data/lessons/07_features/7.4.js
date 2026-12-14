@@ -114,8 +114,8 @@ score(KNeighborsClassifier(15), Xtr_s, Xte_s)             # 0.84
 
 # LOGISTIC REGRESSION with L2 penalty -- scale-sensitive through
 # the REGULARISER and the optimiser.
-score(LogisticRegression(C=1.0, max_iter=2000), Xtr, Xte)       # 0.85
-score(LogisticRegression(C=1.0, max_iter=2000), Xtr_s, Xte_s)   # 0.85
+score(LogisticRegression(max_iter=2000), Xtr, Xte)       # 0.85
+score(LogisticRegression(max_iter=2000), Xtr_s, Xte_s)   # 0.85
 #
 # Unregularised OLS is scale-invariant in its PREDICTIONS (the
 # coefficient just rescales). But: (1) the L2 penalty shrinks all
@@ -149,7 +149,7 @@ score(RandomForestClassifier(200, random_state=0), Xtr_s, Xte_s)     # 0.83
 # wrong. If it does not, you have learned the model is a tree or
 # equivalent, and the scaler can go.
 `,
-      hl: [26, 30, 36, 47],
+      hl: [27, 31, 36, 47],
       caption: "**On raw data, KNN is a one-feature model wearing two features.** Age contributes ~50 to a distance where income contributes ~30,000; standardised, both count and accuracy rises thirteen points. The forest does not move."
     },
 
@@ -247,7 +247,7 @@ describe("power (YJ)", PowerTransformer(method="yeo-johnson").fit_transform(x))
 # other 999 rows sensible. Whether the 5,000 stays is a 6.8
 # decision, made separately.
 `,
-      hl: [11, 19, 27, 45],
+      hl: [12, 19, 27, 45],
       caption: "**Min-max on a column with one outlier puts 99% of the data in the bottom 1.2% of the range.** For a network with a sigmoid, that feature is effectively zero for every normal row."
     },
 
@@ -303,11 +303,13 @@ sc.mean_, sc.scale_                                       # from train
 # THE TARGET: scaling y matters for some models too.
 y_reg = 50_000 * z_inc + 20_000 * z_age + rng.normal(0, 5_000, n)     # salary-sized
 #
-# Ridge's penalty is on the coefficients; with y in tens of
-# thousands the coefficients are large and the penalty barely bites.
-# A neural net with y in the tens of thousands has huge gradients
-# and needs a tiny learning rate. Both are fixed by scaling y --
-# and then the predictions must be UNSCALED.
+# Ridge itself does NOT need it: multiply y by c and both the squared
+# error and the penalty grow by c^2, so the coefficients just scale by
+# c and the predictions are identical. Scaling y matters where a
+# setting is in y's units or a step size is fixed: SVR's epsilon and C,
+# a neural net or SGDRegressor whose gradients grow with y. Those are
+# fixed by scaling y -- and then the predictions must be UNSCALED.
+# (Ridge is used below only to show the wrapper.)
 ttr = TransformedTargetRegressor(regressor=Ridge(alpha=1.0), transformer=StandardScaler())
 ttr.fit(Xtr_s, y_reg[Xtr.index])
 ttr.predict(Xte_s)[:3]                                    # back in salary units
@@ -328,17 +330,17 @@ ttr_log = TransformedTargetRegressor(regressor=Ridge(), func=np.log1p, inverse_f
 # INTERPRETING SCALED COEFFICIENTS:
 lr = LogisticRegression(max_iter=2000).fit(Xtr_s, ytr)
 dict(zip(X.columns, lr.coef_[0].round(3)))
-# {'age': 1.02, 'income': 0.44}
+# {'age': 2.098, 'income': 2.265}
 #
 # On standardised inputs, a coefficient is "change in log-odds per
-# ONE STANDARD DEVIATION of the feature". Now the two are comparable:
-# a sigma of age moves the outcome more than a sigma of income. On
-# raw inputs the coefficients would be 0.06 per year and 0.00001 per
+# ONE STANDARD DEVIATION of the feature". Now the two are comparable,
+# and about equal -- which is how y was built. On raw inputs the
+# coefficients would be 0.15 per year and 0.0001 per
 # pound -- true, and useless for comparison. This is the one reason
 # to scale for an unpenalised linear model: the coefficients become
 # a ranking.
 `,
-      hl: [4, 21, 40, 66],
+      hl: [5, 21, 40, 66],
       caption: "**A scaler fit before the CV loop leaks every fold's validation rows into every fold's training mean.** Inside a Pipeline it is refit per fold, and in production the training mean and scale transform every incoming row unchanged."
     },
 
@@ -375,7 +377,7 @@ dict(zip(X.columns, lr.coef_[0].round(3)))
         "Out-of-range production row behaviour stated and tested.",
         "Regression variant with `TransformedTargetRegressor` and the inverse verified."
       ],
-      hint: "The out-of-range row is the interesting one. Under min-max on a bounded percentage, 150% is a data error and should be clipped or rejected — not scaled to 1.5 and passed to the model.",
+      hint: "The out-of-range row is the interesting one. For a bounded percentage, 150% is a data error and should be clipped or rejected — not scaled past 1 and passed to the model.",
       solution: {
         lang: "python",
         title: "scaling_layer.py",
@@ -385,6 +387,7 @@ from sklearn.compose import ColumnTransformer, TransformedTargetRegressor
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler, MinMaxScaler, RobustScaler, MaxAbsScaler, FunctionTransformer
 from sklearn.linear_model import LogisticRegression, Ridge
+from sklearn.svm import SVR
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.neighbors import KNeighborsClassifier
 from sklearn.model_selection import train_test_split
@@ -397,13 +400,13 @@ from sklearn.metrics import accuracy_score, mean_absolute_error
 
 def make(n=6000, seed=0):
     rng = np.random.default_rng(seed)
-    normalish = rng.normal(50, 10, n)                        # age-like
+    normalish = rng.normal(50_000, 10_000, n)                # income-like, in pounds
     pct = np.clip(rng.beta(2, 5, n) * 100, 0, 100)           # bounded 0-100
     skewed = rng.lognormal(4, 0.8, n)                        # amount, long tail
     skewed[rng.choice(n, 5, replace=False)] *= 40            # a few outliers
     sparse = rng.poisson(0.3, n)                             # mostly zero counts
     X = pd.DataFrame({"normalish": normalish, "pct": pct, "skewed": skewed, "sparse": sparse})
-    z = ((normalish - 50) / 10 + (pct - 30) / 15 + (np.log(skewed) - 4) / 0.8 + 0.5 * sparse)
+    z = ((normalish - 50_000) / 10_000 + (pct - 30) / 15 + (np.log(skewed) - 4) / 0.8 + 0.5 * sparse)
     y_cls = (z + rng.normal(0, 1.2, n) > 0).astype(int)
     y_reg = 30_000 + 8_000 * z + rng.normal(0, 4_000, n)
     return X, y_cls, y_reg
@@ -413,19 +416,20 @@ def make(n=6000, seed=0):
 # THE LAYER -- one scaler per column, with the reason
 # =========================================================================
 
-def clip_pct(X):
-    # A percentage above 100 or below 0 is a DATA ERROR, not a large
-    # value. Clip to the known bounds BEFORE min-max, so a bad row
-    # lands at the boundary rather than at 1.5 -- and log it upstream.
-    return np.clip(X, 0, 100)
+def pct_to_unit(X):
+    # KNOWN BOUNDS NEED NO FITTING. A percentage maps to [0, 1] by
+    # dividing by 100. MinMaxScaler would learn the TRAINING min and max
+    # instead -- here about 0 and 84 -- so a valid 90% would come out
+    # at 1.07. A value above 100 or below 0 is a DATA ERROR, not a large
+    # value: clip it to the boundary, and log it upstream.
+    return np.clip(X, 0, 100) / 100
 
 def scaling_layer():
     return ColumnTransformer([
         # roughly normal, no outliers  -> standard: mean 0, sd 1
         ("normal", StandardScaler(), ["normalish"]),
-        # known fixed bounds [0, 100]  -> clip then min-max: exactly [0, 1]
-        ("pct", Pipeline([("clip", FunctionTransformer(clip_pct)),
-                          ("mm", MinMaxScaler())]), ["pct"]),
+        # known fixed bounds [0, 100]  -> clip, divide by 100: exactly [0, 1]
+        ("pct", FunctionTransformer(pct_to_unit), ["pct"]),
         # skewed with outliers we keep -> robust: median 0, IQR 1;
         #   outliers stay large, the bulk is sensible
         ("skewed", RobustScaler(), ["skewed"]),
@@ -509,7 +513,7 @@ def test_minmax_on_skewed_would_have_squashed_the_bulk():
     """Why the skewed column does not use min-max."""
     Xtr, *_ = _split()
     mm = MinMaxScaler().fit_transform(Xtr[["skewed"]]).ravel()
-    assert np.percentile(mm, 99) < 0.1                       # 99% in the bottom decile
+    assert np.percentile(mm, 99) < 0.2                       # 99% in the bottom fifth
 
 
 def test_sparse_zeros_stay_zero():
@@ -528,26 +532,38 @@ def test_regression_target_is_inverted():
     assert mean_absolute_error(yte, pred) < 6_000
 
 
-def test_target_scaling_changes_ridge_fit():
+def test_target_scaling_does_not_change_ridge():
+    """Multiply y by c and both the squared error and the penalty grow
+    by c^2: the coefficients scale by c and the predictions are the
+    same. alpha's meaning depends on the scale of X, not of y."""
     Xtr, Xte, _, _, ytr, yte = _split()
     with_t = regressor().fit(Xtr, ytr)
     without = Pipeline([("scale", scaling_layer()), ("model", Ridge(alpha=1.0))]).fit(Xtr, ytr)
-    # With y in the tens of thousands, alpha=1 barely regularises.
-    # After scaling y, the same alpha is a real penalty; coefficients
-    # (in scaled units) are smaller.
-    c_with = np.abs(with_t.regressor_.named_steps["model"].coef_).sum()
-    c_without = np.abs(without.named_steps["model"].coef_).sum() / ytr.std()
-    assert c_with < c_without`,
+    assert np.allclose(with_t.predict(Xte), without.predict(Xte), rtol=1e-6)
+
+
+def test_target_scaling_matters_for_svr():
+    """SVR's epsilon (0.1) and C (1.0) are in y's units. On raw salaries
+    epsilon is nothing and C is far too small; on standardised y both
+    are sensible defaults."""
+    Xtr, Xte, _, _, ytr, yte = _split()
+    raw = Pipeline([("scale", scaling_layer()), ("m", SVR())]).fit(Xtr, ytr)
+    scaled = TransformedTargetRegressor(
+        regressor=Pipeline([("scale", scaling_layer()), ("m", SVR())]),
+        transformer=StandardScaler()).fit(Xtr, ytr)
+    mae_raw = mean_absolute_error(yte, raw.predict(Xte))
+    mae_scaled = mean_absolute_error(yte, scaled.predict(Xte))
+    assert mae_scaled < mae_raw / 2, (mae_raw, mae_scaled)`,
         notes: [
-          { t: "p", text: "**Each column gets the scaler its shape calls for, and the reason is written next to it.** Standard for the normal one, clip-then-min-max for the bounded percentage, robust for the skewed amount, max-abs for the sparse count. A single `StandardScaler` over all four would have let five outliers set the σ for the skewed column and centred the sparse one away from zero." },
+          { t: "p", text: "**Each column gets the scaler its shape calls for, and the reason is written next to it.** Standard for the normal one (an income in pounds), clip-and-divide-by-100 for the bounded percentage, robust for the skewed amount, max-abs for the sparse count. A single `StandardScaler` over all four would have let five outliers set the σ for the skewed column and centred the sparse one away from zero." },
           { t: "callout", kind: "insight", title: "150% is a data error, not a large percentage", body: [
-            { t: "p", text: "Min-max on a bounded feature assumes the bounds. A value outside them scaled to 1.5 tells the model the feature has a range it does not have. **Clipping to the known bounds before scaling** lands the bad row at the boundary — and the upstream quality gate (6.3) is where it should have been caught." },
+            { t: "p", text: "A percentage has known bounds, so it needs no fitted scaler: divide by 100. `MinMaxScaler` would learn the *training* range instead — about 0 to 84 here — so a valid 90% would come out at 1.07 and 150% at 1.79. **Clipping to the known bounds** lands a bad row at the boundary, and the upstream quality gate (6.3) is where it should have been caught." },
             { t: "p", text: "The skewed column is the opposite case: a new value ten times the training maximum *is* real, robust scaling leaves it many IQRs out, and the model sees an extreme row — which is the truth." }
           ]},
           { t: "p", text: "**The scaler-statistics test multiplies the test set by 100 and asserts the training mean and scale are unchanged**, and that the shifted test set is transformed with training statistics rather than re-centred. That is the property a leaky scaler lacks, and the property production depends on." },
-          { t: "p", text: "**KNN gains more than five points from scaling; the forest moves by less than one.** The test asserts both directions, which is the practical form of \"know which models care\"." },
+          { t: "p", text: "**KNN gains ten points from scaling (0.70 to 0.80); the forest does not move (0.793 both ways).** Raw, the income column's σ of 10,000 decides every distance, against 16, 85 and 0.55 for the others. The test asserts both directions, which is the practical form of \"know which models care\"." },
           { t: "p", text: "**`TransformedTargetRegressor` scales y and inverts the predictions**, so the output is in salary units. The manual version has four places to forget the inverse; the common failure is reporting z-scores as salaries." },
-          { t: "p", text: "**Scaling y changes what `alpha=1.0` means to Ridge.** On a target in the tens of thousands the penalty barely bites; on a standardised target the same alpha is a real constraint. The test compares coefficient magnitudes on a common scale to show it." }
+          { t: "p", text: "**Scaling y does not change Ridge, and the test proves it.** Multiply y by c and both the squared error and the penalty grow by c², so the coefficients scale by c and the predictions are identical (to 1e-9 here). What changes `alpha`'s meaning is the scale of X. **Scaling y does matter for SVR:** its `epsilon=0.1` and `C=1.0` are in y's units, so on raw salaries the default model has MAE 11,690; with the target standardised it is 3,294." }
         ]
       }
     },
@@ -590,8 +606,8 @@ def test_target_scaling_changes_ridge_fit():
     "**Quantile transform destroys the shape** — every feature becomes the same distribution; use it only when that is the intent.",
     "**The scaler is a fit step.** Fit on train inside a Pipeline; a scaler fit before the CV loop leaks every fold's validation rows into its training mean.",
     "**In production the training mean and scale transform every row unchanged** — a batch does not get its own mean.",
-    "**Scale the target for Ridge and neural nets, and invert the predictions** — `TransformedTargetRegressor` does both.",
-    "**Clip a bounded feature to its known bounds before min-max**; 150% is a data error, not a value of 1.5."
+    "**Scale the target where a setting is in y's units** — SVR's epsilon, a neural net's learning rate — **and invert the predictions**; `TransformedTargetRegressor` does both. Ridge's fit does not change.",
+    "**Scale a bounded feature by its known bounds, not the training range, and clip**; 150% is a data error, not a value of 1.5."
   ],
 
   quiz: {
@@ -607,7 +623,7 @@ def test_target_scaling_changes_ridge_fit():
         stem: "Why does an L2-regularised logistic regression need scaled inputs when unregularised OLS does not?",
         options: ["Logistic regression is a non-linear model", "One penalty hits small-unit features hardest", "Regularisation requires positive features", "It does not; the optimiser is the difference"],
         answer: 1,
-        why: "Unpenalised OLS just rescales each coefficient to match the unit, so predictions are unchanged. A penalty on coefficient magnitude is not unit-aware: it treats 0.00001 per pound as 'small' and 0.06 per year as 'large'. Scaling makes the penalty fair — and the optimiser converges faster when no direction is a thousand times steeper than another."
+        why: "Unpenalised OLS just rescales each coefficient to match the unit, so predictions are unchanged. A penalty on coefficient magnitude is not unit-aware: it treats 0.0001 per pound as 'small' and 0.15 per year as 'large'. Scaling makes the penalty fair — and the optimiser converges faster when no direction is a thousand times steeper than another."
       },
       {
         stem: "A scaler is fit on the full dataset before `cross_val_score`. What is the consequence?",
@@ -616,10 +632,10 @@ def test_target_scaling_changes_ridge_fit():
         why: "The mean is a statistic learned from data, and a statistic that saw the validation rows is a leak. Inside a Pipeline the scaler is refit per fold. On a homogeneous dataset the effect is small; on time-split or grouped data — where the folds differ — it is not."
       },
       {
-        stem: "A Ridge model with `alpha=1.0` is fit on a salary target in the tens of thousands. What happens to the regularisation?",
-        options: ["It works exactly as intended", "It barely bites on such large units", "It over-regularises the coefficients", "Ridge cannot fit targets that large"],
-        answer: 1,
-        why: "The penalty's strength is relative to the coefficient magnitudes, which scale with y. `TransformedTargetRegressor` standardises y, fits, and inverts on predict — the manual route has four places to forget the inverse, and reporting z-scores as salaries is the usual result."
+        stem: "A Ridge model with `alpha=1.0` is fit on a salary target in the tens of thousands. Does standardising y change how strongly it regularises?",
+        options: ["No: the fit is the same, rescaled", "Yes: on raw salaries the penalty barely bites", "Yes: standardising y over-regularises", "Ridge cannot fit targets that large"],
+        answer: 0,
+        why: "Multiply y by c and both the squared error and the penalty grow by c², so the minimiser just scales by c and the predictions are unchanged. What changes alpha's meaning is the scale of X. Scaling y matters where a setting is in y's units — SVR's epsilon — or a learning rate is fixed; then `TransformedTargetRegressor` standardises y, fits, and inverts on predict."
       }
     ]
   },

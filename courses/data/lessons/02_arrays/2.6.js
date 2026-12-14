@@ -169,7 +169,7 @@ np.convolve(signal, decay[::-1], mode="valid")    # what you meant
 # In a TIME SERIES FEATURE this is temporal leakage in disguise: a
 # "recent-weighted" average that actually weights the future.
 `,
-      hl: [14, 21, 42, 68],
+      hl: [14, 21, 43, 69],
       caption: "**`np.convolve` reverses the kernel.** With an asymmetric weight vector meant to favour recent values, that silently favours the oldest — which in a time-series feature is leakage wearing a filter's clothes."
     },
 
@@ -198,7 +198,8 @@ len(np.diff(y))               # 10 -- ONE SHORTER than y
 np.diff(y, prepend=y[0])      # 11 values, first is 0
 
 # np.gradient -- CENTRAL DIFFERENCES, same length, more accurate:
-np.gradient(y, t)             # [0,2,4,...,20] -- matches 2t exactly
+np.gradient(y, t)             # [1,2,4,...,18,19] -- 2t inside, off at the ends
+np.gradient(y, t, edge_order=2)   # [0,2,4,...,18,20] -- exact everywhere
 len(np.gradient(y, t))        # 11 -- SAME LENGTH
 #
 # It uses a central difference in the interior and a one-sided
@@ -218,7 +219,7 @@ np.gradient(vals)                   # wrong units
 np.gradient(vals, irregular)        # correct
 
 # SECOND DERIVATIVE -- acceleration, curvature:
-np.gradient(np.gradient(y, t), t)   # ~2 everywhere
+np.gradient(np.gradient(y, t), t)   # 2 inside; 1 and 1.5 near the ends
 
 # INTEGRATION -- the trapezoid rule:
 np.trapezoid(y, t)            # 335.0 (exact: 1000/3 = 333.33)
@@ -251,12 +252,12 @@ rough = np.gradient(noisy)                        # dominated by noise
 smoothed = np.convolve(noisy, np.ones(21)/21, mode="valid")
 clean = np.gradient(smoothed)                     # the actual trend
 
-rough.std() / clean.std()     # roughly 20x more variance
+rough.std() / clean.std()     # ~4.8x the spread -- about 23x the variance
 #
 # DIFFERENTIATION AMPLIFIES HIGH-FREQUENCY NOISE. That is not a
 # NumPy quirk; it is what differentiation does. Smooth first.
 `,
-      hl: [8, 24, 45, 63],
+      hl: [8, 25, 45, 63],
       caption: "**Omitting the spacing argument computes a per-sample rate, not a per-second rate.** With irregular timestamps the numbers look plausible and the units are wrong."
     },
 
@@ -328,7 +329,7 @@ np.fft.rfftfreq(100, d=1/60)[:3]       # cycles per MINUTE if sampled
 
 # A REUSABLE DETECTOR:
 def dominant_periods(x, spacing=1.0, top=3, min_period=2.0):
-    """Strongest periodic components, longest-period first."""
+    """Strongest periodic components, strongest first."""
     x = np.asarray(x, dtype=float)
     x = x - x.mean()
 
@@ -346,13 +347,23 @@ def dominant_periods(x, spacing=1.0, top=3, min_period=2.0):
     keep = periods >= min_period
     power, periods = power[keep], periods[keep]
 
-    idx = np.argsort(power)[::-1][:top]
+    # A component is a LOCAL PEAK -- stronger than both neighbours.
+    # Without this, the window smears the strongest peak into the bins
+    # beside it, and those neighbours fill the whole list.
+    peak = np.zeros(len(power), dtype=bool)
+    peak[1:-1] = (power[1:-1] > power[:-2]) & (power[1:-1] > power[2:])
+    idx = np.flatnonzero(peak)
+    idx = idx[np.argsort(power[idx])[::-1][:top]]
     total = power.sum()
     return [(round(float(periods[i]), 2), round(float(power[i] / total), 4))
             for i in idx]
 
 dominant_periods(signal, spacing=1.0, top=3)
-# [(168.0, 0.31), (24.0, 0.55), ...] -- period, share of power
+# [(24.0, 0.5214), (160.0, 0.0613), (2.99, 0.0016)] -- period, share of power
+#
+# Daily, then weekly -- at 160 h, the frequency bin nearest 168 for a
+# 1,440-hour record -- then noise. Without the local-peak step the
+# list was [24.0, 24.41, 23.61]: one peak, reported three times.
 
 # WHAT TO DO WITH IT: the detected periods become features.
 #   sin/cos encoding at each period (see 7.8)
@@ -361,7 +372,7 @@ dominant_periods(signal, spacing=1.0, top=3)
 #
 # The FFT is the discovery step; the feature is what you build from it.
 `,
-      hl: [11, 21, 36, 51],
+      hl: [12, 22, 36, 52],
       caption: "**You cannot detect a period longer than your data, and you need two or three cycles to see one clearly.** Sixty days sees a weekly cycle comfortably and an annual one not at all."
     },
 
@@ -379,14 +390,15 @@ y = 2 * x ** 2 - 3 * x + 1 + rng.normal(0, 5, 50)
 from numpy.polynomial import Polynomial
 
 p = Polynomial.fit(x, y, deg=2)
-p.convert().coef.round(2)     # [1.x, -3.x, 2.x] -- LOW to HIGH order
+p.convert().coef.round(2)     # [-2.0, -2.33, 1.96] -- LOW to HIGH order
+#                               (true 1, -3, 2: noise sd 5 blurs the small terms)
 p(5.0)                        # evaluate at a point
 p(np.array([1., 2., 3.]))     # vectorised
 
 # THE LEGACY API IS STILL EVERYWHERE and orders coefficients the
 # OTHER WAY, which is a routine source of confusion:
 coef = np.polyfit(x, y, 2)    # HIGH to LOW order
-coef.round(2)                 # [2.x, -3.x, 1.x]
+coef.round(2)                 # [1.96, -2.33, -2.0]
 np.polyval(coef, 5.0)         # evaluate
 #
 # Two APIs, opposite coefficient orders. Check which one you are
@@ -409,10 +421,10 @@ for deg in (1, 2, 5, 20):
     fit = Polynomial.fit(x, y, deg)
     resid = y - fit(x)
     print(deg, round(float((resid ** 2).sum()), 1))
-# 1  3421.2
-# 2   958.4     <- the true degree
-# 5   931.6     <- barely better
-# 20  742.1     <- much better in sample, and useless
+# 1   12656.7
+# 2    1139.2     <- the true degree
+# 5    1124.1     <- barely better
+# 20    632.7     <- much better in sample, and useless
 #
 # TRAINING ERROR FALLS MONOTONICALLY WITH DEGREE. It is not a model
 # selection criterion; it is a measure of how much you overfitted.
@@ -448,7 +460,7 @@ def best_degree(x, y, degrees=range(1, 12), seed=0):
 
 best_degree(x, y)[0]          # 2 -- the true degree, found honestly
 `,
-      hl: [16, 27, 41, 55],
+      hl: [16, 27, 41, 56],
       caption: "**Training error falls monotonically with degree.** It is not a model selection criterion — it is a measure of how much you overfitted, and only held-out data can tell you the degree."
     },
 
@@ -502,7 +514,7 @@ from numpy.lib.stride_tricks import sliding_window_view
 # 1. SPIKE REMOVAL -- median, not mean
 # =========================================================================
 
-def despike(x, window=5, threshold=4.0):
+def despike(x, window=5, threshold=5.0):
     """Replace points far from their local median.
 
     A MEAN filter is pulled toward a spike and smears it across the
@@ -523,8 +535,14 @@ def despike(x, window=5, threshold=4.0):
     med = np.median(sliding_window_view(padded, window), axis=1)
 
     resid = x - med
-    # MAD scaled to be comparable to a standard deviation for normal data
-    mad = np.median(np.abs(resid - np.median(resid))) * 1.4826
+    # MAD scaled to be comparable to a standard deviation for normal data.
+    # Use the NON-ZERO residuals: a point is often its own window's median,
+    # so about a third of residuals are exactly 0 -- and including them
+    # halves the MAD, which turns a 5-MAD rule into a 2.5-sigma one.
+    nz = resid[resid != 0]
+    if nz.size == 0:
+        return x.copy(), np.zeros(len(x), dtype=bool)
+    mad = np.median(np.abs(nz - np.median(nz))) * 1.4826
     if mad < 1e-12:
         return x.copy(), np.zeros(len(x), dtype=bool)
 

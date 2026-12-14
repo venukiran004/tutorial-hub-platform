@@ -251,7 +251,7 @@ def assert_causal(make_feature, series, at=5):
 assert_causal(lambda p: p.rolling(3).mean().shift(1), prices)      # passes
 # assert_causal(lambda p: p.rolling(3).mean(), prices)             # FAILS
 `,
-      hl: [9, 17, 40, 60],
+      hl: [9, 18, 40, 60],
       caption: "**The feature at `t` must not change when values from `t` onward are altered.** That is a mechanical test for causality, and it fails on every unshifted window."
     },
 
@@ -445,25 +445,29 @@ import numpy as np
 # note where B would be required.
 
 
-def _robust_window(values, times, window, closed_left=True):
-    """Time-windowed median and MAD, excluding the current row."""
+def _robust_window(values, times, window, min_periods):
+    """Time-windowed median and MAD of the PAST: closed="left" excludes
+    the current row. NaN values (masked readings) are skipped, and
+    min_periods counts only the readings actually present."""
     s = pd.Series(values, index=times)
-    r = s.rolling(window, closed="left" if closed_left else "right",
-                  min_periods=3)
+    r = s.rolling(window, closed="left", min_periods=min_periods)
     med = r.median()
     # MAD needs the median inside the window -- rolling.apply with
-    # raw=True gives the window as an array.
-    mad = r.apply(lambda w: np.median(np.abs(w - np.median(w))), raw=True)
+    # raw=True gives the window as an array, NaNs included.
+    mad = r.apply(lambda w: np.nanmedian(np.abs(w - np.nanmedian(w))), raw=True)
     return med, mad * 1.4826               # scale MAD to sd for normal data
 
 
-def detect(readings, *, window="1h", k=4.0, passes=2, min_scale=1e-9):
+def detect(readings, *, window="1h", k=4.0, passes=2, min_periods=10, min_scale=1e-9):
     """Flag anomalies per sensor, using only the past.
 
-    readings   columns: sensor, ts, value
-    window     baseline span, e.g. "1h" -- elapsed time, not row count
-    k          threshold in robust standard deviations
-    passes     baseline recomputations excluding earlier flags
+    readings     columns: sensor, ts, value
+    window       baseline span, e.g. "1h" -- elapsed time, not row count
+    k            threshold in robust standard deviations
+    passes       baseline recomputations excluding earlier flags
+    min_periods  past readings needed before anything is flagged. A MAD
+                 from three points is often near zero, and a near-zero
+                 scale flags ordinary noise as a 25-sigma event.
     """
     df = readings.copy()
     df["ts"] = pd.to_datetime(df["ts"])
@@ -476,25 +480,16 @@ def detect(readings, *, window="1h", k=4.0, passes=2, min_scale=1e-9):
         scale = pd.Series(np.nan, index=df.index)
 
         for sensor, grp in df.groupby("sensor", sort=False):
-            # THE MASK: previously flagged readings are removed from
-            # the series the baseline is computed FROM, but the
-            # baseline is still EVALUATED at every reading's timestamp.
-            # Reindexing the rolling result onto all timestamps does
-            # that; ffill carries the last clean baseline forward to
-            # a flagged row's position.
-            clean = grp[~flagged[grp.index]]
-            if len(clean) < 3:
-                continue
-
-            med, sd = _robust_window(clean["value"].to_numpy(),
-                                     clean["ts"].to_numpy(), window)
-            # Evaluate at every reading in the group, clean or not.
-            # asof-style: the baseline as of just before each ts.
-            med_all = med.reindex(grp["ts"].to_numpy(), method="ffill")
-            sd_all = sd.reindex(grp["ts"].to_numpy(), method="ffill")
-
-            baseline[grp.index] = med_all.to_numpy()
-            scale[grp.index] = sd_all.to_numpy()
+            # THE MASK: previously flagged readings become NaN in the
+            # series the baseline is computed FROM, but the rolling
+            # window is still EVALUATED at every reading's own
+            # timestamp -- so each row's baseline is exactly "the clean
+            # readings strictly before me", masked or not.
+            masked = grp["value"].where(~flagged[grp.index])
+            med, sd = _robust_window(masked.to_numpy(), grp["ts"].to_numpy(),
+                                     window, min_periods)
+            baseline[grp.index] = med.to_numpy()
+            scale[grp.index] = sd.to_numpy()
 
         # A CONSTANT WINDOW HAS MAD 0. Dividing would flag any change
         # at all. Floor the scale so a sensor that has been perfectly
@@ -520,11 +515,11 @@ def detect(readings, *, window="1h", k=4.0, passes=2, min_scale=1e-9):
 # =========================================================================
 
 def assert_causal(readings, at_row, **kw):
-    """Corrupting readings at or after at_row must not change the
-    flag or baseline at at_row itself."""
+    """Corrupting readings AFTER at_row must not change the baseline,
+    z or flag at at_row itself."""
     before = detect(readings, **kw)
     corrupted = readings.copy().sort_values(["sensor", "ts"]).reset_index(drop=True)
-    corrupted.loc[at_row:, "value"] *= 1000
+    corrupted.loc[at_row + 1:, "value"] *= 1000     # the FUTURE only
     after = detect(corrupted, **kw)
 
     for col in ("baseline", "z", "anomaly"):
@@ -623,7 +618,13 @@ def test_sensors_do_not_share_baselines():
     r = pd.concat([a, b], ignore_index=True)
 
     out = detect(r, window="30min")
-    assert not out["anomaly"].any()          # each is normal for itself
+    base = out.groupby("sensor")["baseline"].median()
+    assert abs(base["a"] - 20) < 1 and abs(base["b"] - 1020) < 1   # each has its own
+    # Each is normal for itself, so flags are rare. Not zero: a MAD
+    # estimated from ~30 noisy readings is sometimes small, and k=4 on
+    # pure noise flags about 0.3% of readings. That is the false-alarm
+    # rate to quote, and the reason k and the window are parameters.
+    assert out["anomaly"].mean() < 0.01
 
 
 def test_constant_sensor_is_not_hypersensitive():
@@ -655,9 +656,9 @@ def test_time_window_not_row_window():
             { t: "p", text: "Median and MAD are unmoved by a minority of extreme values. The burst test — all eleven readings flagged, not just the first — is the one that fails with mean/std." }
           ]},
           { t: "p", text: "**`closed=\"left\"` is what keeps the current reading out of its own baseline.** A spike that raises the median it is compared against would partially hide itself; the test checks that the baseline at the spike is still near 20." },
-          { t: "p", text: "**The causality test is mechanical**: multiply every value from row `t` onward by 1000 and assert that the flag, z-score and baseline at `t` are unchanged. It catches the unshifted window, the wrong `closed`, and any future variant of the same mistake." },
+          { t: "p", text: "**The causality test is mechanical**: multiply every value after row `t` by 1000 and assert that the flag, z-score and baseline at `t` are unchanged. (Corrupt row `t` itself and its z-score changes legitimately: that is the reading being judged.) It catches the unshifted window, the wrong `closed`, and any future variant of the same mistake." },
           { t: "p", text: "**The constant-sensor case is documented rather than hidden.** A sensor that has been perfectly flat has MAD 0, and any deviation is genuinely unprecedented — flagging it is correct, and the scale floor exists to make it a large finite z-score rather than a division by zero." },
-          { t: "p", text: "**The baseline is evaluated at every reading but computed from only the clean ones.** Reindexing the rolling result onto all timestamps with `ffill` carries the last clean baseline forward to a flagged row's position — the as-of pattern from 2.2, applied to a window." }
+          { t: "p", text: "**The baseline is evaluated at every reading but computed from only the clean ones.** Flagged readings become NaN, the time-based window still runs over every timestamp, and rolling statistics skip NaN, so each row's baseline is 'the clean readings strictly before me'. `min_periods=10` keeps a MAD from three points (often near zero) from flagging ordinary noise; on pure noise the detector still flags about 0.3 % of readings, and the test says so rather than pretending it is zero." }
         ]
       }
     },

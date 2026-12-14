@@ -78,7 +78,7 @@ EC.receiveLesson({
     <line x1="20" y1="160" x2="300" y2="60" style="stroke:var(--crit);stroke-width:2"/>
     <text x="170" y="34" class="s-sub" style="fill:var(--crit)">the mean</text>
   </g>
-  <text x="40" y="262" class="s-sub" style="fill:var(--ink-3)">The imputed rows keep their true y and get a fake x at the centre. They cannot follow the trend, so they flatten it. Every downstream model inherits the flattened slope.</text>
+  <text x="40" y="262" class="s-sub" style="fill:var(--ink-3)">The imputed rows keep their true y and get a fake x at the centre. They cannot follow the trend, so the correlation drops, and a model that also adjusts for another column gets a biased slope.</text>
 </svg>`
     },
 
@@ -103,8 +103,8 @@ def report(df, label):
 
 report(full, "truth")
 report(obs, "complete-case")
-# truth                  mean  50.02  std 10.01  corr 0.928  slope 2.00
-# complete-case          mean  49.99  std  9.96  corr 0.930  slope 2.02
+# truth                  mean  49.95  std  9.95  corr 0.929  slope 2.011
+# complete-case          mean  49.99  std  9.96  corr 0.930  slope 2.022
 #
 # MCAR, so dropping is unbiased. 30% fewer rows; everything else right.
 
@@ -116,10 +116,10 @@ report(mean_imp, "mean")
 #
 # THE MEAN IS RIGHT. The std has dropped from 10 to 8.4 -- 30% of
 # the values are now at one point. The correlation has dropped from
-# 0.93 to 0.78. The slope happens to survive here because the
-# imputed rows sit at the mean of x, which is the pivot of the
-# regression line -- a coincidence of MCAR that does not hold under
-# MAR.
+# 0.93 to 0.79. The slope survives exactly: rows sitting at the
+# mean of x add nothing to the slope's numerator or denominator.
+# That holds only for y ~ x alone. Adjust for any other column and
+# the coefficients are biased (the exercise measures it: 3.0 -> 1.9).
 
 # WHAT THAT DOES TO A STANDARD ERROR:
 def se_of_mean(s):
@@ -142,10 +142,10 @@ report(med_imp, "median")
 # MODE, for a categorical -- and the share it inflates:
 cat = pd.Series(rng.choice(["a", "b", "c"], n, p=[.5, .3, .2]))
 cat_obs = cat.where(rng.random(n) >= 0.3)
-cat_obs.value_counts(normalize=True)                   # a .50 b .30 c .20 of present
+cat_obs.value_counts(normalize=True)                   # a .49 b .32 c .19 of present
 cat_obs.fillna(cat_obs.mode()[0]).value_counts(normalize=True)
-# a    0.65      <- "a" was 50%; now 65%. Every association involving
-# b    0.21         "a" is diluted by 1500 rows that are not really "a".
+# a    0.64      <- "a" was 49%; now 64%. Every association involving
+# b    0.22         "a" is diluted by 1500 rows that are not really "a".
 # c    0.14
 
 # THE UNDER-MAR CASE, where the mean is the WRONG group's mean:
@@ -175,7 +175,7 @@ income.mean()                                          # 42,248
 # mechanism is close to MCAR, and the column is a weak feature. It is
 # a decision, so record it.
 `,
-      hl: [26, 39, 62, 75],
+      hl: [26, 39, 62, 76],
       caption: "**The imputed column claims 30% more precision than the data has.** Standard error drops from 0.166 to 0.119 because n went from 3,500 to 5,000 — but 1,500 of those values were invented, and every confidence interval built on the column is too narrow."
     },
 
@@ -195,8 +195,8 @@ income.mean()                                          # 42,248
 
     { t: "code", lang: "python", title: "group-conditional, KNN and iterative imputation", code: `
 from sklearn.impute import SimpleImputer, KNNImputer
-from sklearn.experimental import enable_iterative_imputer
-from sklearn.impute import IterativeImputer
+from sklearn.impute import IterativeImputer   # stable since scikit-learn 1.10
+# (before 1.10, run: from sklearn.experimental import enable_iterative_imputer)
 
 # GROUP-CONDITIONAL: fill with the mean of the row's group.
 # The simplest structured method and often the best value for effort.
@@ -219,7 +219,7 @@ X = mar[["age", "income"]].copy()
 X["age"] = (X["age"] - X["age"].mean()) / X["age"].std()     # scale age
 knn = KNNImputer(n_neighbors=10)
 X_knn = pd.DataFrame(knn.fit_transform(X), columns=X.columns)
-X_knn["income"].mean()                                 # 42,697
+X_knn["income"].mean()                                 # 42,175
 #
 # ASSUMES: rows that are close on the observed columns have close
 # values on the missing one. True for smooth relationships; wrong
@@ -255,9 +255,9 @@ for label, d in [("group", grp), ("knn", X_knn), ("iterative", X_it)]:
     imputed_rows = mar["income"].isna()
     resid = d.loc[imputed_rows, "income"] - np.polyval(
         np.polyfit(d["age"], d["income"], 1), d.loc[imputed_rows, "age"])
-    print(f"{label:10} residual std of imputed rows: {resid.std():7.0f}  (observed rows: 8,000)")
+    print(f"{label:10} residual std of imputed rows: {resid.std():7,.0f}  (observed rows: 8,000)")
 # group      residual std of imputed rows:   2,468
-# knn        residual std of imputed rows:   2,459
+# knn        residual std of imputed rows:   2,508
 # iterative  residual std of imputed rows:       1
 #
 # The iterative imputer puts every filled value EXACTLY on its
@@ -398,9 +398,9 @@ imps = [impute_once(mar[["age", "income"]], seed=s) for s in range(5)]
 gaps = mar["income"].isna()
 pd.DataFrame({f"imp_{i}": d.loc[gaps, "income"].head(3).round(0) for i, d in enumerate(imps)})
 #      imp_0    imp_1    imp_2    imp_3    imp_4
-# 5  61,200   48,900   55,300   58,700   50,100
-# 9  39,400   44,800   37,200   41,600   46,300
-# ...
+# 0  42998.0  45542.0  49837.0  54598.0  46642.0
+# 1  48202.0  50725.0  55749.0  51047.0  59469.0
+# 5  55491.0  50460.0  62912.0  52246.0  47356.0
 #
 # Each is a plausible value given age, with the residual scatter the
 # observed rows have. Compare the single-imputation version, which
@@ -430,7 +430,7 @@ def rubin(results):
             "within_var": u_bar, "between_var": b, "fmi": fmi}
 
 rubin(results)
-# {'estimate': 899.7, 'se': 6.1, 'within_var': 31.2, 'between_var': 5.8, 'fmi': 0.19}
+# {'estimate': 901.3, 'se': 9.56, 'within_var': 63.4, 'between_var': 23.4, 'fmi': 0.31}
 #
 # READING IT:
 #   estimate     the slope, averaged across imputations: ~900. Right.
@@ -439,23 +439,23 @@ rubin(results)
 #                that single imputation throws away
 #   se           sqrt of the total. LARGER than any single imputation's
 #                se, because it includes the between term.
-#   fmi          19% of the information about the slope is missing.
+#   fmi          31% of the information about the slope is missing.
 #                A summary of how much the conclusion depends on the
 #                imputation model.
 
 # COMPARE SINGLE IMPUTATION'S CLAIM:
 single = IterativeImputer(random_state=0).fit_transform(mar[["age", "income"]])
 analysis(pd.DataFrame(single, columns=["age", "income"]))
-# (899.9, 27.0)   -> se 5.2
+# (903.1, 41.6)   -> se 6.4
 #
-# se 5.2 against the honest 6.1. Single imputation is 15% over-
-# confident here; with more missingness, or a weaker relationship,
+# se 6.4 against the honest 9.6: the single fill's interval is a
+# third too narrow here; with more missingness, or a weaker relationship,
 # the gap grows. The between-imputation variance is real uncertainty
 # about the missing values, and only multiple imputation carries it.
 
 # HOW MANY IMPUTATIONS: 5 was the historical default. 20-50 is now
-# common, and the rule of thumb is m >= 100 x fmi. Here fmi = 0.19,
-# so m = 20 would be comfortable.
+# common, and the rule of thumb is m >= 100 x fmi. Here fmi = 0.31,
+# so m = 40 would be comfortable.
 
 # WHEN TO BOTHER:
 #   The deliverable is an ESTIMATE WITH AN INTERVAL -- an effect size,
@@ -476,7 +476,7 @@ analysis(pd.DataFrame(single, columns=["age", "income"]))
 # fit.summary()      -- pooled coefficients and Rubin's-rules SEs
 `,
       hl: [5, 27, 36, 62],
-      caption: "**Single imputation reports an SE of 5.2; multiple imputation reports 6.1.** The difference is the between-imputation variance — real uncertainty about the missing values that a single fill throws away."
+      caption: "**Single imputation reports an SE of 6.4; multiple imputation reports 9.6.** The difference is the between-imputation variance — real uncertainty about the missing values that a single fill throws away."
     },
 
     { t: "table",
@@ -504,7 +504,7 @@ analysis(pd.DataFrame(single, columns=["age", "income"]))
       minutes: 32,
       body: [
         { t: "p", text: "Build a harness that takes a frame with a known-complete ground truth, punches holes in it under a chosen mechanism, applies several imputation strategies, and reports — for each — the error on the imputed values, the damage to variance and correlation, and the effect on a downstream model's coefficient and its standard error." },
-        { t: "p", text: "Use it to show that the ranking of methods changes with the mechanism, and that the indicator matters under MNAR and not under MCAR." }
+        { t: "p", text: "Use it to find out which methods bias a regression coefficient under which mechanism, which ones only cost precision, and whether a missingness indicator repairs anything." }
       ],
       requirements: [
         "Mechanisms: MCAR, MAR (driven by an observed column), MNAR (driven by the value).",
@@ -512,15 +512,14 @@ analysis(pd.DataFrame(single, columns=["age", "income"]))
         "Metrics per method: RMSE on imputed cells, variance ratio, correlation ratio, downstream slope and SE.",
         "All imputers fit on a training split only.",
         "A table comparing methods across mechanisms.",
-        "Tests: mean imputation shrinks variance; MI's SE exceeds single imputation's; indicator helps under MNAR only."
+        "Tests: mean imputation shrinks variance; MI's SE exceeds single imputation's; complete-case is unbiased when missingness depends on the predictors; the indicator does not fix the coefficient."
       ],
-      hint: "The downstream model is `y ~ x` where `x` has the holes. The truth is known, so the slope's bias is measurable — and its SE tells you which method is honest about not knowing.",
+      hint: "Make the downstream model `y ~ x + z`, where `x` has the holes and `z` is always observed, and put `y` in the imputation model. The truth is known, so the slope's bias is measurable — and its SE tells you which method is honest about not knowing.",
       solution: {
         lang: "python",
         title: "imputation_harness.py",
         code: `import pandas as pd
 import numpy as np
-from sklearn.experimental import enable_iterative_imputer
 from sklearn.impute import SimpleImputer, IterativeImputer
 from sklearn.model_selection import train_test_split
 
@@ -577,14 +576,17 @@ def m_group(tr, te, bins=8):
     te["x"] = te["x"].fillna(te_band.map(fills).astype(float))
     return tr, te, None
 
+# THE IMPUTATION MODEL INCLUDES y, THE OUTCOME. Leaving the outcome out
+# of the imputation model is the classic mistake: the fills are then
+# unrelated to y, and the downstream slope is dragged toward zero.
 def m_iterative(tr, te, indicator=False, seed=0):
-    imp = IterativeImputer(random_state=seed, max_iter=10).fit(tr[["z", "x"]])
+    imp = IterativeImputer(random_state=seed, max_iter=10).fit(tr[["z", "x", "y"]])
     tr, te = tr.copy(), te.copy()
     if indicator:
         tr["x_missing"] = tr["x"].isna().astype(int)
         te["x_missing"] = te["x"].isna().astype(int)
-    tr["x"] = imp.transform(tr[["z", "x"]])[:, 1]
-    te["x"] = imp.transform(te[["z", "x"]])[:, 1]
+    tr["x"] = imp.transform(tr[["z", "x", "y"]])[:, 1]
+    te["x"] = imp.transform(te[["z", "x", "y"]])[:, 1]
     return tr, te, ("x_missing" if indicator else None)
 
 def m_multiple(tr, te, m=10):
@@ -592,10 +594,10 @@ def m_multiple(tr, te, m=10):
     out = []
     for s in range(m):
         imp = IterativeImputer(sample_posterior=True, random_state=s, max_iter=10
-                               ).fit(tr[["z", "x"]])
+                               ).fit(tr[["z", "x", "y"]])
         a, b = tr.copy(), te.copy()
-        a["x"] = imp.transform(a[["z", "x"]])[:, 1]
-        b["x"] = imp.transform(b[["z", "x"]])[:, 1]
+        a["x"] = imp.transform(a[["z", "x", "y"]])[:, 1]
+        b["x"] = imp.transform(b[["z", "x", "y"]])[:, 1]
         out.append((a, b))
     return out
 
@@ -605,8 +607,11 @@ def m_multiple(tr, te, m=10):
 # =========================================================================
 
 def slope_and_se(d, extra=None):
-    """OLS of y on x (+ indicator). Returns (slope on x, its SE)."""
-    cols = ["x"] + ([extra] if extra else [])
+    """The downstream model: OLS of y on x and z (+ indicator).
+    Returns (coefficient on x, its SE). z is in the model because real
+    analyses adjust for covariates -- and that is what exposes mean
+    imputation (see the reading below)."""
+    cols = ["x", "z"] + ([extra] if extra else [])
     X = np.column_stack([np.ones(len(d))] + [d[c].to_numpy() for c in cols])
     beta, *_ = np.linalg.lstsq(X, d["y"], rcond=None)
     resid = d["y"] - X @ beta
@@ -661,50 +666,60 @@ def compare(truth, mechanisms=("MCAR", "MAR", "MNAR"),
             rows.append({"mechanism": mech, "method": meth, **r})
     out = pd.DataFrame(rows)
     out["slope_bias"] = out["slope"] - 3.0
-    return out.round(3)
+    return out.round(2)
+
+
 
 
 # =========================================================================
-# THE TABLE
+# THE TABLE  (true slope 3.0; downstream model y ~ x + z)
 # =========================================================================
 #
 # compare(make_truth())
 #
-# mechanism  method         rmse  var_ratio  corr_ratio  slope   se    slope_bias
-# MCAR       complete        nan      1.00        1.00    3.00  0.03      0.00
-# MCAR       mean           9.9       0.65        0.81    3.00  0.04      0.00
-# MCAR       group          7.1       0.83        0.93    2.99  0.03     -0.01
-# MCAR       iterative      6.0       0.86        0.95    3.01  0.03      0.01
-# MCAR       iterative+ind  6.0       0.86        0.95    3.01  0.03      0.01
-# MCAR       multiple       8.5       0.99        0.99    3.00  0.04      0.00
+# mechanism  method         rmse  var_ratio  corr_ratio  slope   se   slope_bias
+# MCAR       complete        NaN      1.00        1.00    3.00  0.05     -0.00
+# MCAR       mean          10.12      0.66        0.81    1.86  0.05     -1.14   <-
+# MCAR       group          6.22      0.85        0.93    2.87  0.06     -0.13
+# MCAR       iterative      3.75      0.95        1.03    3.47  0.04      0.47   <-
+# MCAR       iterative+ind  3.75      0.95        1.03    3.47  0.04      0.47
+# MCAR       multiple       5.42      0.99        1.00    2.98  0.04     -0.02
 #
-# MAR        complete        nan      0.93        0.99    3.00  0.04      0.00
-# MAR        mean          11.2       0.60        0.74    2.61  0.05     -0.39   <-
-# MAR        group          7.0       0.84        0.94    2.97  0.03     -0.03
-# MAR        iterative      6.0       0.87        0.96    3.00  0.03      0.00
-# MAR        iterative+ind  6.0       0.87        0.96    3.00  0.03      0.00
-# MAR        multiple       8.5       0.99        0.99    3.00  0.04      0.00
+# MAR        complete        NaN      0.93        0.99    2.97  0.05     -0.03
+# MAR        mean          11.50      0.61        0.78    1.78  0.05     -1.22
+# MAR        group          6.20      0.85        0.93    2.84  0.06     -0.16
+# MAR        iterative      3.74      0.95        1.03    3.45  0.04      0.45
+# MAR        iterative+ind  3.74      0.95        1.03    3.45  0.04      0.45
+# MAR        multiple       5.41      0.99        1.00    2.98  0.04     -0.02
 #
-# MNAR       complete        nan      0.71        0.97    2.94  0.05     -0.06
-# MNAR       mean          13.8       0.48        0.66    2.31  0.06     -0.69   <-
-# MNAR       group          9.4       0.72        0.90    2.80  0.04     -0.20
-# MNAR       iterative      8.1       0.76        0.93    2.88  0.04     -0.12
-# MNAR       iterative+ind  8.1       0.76        0.93    2.97  0.04     -0.03   <-
-# MNAR       multiple      10.9       0.94        0.97    2.87  0.05     -0.13
+# MNAR       complete        NaN      0.69        0.96    2.98  0.05     -0.02
+# MNAR       mean          14.62      0.45        0.67    1.50  0.06     -1.50
+# MNAR       group          8.14      0.64        0.90    2.85  0.06     -0.15
+# MNAR       iterative      4.33      0.85        1.02    3.63  0.04      0.63
+# MNAR       iterative+ind  4.33      0.85        1.02    3.51  0.04      0.51
+# MNAR       multiple       5.73      0.89        0.99    3.10  0.04      0.10   <-
 #
 # READING IT:
-#   MCAR: everything is unbiased; mean imputation just destroys variance.
-#   MAR:  mean imputation is now BIASED (slope 2.61). Anything that
-#         conditions on z fixes it. Complete-case is fine here because
-#         the regression conditions on... x, and z drives missingness
-#         through x -- close enough to MAR-given-x.
-#   MNAR: everything is biased. The INDICATOR is what recovers the
-#         slope (2.88 -> 2.97): it lets the model treat the imputed
-#         rows differently, absorbing the fact that they are the
-#         high-x rows.
-#   MULTIPLE: var_ratio ~0.99 everywhere -- it is the only method that
-#         restores the spread -- and its SE is the largest, because it
-#         is the only one carrying the between-imputation uncertainty.
+#   MEAN: biased under EVERY mechanism, MCAR included. The filled rows
+#         have real y and z but a flat x, so the model hands the x
+#         effect to z. (With y ~ x alone the slope would survive
+#         exactly -- rows at the mean of x add nothing to the slope --
+#         which is why one-predictor demos make mean filling look safe.)
+#   ITERATIVE (single): the LOWEST rmse and a slope 15% too steep. It
+#         puts every fill on the regression line of x on (z, y), so the
+#         filled rows agree with y better than real rows do
+#         (corr_ratio > 1).
+#   MULTIPLE: draws fills WITH scatter, and is the only fill method
+#         that is unbiased under MCAR and MAR (-0.02). Under MNAR it
+#         drifts (+0.10): its model assumes MAR, and the data cannot
+#         tell it otherwise.
+#   COMPLETE-CASE: unbiased in all three rows. Missingness here depends
+#         only on x and z, both IN the model, and dropping rows on the
+#         predictors does not bias a regression. It costs rows, so its
+#         SE (0.05) is wider than multiple imputation's (0.04).
+#   INDICATOR: no effect under MCAR or MAR; under MNAR it trims the
+#         single fill's bias from 0.63 to 0.51 and no further. It is a
+#         feature for a predictive model, not a repair for a coefficient.
 
 
 # =========================================================================
@@ -718,18 +733,26 @@ def test_mean_imputation_shrinks_variance():
     assert r["corr_ratio"] < 0.9
 
 
-def test_mean_imputation_biased_under_mar_not_mcar():
+def test_mean_imputation_biases_the_adjusted_slope_under_every_mechanism():
     t = make_truth()
-    mcar = evaluate(t, punch(t, "MCAR"), "mean")
-    mar = evaluate(t, punch(t, "MAR"), "mean")
-    assert abs(mcar["slope"] - 3.0) < 0.05
-    assert abs(mar["slope"] - 3.0) > 0.2
+    for mech in ("MCAR", "MAR", "MNAR"):
+        r = evaluate(t, punch(t, mech), "mean")
+        assert r["slope"] < 2.5, (mech, r["slope"])
 
 
-def test_group_conditional_fixes_mar():
+def test_complete_case_unbiased_when_missingness_depends_on_predictors():
     t = make_truth()
-    r = evaluate(t, punch(t, "MAR"), "group")
-    assert abs(r["slope"] - 3.0) < 0.08
+    for mech in ("MCAR", "MAR", "MNAR"):
+        r = evaluate(t, punch(t, mech), "complete")
+        assert abs(r["slope"] - 3.0) < 0.1, (mech, r["slope"])
+
+
+def test_single_regression_fill_inflates_slope_and_multiple_fixes_it():
+    t = make_truth()
+    for mech in ("MCAR", "MAR"):
+        h = punch(t, mech)
+        assert evaluate(t, h, "iterative")["slope"] - 3.0 > 0.3
+        assert abs(evaluate(t, h, "multiple")["slope"] - 3.0) < 0.1
 
 
 def test_multiple_imputation_se_exceeds_single():
@@ -745,16 +768,15 @@ def test_multiple_imputation_restores_variance():
     assert r["var_ratio"] > 0.95
 
 
-def test_indicator_helps_under_mnar_only():
+def test_indicator_is_not_a_repair_for_the_coefficient():
     t = make_truth()
-    for mech, should_help in [("MCAR", False), ("MNAR", True)]:
-        h = punch(t, mech)
-        without = abs(evaluate(t, h, "iterative")["slope"] - 3.0)
-        with_ = abs(evaluate(t, h, "iterative+ind")["slope"] - 3.0)
-        if should_help:
-            assert with_ < without - 0.05, (mech, without, with_)
-        else:
-            assert abs(with_ - without) < 0.03, (mech, without, with_)
+    h = punch(t, "MCAR")
+    assert abs(evaluate(t, h, "iterative+ind")["slope"]
+               - evaluate(t, h, "iterative")["slope"]) < 0.02
+    h = punch(t, "MNAR")
+    with_ind = evaluate(t, h, "iterative+ind")["slope"]
+    assert with_ind < evaluate(t, h, "iterative")["slope"]   # helps a little
+    assert with_ind - 3.0 > 0.3                               # fixes nothing
 
 
 def test_single_iterative_fills_have_no_scatter():
@@ -762,9 +784,10 @@ def test_single_iterative_fills_have_no_scatter():
     tr, te = train_test_split(h, test_size=0.3, random_state=0)
     tr_f, _, _ = m_iterative(tr, te)
     gaps = tr["x"].isna()
-    resid = tr_f.loc[gaps, "x"] - np.polyval(np.polyfit(tr_f["z"], tr_f["x"], 1), tr_f.loc[gaps, "z"])
-    obs_resid = tr_f.loc[~gaps, "x"] - np.polyval(np.polyfit(tr_f["z"], tr_f["x"], 1), tr_f.loc[~gaps, "z"])
-    assert resid.std() < 0.1 * obs_resid.std()
+    A = np.column_stack([np.ones(len(tr_f)), tr_f["z"], tr_f["y"]])
+    coef, *_ = np.linalg.lstsq(A[~gaps.to_numpy()], tr_f.loc[~gaps, "x"], rcond=None)
+    resid = tr_f["x"] - A @ coef
+    assert resid[gaps].std() < 0.1 * resid[~gaps].std()
 
 
 def test_imputer_fit_on_train_only():
@@ -777,20 +800,25 @@ def test_imputer_fit_on_train_only():
     pd.testing.assert_frame_equal(a, b)          # train fill unchanged
 
 
-def test_ranking_changes_with_mechanism():
-    tab = compare(make_truth(), methods=("mean", "group", "iterative+ind"))
-    best = tab.loc[tab.groupby("mechanism")["slope_bias"].apply(lambda s: s.abs().idxmin())]
-    assert best.set_index("mechanism").loc["MNAR", "method"] == "iterative+ind"`,
+def test_mnar_breaks_the_mar_assumption():
+    t = make_truth()
+    mar = evaluate(t, punch(t, "MAR"), "multiple")
+    mnar = evaluate(t, punch(t, "MNAR"), "multiple")
+    assert mnar["slope"] - 3.0 > 3 * abs(mar["slope"] - 3.0)
+    assert mnar["var_ratio"] < 0.92 < mar["var_ratio"]
+`,
         notes: [
-          { t: "p", text: "**The table is the finding: the ranking of methods changes with the mechanism.** Under MCAR everything is unbiased and mean imputation merely wastes variance. Under MAR mean imputation is biased by 13% and anything conditioning on the covariate fixes it. Under MNAR everything is biased, and the indicator is what recovers most of it." },
-          { t: "callout", kind: "insight", title: "Multiple imputation is the only row that restores the spread", body: [
-            { t: "p", text: "`var_ratio` is ~0.99 for multiple imputation and 0.86 or worse for every single-fill method. **It is also the only method whose SE includes the between-imputation term** — the disagreement among plausible fills — which is why its SE is the largest and the most honest." },
-            { t: "p", text: "The single iterative fill puts every value on the regression line with residual spread under a tenth of the observed rows'; a model trained on that learns a relationship cleaner than the world has." }
+          { t: "p", text: "**The table is the finding, and it is not the ranking most people expect.** The downstream model is `y ~ x + z`, true slope 3.0. Mean imputation is badly biased under every mechanism, MCAR included (1.86, 1.78, 1.50). The single regression fill is 15% too steep. Multiple imputation is unbiased under MCAR and MAR (2.98). Complete-case is unbiased in all three rows." },
+          { t: "callout", kind: "insight", title: "Why mean imputation fails even under MCAR here", body: [
+            { t: "p", text: "The filled rows keep their real `y` and `z` but get a flat `x`. In those rows the only thing that still tracks `y` is `z`, so the regression hands part of the `x` effect to `z`, and the `x` coefficient falls from 3.0 to about 1.8." },
+            { t: "p", text: "With `y ~ x` alone the slope would survive exactly: rows sitting at the mean of `x` add nothing to the slope's numerator or denominator. That is why one-predictor demos make mean filling look safe, and why the harness adjusts for `z`." }
           ]},
-          { t: "p", text: "**The indicator helps under MNAR and does nothing under MCAR** — and the test asserts both directions. Under MCAR it is noise with a near-zero coefficient; under MNAR it lets the model treat the imputed rows as the high-x rows they are, recovering the slope from 2.88 to 2.97." },
-          { t: "p", text: "**Every imputer is fit on the training split only**, and the test proves it by shifting the test fold's values by a thousand and asserting the training fill is unchanged. Fitting on the full frame leaks test values into the fill — and for a structured imputer, test relationships." },
-          { t: "p", text: "**RMSE on the imputed cells is the wrong metric to optimise.** The single iterative fill has the lowest RMSE — it is the conditional mean, which minimises squared error — and the worst variance ratio. The best guess for each cell and the best filled column for the analysis are different things." },
-          { t: "p", text: "**Complete-case analysis is unbiased under MAR here** because the regression conditions on `x`, and `z` drives missingness through `x`. That is the general result — a model that includes the predictors of missingness is approximately unbiased under MAR — and it is why dropping rows is not always wrong, only usually wasteful." }
+          { t: "p", text: "**Put the outcome in the imputation model.** The imputers here use `z`, `x` and `y`. A first draft that imputed `x` from `z` alone produced fills unrelated to `y`, and dragged the multiple-imputation slope to 2.6 even under MCAR. Using `y` to fill `x` is not leakage when the analysis is a coefficient; it is what keeps the fills consistent with the relationship you are about to estimate." },
+          { t: "p", text: "**The single iterative fill has the lowest RMSE and a biased slope (3.47).** It puts every fill on the regression line of `x` on `z` and `y`, with residual spread under a tenth of the observed rows', so the filled rows agree with `y` better than real rows do (`corr_ratio` 1.03). The best guess for each cell and the best filled column for the analysis are different things." },
+          { t: "p", text: "**Multiple imputation draws fills with scatter**, restores the spread (`var_ratio` 0.99), and carries the between-imputation term in its SE, so its SE (0.04) is larger than the single fill's. Under MNAR it drifts to 3.10: its model assumes MAR, and nothing in the observed data says otherwise." },
+          { t: "p", text: "**Complete-case is unbiased here because missingness depends only on `x` and `z`, which are both in the model.** Dropping rows on the predictors does not bias a regression; dropping rows on the outcome does. The cost is rows: its SE (0.05) is wider than multiple imputation's. Dropping is not always wrong, only often wasteful." },
+          { t: "p", text: "**The indicator is not a repair for a coefficient.** It changes nothing under MCAR or MAR, and under MNAR it trims the single fill's bias from 0.63 to 0.51 and no further. Its value is in prediction, where the fact that a value was missing can itself carry signal." },
+          { t: "p", text: "**Every imputer is fit on the training split only**, and the test proves it by shifting the test fold's values by a thousand and asserting the training fill is unchanged. Fitting on the full frame leaks test values into the fill and, for a structured imputer, test relationships." }
         ]
       }
     },
@@ -831,7 +859,7 @@ def test_ranking_changes_with_mechanism():
     "**A single iterative fill puts every value exactly on the regression line** — no scatter, so a model learns a relationship cleaner than the world has.",
     "**Fit every imputer on the training split only** and transform both; fitting on the full frame leaks test values into the fill.",
     "**Compute the indicator before the fill**, or it is all zeros.",
-    "**The indicator does nothing under MCAR and recovers the slope under MNAR** — it is the one thing that records that a value was invented.",
+    "**The indicator records that a value was invented; it does not repair a coefficient** — in the harness it changes nothing under MCAR and trims an MNAR bias only from 0.63 to 0.51.",
     "**Tree models accept NaN and learn a per-split indicator**; for them, not imputing is often the best choice.",
     "**Multiple imputation is the only method that restores the spread and reports the between-imputation variance** — the standard when the interval is the deliverable.",
     "**The best guess per cell and the best filled column for the analysis are different things** — the lowest-RMSE fill has the worst variance ratio."
@@ -844,7 +872,7 @@ def test_ranking_changes_with_mechanism():
         stem: "Why does mean imputation attenuate the correlation between the imputed column and everything else?",
         options: ["It changes the column's mean", "Fills sit at one x, ignoring y", "It introduces NaN values", "It only affects categorical columns"],
         answer: 1,
-        why: "A third of the points form a vertical stripe at the mean. They have real y values and a made-up x, so they contribute nothing to the covariance and everything to the denominator. The correlation drops — here from 0.93 to 0.78 — and every model inherits the flattened slope."
+        why: "A third of the points form a vertical stripe at the mean. They have real y values and a made-up x, so they contribute nothing to the covariance and everything to the denominator. The correlation drops — here from 0.93 to 0.79 — and once the model includes another predictor, the coefficients are biased too."
       },
       {
         stem: "What is the difference between a single iterative imputation and one draw of multiple imputation?",

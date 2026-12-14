@@ -148,7 +148,7 @@ df.set_axis(["x", "y", "z"], axis=0)     # replace the whole index
 df.index.name = "store_id"
 df.reset_index().columns      # ['store_id', 'sales', ...] -- not 'index'
 `,
-      hl: [26, 33, 38, 55],
+      hl: [27, 33, 39, 55],
       caption: "**After a filter, labels and positions have diverged.** `filtered.loc[0]` raises while `filtered.iloc[0]` works — and which one your code needs depends on what you meant, not on which reads better."
     },
 
@@ -243,7 +243,7 @@ def assert_aligned(left, right, name=""):
             f"{extra} only in right"
         )
 `,
-      hl: [12, 26, 45, 61],
+      hl: [13, 26, 46, 62],
       caption: "**Assigning a Series aligns and can silently produce `NaN`; assigning a list is positional and raises on a length mismatch.** The stricter behaviour comes from the less informative type."
     },
 
@@ -326,7 +326,7 @@ assert d.index.is_unique, "index must be unique for reliable .loc"   # raises he
 # 4. MEMORY: an index of strings costs the same as a string column.
 #    Setting an index does not save space; it buys lookup speed.
 `,
-      hl: [16, 30, 41, 47],
+      hl: [16, 30, 42, 47],
       caption: "**An unsorted index gives you no lookup speed at all.** `set_index` alone is not the optimisation — `set_index(...).sort_index()` is."
     },
 
@@ -394,7 +394,7 @@ p.columns                     # ['sum_Q1', 'sum_Q2', 'mean_Q1', ...]
 # swaplevel AND sort_index(level=) FOR REORDERING:
 g.swaplevel().sort_index()    # quarter outer, region inner
 `,
-      hl: [16, 29, 33, 50],
+      hl: [16, 30, 34, 51],
       caption: "**The blank repeated label is display only.** pandas suppresses repeats for readability, and `g.index[1]` shows both levels are present — this misleads almost everyone once."
     },
 
@@ -494,10 +494,11 @@ import numpy as np
 #    exactly where the data is missing -- silently, in the permissive
 #    direction, which is the dangerous one for a credit control.
 #
-# 5. SettingWithCopyWarning territory.
-#    orders is a filtered slice, so orders["tier"] = ... may warn and,
-#    depending on version, may not write. The filter should end in a
-#    .copy() if the frame is going to be modified.
+# 5. Writing to a filtered frame.
+#    orders is a filtered slice. pandas 2 raised SettingWithCopyWarning
+#    on orders["tier"] = ...; pandas 3 (copy-on-write) writes to orders
+#    and nothing else, silently. End the filter in .copy() anyway, to
+#    say that a new frame was meant.
 
 
 def demonstrate():

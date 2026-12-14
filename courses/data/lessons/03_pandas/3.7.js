@@ -127,7 +127,7 @@ pd.Series([1, 1, 2, 2, 3]).mode()[0]      # 1 -- take the first if one is needed
 # mode() returns every value that ties for most frequent. Code that
 # does s.mode() expecting a scalar breaks on the first tie.
 `,
-      hl: [17, 30, 55, 74],
+      hl: [18, 30, 55, 74],
       caption: "**`normalize=True` divides by the non-missing count.** \"60% chose a\" when 29% chose nothing is the default doing what it says — `dropna=False` puts the missing rows in the denominator."
     },
 
@@ -264,7 +264,7 @@ pd.concat([events, events]).index.duplicated().sum()    # 5
 # has duplicates even when the rows do not. .loc then returns
 # multiple rows for one label. index.is_unique is the check.
 `,
-      hl: [14, 24, 51, 68],
+      hl: [14, 25, 51, 69],
       caption: "**`keep=\"first\"` means first in the current row order.** On an unsorted frame that is arbitrary — sort by time first, then \"keep last\" is \"most recent record per key\"."
     },
 
@@ -365,7 +365,7 @@ s.diff()                      # NaN, -2, 3, -3, 4
 # first row of the next.
 df.groupby("region")["sales"].pct_change()     # within region only
 `,
-      hl: [14, 27, 51, 65],
+      hl: [14, 27, 51, 66],
       caption: "**`cumsum` on a boolean column is a run-id generator.** Every row between one `True` and the next gets the same number — session start flags become session numbers with no loop."
     },
 
@@ -402,7 +402,9 @@ def sessionise(events, gap=pd.Timedelta("30min")):
     Returns (events_with_sessions, n_duplicates_removed).
     """
     ev = events.copy()
-    ev["ts"] = pd.to_datetime(ev["ts"])
+    # format="ISO8601": pandas 2+ infers ONE format from the first value,
+    # so "10:00" followed by "10:30:01" raises. ISO8601 accepts both.
+    ev["ts"] = pd.to_datetime(ev["ts"], format="ISO8601")
 
     # EXACT DUPLICATES -- the retry mechanism. Report, do not hide.
     n_before = len(ev)

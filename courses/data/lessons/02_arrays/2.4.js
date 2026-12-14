@@ -247,7 +247,7 @@ np.load("ticks.npy").dtype.names                      # names survive
 # speed, then hand off to pandas for the analysis. Neither tool has to
 # do the other's job.
 `,
-      hl: [21, 28, 36, 52],
+      hl: [21, 28, 36, 53],
       caption: "**Read with a structured array, analyse with pandas.** `np.fromfile` with a matching dtype loads a binary file at disk speed, and `pd.DataFrame(arr)` converts it in one call."
     },
 

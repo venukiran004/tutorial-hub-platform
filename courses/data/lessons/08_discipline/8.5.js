@@ -112,7 +112,7 @@ EC.receiveLesson({
     { t: "p", text: "Real frames mix types, and each type needs its own chain. `ColumnTransformer` routes columns by name or by dtype selector into branches, each branch a `Pipeline`, and concatenates the outputs. **Because the branches are named, every parameter inside them has an address**, and one grid search can tune the imputation strategy, the rare-category threshold and the model's regularisation together — each candidate refit per fold, with nothing learnt from the validation rows." },
 
     { t: "code", lang: "python", title: "ColumnTransformer with typed branches, named outputs and a nested grid",
-      hl: [24, 25, 27, 30, 40],
+      hl: [24, 25, 27, 31, 41],
       code: `import numpy as np
 import pandas as pd
 from sklearn.compose import ColumnTransformer, make_column_selector as selector

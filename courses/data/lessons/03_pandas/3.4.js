@@ -160,7 +160,7 @@ pd.NA & True                             # <NA>
 pd.isna(np.nan), pd.isna(None), pd.isna(pd.NaT), pd.isna(pd.NA)
 # (True, True, True, True)
 `,
-      hl: [11, 22, 26, 49],
+      hl: [11, 22, 26, 50],
       caption: "**`== np.nan` never matches anything.** A filter written with it selects zero rows and raises nothing — `isna()` is the only test that recognises all four representations."
     },
 
@@ -280,7 +280,7 @@ except (ValueError, TypeError) as e:
 # The nullable dtype allows it:
 sales["amount"].astype("Int64")          # 100, <NA>, 200, 50, <NA>
 `,
-      hl: [16, 30, 45, 55],
+      hl: [16, 31, 45, 55],
       caption: "**A \"high\" and \"low\" split drops every missing row from both buckets.** Two plus one equals three of five, and no warning tells you the other two went nowhere."
     },
 
@@ -526,11 +526,12 @@ def report(readings, *, max_fill=2, healthy_threshold=0.95):
     df["filled"] = df["missing"] & df["temp_filled"].notna()
     df["still_missing"] = df["temp_filled"].isna()
 
-    # STEP 5: "ok" IS EXPLICIT ABOUT MISSING. A missing reading is not
-    # ok; it is not "not ok" either -- it is absent. Counting absent as
-    # not-ok is the conservative choice for a health metric, and it is
-    # a choice, so it is written down.
-    df["ok"] = df["temp"].notna()
+    # STEP 5: "ok" IS EXPLICIT ABOUT MISSING. A reading filled within
+    # the limit counts as present -- that is what the limit means. Past
+    # the limit it is an outage, and counting it as not-ok is the
+    # conservative choice for a health metric; it is a choice, so it is
+    # written down.
+    df["ok"] = df["temp_filled"].notna()
 
     summary = df.groupby("site").agg(
         rows=("temp", "size"),                 # size counts everything

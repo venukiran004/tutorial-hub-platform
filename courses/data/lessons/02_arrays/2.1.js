@@ -259,7 +259,7 @@ np.tile([1, 2, 3], 2)         # [1,2,3,1,2,3] -- the whole array repeated
 # tile is what you need to build a repeating pattern.
 np.repeat([0, 1, 2], [3, 1, 2])       # [0,0,0,1,2,2] -- per-element counts
 `,
-      hl: [17, 34, 47, 65],
+      hl: [17, 34, 47, 66],
       caption: "**`np.split` takes cut points, not sizes.** `split(a, [2, 5, 9])` produces four pieces from three cuts, and each cut falls *before* that index."
     },
 

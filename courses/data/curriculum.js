@@ -1,9 +1,10 @@
 /* ============================================================================
    DATA HANDLING — CURRICULUM
    ----------------------------------------------------------------------------
-   Eight modules, in the order the work actually happens: the array, the frame,
-   getting real files in, finding out what is wrong with them, building
-   features, and not leaking.
+   Ten modules, in the order the work actually happens: a foundations pass,
+   the array, the frame, getting real files in, finding out what is wrong
+   with them, building features, not leaking, and running it all in
+   production.
 
    Every lesson works on data that is broken in a specific, named way. Clean
    data teaches nothing, because the decisions that matter are all made in
@@ -18,14 +19,39 @@
 
     trackLabels: { learn: "Data Handling", practice: "Practice", interview: "Interview" },
     trackBlurbs: {
-      learn: "Eight modules, in the order the ideas depend on each other — every claim demonstrated on data with a planted fault.",
+      learn: "Ten modules, in the order the ideas depend on each other — every claim demonstrated on data with a planted fault.",
       practice: "Two hundred programs to write from their titles, and a thousand situations where the data decides the answer.",
       interview: "Four hundred questions on the array and the frame, from strides and broadcasting to groupby, merges and time series."
     },
 
-    published: ["1.1", "1.2", "1.3", "1.4", "1.5", "1.6", "2.1", "2.2", "2.3", "2.4", "2.5", "2.6", "3.1", "3.2", "3.3", "3.4", "3.5", "3.6", "3.7", "4.1", "4.2", "4.3", "4.4", "4.5", "4.6", "5.1", "5.2", "5.3", "5.4", "5.5", "5.6", "5.7", "6.1", "6.2", "6.3", "6.4", "6.5", "6.6", "6.7", "6.8", "7.1", "7.2", "7.3", "7.4", "7.5", "7.6", "7.7", "7.8", "7.9", "7.10", "8.1", "8.2", "8.3", "8.4", "8.5", "8.6", "8.7", "i1.1", "i1.2", "i1.3", "i1.4", "i1.5", "i1.6", "i1.7", "i1.8", "i1.9", "i1.10", "i1.11", "i2.1", "i2.2", "i2.3", "i2.4", "i2.5", "i2.6", "i2.7", "i2.8", "i2.9", "i2.10", "i2.11", "p1.1", "p1.2", "p1.3", "p1.4", "p2.1", "p2.2", "p2.3", "p2.4", "p3.1", "p3.2", "p3.3", "p3.4", "p3.5", "p3.6", "p3.7", "p3.8", "p3.9", "p3.10", "p3.11", "p3.12", "p3.13", "p3.14", "p3.15", "p3.16", "p3.17", "p3.18", "p4.1", "p4.2", "p4.3", "p4.4", "p4.5", "p4.6", "p4.7", "p4.8", "p4.9", "p4.10", "p4.11", "p4.12", "p4.13", "p4.14", "p4.15", "p4.16", "p4.17", "p4.18", "p4.19", "p4.20", "p4.21", "p4.22"],
+    published: ["0.1", "0.2", "0.3", "1.1", "1.2", "1.3", "1.4", "1.5", "1.6", "2.1", "2.2", "2.3", "2.4", "2.5", "2.6", "3.1", "3.2", "3.3", "3.4", "3.5", "3.6", "3.7", "4.1", "4.2", "4.3", "4.4", "4.5", "4.6", "4.7", "5.1", "5.2", "5.3", "5.4", "5.5", "5.6", "5.7", "5.8", "5.9", "6.1", "6.2", "6.3", "6.4", "6.5", "6.6", "6.7", "6.8", "6.9", "6.10", "7.1", "7.2", "7.3", "7.4", "7.5", "7.6", "7.7", "7.8", "7.9", "7.10", "8.1", "8.2", "8.3", "8.4", "8.5", "8.6", "8.7", "9.1", "9.2", "9.3", "i1.1", "i1.2", "i1.3", "i1.4", "i1.5", "i1.6", "i1.7", "i1.8", "i1.9", "i1.10", "i1.11", "i2.1", "i2.2", "i2.3", "i2.4", "i2.5", "i2.6", "i2.7", "i2.8", "i2.9", "i2.10", "i2.11", "p1.1", "p1.2", "p1.3", "p1.4", "p2.1", "p2.2", "p2.3", "p2.4", "p3.1", "p3.2", "p3.3", "p3.4", "p3.5", "p3.6", "p3.7", "p3.8", "p3.9", "p3.10", "p3.11", "p3.12", "p3.13", "p3.14", "p3.15", "p3.16", "p3.17", "p3.18", "p4.1", "p4.2", "p4.3", "p4.4", "p4.5", "p4.6", "p4.7", "p4.8", "p4.9", "p4.10", "p4.11", "p4.12", "p4.13", "p4.14", "p4.15", "p4.16", "p4.17", "p4.18", "p4.19", "p4.20", "p4.21", "p4.22"],
 
     modules: [
+
+      /* ================================================================
+         PHASE 0 · FOUNDATIONS — the lifecycle and the tools in one pass
+         ================================================================ */
+      {
+        id: "foundations",
+        short: "M0",
+        dir: "00_foundations",
+        numFrom: 0,
+        phase: "Phase 0 · Foundations",
+        title: "Data Handling Foundations",
+        blurb: "Where data comes from and what shapes it takes, the Python structures records live in, and pandas end to end in one sitting.",
+        outcome: "You can load a file, inspect it, select and change what you need, and save it — and say which structure suits which data.",
+        lessons: [
+          { id: "0.1", title: "The Data Lifecycle and the Shapes Data Comes In", difficulty: "foundation", minutes: 30, tier: "must",
+            summary: "Collection to consumption, structured against semi-structured against unstructured, and the quality dimensions every later module checks.",
+            keywords: ["lifecycle", "structured", "semi-structured", "unstructured", "data quality", "etl"] },
+          { id: "0.2", title: "Python's Own Structures for Records", difficulty: "foundation", minutes: 32, tier: "must",
+            summary: "Lists of dicts against dicts of lists, tuples, sets and nesting — the shapes JSON and APIs hand you before pandas is involved.",
+            keywords: ["list", "dict", "tuple", "set", "records", "nested", "mutability"] },
+          { id: "0.3", title: "pandas in One Sitting: Read, Inspect, Select, Change, Save", difficulty: "foundation", minutes: 36, tier: "must",
+            summary: "The whole round trip on one small file, so every later lesson deepens something you have already done once.",
+            keywords: ["read_csv", "head", "info", "loc", "assign", "sort_values", "to_csv"] }
+        ]
+      },
 
       /* ================================================================
          PHASE 1 · THE ARRAY — foundations
@@ -34,6 +60,7 @@
         id: "numpy",
         short: "M1",
         dir: "01_numpy",
+        numFrom: 1,
         phase: "Phase 1 · The array",
         title: "NumPy and the Array Model",
         blurb: "The memory model underneath every data library you will use, and the three behaviours that surprise people.",
@@ -67,6 +94,7 @@
         id: "arrays",
         short: "M2",
         dir: "02_arrays",
+        numFrom: 2,
         phase: "Phase 1 · The array",
         title: "NumPy for Real Work",
         blurb: "The operations you reach for once the basics are automatic — combining, ordering, linear algebra, and writing your own vectorised kernel.",
@@ -100,6 +128,7 @@
         id: "pandas",
         short: "M3",
         dir: "03_pandas",
+        numFrom: 3,
         phase: "Phase 2 · The frame",
         title: "Pandas and the Frame",
         blurb: "The index is the whole library. Understanding it turns most pandas confusion into something predictable.",
@@ -136,6 +165,7 @@
         id: "groupby",
         short: "M4",
         dir: "04_groupby",
+        numFrom: 4,
         phase: "Phase 2 · The frame",
         title: "Grouping, Windows and Time",
         blurb: "Where pandas earns its keep, and where a single `apply` turns a two-second job into a twenty-minute one.",
@@ -158,7 +188,10 @@
             keywords: ["str accessor", "regex", "extract", "split", "normalisation", "fuzzy"] },
           { id: "4.6", title: "Method Chaining and Readable Pipelines", difficulty: "core", minutes: 30, tier: "should",
             summary: "assign, pipe and query — building a transformation you can read top to bottom without naming eleven intermediate frames.",
-            keywords: ["assign", "pipe", "query", "eval", "chaining", "debugging"] }
+            keywords: ["assign", "pipe", "query", "eval", "chaining", "debugging"] },
+          { id: "4.7", title: "Timestamps, Time Zones and Messy Dates", difficulty: "core", minutes: 36, tier: "must",
+            summary: "Day-first ambiguity, epochs in the wrong unit, Excel serials, DST gaps and duplicated timestamps — the parsing decisions behind every time column.",
+            keywords: ["to_datetime", "format", "dayfirst", "epoch", "tz_localize", "tz_convert", "dst", "utc"] }
         ]
       },
 
@@ -169,6 +202,7 @@
         id: "ingest",
         short: "M5",
         dir: "05_ingest",
+        numFrom: 5,
         phase: "Phase 3 · Getting data in, and trusting it",
         title: "Reading Data As It Arrives",
         blurb: "Real files are badly encoded, inconsistently typed and larger than memory. Every default in a reader is a decision someone made for you.",
@@ -194,7 +228,13 @@
             keywords: ["window function", "over", "partition by", "row_number", "lag", "cte", "frame clause"] },
           { id: "5.7", title: "Databases, Chunking and Pushing Work Down", difficulty: "advanced", minutes: 34, tier: "should",
             summary: "Pulling a table that does not fit in memory, why `SELECT *` into pandas is usually the wrong move, and how to know what the engine did.",
-            keywords: ["read_sql", "chunksize", "server side cursor", "pushdown", "explain", "index", "parameterised"] }
+            keywords: ["read_sql", "chunksize", "server side cursor", "pushdown", "explain", "index", "parameterised"] },
+          { id: "5.8", title: "Excel, XML, HTML and the Binary Formats", difficulty: "core", minutes: 34, tier: "should",
+            summary: "What Excel does to ids and dates, read_xml and read_html, and a measured comparison of CSV, Parquet, Feather, Excel and pickle.",
+            keywords: ["read_excel", "openpyxl", "read_xml", "read_html", "feather", "pickle", "orc", "formats"] },
+          { id: "5.9", title: "Ingesting from a REST API", difficulty: "core", minutes: 38, tier: "must",
+            summary: "Authentication, timeouts, retries with Retry-After, cursor pagination and json_normalize — against a local server that fails on purpose.",
+            keywords: ["requests", "rest", "pagination", "retry", "backoff", "rate limit", "json_normalize"] }
         ]
       },
 
@@ -205,6 +245,7 @@
         id: "quality",
         short: "M6",
         dir: "06_quality",
+        numFrom: 6,
         phase: "Phase 3 · Getting data in, and trusting it",
         title: "Cleaning and Quality",
         blurb: "Finding what is wrong before it reaches a model, and deciding what to do about it in a way you can defend.",
@@ -233,7 +274,13 @@
             keywords: ["outlier", "iqr", "z score", "mahalanobis", "isolation forest", "multivariate"] },
           { id: "6.8", title: "Outliers: What To Do About Them", difficulty: "advanced", minutes: 32, tier: "must",
             summary: "Remove, cap, transform or keep — a decision about whether the point is wrong, not whether it is unusual.",
-            keywords: ["winsorize", "clipping", "removal", "robust models", "documentation"] }
+            keywords: ["winsorize", "clipping", "removal", "robust models", "documentation"] },
+          { id: "6.9", title: "Data Contracts with pandera", difficulty: "advanced", minutes: 36, tier: "must",
+            summary: "A schema that runs on every batch: lazy failure tables, quarantine with a reject limit, coercion, warnings, and why an inferred schema is only a draft.",
+            keywords: ["pandera", "schema", "validation", "contract", "quarantine", "great expectations"] },
+          { id: "6.10", title: "Plots for Diagnosis: Seeing What Is Wrong", difficulty: "core", minutes: 34, tier: "must",
+            summary: "Histograms that find two populations, log axes that find unit errors, missing rates by time and source, and Anscombe's quartet.",
+            keywords: ["histogram", "box plot", "log scale", "missingness", "scatter", "matplotlib", "seaborn"] }
         ]
       },
 
@@ -244,6 +291,7 @@
         id: "features",
         short: "M7",
         dir: "07_features",
+        numFrom: 7,
         phase: "Phase 4 · Turning data into features",
         title: "Feature Engineering",
         blurb: "The part that moves a model more than the algorithm does, and the part where leakage is easiest to introduce.",
@@ -289,6 +337,7 @@
         id: "discipline",
         short: "M8",
         dir: "08_discipline",
+        numFrom: 8,
         phase: "Phase 4 · Turning data into features",
         title: "Selection, Leakage and Pipelines",
         blurb: "The discipline that decides whether your measured score means anything at all.",
@@ -338,6 +387,31 @@
           { id: "p1.4", title: "Programs 76\u2013100", difficulty: "core", minutes: 50, tier: "should",
             summary: "25 programs with the answers folded away.",
             keywords: ["numpy", "programs", "practice"] }
+        ]
+      },
+
+      /* ================================================================
+         PHASE 5 · SCALE AND PRODUCTION
+         ================================================================ */
+      {
+        id: "production",
+        short: "M9",
+        dir: "09_production",
+        numFrom: 9,
+        phase: "Phase 5 · Scale and production",
+        title: "Performance, Pipelines and the Project",
+        blurb: "Making the work fast enough, safe to re-run, and trustworthy enough to hand to someone else.",
+        outcome: "You can make a slow job fast, build a pipeline that survives retries and crashes, and deliver a dataset with a ledger, a contract and no leaks.",
+        lessons: [
+          { id: "9.1", title: "Performance: Memory, Vectorisation, Chunks, Polars and DuckDB", difficulty: "advanced", minutes: 38, tier: "must",
+            summary: "Measured: dtype choices, row loops against vectorised code, chunked reads, and when Polars or DuckDB is worth adding.",
+            keywords: ["memory_usage", "category", "vectorisation", "chunksize", "polars", "duckdb", "lazy"] },
+          { id: "9.2", title: "A Reliable Batch Pipeline: ETL, Idempotency and Incremental Loads", difficulty: "advanced", minutes: 40, tier: "must",
+            summary: "Config and logging, upserts against partition replaces, watermarks that miss late commits, transactions and a run log.",
+            keywords: ["etl", "elt", "idempotent", "upsert", "watermark", "incremental", "transaction", "lineage"] },
+          { id: "9.3", title: "Project: From Raw Files to a Model-Ready Dataset", difficulty: "expert", minutes: 60, tier: "must",
+            summary: "Three messy sources to leak-free customer snapshots: lineage, de-duplication, contracts, a row-count ledger and a pipeline.",
+            keywords: ["project", "snapshot", "point in time", "ledger", "pipeline", "churn"] }
         ]
       },
 

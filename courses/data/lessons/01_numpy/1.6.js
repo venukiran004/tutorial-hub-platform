@@ -66,9 +66,9 @@ n = 1_000_000
 fast = np.arange(n, dtype=np.int64)
 slow = np.arange(n).astype(object)
 
-# fast.sum()                  # ~0.5 ms
-# slow.sum()                  # ~60 ms -- 120x, because it loops in Python
-# sum(range(n))               # ~15 ms -- the PLAIN PYTHON LOOP IS FASTER
+# fast.sum()                  # ~0.6 ms
+# slow.sum()                  # ~23 ms -- about 35x, because it loops in Python
+# sum(range(n))               # ~12 ms -- the PLAIN PYTHON LOOP IS FASTER
 #
 # An object array is slower than a list for the same work, because it
 # pays the Python loop cost PLUS array indexing overhead.
@@ -116,7 +116,7 @@ def assert_numeric(a, name="array"):
         raise TypeError(f"{name} is object dtype; sample types: {kinds}")
     return a
 `,
-      hl: [11, 22, 39, 58],
+      hl: [11, 22, 40, 58],
       caption: "**Assigning a longer string into a `<U2` array truncates without warning.** This is how product codes and identifiers get silently corrupted when the array was sized from an unrepresentative sample."
     },
 
@@ -337,7 +337,7 @@ class GrowableArray:
 # worth writing only when the list-then-concatenate approach is ruled
 # out by peak memory -- which is rare.
 `,
-      hl: [7, 24, 30, 44],
+      hl: [8, 24, 30, 44],
       caption: "**Appending 2,000 chunks of 100 elements copies 200 million values to build an array of 200,000.** The quadratic term is the whole cost."
     },
 

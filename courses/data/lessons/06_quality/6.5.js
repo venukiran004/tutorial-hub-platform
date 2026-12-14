@@ -113,7 +113,7 @@ age = rng.integers(20, 70, n)
 income = 20_000 + 900 * (age - 20) + rng.normal(0, 12_000, n)   # rises with age
 income = np.clip(income, 8_000, None)
 full = pd.DataFrame({"age": age, "income": income})
-true_mean = full["income"].mean()                # ~38,000
+true_mean = full["income"].mean()                # ~42,200
 
 # MCAR: every row has the same 30% chance of a missing income.
 mcar = full.copy()
@@ -150,7 +150,7 @@ for name, df in [("MCAR", mcar), ("MAR", mar), ("MNAR", mnar)]:
 # UNDER MAR, CONDITIONING ON AGE RECOVERS THE ANSWER:
 by_age = mar.groupby(pd.cut(mar["age"], [19, 30, 40, 50, 60, 70]))["income"].mean()
 weights = full.groupby(pd.cut(full["age"], [19, 30, 40, 50, 60, 70])).size()
-(by_age * weights).sum() / weights.sum()          # ~38,000 -- recovered
+(by_age * weights).sum() / weights.sum()          # ~42,000 -- recovered (true 42,175)
 #
 # Within each age band the missingness is random (that is what MAR
 # means), so the per-band means are unbiased. Reweighting them by the
@@ -160,7 +160,7 @@ weights = full.groupby(pd.cut(full["age"], [19, 30, 40, 50, 60, 70])).size()
 
 # UNDER MNAR, NOTHING OBSERVED FIXES IT:
 by_age_mnar = mnar.groupby(pd.cut(mnar["age"], [19, 30, 40, 50, 60, 70]))["income"].mean()
-(by_age_mnar * weights).sum() / weights.sum()     # ~33,500 -- still biased
+(by_age_mnar * weights).sum() / weights.sum()     # ~37,300 -- still ~4,900 low
 #
 # Within every age band, the high earners are the missing ones. No
 # observed column separates "missing" from "high", because the thing
@@ -178,11 +178,11 @@ for name, df in [("full", full), ("MCAR", mcar), ("MAR", mar), ("MNAR", mnar)]:
 # rows are random. This is the general result: a model that includes
 # the predictors of missingness is roughly unbiased under MAR.
 #
-# MNAR flattens the slope by a third. The high-income rows at every
+# MNAR flattens the slope by a fifth. The high-income rows at every
 # age are gone, and the model learns that income barely rises with
 # age. Every prediction it makes for an older customer is too low.
 `,
-      hl: [32, 45, 55, 74],
+      hl: [32, 46, 55, 74],
       caption: "**Under MAR, conditioning on age recovers the population mean; under MNAR the same operation leaves it 12% low.** The thing that predicts missingness is the missing value itself, and no observed column can separate them."
     },
 
@@ -230,24 +230,25 @@ def missingness_correlates(df, col):
 
 missingness_correlates(mcar, "income")
 #  column   test          missing_median  present_median  effect_sd     p
-#  age      mann-whitney            45.0            45.0      0.000  0.71
+#  age      mann-whitney            45.0            45.0      0.000  0.83
 #
-# p = 0.71: no evidence that age differs between missing and present.
+# p = 0.83: no evidence that age differs between missing and present.
 # Consistent with MCAR. (Consistent with -- not proof of. MCAR is the
 # null hypothesis, and failing to reject it is not confirming it.)
 
 missingness_correlates(mar, "income")
 #  column   test          missing_median  present_median  effect_sd     p
-#  age      mann-whitney            56.0            38.0      1.25   1e-300
+#  age      mann-whitney            54.0            39.0      1.04   0.0
 #
-# The rows missing income are 18 years older on median. NOT MCAR.
+# p is below the smallest float, so it prints as 0.0.
+# The rows missing income are 15 years older on median. NOT MCAR.
 # Age predicts missingness. That is EVIDENCE for MAR -- or for MNAR,
 # because a variable can predict missingness AND the missing value
 # can too. The test cannot tell.
 
 missingness_correlates(mnar, "income")
 #  column   test          missing_median  present_median  effect_sd     p
-#  age      mann-whitney            51.0            42.0      0.63   1e-80
+#  age      mann-whitney            56.0            37.0      1.31   0.0
 #
 # Also not MCAR: age correlates with income, income drives missingness,
 # so age correlates with missingness too. THE OUTPUT LOOKS LIKE MAR.
@@ -275,13 +276,13 @@ missingness_correlates(mnar, "income")
 #    bracket begins, the missing values are beyond that edge.
 obs = mnar["income"].dropna()
 np.percentile(obs, [90, 95, 99, 100])
-# [46k, 49k, 54k, 61k]  -- the observed max is 61k in a population
-#                          whose true max is ~100k. The distribution
-#                          is cut off, and cut off SMOOTHLY (a sigmoid,
-#                          not a wall), which is what self-selection
-#                          looks like.
+# [52k, 57k, 66k, 88k]  -- every percentile is ~13k below the truth
+#                          and the max is 88k against ~101k. The
+#                          tail is thinned SMOOTHLY (a sigmoid, not a
+#                          wall), which is what self-selection looks
+#                          like -- and why a cliff test can miss it.
 np.percentile(full["income"], [90, 95, 99, 100])
-# [58k, 64k, 74k, 101k]
+# [65k, 71k, 81k, 101k]
 
 # 3. A SECOND SOURCE. If a subset of rows has the value from
 #    somewhere else -- a linked dataset, a follow-up survey, an
@@ -299,7 +300,7 @@ np.percentile(full["income"], [90, 95, 99, 100])
 # the four kinds of MNAR evidence above, and if any is present,
 # treat the analysis as sensitive to the assumption and say so.
 `,
-      hl: [30, 40, 50, 68],
+      hl: [30, 41, 51, 68],
       caption: "**The MAR and MNAR simulations produce the same signature in the observed data.** Age predicts missingness in both — once because it drives it, once because it correlates with the value that drives it. Nothing in the table separates them."
     },
 
@@ -382,25 +383,26 @@ def missingness_plan(df, col, *, process_notes, target=None):
 
 missingness_plan(mar, "income",
                  process_notes="survey question; older respondents skip it more")
-# {'missing_rate': 0.35,
+# {'missing_rate': 0.3446,
 #  'predictors_of_missingness': ['age'],
-#  'tail_ratio': 1.4, 'tail_looks_truncated': False,
+#  'tail_ratio': 1.27, 'tail_looks_truncated': False,
 #  'working_mechanism': 'MAR (missingness predicted by observed columns)',
 #  'recommended': "condition on ['age']: group-conditional or model-based
 #                  imputation; indicator column as a feature"}
 
 missingness_plan(mnar, "income",
                  process_notes="voluntary field; income is sensitive")
-# {'missing_rate': 0.27,
+# {'missing_rate': 0.3662,
 #  'predictors_of_missingness': ['age'],
-#  'tail_ratio': 0.38, 'tail_looks_truncated': True,
+#  'tail_ratio': 1.6, 'tail_looks_truncated': False,
 #  'working_mechanism': 'MNAR (process suggests self-selection or truncation)',
 #  'recommended': 'add missingness indicator; impute within groups; run
 #                  sensitivity analysis; do NOT drop rows'}
 #
-# THE SAME predictors_of_missingness in both. The difference in the
-# verdict comes from the truncated tail AND from the process notes --
-# the thing the data could not tell you and a person could.
+# THE SAME predictors_of_missingness in both, and the tail test did not
+# fire either: a sigmoid thins the top gradually, so the observed tail
+# still looks healthy. The verdict comes from the PROCESS NOTES alone
+# -- the thing the data could not tell you and a person could.
 
 # THE SENSITIVITY ANALYSIS -- the required step under MNAR:
 def sensitivity(df, col, shifts=(0, 0.1, 0.25, 0.5)):
@@ -416,19 +418,19 @@ def sensitivity(df, col, shifts=(0, 0.1, 0.25, 0.5)):
 
 sensitivity(mnar, "income")
 #    assumed_shift_sd     mean
-# 0               0.0  33,300     <- "missing are typical": the MAR answer
-# 1               0.1  33,600
-# 2               0.25 34,100
-# 3               0.5  35,000     <- "missing are half an SD higher"
+# 0               0.0  33,840     <- "missing are typical": the MAR answer
+# 1               0.1  34,343
+# 2               0.25 35,098
+# 3               0.5  36,357     <- "missing are half an SD higher"
 #
-# The true mean is 38,050. Even the most pessimistic row is 3,000 low,
+# The true mean is 42,175. Even the most pessimistic row is 5,800 low,
 # which tells you the MNAR effect is stronger than a half-SD shift.
 # The point of the table is not to find the right number -- it is to
 # show that the conclusion DEPENDS on an assumption, and to make the
 # dependence visible to whoever reads the analysis.
 `,
       hl: [30, 44, 63, 81],
-      caption: "**The same predictors of missingness, two different verdicts.** The truncated tail and the process notes — \"voluntary field; income is sensitive\" — are what separated MAR from MNAR, and neither came from the missingness test."
+      caption: "**The same predictors of missingness, two different verdicts.** The process notes — \"voluntary field; income is sensitive\" — are what separated MAR from MNAR. The missingness test could not, and here the tail test could not either, because self-selection thinned the tail gradually instead of cutting it off."
     },
 
     { t: "callout", kind: "trap", title: "\"Missing at random\" does not mean random", body: [
@@ -725,7 +727,7 @@ def test_mean_imputation_without_indicator_still_loses():
     "**Under MAR, conditioning on the predictors of missingness recovers the answer**; a model that includes them is roughly unbiased. That is what \"ignorable\" means.",
     "**Under MNAR, no observed column separates \"missing\" from \"high\"** — the thing that predicts missingness is the value you cannot see.",
     "**MCAR is testable: compare the rows with and without the value on every other column.** MAR versus MNAR is not testable from the data.",
-    "**MAR and MNAR produce the same signature in the observed data.** The difference comes from the process — how the value is collected, what makes it fail — and from a truncated observed tail.",
+    "**MAR and MNAR produce the same signature in the observed data.** The difference comes from the process — how the value is collected, what makes it fail — and, when there is one, from a truncated observed tail.",
     "**Mean imputation preserves the mean and destroys the variance**; group-conditional and model-based imputation use the MAR structure.",
     "**Under MNAR the missingness indicator is often the best feature available** — whether a customer declined to answer can predict more than the answer would.",
     "**Missingness that depends on the target is the worst case for dropping rows**: it removes the positive class preferentially.",

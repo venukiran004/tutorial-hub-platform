@@ -193,7 +193,7 @@ def fix_mojibake(s, wrong="latin-1", right="utf-8"):
 # mask = df["name"].str.contains("Ã|â€", regex=True, na=False)
 # df.loc[mask, "name"] = df.loc[mask, "name"].map(fix_mojibake)
 `,
-      hl: [14, 20, 38, 84],
+      hl: [14, 20, 38, 85],
       caption: "**UTF-8 bytes decode \"successfully\" as Latin-1, producing garbage; Latin-1 bytes usually fail to decode as UTF-8.** A `UnicodeDecodeError` means \"probably not UTF-8\"; silence does not mean it is."
     },
 
@@ -291,7 +291,7 @@ df.to_csv("for_excel.csv", index=False, encoding="utf-8-sig")  # with BOM
 # BOM is a courtesy to Excel and a hazard to everything else. Write
 # it only when Excel is the destination.
 `,
-      hl: [6, 10, 22, 60],
+      hl: [6, 10, 22, 61],
       caption: "**The first column is named `\"\\ufeffid\"`. It prints as `\"id\"`. It is not `\"id\"`.** This is the bug behind \"KeyError on a column I can see in the output\", and `encoding=\"utf-8-sig\"` removes it at read time."
     },
 
@@ -472,7 +472,7 @@ float(card)                      # 1234567890123456.0 -- fine in Python
 # the genes were RENAMED (SEPTIN2, MARCHF1, DELEC1) because fixing
 # Excel was not an option. That is the scale of the problem.
 `,
-      hl: [16, 38, 46, 60],
+      hl: [16, 38, 47, 60],
       caption: "**Gene symbols were renamed in 2020 because Excel kept turning them into dates and fixing Excel was not an option.** That is the scale of the problem, and it applies to every product code that looks like a month."
     },
 
@@ -563,7 +563,9 @@ def mojibake_report(df):
     out = {}
     for col in df.columns:
         s = df[col]
-        if s.dtype == object or str(s.dtype).startswith("string"):
+        # pandas 3 text is the "str" dtype; older frames may be object
+        # or "string". is_string_dtype covers all three.
+        if pd.api.types.is_string_dtype(s.dtype):
             hits = s.astype("string").str.contains(MOJIBAKE, regex=True, na=False)
             if hits.any():
                 out[col] = {"rows": int(hits.sum()),
@@ -693,7 +695,10 @@ def test_ignore_would_have_deleted_letters():
 
 
 def test_corrupted_file_raises_with_offset():
-    data = CSV_TEXT.encode("utf-8") + b"\\xff\\xfe garbage \\xc3"
+    # The damage must sit PAST the detection sample: inside it, the
+    # sample fails UTF-8 and cp1252 (which decodes any byte) is chosen.
+    data = (CSV_TEXT * 200).encode("utf-8") + b"\\xff\\xfe garbage \\xc3"
+    assert len(data) > 4096
     try:
         load(data, dtype=str)
         assert False, "should have raised"

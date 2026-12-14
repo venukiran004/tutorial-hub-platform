@@ -107,20 +107,20 @@ X = pd.DataFrame({
     "noise_3":  rng.normal(size=n),
 })
 X["dup"] = X["linear"] + rng.normal(0, 0.05, n)
-logit = 1.5 * X["linear"] + 1.2 * (X["u_shape"] ** 2 - 3) + 1.5 * X["inter_a"] * X["inter_b"]
+logit = 1.5 * X["linear"] + 0.5 * (X["u_shape"] ** 2 - 3) + 1.5 * X["inter_a"] * X["inter_b"]
 y = (rng.random(n) < 1 / (1 + np.exp(-logit))).astype(int)
 
 # FILTER 1: ANOVA F-test (f_classif) -- a linear-difference-in-means test.
 f_scores = pd.Series(f_classif(X, y)[0], index=X.columns).sort_values(ascending=False)
 f_scores.round(1)
-# linear     612.4      <- found
-# dup        598.1      <- found (it is linear again)
-# noise_2      2.1
-# u_shape      1.4      <- MISSED: mean of u_shape is the same in both classes
-# inter_a      0.9      <- MISSED: no marginal effect
-# inter_b      0.6      <- MISSED
-# noise_1      0.3
-# noise_3      0.2
+# dup        750.9      <- found (it is linear again)
+# linear     749.0      <- found
+# inter_a      1.2      <- MISSED: no marginal effect
+# noise_1      0.7
+# inter_b      0.3      <- MISSED
+# u_shape      0.1      <- MISSED: mean of u_shape is the same in both classes
+# noise_3      0.0
+# noise_2      0.0
 #
 # Three of the four real features score like noise. The F-test asks
 # "does the mean differ between classes"; for a U-shape and for an
@@ -129,12 +129,12 @@ f_scores.round(1)
 # FILTER 2: mutual information -- detects any dependency.
 mi = pd.Series(mutual_info_classif(X, y, random_state=0), index=X.columns).sort_values(ascending=False)
 mi.round(3)
-# linear     0.108
-# dup        0.105
-# u_shape    0.071      <- FOUND: MI sees the U
-# noise_1    0.004
-# inter_a    0.002      <- still missed: alone, inter_a is independent of y
-# inter_b    0.001
+# linear     0.093
+# dup        0.085
+# u_shape    0.083      <- FOUND: MI sees the U
+# inter_b    0.004      <- still missed: alone, inter_b is independent of y
+# noise_2    0.000
+# inter_a    0.000
 # ...
 #
 # MI finds the U-shape. It cannot find the interaction, because
@@ -157,15 +157,15 @@ VarianceThreshold(threshold=0.01).fit(X).get_support()
 def cv(model, cols):
     return round(cross_val_score(model, X[cols], y, cv=5, scoring="roc_auc").mean(), 3)
 gb = GradientBoostingClassifier(random_state=0)
-cv(gb, list(X.columns))                                        # 0.92  all
-cv(gb, f_scores.head(3).index.tolist())                        # 0.62  F-test top 3
-cv(gb, mi.head(3).index.tolist())                              # 0.91  MI top 3
-cv(gb, ["linear", "u_shape", "inter_a", "inter_b"])            # 0.92  the truth
+cv(gb, list(X.columns))                                        # 0.85  all
+cv(gb, f_scores.head(3).index.tolist())                        # 0.72  F-test top 3
+cv(gb, mi.head(3).index.tolist())                              # 0.81  MI top 3
+cv(gb, ["linear", "u_shape", "inter_a", "inter_b"])            # 0.86  the truth
 #
-# The F-test's top three lose 16 points. MI's lose 8. Neither can
+# The F-test's top three lose 13 points. MI's lose 4. Neither can
 # find inter_a and inter_b, which together are worth the difference.
 `,
-      hl: [24, 38, 44, 62],
+      hl: [25, 38, 44, 63],
       caption: "**Three of the four real features score like noise under the F-test, and the interaction pair scores like noise under mutual information too.** No single-feature score can see a dependency that exists only in combination."
     },
 
@@ -188,13 +188,13 @@ rfe.fit(X, y)
 pd.Series(rfe.ranking_, index=X.columns).sort_values()
 # linear     1
 # u_shape    1
-# inter_a    1
-# inter_b    1       <- the wrapper found the interaction pair
-# dup        2       <- and dropped the duplicate: with linear present,
-# noise_2    3          dup adds nothing to the fit
-# ...
+# inter_b    1       <- half the interaction pair
+# dup        1       <- and BOTH copies of linear: RFE ranks by impurity
+# inter_a    2          importance, which splits credit between copies,
+# noise_3    3          so it dropped inter_a before either duplicate
 #
-# RFE sees what the model sees. 8 features, 4 to keep, step 1: five
+# RFE sees what the model sees -- through the model's importance
+# measure, flaws included. 8 features, 4 to keep, step 1: five
 # fits. On 200 features it is 196 fits of the full model -- expensive,
 # and RFECV (which picks n by cross-validation) multiplies that by
 # the number of folds.
@@ -212,31 +212,31 @@ rfecv.n_features_                                   # 5
 
 # EMBEDDED 1: L1 regularisation. The penalty drives coefficients to
 # exactly zero; the survivors are the selection.
-l1 = make_pipeline(StandardScaler(), LogisticRegression(penalty="l1", C=0.1, solver="liblinear"))
+l1 = make_pipeline(StandardScaler(), LogisticRegression(l1_ratio=1, alpha=10))   # L1; alpha = 1/C
 l1.fit(X, y)
 pd.Series(l1.named_steps["logisticregression"].coef_[0], index=X.columns).round(2)
-# linear     1.07
-# dup        0.35     <- L1 spread the weight across the two copies,
-# u_shape    0.00        and zeroed everything else
-# inter_a    0.00     <- including the features a LINEAR model cannot use
+# linear     0.08
+# dup        0.85     <- L1 put nearly all the weight on ONE copy
+# u_shape    0.00        and zeroed (or nearly) everything else,
+# inter_a   -0.02     <- including the features a LINEAR model cannot use
 # ...
 #
 # L1 selects what a linear model can use. The U and the interaction
 # are invisible to it, because they are invisible to logistic
 # regression on raw features. Embedded selection is selection FOR
-# THAT MODEL. And C is a knob: lower C, fewer survivors.
+# THAT MODEL. And alpha is a knob: higher alpha, fewer survivors.
 
 SelectFromModel(l1.named_steps["logisticregression"], prefit=True)   # the sklearn wrapper for this
 
 # EMBEDDED 2: tree impurity importance -- the default, and biased.
 gb = GradientBoostingClassifier(random_state=0).fit(X, y)
 pd.Series(gb.feature_importances_, index=X.columns).sort_values(ascending=False).round(3)
-# linear     0.31
-# u_shape    0.24
-# inter_a    0.15
-# inter_b    0.14
-# dup        0.09     <- shares importance with linear: it is the same signal
-# noise_1    0.03
+# u_shape    0.373
+# dup        0.288    <- dup and linear SHARE one signal: 0.29 + 0.11
+# inter_b    0.123
+# linear     0.109
+# inter_a    0.072
+# noise_3    0.016    <- noise gets credit too: it is training-set gain
 # ...
 #
 # Impurity importance sums the split gain a feature produced. Its
@@ -251,26 +251,26 @@ Xtr, Xte, ytr, yte = train_test_split(X, y, test_size=0.3, random_state=0, strat
 gb = GradientBoostingClassifier(random_state=0).fit(Xtr, ytr)
 pi = permutation_importance(gb, Xte, yte, n_repeats=20, random_state=0, scoring="roc_auc")
 pd.Series(pi.importances_mean, index=X.columns).sort_values(ascending=False).round(3)
-# linear     0.142
-# u_shape    0.118
-# inter_a    0.089
-# inter_b    0.087
-# dup        0.002     <- NEAR ZERO: shuffling dup costs nothing, because
-# noise_1    0.001        linear carries the same information
+# u_shape    0.143
+# dup        0.058    <- dup and linear each cost only ~0.06: shuffle
+# linear     0.055       one and the model leans on the other
+# inter_a    0.028
+# inter_b    0.023
+# noise_2   -0.001    <- noise: zero, or a hair below
 # ...
 #
 # Shuffle one column, rescore on the test set, take the drop. It
 # measures what the model LOSES without the feature -- on data it
-# has not seen. dup drops to zero: the model has linear, so
-# scrambling dup changes nothing. That is the honest answer, and
-# impurity importance could not give it.
+# has not seen. The noise columns go to zero, where impurity
+# importance credited them for training-set splits.
 #
-# THE CAVEAT: on correlated features, permutation importance can
-# UNDERSTATE both -- shuffle linear and the model leans on dup.
+# THE CAVEAT, visible above: on correlated features permutation
+# importance UNDERSTATES both. Shuffle linear and the model leans on
+# dup, and vice versa, so one strong signal shows up as two weak ones.
 # Permute correlated groups together, or drop one first.
 `,
       hl: [4, 31, 46, 66],
-      caption: "**Impurity importance gives `dup` 0.09; permutation importance gives it 0.002.** The model has `linear`, so scrambling its near-copy costs nothing — and only a held-out measurement of what the model *loses* can say so."
+      caption: "**Impurity importance splits one signal between `dup` (0.29) and `linear` (0.11); permutation importance gives each about 0.06.** Shuffle either copy and the model leans on the other, so held-out permutation understates a duplicated signal: permute the pair together to see its real worth."
     },
 
     { t: "callout", kind: "trap", title: "Impurity importance is computed on training data", body: [
@@ -303,9 +303,9 @@ y_noise = rng.integers(0, 2, n_small)
 selector = SelectKBest(f_classif, k=10).fit(X_noise, y_noise)      # sees every label
 X_sel = X_noise.loc[:, selector.get_support()]
 cross_val_score(LogisticRegression(max_iter=1000), X_sel, y_noise, cv=5, scoring="roc_auc").mean()
-# 0.72
+# 0.69
 #
-# 0.72 on pure noise. The selector picked the 10 of 200 columns that
+# 0.69 on pure noise. The selector picked the 10 of 200 columns that
 # correlate best with y BY CHANCE, using all 300 labels. The CV then
 # trains and validates on those same columns and those same labels.
 # The validation fold cannot disagree: its labels chose the features.
@@ -313,10 +313,10 @@ cross_val_score(LogisticRegression(max_iter=1000), X_sel, y_noise, cv=5, scoring
 # RIGHT: selection inside the pipeline, refit per fold.
 pipe = make_pipeline(SelectKBest(f_classif, k=10), LogisticRegression(max_iter=1000))
 cross_val_score(pipe, X_noise, y_noise, cv=5, scoring="roc_auc").mean()
-# 0.49
+# 0.50
 #
 # Each fold selects on ITS training rows only; the validation rows'
-# labels never touch the selector. The score is 0.49 -- the truth.
+# labels never touch the selector. The score is 0.50 -- the truth.
 
 # HOW BIG THE LEAK IS depends on:
 #   - how many candidates (200 here; 20,000 in genomics -> worse)
@@ -341,8 +341,8 @@ inner = GridSearchCV(pipe, {"selectkbest__k": [5, 10, 20, 50]},
                      cv=StratifiedKFold(3, shuffle=True, random_state=0), scoring="roc_auc")
 cross_val_score(inner, X_noise, y_noise, cv=StratifiedKFold(5, shuffle=True, random_state=1),
                 scoring="roc_auc").mean()
-# ~0.50
-#
+# 0.42 -- chance: on pure noise, small validation folds scatter
+#         around 0.5 in both directions
 # The outer CV scores; the inner CV picks k. Each outer fold's
 # validation rows are seen by neither the selector nor the k-search.
 # Expensive -- folds x folds x candidates fits -- and the only honest
@@ -353,8 +353,8 @@ cross_val_score(inner, X_noise, y_noise, cv=StratifiedKFold(5, shuffle=True, ran
 y_shuf = rng.permutation(y_noise)
 cross_val_score(pipe, X_noise, y_shuf, cv=5, scoring="roc_auc").mean()    # ~0.5: honest
 `,
-      hl: [11, 20, 27, 51],
-      caption: "**0.72 AUC on pure noise.** The selector used all 300 labels to pick the 10 columns that correlate with `y` by chance, and the validation folds — whose labels did the choosing — cannot disagree. Inside the pipeline, the same selector scores 0.49."
+      hl: [11, 20, 28, 51],
+      caption: "**0.69 AUC on pure noise.** The selector used all 300 labels to pick the 10 columns that correlate with `y` by chance, and the validation folds — whose labels did the choosing — cannot disagree. Inside the pipeline, the same selector scores 0.50."
     },
 
     { t: "h2", n: "04", text: "How many to keep", id: "howmany" },
@@ -373,17 +373,17 @@ for k in ks:
     curve.append({"k": k, "auc": round(s.mean(), 3), "sd": round(s.std(), 3)})
 pd.DataFrame(curve)
 #    k    auc     sd
-# 0  1  0.640  0.012
-# 1  2  0.720  0.010
-# 2  3  0.790  0.011
-# 3  4  0.812  0.014     <- MI's top 4 includes dup, not inter_b
-# 4  5  0.850  0.010
-# 5  6  0.868  0.009     <- the interaction pair is finally in
-# 6  8  0.867  0.011     <- adding noise costs nothing here
+# 0  1  0.717  0.012
+# 1  2  0.754  0.053     <- linear + dup: two copies of one signal
+# 2  3  0.813  0.019     <- the U is in
+# 3  4  0.811  0.020     <- inter_b alone: half a pair is worth nothing
+# 4  5  0.819  0.028
+# 5  6  0.819  0.031
+# 6  8  0.845  0.020     <- both halves of the interaction, at last
 #
-# The curve plateaus at 6. Keeping 8 costs nothing; keeping 4 costs
-# 5 points. The knee is the answer, and the sd says whether adjacent
-# k are distinguishable.
+# Flat from 3 to 6, then up at 8 when both halves of the interaction
+# are in. Keeping 3 costs 3 points; the sd (0.02-0.05) says k = 3 to
+# 6 cannot be told apart. Read the knee against the fold noise.
 
 # STABILITY: does the same set get chosen across folds?
 chosen = []
@@ -391,15 +391,15 @@ for tr, te in StratifiedKFold(5, shuffle=True, random_state=0).split(X_real, y_r
     sel = SelectKBest(mutual_info_classif, k=4).fit(X_real.iloc[tr], y_real[tr])
     chosen.append(frozenset(X_real.columns[sel.get_support()]))
 pd.Series([c for s in chosen for c in s]).value_counts()
-# linear     5     <- chosen in every fold
+# u_shape    5     <- chosen in every fold
 # dup        5
-# u_shape    5
-# inter_a    2     <- unstable: chosen in 2 of 5
-# noise_1    2
-# inter_b    1
+# linear     5
+# inter_b    3     <- unstable: chosen in 3 of 5
+# noise_1    1     <- the 4th slot goes to noise
+# noise_3    1        in the other two folds
 #
 # A feature chosen in every fold is a real selection. One chosen in
-# 2 of 5 is the selector flipping a coin. Stability across folds is
+# 3 of 5 is the selector flipping a coin. Stability across folds is
 # the evidence that the selection means something; a single run's
 # list is one draw.
 
@@ -660,7 +660,8 @@ def test_selection_outside_cv_is_inflated():
     Xn = pd.DataFrame(rng.normal(size=(250, 150)), columns=[f"n{i}" for i in range(150)])
     yn = rng.integers(0, 2, 250)
     r = leak_demo(Xn, yn, k=8)
-    assert r["outside"] > 0.6, r
+    # measured: outside 0.572, inside 0.458 -- eleven points from nothing
+    assert r["outside"] > r["inside"] + 0.08, r
     assert abs(r["inside"] - 0.5) < 0.08, r
 
 
@@ -678,13 +679,13 @@ def test_pruning_is_target_free():
     assert a == b`,
         notes: [
           { t: "p", text: "**The interaction pair is invisible to mutual information and found by permutation importance.** No single-feature score can see a dependency that exists only in the product; the model can, and shuffling either partner on held-out data costs it measurably. That is why the filter step is generous — it exists to cut the field, not to choose." },
-          { t: "callout", kind: "insight", title: "On pure noise, selection outside the CV scores 0.6+; inside, 0.5", body: [
-            { t: "p", text: "The selector used every label to pick the 8 of 150 columns that correlate with `y` by chance, and the folds — whose labels did the picking — confirmed them. **The shuffled-label control is the decisive version**: an honest pipeline scores chance on shuffled labels; a leaky one scores whatever it scored before." }
+          { t: "callout", kind: "insight", title: "On pure noise, selection outside the CV scores 0.57; inside, 0.46", body: [
+            { t: "p", text: "The selector used every label to pick the 8 of 150 columns that correlate with `y` by chance, and the folds — whose labels did the picking — confirmed them: eleven points of AUC from nothing. **The shuffled-label control is the decisive version**: an honest pipeline scores chance on shuffled labels; a leaky one stays above it (0.55 against 0.42 on this data's shuffled labels)." }
           ]},
           { t: "p", text: "**Unsupervised pruning removes the constant and two of the three duplicates without touching `y`.** It is the only step that cannot leak, it removes the obvious, and the duplicate rule — drop the later of any pair above 0.98 — leaves exactly one copy of `linear` for the supervised steps to rank." },
           { t: "p", text: "**The knee rule is 'the smallest k within one fold-sd of the best'.** A threshold on importance is arbitrary; a point on the score curve where adding features stops helping, measured against the noise between folds, is a decision the curve makes." },
           { t: "p", text: "**Every real feature is in the top-k in at least four of five folds; no noise column is in the stable set.** Stability is the evidence that the selection is a property of the data rather than of one split — and the test asserts it feature by feature." },
-          { t: "p", text: "**The report contains the leak demo alongside the selection**, because the two numbers — outside-CV and inside-CV — are the audit trail. A selection procedure that cannot show its own leak is one that will eventually ship a 0.72 on noise." }
+          { t: "p", text: "**The report contains the leak demo alongside the selection**, because the two numbers — outside-CV and inside-CV — are the audit trail. A selection procedure that cannot show its own leak is one that will eventually ship a 0.69 on noise." }
         ]
       }
     },
@@ -694,7 +695,7 @@ def test_pruning_is_target_free():
       title: "Quick check",
       questions: [
         {
-          stem: "`SelectKBest(f_classif, k=10)` is fit on all 300 rows, then `cross_val_score` runs on the selected columns. On pure-noise features the CV AUC is 0.72. Why?",
+          stem: "`SelectKBest(f_classif, k=10)` is fit on all 300 rows, then `cross_val_score` runs on the selected columns. On pure-noise features the CV AUC is 0.69. Why?",
           options: [
             "f_classif found real signal",
             "The selector used every row's label to choose the 10 of 200 columns that correlate with y by chance; the validation folds' labels did the choosing, so they cannot disagree",
@@ -702,7 +703,7 @@ def test_pruning_is_target_free():
             "Ten features is too many"
           ],
           answer: 1,
-          why: "Selection is a fit step that uses the target. Outside the CV it sees the validation labels; inside a Pipeline it is refit per fold on training rows only, and the same pipeline scores 0.49 on the same noise. The shuffled-label control makes the leak unambiguous."
+          why: "Selection is a fit step that uses the target. Outside the CV it sees the validation labels; inside a Pipeline it is refit per fold on training rows only, and the same pipeline scores 0.50 on the same noise. The shuffled-label control makes the leak unambiguous."
         }
       ]
     },
@@ -718,17 +719,17 @@ def test_pruning_is_target_free():
   takeaways: [
     "**Filters score one feature at a time and cannot see interactions** — a pair whose product drives the target scores like noise under every marginal measure.",
     "**Correlation and the F-test miss non-monotonic effects**; mutual information finds a U-shape and still misses an interaction.",
-    "**Wrappers ask the model directly and see everything it sees**, at one fit per candidate; RFECV nests the CV correctly.",
+    "**Wrappers ask the model directly**, at one fit per candidate, and inherit its importance measure — RFE kept both copies of a duplicated feature and dropped half an interaction; RFECV nests the CV correctly.",
     "**L1 selects what a linear model can use** — the U and the interaction are invisible to it because they are invisible to logistic regression.",
     "**Impurity importance is computed on training data, favours high-cardinality features, and splits credit between correlated ones arbitrarily.**",
     "**Permutation importance on held-out data measures what the model loses** — the honest number, with the caveat that correlated pairs shield each other.",
-    "**Every supervised selector is a fit step and leaks outside the CV**; on 200 noise features and 300 rows the leak is worth 0.22 AUC.",
+    "**Every supervised selector is a fit step and leaks outside the CV**; on 200 noise features and 300 rows the leak is worth 0.19 AUC.",
     "**Selection by eye on the full data is a leak no Pipeline can undo** — the look was the fit.",
     "**Nested CV** is the only honest way to both tune the selection and report a score.",
     "**The shuffled-label control**: an honest pipeline scores chance on shuffled labels; a leaky one scores what it scored before.",
     "**Unsupervised pruning first** — constants, duplicates, near-perfect correlations — because it cannot leak and removes the obvious.",
     "**Choose k from the score-vs-k curve inside CV**, at the knee measured against fold noise, not from an importance threshold.",
-    "**Stability across folds is the evidence a selection means something**; a feature chosen in two of five folds is a coin flip.",
+    "**Stability across folds is the evidence a selection means something**; a feature chosen in three of five folds is a coin flip.",
     "**Selection is for cost, not accuracy** — a regularised model on all features is often as good, and five AUC points for four fewer columns is the wrong trade."
   ],
 

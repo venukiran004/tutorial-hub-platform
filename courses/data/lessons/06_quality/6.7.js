@@ -298,7 +298,7 @@ d2_robust[-1]                                            # ~33 -- the same here,
 iso = IsolationForest(contamination=0.01, random_state=0).fit(X)
 scores = -iso.score_samples(X)                           # higher = more anomalous
 flags = iso.predict(X) == -1
-flags[-1], flags.sum()                                   # (True, 11)
+flags[-1], flags.sum()                                   # (True, 10)
 #
 # ASSUMES: nothing about shape. Handles multiple clusters, curved
 # structure, mixed scales (it splits on raw values, so scaling does
@@ -333,15 +333,15 @@ multi = d2_robust > threshold
 pd.crosstab(uni, multi, rownames=["univariate"], colnames=["multivariate"])
 # multivariate  False  True
 # univariate
-# False           990     6     <- 6 rows only a joint check finds
-# True              1     4
+# False          1000     1     <- the plant: only the joint check finds it
+# (no True row: no value fails a per-column check)
 #
-# Six rows that pass every per-column check and fail the joint one.
+# One row passes every per-column check and fails the joint one.
 # On real data with more columns, that number grows: the more
 # dimensions, the more ways to be normal in each and wrong overall.
 `,
       hl: [19, 31, 48, 78],
-      caption: "**Six rows pass every per-column check and fail the joint one.** The more dimensions, the more ways a row can be normal in each and impossible as a combination."
+      caption: "**The planted row passes every per-column check and fails the joint one.** The more dimensions, the more ways a row can be normal in each and impossible as a combination."
     },
 
     { t: "h2", n: "03", text: "Time series and groups", id: "context" },
@@ -495,7 +495,17 @@ def univariate_by_group(df, cols, group, threshold=3.5):
     return pd.DataFrame(rows)
 
 
-def multivariate(df, cols, alpha=0.001, seed=0):
+def multivariate(df, cols, group, alpha=0.001, seed=0):
+    rows = []
+    # PER GROUP, like the univariate detector: two stores of very
+    # different size pooled together are two clouds, and one covariance
+    # fitted across both flags half the data.
+    for g, sub in df.groupby(group):
+        rows += _multivariate_one(sub, cols, g, alpha, seed)
+    return pd.DataFrame(rows)
+
+
+def _multivariate_one(df, cols, g, alpha, seed):
     X = df[cols].to_numpy(float)
     ok = ~np.isnan(X).any(axis=1)
     mcd = MinCovDet(random_state=seed).fit(X[ok])
@@ -511,9 +521,9 @@ def multivariate(df, cols, alpha=0.001, seed=0):
         dev = np.abs((df.loc[idx, cols].to_numpy(float) - mcd.location_)
                      / np.sqrt(np.diag(mcd.covariance_)))
         rows.append({"row": idx, "detector": "multivariate", "column": cols[int(dev.argmax())],
-                     "group": None, "value": None, "score": round(float(v), 1),
+                     "group": g, "value": None, "score": round(float(v), 1),
                      "compared_to": f"chi2({len(cols)}) cutoff {cut:.1f} at alpha={alpha}"})
-    return pd.DataFrame(rows)
+    return rows
 
 
 def temporal_by_group(df, col, group, ts, window=24, threshold=4.0):
@@ -522,8 +532,10 @@ def temporal_by_group(df, col, group, ts, window=24, threshold=4.0):
     for g, sub in d.groupby(group):
         s = sub[col].astype(float)
         # CAUSAL: the baseline excludes the current row (see 4.3).
-        level = s.rolling(window, min_periods=8, closed="left").median()
-        spread = (s - level).abs().rolling(window, min_periods=8, closed="left").median() * 1.4826
+        prior = s.rolling(window, min_periods=8, closed="left")
+        level = prior.median()
+        # the MAD of the prior window itself: how much the recent past varied
+        spread = prior.apply(lambda w: np.median(np.abs(w - np.median(w))), raw=True) * 1.4826
         spread = spread.clip(lower=1e-9)
         z = (s - level) / spread
         hit = z.abs() > threshold
@@ -536,7 +548,7 @@ def temporal_by_group(df, col, group, ts, window=24, threshold=4.0):
 
 def outlier_report(df, numeric, group, ts):
     parts = [univariate_by_group(df, numeric, group),
-             multivariate(df, numeric),
+             multivariate(df, numeric, group),
              temporal_by_group(df, numeric[0], group, ts)]
     rep = pd.concat([p for p in parts if len(p)], ignore_index=True)
     if len(rep):
@@ -548,7 +560,7 @@ def outlier_report(df, numeric, group, ts):
 # GENERATE, WITH THREE PLANTS
 # =========================================================================
 
-def generate(seed=0):
+def generate(seed=0, plants=True):
     rng = np.random.default_rng(seed)
     n_per = 400
     frames = []
@@ -559,6 +571,8 @@ def generate(seed=0):
             "group": g, "ts": pd.date_range("2026-01-01", periods=n_per, freq="h"),
             "a": a, "b": b}))
     df = pd.concat(frames, ignore_index=True)
+    if not plants:
+        return df
 
     # PLANT 1 -- univariate: a small-store value 20 MADs high.
     # (Pooled, 300 sits between the groups and looks normal.)
@@ -567,10 +581,11 @@ def generate(seed=0):
     # 10th pct. Both inside range; the pair is off the correlation.
     lg = df["group"] == "large"
     df.loc[500, "a"] = df.loc[lg, "a"].quantile(0.9)
-    df.loc[500, "b"] = df.loc[lg, "b"].quantile(0.1) - 3 * df.loc[lg, "b"].std()
+    df.loc[500, "b"] = df.loc[lg, "b"].quantile(0.1)
     # PLANT 3 -- temporal: a large-store value at its group median,
     # placed where the prior 24 hours were running 5 SDs LOW.
-    df.loc[700:723, "a"] = df.loc[lg, "a"].median() - 5 * df.loc[lg, "a"].std()
+    sd = df.loc[lg, "a"].std()
+    df.loc[700:723, "a"] = df.loc[lg, "a"].median() - 5 * sd + rng.normal(0, sd / 2, 24)
     df.loc[724, "a"] = df.loc[lg, "a"].median()
     return df
 
@@ -643,21 +658,18 @@ def test_temporal_baseline_is_causal():
 
 
 def test_clean_data_has_few_flags():
-    df = generate()
-    df.loc[50, "a"] = df.loc[df["group"] == "small", "a"].median()
-    df.loc[500, ["a", "b"]] = df.loc[df["group"] == "large", ["a", "b"]].median().values
-    df.loc[700:724, "a"] = df.loc[df["group"] == "large", "a"].median()
+    df = generate(plants=False)
     rep = outlier_report(df, ["a", "b"], "group", "ts")
     assert len(rep) < 0.02 * len(df)`,
         notes: [
-          { t: "p", text: "**Each plant is found by exactly its own detector**, and the tests assert the misses as well as the hits. The multivariate plant is inside both marginal ranges within its group — the univariate check passes it — and the temporal plant *is* the group median, so nothing but the residual from the recent level sees it." },
+          { t: "p", text: "**Each plant is found by the detector built for it, and the tests assert the misses as well as the hits.** The univariate plant is so extreme that all three detectors catch it, which is fine. The other two are the point: the multivariate plant is inside both marginal ranges within its group — the univariate check passes it — and the temporal plant *is* the group median, so nothing but the residual from the recent level sees it." },
           { t: "callout", kind: "insight", title: "Pooled, 300 is normal; per group, it is 20 MADs out", body: [
             { t: "p", text: "The univariate plant sits between the small-store and large-store distributions. **The pooled robust z is under 3.5 — the value is unremarkable for the dataset — and the per-group z is over 10.** \"Far from the rest\" depends on which rest, and the group column is what says which." }
           ]},
-          { t: "p", text: "**The report names the evidence, not just the flag.** \"group median 100.3, MAD 9.8\" or \"prior-24 median 812\" is what the person deciding what to do with the row needs; a score alone is a number with no denominator." },
+          { t: "p", text: "**The report names the evidence, not just the flag.** \"group median 99.5, MAD 10.2\" or \"prior-24 median 526\" is what the person deciding what to do with the row needs; a score alone is a number with no denominator." },
           { t: "p", text: "**The temporal baseline is causal, and the test proves it** by multiplying every value after row 750 by a hundred and asserting the flags before row 740 are unchanged. A rolling window that included the current row — or a centred one — would fail this." },
-          { t: "p", text: "**Masking is demonstrated, not asserted.** Thirty values at ten times the typical level, and the z-score flags zero of them; the robust z flags all thirty. That is the whole argument against the mean-based rule in one test." },
-          { t: "p", text: "**The multivariate detector reports which column contributed most** — the largest standardised deviation from the robust centre. It is not a full decomposition, but \"this row is odd mainly because of b\" is what makes a Mahalanobis flag actionable." }
+          { t: "p", text: "**Masking is demonstrated, not asserted.** 150 values at ten times the typical level — 15% of the data — and the z-score flags none of them; the robust z flags all 150. That is the whole argument against the mean-based rule in one test." },
+          { t: "p", text: "**The multivariate detector runs per group, like the univariate one** — the two stores pooled are two clouds, and one covariance fitted across both flagged 419 of 800 clean rows. **It also reports which column contributed most** — the largest standardised deviation from the robust centre. It is not a full decomposition, but \"this row is odd mainly because of b\" is what makes a Mahalanobis flag actionable." }
         ]
       }
     },
@@ -670,12 +682,12 @@ def test_clean_data_has_few_flags():
           stem: "A column has 150 values at 500 among 850 near 50. The z-score with threshold 3 flags none. Why?",
           options: [
             "The threshold is too high",
-            "The 30 outliers inflated the standard deviation from 5 to 76, so each one's z-score is 2.4 — they masked each other",
+            "The 150 outliers inflated the standard deviation from 5 to 161, so each one's z-score is 2.4 — they masked each other",
             "z-scores only work on normal data",
             "The mean is unaffected by outliers"
           ],
           answer: 1,
-          why: "The mean and σ are computed from data that includes the outliers, and σ has breakdown point zero. The median and MAD have breakdown point 50%: they barely move at 15% contamination, and the robust z of 500 is around 60."
+          why: "The mean and σ are computed from data that includes the outliers, and σ has breakdown point zero. The median and MAD have breakdown point 50%: they barely move at 15% contamination, and the robust z of 500 is about 77."
         }
       ]
     },

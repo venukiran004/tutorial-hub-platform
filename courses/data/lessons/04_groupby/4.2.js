@@ -172,7 +172,7 @@ g["amount"].describe()                    # count mean std min 25% 50% 75% max
 g["units"].agg("mean").dtype              # float64 -- ints become floats
 g["rep"].agg("first").dtype               # object
 `,
-      hl: [27, 44, 49, 61],
+      hl: [28, 44, 49, 62],
       caption: "**`agg(lambda s: s.mean())` is 60× slower than `agg(\"mean\")`.** The string dispatches to compiled code; the lambda runs Python once per group, even when all it does is call the same method."
     },
 
@@ -215,8 +215,10 @@ grp = sales.groupby("region")["amount"]
 sales["z"] = (sales["amount"] - grp.transform("mean")) / grp.transform("std")
 
 # FILLING MISSING WITH THE GROUP VALUE (see 3.4):
-sales.loc[2, "amount"] = np.nan
-sales["amount"].fillna(sales.groupby("region")["amount"].transform("median"))
+gappy = sales.assign(amount=sales["amount"].mask(sales.index == 2))   # a copy with a gap
+gappy["amount"].fillna(gappy.groupby("region")["amount"].transform("median"))
+# row 2 gets 10.5, the median of region n's other amounts -- and sales
+# itself is untouched, so the blocks below still see all six amounts
 
 # RANK WITHIN GROUP -- rank is already a transform-shaped method:
 sales.groupby("region")["amount"].rank(ascending=False)
@@ -255,7 +257,7 @@ sales["rep_share_of_sale"] = sales["amount"] / rep_total
 # Multi-key transforms work the same way: the statistic is computed
 # per (region, rep) and broadcast to those rows.
 `,
-      hl: [2, 15, 40, 54],
+      hl: [2, 16, 41, 54],
       caption: "**`transform` returns the source index exactly, so the result assigns straight in as a column.** The merge alternative is three operations, can reorder rows, and can multiply them on a duplicated key."
     },
 

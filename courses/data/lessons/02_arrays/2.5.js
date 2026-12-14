@@ -117,7 +117,7 @@ np.logical_and.reduce(masks)          # [True, False, False]
 #
 # Cleaner than functools.reduce, and it works on a stacked array too.
 `,
-      hl: [15, 39, 47, 66],
+      hl: [16, 39, 47, 66],
       caption: "**`counts[idx] += 1` silently undercounts when `idx` has repeats.** Fancy-index assignment is buffered, so every write to the same position reads the same original value — `np.add.at` is unbuffered and correct."
     },
 
@@ -212,7 +212,7 @@ safe                          # [0.5, 0.0, 0.75] -- no divide-by-zero
 # The rule is the same as any optimisation: measure first. Knowing the
 # technique means recognising the problem when the array is 10 GB.
 `,
-      hl: [17, 30, 44, 55],
+      hl: [17, 30, 45, 55],
       caption: "**`where=` means the operation is never computed there** — different from computing it and masking afterwards, which produces the warning and the `-inf` you were trying to avoid."
     },
 
@@ -310,7 +310,7 @@ running_concat.accumulate(np.array(["a", "b", "c"], dtype=object))
 # this is three characters of work. On three elements the speed is
 # irrelevant; on three million it would be the wrong tool.
 `,
-      hl: [22, 38, 43, 63],
+      hl: [23, 38, 44, 63],
       caption: "**\"Can be vectorised\" and \"should be\" are different questions.** The vectorised EWMA is numerically unstable for small alpha, which is why pandas uses a compiled loop for it."
     },
 

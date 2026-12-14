@@ -113,9 +113,9 @@ pd.Series(resid_raw).skew()                                # 2.8 -- the residual
 # The model underpredicts a few rows by a lot and overpredicts many
 # rows by a little. Its confidence interval is symmetric; the truth
 # is not. And the fit is dominated by the tail: the 1% of rows with
-# the largest y contribute most of the squared error.
+# the largest y contribute a third of the squared error.
 (resid_raw ** 2)[np.argsort(-y)[:50]].sum() / (resid_raw ** 2).sum()
-# 0.41  -- 1% of rows, 41% of the loss
+# 0.34  -- 1% of rows, 34% of the loss
 
 m_log = LinearRegression().fit(x[:, None], np.log(y))
 resid_log = np.log(y) - m_log.predict(x[:, None])
@@ -141,7 +141,7 @@ pd.Series(resid_log).skew()                                # -0.02 -- symmetric
 # and does NOT matter for trees, which split on rank.
 `,
       hl: [10, 24, 34, 47],
-      caption: "**1% of rows contribute 41% of the loss.** A linear model on a skewed target is fitted mostly to its tail; on the log scale every row contributes proportionately and the slope is recovered exactly."
+      caption: "**1% of rows contribute 34% of the loss.** A linear model on a skewed target is fitted mostly to its tail; on the log scale every row contributes proportionately and the slope is recovered exactly."
     },
 
     { t: "h2", n: "02", text: "The transforms", id: "transforms" },
@@ -247,7 +247,7 @@ suggest(rng.normal(size=n))                 # "none -- roughly symmetric"
 #   yeo-johnson any          fitted               zeros, negatives, P&L
 #   1/x         x != 0       very strong          rates, durations (rarely)
 `,
-      hl: [12, 26, 32, 50],
+      hl: [12, 27, 32, 50],
       caption: "**`log1p` barely moves values under 1** — the +1 dominates. For a rate or proportion it does almost nothing; for amounts starting at 1 or more it agrees with `log` from about 10 upward."
     },
 
@@ -367,7 +367,7 @@ def smear_predict(pred_t, resid_t, inverse):
 # returns the median. Know that, and apply the smear yourself if the
 # mean is what you need.
 `,
-      hl: [14, 31, 42, 74],
+      hl: [14, 31, 42, 75],
       caption: "**The naive `exp(prediction)` is the median of y, not the mean.** Summing medians to forecast a total is 16% low here — and `TransformedTargetRegressor` does not correct it."
     },
 

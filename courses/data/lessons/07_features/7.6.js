@@ -115,34 +115,34 @@ df = pd.DataFrame({"amount": amount, "y": y})
 # EQUAL-WIDTH: pd.cut with an integer -> k intervals of equal length.
 df["bin_w"] = pd.cut(df["amount"], 5)
 df["bin_w"].value_counts(sort=False)
-# (0.4, 210]       9787       <- 98% in the first bin
-# (210, 420]        183
-# (420, 630]         24
-# (630, 840]          5
-# (840, 1050]        1        <- one row. A bin with one row.
+# (0.563, 65.8]    9314       <- 93% in the first bin
+# (65.8, 131]       595
+# (131, 196]         75
+# (196, 261]         14
+# (261, 326]          2        <- two rows. A bin with two rows.
 #
 # On a skewed column, equal-width bins are the histogram nobody
 # wants: one full bin and four empty ones. The model gets one
 # indicator that is almost always 1 and four that are almost always
-# 0. Useless, and the edges (210, 420...) mean nothing.
+# 0. Useless, and the edges (65.8, 131...) mean nothing.
 
 # EQUAL-FREQUENCY: pd.qcut -> k intervals with equal counts.
 df["bin_q"] = pd.qcut(df["amount"], 5)
 df["bin_q"].value_counts(sort=False)
-# (0.4, 10.2]      2000
-# (10.2, 15.6]     2000
-# (15.6, 21.9]     2000
-# (21.9, 34.5]     2000
-# (34.5, 1050]     2000       <- 2,000 rows spanning 34 to 1,050
+# (0.886, 10.4]    2000
+# (10.4, 16.4]     2000
+# (16.4, 25.0]     2000
+# (25.0, 39.8]     2000
+# (39.8, 326]      2000       <- 2,000 rows spanning 40 to 326
 #
-# Every bin populated; the top one spans two orders of magnitude.
-# The model cannot tell 40 from 1,000. For a target that keeps
+# Every bin populated; the top one spans an 8-fold range.
+# The model cannot tell 40 from 300. For a target that keeps
 # rising with log(amount), that top bin hides most of the signal.
 
 # THE EDGES ARE THE FIT. With duplicates="drop" for columns where a
 # quantile lands on a repeated value (many zeros, say):
 edges = pd.qcut(df["amount"], 5, retbins=True, duplicates="drop")[1]
-edges                                       # array([0.4, 10.2, 15.6, 21.9, 34.5, 1050])
+edges                                       # array([0.89, 10.4, 16.4, 25.0, 39.8, 326])
 #
 # Store them. Apply to test with pd.cut(test, edges). A qcut on the
 # test set would compute NEW edges from the test distribution -- a
@@ -186,10 +186,10 @@ thresholds                                                  # [13.4, 22.8, 37.7]
 df["bin_s"] = pd.cut(df["amount"], [-np.inf] + thresholds + [np.inf])
 df.groupby("bin_s", observed=True)["y"].agg(["size", "mean"])
 #                    size   mean
-# (-inf, 13.1]       3010  0.11
-# (13.1, 28.4]       3480  0.35
-# (28.4, 61.7]       2520  0.62
-# (61.7, inf]         990  0.83
+# (-inf, 13.4]       3074  0.11
+# (13.4, 22.8]       2508  0.27
+# (22.8, 37.7]       2220  0.44
+# (37.7, inf]        2198  0.69
 #
 # The edges are where the target rate changes most. Each bin is
 # genuinely different from its neighbours. This is the binning a
@@ -285,7 +285,7 @@ for k in (3, 5, 8, 12, 20):
     print(k, cv(LogisticRegression(max_iter=1000), bins_k, y_age))
 # 3 0.62 / 5 0.65 / 8 0.67 / 12 0.68 / 20 0.68   <- plateau
 `,
-      hl: [14, 19, 33, 39],
+      hl: [14, 20, 33, 40],
       caption: "**The gradient-booster scores 0.70 on the raw feature and 0.67 on the bins.** It wanted to split at 31 and 63; the nearest edges were 35 and 65. For a tree, binning is a coarser version of a feature it already reads."
     },
 
@@ -643,7 +643,7 @@ def test_more_bins_keep_more_resolution_until_they_do_not():
   takeaways: [
     "**Binning throws away information on purpose** — 43 and 44 become the same — and the question is whether that difference was ever going to matter.",
     "**Equal-width edges assume the scale means something; equal-frequency assume the ranks do; supervised edges assume the target knows best.**",
-    "**On skewed data, equal-width bins are one full bin and four empty ones**; equal-frequency bins are populated but the top one spans two orders of magnitude.",
+    "**On skewed data, equal-width bins are one full bin and four empty ones**; equal-frequency bins are populated but the top one spans the whole tail.",
     "**Domain edges — a legal age, a contract threshold — have no fit step and cannot leak.** Where a rule exists, use it.",
     "**Quantile and supervised edges are fit steps**: fit on train with `retbins=True`, store, apply with `cut`; `qcut` on the test set is a different binning.",
     "**A supervised binner uses y** and leaks exactly like target encoding if fit outside the CV.",

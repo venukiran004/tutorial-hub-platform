@@ -397,7 +397,7 @@ WHERE    prev_status = 'shipped' AND status = 'cancelled';
 --   "cancelled after shipping" -- a transition. The WHERE on the
 --   window's output needs the CTE.
 `,
-      hl: [15, 32, 60, 87],
+      hl: [15, 33, 61, 88],
       caption: "**`rn_all - rn_status` is constant within a run and changes when the status changes.** Grouping by it groups by run — the gaps-and-islands trick, and the SQL twin of `cumsum(status != status.shift())`."
     },
 

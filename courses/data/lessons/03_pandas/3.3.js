@@ -4,11 +4,11 @@
 EC.receiveLesson({
   id: "3.3",
 
-  lede: "**A column of ten distinct strings repeated a million times costs about 65 MB in pandas and about 1 MB as a categorical.** Object dtype stores a pointer to a separate Python string object per row — so the memory a frame reports and the memory it actually occupies are two different numbers.",
+  lede: "**A million rows of ten distinct strings cost about 15 MB as pandas 3's default `str` dtype, 56 MB as `object`, and 1 MB as a categorical.** Which of the three you have decides the memory, the speed of every `.str` call and how missing values behave — and for `object` columns, `memory_usage()` reports only a fraction of the truth unless you pass `deep=True`.",
 
   objectives: [
-    "Measure a frame's true memory use, including the object columns",
-    "Explain what `object` dtype costs and why `.str` methods are slow",
+    "Measure a frame's true memory use, including `object` columns that hide their strings",
+    "Explain what pandas 3's `str` dtype stores, and what `object` dtype costs in memory and speed",
     "Convert to `category` and know when it makes things worse",
     "Choose between NumPy dtypes, nullable dtypes and Arrow-backed dtypes",
     "Apply a dtype schema at read time rather than converting afterwards"
@@ -20,7 +20,7 @@ EC.receiveLesson({
 
     { t: "h2", n: "01", text: "Measuring what a frame actually costs", id: "measure" },
 
-    {"kind": "matrix", "title": "memory_usage lies by default", "caption": "An `object` column stores 8-byte pointers, and the default report counts only those — ignoring the 50+ byte string each one leads to. On a text-heavy frame the real figure is routinely ten times what the default prints, which is why `deep=True` is the only number worth quoting.", "cols": ["Counts", "On a text column"], "rows": ["memory_usage()", "memory_usage(deep=True)", "object dtype", "category", "string[pyarrow]"], "cells": [[{"text": "8 bytes per row", "tone": "crit"}, "the pointer only"], [{"text": "the objects too", "tone": "good"}, "often 10x the default figure"], ["a pointer per row", "plus a heap object per value"], [{"text": "codes plus one copy each", "tone": "good"}, "falls with distinct values, not rows"], [{"text": "contiguous bytes", "tone": "good"}, "no per-value Python object"]], "t": "diagram", "id": "dg-3_3-01-2"},
+    {"kind": "matrix", "title": "What memory_usage counts, by dtype", "caption": "An `object` column stores 8-byte pointers, and the default report counts only those — ignoring the 50-plus-byte string object each one leads to. pandas 3's `str` dtype keeps the characters in one Arrow buffer, so the shallow and deep figures agree. `deep=True` is the only number worth quoting either way.", "cols": ["Counts", "On a text column"], "rows": ["memory_usage()", "memory_usage(deep=True)", "object dtype", "str (pandas 3 default)", "category"], "cells": [[{"text": "the column's own buffers", "tone": "warn"}, "8 bytes per row for object"], [{"text": "the objects too", "tone": "good"}, "about 4x the shallow figure for object"], [{"text": "a pointer per row", "tone": "crit"}, "plus a heap object per value"], [{"text": "contiguous bytes", "tone": "good"}, "shallow = deep; no per-value object"], [{"text": "codes plus one copy each", "tone": "good"}, "falls with distinct values, not rows"]], "t": "diagram", "id": "dg-3_3-01-2"},
 
 
 
@@ -30,22 +30,23 @@ EC.receiveLesson({
 
 
 
-    { t: "p", text: "**`df.memory_usage()` lies by default about object columns** — it reports 8 bytes per row for the pointer and ignores the strings those pointers lead to. On a text-heavy frame the real figure is routinely ten times larger." },
+    { t: "p", text: "**pandas 3 stopped reading text as `object`.** A text column now gets the `str` dtype, which keeps every character in one contiguous Arrow buffer when pyarrow is installed (as it is in almost every data environment) and falls back to Python objects when it is not. `object` columns still appear — from `astype(object)`, from columns that mix types, from JSON and from older code — and for those **`df.memory_usage()` understates badly**: it counts the 8-byte pointer per row and ignores the strings the pointers lead to." },
 
     { t: "dl", items: [
-      ["`object` dtype", "A column of pointers to Python objects, usually `str`. Each pointer is 8 bytes; each string is a separate heap object of 50+ bytes."],
+      ["`str` dtype", "pandas 3's default for text. Characters in one Arrow buffer plus offsets, no Python object per value, missing values as `NaN`. `dtype=\"string\"` is the same storage with `pd.NA` as its missing value."],
+      ["`object` dtype", "A column of pointers to Python objects. Each pointer is 8 bytes; each string is a separate heap object of 50+ bytes. pandas 2's default for text; in pandas 3, what you get for mixed types or on request."],
       ["`memory_usage(deep=True)`", "Follows the pointers and counts the referenced objects. The only figure worth quoting for a frame with text."],
       ["`category`", "Stores each distinct value once in a `categories` array, plus a small integer code per row. Memory falls with the number of distinct values, not the row count."],
       ["Cardinality", "The number of distinct values in a column. Low cardinality relative to row count is exactly the condition `category` exploits."],
       ["Nullable dtypes", "`Int64`, `boolean`, `Float64` — capital letters. They carry a separate mask, so an integer column can hold missing values without becoming float."],
-      ["Arrow-backed dtypes", "`dtype=\"string[pyarrow]\"` and friends. Variable-length storage with no per-value Python object, and much faster string operations."]
+      ["Arrow-backed dtypes", "`str`, `\"string[pyarrow]\"` and the `ArrowDtype` family. Variable-length storage with no per-value Python object, and string operations that run in C."]
     ]},
 
     { t: "viz",
       title: "One string column, three representations",
-      caption: "Object dtype pays for a Python object per row. Categorical pays once per distinct value. Arrow pays once per character, with no object at all.",
+      caption: "Object dtype pays for a Python object per row. Categorical pays once per distinct value. The `str` dtype pays once per character, with no object at all. The figures are measured in the code below.",
       svg: `<svg viewBox="0 0 880 300" role="img" aria-label="Object dtype pointers to string objects, categorical codes plus a small category array, and Arrow contiguous bytes with offsets">
-  <text x="30" y="26" class="s-label" style="fill:var(--crit)">object — 1,000,000 rows, 10 distinct values</text>
+  <text x="30" y="26" class="s-label" style="fill:var(--crit)">object — 1,000,000 rows, 10 distinct values (pandas 2's default)</text>
   <g stroke-width="1.5">
     <rect x="30" y="38" width="44" height="26" style="fill:var(--crit);fill-opacity:.14;stroke:var(--crit)"/>
     <rect x="74" y="38" width="44" height="26" style="fill:var(--crit);fill-opacity:.14;stroke:var(--crit)"/>
@@ -65,7 +66,7 @@ EC.receiveLesson({
     <rect x="250" y="94" width="70" height="22" rx="3"/>
     <rect x="350" y="94" width="70" height="22" rx="3"/>
   </g>
-  <text x="440" y="110" class="s-sub" style="fill:var(--crit)">1M str objects, ~57 MB — total ≈ 65 MB</text>
+  <text x="440" y="110" class="s-sub" style="fill:var(--crit)">1M str objects, ~48 MB — total ≈ 56 MB</text>
 
   <text x="30" y="160" class="s-label" style="fill:var(--good)">category</text>
   <g stroke-width="1.5">
@@ -82,16 +83,16 @@ EC.receiveLesson({
   </g>
   <text x="626" y="188" class="s-sub" style="fill:var(--good)">10 strings, once — total ≈ 1 MB</text>
 
-  <text x="30" y="240" class="s-label" style="fill:var(--accent)">string[pyarrow]</text>
+  <text x="30" y="240" class="s-label" style="fill:var(--accent)">str — the pandas 3 default (Arrow)</text>
   <rect x="30" y="252" width="320" height="24" style="fill:var(--accent);fill-opacity:.20;stroke:var(--accent);stroke-width:1.5"/>
   <text x="44" y="269" class="s-sub" style="fill:var(--ink-2)">northsouthnortheast… contiguous bytes + offsets</text>
-  <text x="370" y="269" class="s-sub" style="fill:var(--accent)">no Python objects — ~6 MB, and .str runs in C</text>
+  <text x="370" y="269" class="s-sub" style="fill:var(--accent)">no Python objects — ~15 MB, and .str runs in C</text>
 
   <defs><marker id="dt-c" markerWidth="7" markerHeight="7" refX="5" refY="3.5" orient="auto"><path d="M0 0 L7 3.5 L0 7 z" style="fill:var(--crit)"/></marker></defs>
 </svg>`
     },
 
-    { t: "code", lang: "python", title: "the real number, and where it goes", code: `
+    { t: "code", lang: "python", title: "the real number, and where it goes (pandas 3.1)", code: `
 import pandas as pd
 import numpy as np
 
@@ -107,167 +108,146 @@ df = pd.DataFrame({
     "amount": rng.normal(500, 200, n),
     "is_paid": rng.random(n) > 0.5,
 })
-
-# THE DEFAULT REPORT UNDERSTATES BADLY:
-df.memory_usage().sum() / 1e6            # ~33 MB -- pointers only
-df.memory_usage(deep=True).sum() / 1e6   # ~155 MB -- the truth
+print(df.dtypes.astype(str).to_dict())          # text arrives as pandas 3's str
 
 # PER COLUMN, deep, is where the decisions get made:
-(df.memory_usage(deep=True) / 1e6).round(1)
-# Index      0.0
-# user_id    8.0     int64
-# region    64.8     object  <- 8 MB of pointers + 57 MB of strings
-# status    56.0     object
-# amount     8.0     float64
-# is_paid    1.0     bool
-#
-# TWO STRING COLUMNS ARE 78% OF THE FRAME, and both have fewer than
-# a dozen distinct values.
+print((df.memory_usage(deep=True) / 1e6).round(1).to_dict())
 
-df.info(memory_usage="deep")             # the same thing, formatted
+# THE SAME FRAME WITH object TEXT -- what pandas 2 produced, and what you
+# still get from astype(object), mixed-type columns and older code:
+legacy = df.astype({"region": object, "status": object})
+print(f"object text : shallow {legacy.memory_usage().sum() / 1e6:.1f} MB,"
+      f" deep {legacy.memory_usage(deep=True).sum() / 1e6:.1f} MB")
+print(f"str text    : shallow {df.memory_usage().sum() / 1e6:.1f} MB,"
+      f" deep {df.memory_usage(deep=True).sum() / 1e6:.1f} MB")
 
 # CONVERTING THE OBVIOUS CANDIDATES:
-small = df.copy()
-small["region"] = small["region"].astype("category")
-small["status"] = small["status"].astype("category")
+small = df.astype({"region": "category", "status": "category", "amount": np.float32})
 small["user_id"] = pd.to_numeric(small["user_id"], downcast="unsigned")
-small["amount"] = small["amount"].astype(np.float32)
-
-small.memory_usage(deep=True).sum() / 1e6     # ~11 MB
-1 - 11 / 155                                  # 93% smaller
+print(f"optimised   : {small.memory_usage(deep=True).sum() / 1e6:.1f} MB")
 
 # WHAT THE CATEGORY ACTUALLY STORES:
 c = small["region"]
-c.cat.categories                # Index(['central','east',...]) -- 10
-c.cat.codes.dtype               # int8 -- ONE BYTE per row
-c.cat.codes.head().tolist()     # [3, 5 9 7 6]
-#
-# The codes dtype scales with cardinality: int8 up to 127 categories,
-# then int16, then int32. Memory is n_rows x code_size, plus the
-# categories stored once.
+print(len(c.cat.categories), "categories |", "codes:", c.cat.codes.dtype,
+      c.cat.codes.head().tolist())
 
 # THE CARDINALITY RULE, stated properly:
 def category_worthwhile(s, threshold=0.5):
     """Categorical helps when distinct values are few relative to rows."""
-    if s.dtype != object:
-        return False, "not an object column"
+    if not (pd.api.types.is_string_dtype(s) or s.dtype == object):
+        return False, "not a text column"
     ratio = s.nunique() / len(s)
     if ratio > threshold:
         return False, f"{ratio:.0%} distinct -- category will not help"
     before = s.memory_usage(deep=True)
     after = s.astype("category").memory_usage(deep=True)
-    return after < before, f"{before/1e6:.1f} MB -> {after/1e6:.1f} MB"
+    return bool(after < before), f"{before/1e6:.1f} MB -> {after/1e6:.1f} MB"
 
-category_worthwhile(df["region"])          # (True, '64.8 MB -> 1.0 MB')
+print(category_worthwhile(df["region"]))
+print(category_worthwhile(legacy["region"]))
 
 # WHEN CATEGORY MAKES IT WORSE -- a genuinely unique column:
 ids = pd.Series([f"order-{i}" for i in range(n)])
-ids.memory_usage(deep=True) / 1e6                   # ~63 MB
-ids.astype("category").memory_usage(deep=True) / 1e6  # ~107 MB -- BIGGER
-#
-# Every value is distinct, so the categories array holds all n strings
-# AND you now pay for a 4-byte code per row on top. Categorical is a
-# compression scheme, and it fails on incompressible data.
+print(f"unique ids: str {ids.memory_usage(deep=True) / 1e6:.1f} MB ->"
+      f" category {ids.astype('category').memory_usage(deep=True) / 1e6:.1f} MB")
 `,
-      hl: [19, 30, 47, 71],
-      caption: "**`memory_usage()` without `deep=True` reports 40 MB for a frame that occupies 155 MB.** The difference is entirely the strings the object columns point at."
+      out: `{'user_id': 'int64', 'region': 'str', 'status': 'str', 'amount': 'float64', 'is_paid': 'bool'}
+{'Index': 0.0, 'user_id': 8.0, 'region': 14.9, 'status': 14.0, 'amount': 8.0, 'is_paid': 1.0}
+object text : shallow 33.0 MB, deep 127.9 MB
+str text    : shallow 45.9 MB, deep 45.9 MB
+optimised   : 11.0 MB
+10 categories | codes: int8 [3, 5, 9, 7, 6]
+(True, '14.9 MB -> 1.0 MB')
+(True, '55.9 MB -> 1.0 MB')
+unique ids: str 19.9 MB -> category 24.0 MB`,
+      hl: [16, 23, 30, 56],
+      caption: "**As `object`, the two text columns occupy about four times what `memory_usage()` reports; as `str` the two figures agree and the whole frame is a third of the size.** Converting the repeated labels to `category` and downcasting the numbers takes the frame from 46 MB to 11 MB. The unique ids are the exception: as a category they grow, from 20 MB to 24 MB."
     },
 
     { t: "callout", kind: "trap", title: "Categorical on a unique column makes it larger", body: [
-      { t: "p", text: "A column of one million distinct order IDs goes from 63 MB to 71 MB when converted, because the categories array holds every string *and* you add a 4-byte code per row." },
+      { t: "p", text: "A column of one million distinct order IDs goes from 20 MB as `str` to 24 MB as a category, because the categories array holds every string *and* you add a 4-byte code per row." },
       { t: "p", text: "**Categorical is a compression scheme.** Like every compression scheme it has an expansion case, and a high-cardinality identifier is precisely it." },
       { t: "p", text: "**Check the ratio before converting**, or simply measure `memory_usage(deep=True)` before and after — the conversion is cheap enough to test and the answer is unambiguous." }
     ]},
 
     { t: "h2", n: "02", text: "The three string representations", id: "strings" },
 
-    {"kind": "trace", "title": "The same 500,000 strings, three ways, and the default is the worst", "caption": "**Eleven times the memory and fifteen times the time, for the dtype you get if you do nothing** — `object` holds pointers to Python strings, so every `.str` call is a Python loop. The Arrow-backed string dtype stores contiguous bytes with offsets and runs in C. **Categorical wins on both counts here only because there are four distinct values**, and it would lose on high-cardinality text. The quiet benefit of the last two rows is the missing-value behaviour: `object` can hold `None` *or* `NaN` inconsistently, while the string dtype uses `pd.NA` every time.", "left": "dtype", "codeW": 190, "vars": ["memory", "str.upper()", "missing value"], "steps": [{"code": "object - the default", "state": ["33 MB", "180 ms - a Python loop", "None or NaN, inconsistently"], "tone": "crit"}, {"code": "string[pyarrow]", "state": ["3 MB", "12 ms - vectorised in C", "pd.NA, consistently"], "changed": [0, 1, 2], "tone": "good"}, {"code": "category, 4 distinct values", "state": ["0.5 MB", "2 ms - mapped over 4 values", "NaN, not a category"], "changed": [0, 1, 2], "tone": "violet"}, {"code": "so the default choice", "state": ["string for text", "category for repeated labels", "object only for mixed types"], "changed": [0, 1, 2], "tone": "accent"}], "t": "diagram", "id": "dg-3_3-02-1"},
+    {"kind": "trace", "title": "The same 500,000 strings, three ways", "caption": "**`object` costs four times the memory of `str` and about seven times the time per `.str` call** — it holds pointers to Python strings, so every `.str` call is a Python loop. `str` stores contiguous bytes with offsets and runs in C. **Categorical wins on both counts here only because there are four distinct values**, and it would lose on high-cardinality text. The last row is the decision rule. Figures are from the code below.", "left": "dtype", "codeW": 190, "vars": ["memory", "str.upper()", "missing value"], "steps": [{"code": "object (pandas 2 default)", "state": ["27 MB", "~64 ms - a Python loop", "None or NaN, as given"], "tone": "crit"}, {"code": "str (pandas 3 default)", "state": ["6 MB", "~9 ms - vectorised in C", "NaN, consistently"], "changed": [0, 1, 2], "tone": "good"}, {"code": "category, 4 distinct values", "state": ["0.5 MB", "~5 ms - mapped over 4 values", "NaN, not a category"], "changed": [0, 1, 2], "tone": "violet"}, {"code": "so the default choice", "state": ["str for text", "category for repeated labels", "object only for mixed types"], "changed": [0, 1, 2], "tone": "accent"}], "t": "diagram", "id": "dg-3_3-02-1"},
 
 
-    { t: "p", text: "pandas now offers three ways to hold text, and the default is the worst of them. **Choosing deliberately affects memory, speed and how missing values behave** — all three, not just one." },
+    { t: "p", text: "pandas offers four ways to hold text, and pandas 3 finally made a good one the default. **The choice affects memory, speed and how missing values behave** — all three, not just one." },
 
     { t: "table",
       head: ["dtype", "Storage", "Missing value", "`.str` speed", "Use when"],
       rows: [
-        ["`object`", "Pointers to Python `str`", "`None` **or** `np.nan`, inconsistently", "Slow — a Python loop", "Legacy, or genuinely mixed types"],
+        ["`str` (pandas 3 default)", "Contiguous bytes + offsets (Arrow)", "`NaN`; comparisons with it are `False`", "Fast — vectorised in C", "**Any text column** — you get it without asking"],
+        ["`string`", "The same storage", "`pd.NA`; comparisons with it are `<NA>`", "Fast — vectorised in C", "When \"unknown\" must stay unknown through comparisons"],
         ["`category`", "Codes + distinct values", "`NaN`, not a category", "Fast on the categories, then mapped", "Low cardinality, repeated values"],
-        ["`string` (Arrow)", "Contiguous bytes + offsets", "`pd.NA`, consistently", "Fast — vectorised in C", "**Any text column**, as the default choice"]
+        ["`object`", "Pointers to Python objects", "Whatever it was given: `None` or `NaN`", "Slow — a Python loop", "Genuinely mixed types, or code written for pandas 2"]
       ],
-      caption: "**`object` is the default only for historical reasons.** For a new pipeline, `string[pyarrow]` for text and `category` for repeated labels covers nearly every case."
+      caption: "**In pandas 2 `object` was the default for text; in pandas 3 it is `str`.** A frame that still has `object` text columns usually came from `astype(object)`, a JSON payload or older code, and converting them with `astype(\"str\")` is the quickest memory win available."
     },
 
-    { t: "code", lang: "python", title: "why the string dtype is worth the conversion", code: `
+    { t: "code", lang: "python", title: "three text dtypes, measured, and how each treats a missing value", code: `
+import timeit
+import numpy as np
+import pandas as pd
+
+rng = np.random.default_rng(1)
 text = pd.Series(rng.choice(["alpha", "beta", "gamma", "delta"], 500_000))
 
-obj = text.astype(object)
-arrow = text.astype("string[pyarrow]")
-cat = text.astype("category")
-
-obj.memory_usage(deep=True) / 1e6         # ~33 MB
-arrow.memory_usage(deep=True) / 1e6       # ~6 MB
-cat.memory_usage(deep=True) / 1e6         # ~0.5 MB
-
-# STRING OPERATIONS -- the gap is large:
-# %timeit obj.str.upper()                 -> ~180 ms  (Python loop)
-# %timeit arrow.str.upper()               -> ~12 ms   (C, vectorised)
-# %timeit cat.str.upper()                 -> ~2 ms    (4 values, mapped)
-#
+reps = {"object": text.astype(object), "str": text, "category": text.astype("category")}
+for name, s in reps.items():
+    ms = min(timeit.repeat(lambda: s.str.upper(), number=3, repeat=3)) / 3 * 1000
+    print(f"{name:9} {s.memory_usage(deep=True) / 1e6:5.1f} MB   str.upper() {ms:5.1f} ms")
 # The categorical wins because .str on a categorical operates on the
 # CATEGORIES and then remaps the codes -- four operations, not 500,000.
 
-# MISSING VALUES BEHAVE DIFFERENTLY, and this is the part that bites:
+# MISSING VALUES: str uses NaN, "string" uses pd.NA, object keeps whatever it was given.
 o = pd.Series(["a", None, "c"], dtype=object)
-s = pd.Series(["a", None, "c"], dtype="string")
-
-o[1]                          # None
-s[1]                          # <NA>
-
-o.str.upper()[1]              # None -- propagates as None
-s.str.upper()[1]              # <NA>
-
-(o == "a").tolist()           # [True, False, False] -- None compared False
-(s == "a").tolist()           # [True, <NA>, False] -- NA propagates
+d = pd.Series(["a", None, "c"])                     # the pandas 3 default: str
+s = pd.Series(["a", None, "c"], dtype="string")     # same storage, pd.NA semantics
+print("missing value :", repr(o[1]), "|", repr(d[1]), "|", repr(s[1]))
+print("== 'a'        :", (o == "a").tolist(), "|", (d == "a").tolist(), "|", (s == "a").tolist())
 #
-# THE SECOND IS CORRECT. "Is this unknown value equal to 'a'?" has no
-# answer, and pd.NA says so rather than guessing False.
-#
-# BUT A MASK CONTAINING <NA> RAISES WHEN YOU INDEX WITH IT:
+# str says "unknown is not equal to 'a'" (False), like NaN in a float
+# column. "string" says "unknown" (<NA>), which is more honest.
+# Indexing with a mask treats <NA> as False; an if-statement refuses:
+print("s[s == 'a']   :", s[s == "a"].tolist())
 try:
-    s[s == "a"]
-except ValueError as e:
-    print("Cannot mask with non-boolean array containing NA")
-
-s[(s == "a").fillna(False)]   # state the intent explicitly
+    if s[1] == "a":
+        pass
+except TypeError as e:
+    print("if <NA>       :", e)
 
 # NULLABLE INTEGERS -- the other half of the same story:
 plain = pd.Series([1, 2, None])
-plain.dtype                   # float64 -- INTEGERS SILENTLY BECAME FLOAT
-plain[0]                      # 1.0
-
-nullable = pd.Series([1, 2, None], dtype="Int64")     # capital I
-nullable.dtype                # Int64
-nullable[0]                   # 1 -- still an integer
-nullable[2] is pd.NA          # True
+nullable = pd.Series([1, 2, None], dtype="Int64")    # capital I
+print(plain.dtype, plain[0], "|", nullable.dtype, nullable[0], nullable[2] is pd.NA)
 #
 # THE FLOAT CONVERSION IS NOT HARMLESS. float64 represents integers
 # exactly only up to 2**53. An int64 ID above that loses precision:
-big = pd.Series([9007199254740993, None])
-big[0]                        # 9007199254740992.0 -- OFF BY ONE
-pd.Series([9007199254740993, None], dtype="Int64")[0]   # exact
-#
-# Snowflake IDs, Twitter IDs and many database sequences exceed 2**53.
-# A nullable integer column is not a nicety there; it is correctness.
+print(int(pd.Series([9007199254740993, None])[0]), "vs",
+      pd.Series([9007199254740993, None], dtype="Int64")[0])
 
 # CONVERTING A WHOLE FRAME:
-df.convert_dtypes()           # picks nullable dtypes automatically
-df.convert_dtypes(dtype_backend="pyarrow")            # Arrow-backed
-#
-# convert_dtypes is a good starting point and not a final answer -- it
-# will not choose category for you, because it cannot know your
-# cardinality intentions.
+frame = pd.DataFrame({"n": [1, 2, None], "t": ["x", None, "z"], "b": [True, None, False]})
+print(frame.dtypes.astype(str).to_dict())
+print(frame.convert_dtypes().dtypes.astype(str).to_dict())
 `,
-      hl: [16, 32, 46, 57],
-      caption: "**A `None` in an integer column silently converts it to `float64`**, and `float64` represents integers exactly only up to 2⁵³ — which many database ID sequences exceed."
+      out: `object     26.9 MB   str.upper()  93.6 ms
+str         6.4 MB   str.upper()  12.2 ms
+category    0.5 MB   str.upper()   6.7 ms
+missing value : None | nan | <NA>
+== 'a'        : [True, False, False] | [True, False, False] | [True, <NA>, False]
+s[s == 'a']   : ['a']
+if <NA>       : boolean value of NA is ambiguous
+float64 1.0 | Int64 1 True
+9007199254740992 vs 9007199254740993
+{'n': 'float64', 't': 'str', 'b': 'object'}
+{'n': 'Int64', 't': 'string', 'b': 'boolean'}`,
+      hl: [9, 17, 25, 34],
+      caption: "**The default `str` and the opt-in `string` store text the same way and differ only in the missing value**: `str` answers `False` to \"is this unknown value equal to 'a'?\", `string` answers `<NA>`. Indexing with a mask treats `<NA>` as `False`; using `<NA>` in an `if` raises. A `None` in an integer column still turns it into `float64`, exact only up to 2⁵³."
     },
 
     { t: "h2", n: "03", text: "Categoricals beyond memory", id: "beyond" },
@@ -316,15 +296,16 @@ df2 = pd.DataFrame({
     "size": pd.Series(["small", "small", "large"], dtype=order),
     "n": [1, 2, 3],
 })
-df2.groupby("size", observed=False)["n"].sum()
+df2.groupby("size", observed=False)["n"].sum()      # opt in to empty groups
 # small     3
 # medium    0     <- NO ROWS, but the category exists
 # large     3
 #
 df2.groupby("size", observed=True)["n"].sum()      # only what is present
 #
-# observed=False is the pandas 2.x default and produces rows for
-# combinations that never occurred. On TWO categorical keys this is
+# observed=False was the pandas 2.x default; pandas 3 defaults to
+# observed=True. observed=False produces rows for combinations that
+# never occurred. On TWO categorical keys this is
 # a cartesian product: 100 x 100 categories gives 10,000 rows from a
 # frame with 50. It is the most common cause of a groupby that
 # unexpectedly explodes.
@@ -337,7 +318,7 @@ sub["size"].cat.remove_unused_categories() # explicit cleanup
 # COMBINING CATEGORICALS WITH DIFFERENT CATEGORIES falls back:
 a = pd.Series(["x", "y"], dtype="category")
 b = pd.Series(["y", "z"], dtype="category")
-pd.concat([a, b]).dtype       # object -- the memory saving is gone
+pd.concat([a, b]).dtype       # str (object in pandas 2) -- no longer a category
 #
 # Give both the SAME dtype and it survives:
 shared = pd.CategoricalDtype(["x", "y", "z"])
@@ -352,7 +333,7 @@ s.iloc[0] = "z"               # now fine
 # THIS IS A FEATURE: a fixed category set is a schema constraint, and
 # it catches a typo that an object column would accept silently.
 `,
-      hl: [18, 30, 41, 55],
+      hl: [18, 31, 41, 55],
       caption: "**`observed=False` produces a row for every category combination, including ones that never occurred.** On two categorical keys that is a cartesian product, and the single most common cause of a `groupby` that explodes."
     },
 
@@ -371,7 +352,7 @@ s.iloc[0] = "z"               # now fine
       ],
       requirements: [
         "Downcast integers and floats only where the round trip is exact.",
-        "Convert object columns to category only where it actually saves memory.",
+        "Convert text columns (`str` or `object`) to category only where it actually saves memory, and `object` text to `str` otherwise.",
         "Never convert a column whose values would change.",
         "Report per-column before and after, with the reason for each decision.",
         "Emit a `dtype=` dict usable by `read_csv`.",
@@ -501,23 +482,22 @@ def _choose(s, category_max_ratio, float32_ok):
             return "float32", "float32 round trip is exact"
         return None, "float64 precision is required"
 
-    # --- OBJECT -------------------------------------------------------
-    if s.dtype == object:
+    # --- TEXT: str (the pandas 3 default) or object -------------------
+    if pd.api.types.is_string_dtype(s) or s.dtype == object:
         non_null = s.dropna()
         if not len(non_null):
             return None, "no values"
 
-        if not non_null.map(type).eq(str).all():
+        if s.dtype == object and not non_null.map(type).eq(str).all():
             kinds = sorted({type(v).__name__ for v in non_null.head(100)})
             return None, f"mixed types {kinds} -- leave as object"
 
         ratio = s.nunique(dropna=True) / len(s)
         if ratio <= category_max_ratio:
             return "category", f"{ratio:.1%} distinct -- category compresses"
-        return "string[pyarrow]", (
-            f"{ratio:.1%} distinct -- too varied for category, "
-            "Arrow strings still beat object"
-        )
+        if s.dtype == object:
+            return "str", f"{ratio:.1%} distinct -- too varied for category; str beats object"
+        return None, f"{ratio:.1%} distinct -- already str, the compact choice"
 
     return None, "no rule for this dtype"
 
@@ -527,8 +507,8 @@ def _choose(s, category_max_ratio, float32_ok):
 # =========================================================================
 
 def schema_from(df):
-    """A dtype= dict for read_csv, so the next load never allocates
-    the object columns at all.
+    """A dtype= dict for read_csv, so the next load is typed as it is
+    read instead of being converted afterwards.
 
     NOTE: read_csv cannot produce a 'category' with a FIXED category
     list this way -- it infers the categories from the file. If the
@@ -560,9 +540,9 @@ raw = pd.DataFrame({
 
 opt, rep = optimise(raw, protect=("total_paid",))
 
-rep["reduction"]                          # ~0.75
+rep["reduction"]                          # 0.3932 -- text was already str
 rep["columns"]["region"]["to"]            # 'category'
-rep["columns"]["sku"]["why"]              # too varied -> Arrow strings
+rep["columns"]["sku"]["why"]              # '100.0% distinct -- already str, ...'
 rep["columns"]["quantity"]["to"]          # 'Int8'
 rep["columns"]["total_paid"]["why"]       # 'protected by caller'
 
@@ -685,31 +665,32 @@ def test_all_missing_column_is_safe():
     },
 
     { t: "callout", kind: "production", title: "In production", body: [
-      { t: "p", text: "**Type at read time, not afterwards.** `read_csv(path, dtype=schema)` never allocates the object columns; converting after the fact means peak memory is the *unoptimised* size, which is precisely the number you were trying to avoid." },
+      { t: "p", text: "**Type at read time, not afterwards.** `read_csv(path, dtype=schema)` builds each column in its final dtype; converting after the fact means peak memory is the *unoptimised* size, which is precisely the number you were trying to avoid." },
       { t: "p", text: "**A dtype schema is a contract worth version-controlling.** It documents what each column is, fails loudly when the source changes shape, and makes the memory characteristics of a job predictable rather than emergent." },
-      { t: "p", text: "**Measure with `deep=True` or do not quote the number.** A frame reporting 40 MB and occupying 155 MB is the normal case for anything with text in it, and capacity planning built on the shallow figure is planning for a different program." }
+      { t: "p", text: "**Measure with `deep=True` or do not quote the number.** With `object` text the shallow figure is routinely a quarter of the truth — 33 MB reported for a frame that occupies 128 MB in section 01 — and capacity planning built on it is planning for a different program." }
     ]},
 
     { t: "callout", kind: "scenario", title: "Incident: a notebook that ran out of memory on a 2 GB file",
       body: [
         { t: "p", text: "**Symptom.** Loading a 2 GB order-history CSV crashed a 32 GB machine." },
-        { t: "p", text: "**Mechanism.** Several text columns with a handful of distinct values — status, country, channel — were loaded as `object` dtype, which stores a separate Python string per row. The in-memory size was many times the file size, and `memory_usage()` without `deep=True` had reported a small number." },
-        { t: "p", text: "**Fix.** Low-cardinality columns are read as `category` and free text as `string[pyarrow]`, and memory is measured with `deep=True`. The same file now loads in under 3 GB." }
+        { t: "p", text: "**Mechanism.** The job ran on pandas 2, where text columns load as `object` dtype — a separate Python string per row. Several of them had a handful of distinct values — status, country, channel — and the in-memory size was many times the file size, while `memory_usage()` without `deep=True` had reported a small number." },
+        { t: "p", text: "**Fix.** Low-cardinality columns are read as `category` and free text as Arrow-backed strings (the default after the move to pandas 3), and memory is measured with `deep=True`. The same file now loads in under 3 GB." }
       ] }
   ],
 
   takeaways: [
+    "**pandas 3 reads text as the `str` dtype**, Arrow-backed when pyarrow is installed; `object` text now comes from mixed types, `astype(object)` or older code.",
     "**`memory_usage()` counts 8 bytes per row for object columns and ignores the strings** — only `deep=True` gives the real figure.",
-    "**A million rows of ten distinct strings costs about 65 MB as object and about 1 MB as category.**",
+    "**A million rows of ten distinct strings costs about 15 MB as `str`, 56 MB as `object` and 1 MB as category.**",
     "**Categorical stores each distinct value once plus a small integer code per row**, so memory scales with cardinality rather than row count.",
     "**Categorical on a unique column makes it larger** — it is a compression scheme, and identifiers are its expansion case.",
-    "**`string[pyarrow]` is the right default for text**: no Python objects, consistent `pd.NA`, and `.str` methods that run in C.",
+    "**`str` and `string` share the same Arrow storage and differ in the missing value**: `NaN` compares `False`, `pd.NA` compares `<NA>`.",
     "**A `None` in an integer column silently converts it to `float64`**, which represents integers exactly only up to 2⁵³.",
     "**Nullable dtypes use capital letters** — `Int64`, `boolean`, `Float64` — and carry a mask so integers stay integers.",
-    "**A `pd.NA` in a boolean mask raises on indexing**; `.fillna(False)` states the intent explicitly.",
+    "**Indexing with a mask treats `<NA>` as `False`, but `if pd.NA:` raises** — the ambiguity surfaces only where a single answer is forced.",
     "**An unordered categorical refuses `<` comparisons**, and sorting an unordered one is alphabetical — which looks fine on a chart axis and is wrong.",
     "**`observed=False` in `groupby` produces rows for combinations that never occurred**, a cartesian product on two categorical keys.",
-    "**Concatenating categoricals with different category sets falls back to object**, silently discarding the saving.",
+    "**Concatenating categoricals with different category sets falls back to plain text**, silently discarding the saving.",
     "**Type at read time with a `dtype=` schema** — converting afterwards means peak memory was the unoptimised size anyway."
   ],
 
@@ -717,7 +698,7 @@ def test_all_missing_column_is_safe():
     title: "Knowledge check",
     questions: [
       {
-        stem: "`df.memory_usage().sum()` reports 40 MB but the process holds 155 MB. Why?",
+        stem: "A frame with `object` text columns reports 33 MB from `memory_usage().sum()` but occupies 128 MB. Why?",
         options: ["pandas adds overhead to every frame", "Object columns count pointers, not strings", "The index is left out of the count", "Memory is fragmented by the allocator"],
         answer: 1,
         why: "`deep=True` follows the pointers and counts the referenced Python objects. On text-heavy frames the shallow figure is routinely a quarter of the truth, so capacity planning built on it is planning for a different program."
@@ -750,7 +731,7 @@ def test_all_missing_column_is_safe():
       {
         level: "core",
         q: "A DataFrame is using far more memory than expected. How would you investigate?",
-        strong: "Start with `memory_usage(deep=True)` per column — the default understates object columns badly, since it counts only the 8-byte pointer. Usually one or two text columns dominate. Then check cardinality: low-cardinality text becomes `category` for a huge saving, high-cardinality text becomes `string[pyarrow]`, and numeric columns downcast where the round trip is exact.",
+        strong: "Start with `memory_usage(deep=True)` per column — the default understates object columns badly, since it counts only the 8-byte pointer. Usually one or two text columns dominate. Check whether they are `object` (convert to `str`, pandas 3's Arrow-backed default) and what their cardinality is: low-cardinality text becomes `category` for a huge saving, and numeric columns downcast where the round trip is exact.",
         answer: [
           { t: "p", text: "Leading with the measurement rather than with the fix is the right order, and the `deep=True` detail is the specific thing being probed." },
           { t: "p", text: "Adding that you would type at read time rather than convert afterwards shows you know peak memory is the number that matters." }
@@ -759,7 +740,7 @@ def test_all_missing_column_is_safe():
       {
         level: "advanced",
         q: "When does converting to `category` make things worse?",
-        strong: "When cardinality is high relative to row count. It stores every distinct value once plus a code per row, so on a unique identifier column you keep all the strings and add 4 bytes per row on top. It also falls back to object when concatenating frames whose category sets differ, and `observed=False` in groupby produces a cartesian product over categories that never occurred.",
+        strong: "When cardinality is high relative to row count. It stores every distinct value once plus a code per row, so on a unique identifier column you keep all the strings and add 4 bytes per row on top. It also falls back to plain text when concatenating frames whose category sets differ, and `observed=False` in groupby produces a cartesian product over categories that never occurred.",
         answer: [
           { t: "p", text: "Naming three distinct failure modes rather than one shows you have used it at scale." },
           { t: "p", text: "The groupby explosion is the one people hit in production and rarely anticipate, so it lands well." }
@@ -771,7 +752,7 @@ def test_all_missing_column_is_safe():
         strong: "Because NumPy integers cannot represent missing values, so a single `None` widens the column to `float64`. That is fine for small numbers and wrong for large ones — `float64` is exact only up to 2⁵³, and many database ID sequences exceed it. `Int64` carries a separate mask, so the values stay integers and missingness is explicit as `pd.NA`.",
         answer: [
           { t: "p", text: "The 2⁵³ precision limit turns this from a tidiness preference into a correctness argument, which is what makes the answer memorable." },
-          { t: "p", text: "Mentioning that `pd.NA` propagates through comparisons — and that a mask containing it raises on indexing — shows you have actually used the dtype rather than read about it." }
+          { t: "p", text: "Mentioning that `pd.NA` propagates through comparisons — and that indexing treats it as `False` while an `if` raises — shows you have actually used the dtype rather than read about it." }
         ]
       }
     ]

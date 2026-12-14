@@ -116,17 +116,17 @@ def woe_table(x, y, eps=0.5):
 table, iv = woe_table(df["region"], df["fraud"])
 table[["n", "share", "rate", "dist_pos", "dist_neg", "woe", "iv"]].round(3)
 #          n  share   rate  dist_pos  dist_neg    woe     iv
-# east  6012  0.301  0.024     0.164     0.307 -0.628  0.090
-# south 7988  0.399  0.037     0.334     0.402 -0.185  0.013
-# west  2402  0.120  0.060     0.163     0.118  0.322  0.014
-# north 3598  0.180  0.091     0.339     0.173  0.671  0.111
+# east  6114  0.306  0.027     0.186     0.311 -0.515  0.064
+# south 7973  0.399  0.034     0.310     0.403 -0.262  0.024
+# west  2352  0.118  0.061     0.164     0.115  0.353  0.017
+# north 3561  0.178  0.084     0.340     0.171  0.688  0.116
 iv                                               # 0.222
 
 # READING WoE:
-#   north +0.67   north holds 34% of the fraud but 17% of the
+#   north +0.69   north holds 34% of the fraud but 17% of the
 #                 non-fraud: it leans toward fraud, by a factor of
-#                 exp(0.67) = 1.96 in the odds.
-#   east  -0.63   east holds 16% of the fraud, 31% of the non-fraud:
+#                 exp(0.69) = 2.0 in the odds.
+#   east  -0.52   east holds 19% of the fraud, 31% of the non-fraud:
 #                 it leans away.
 #   0             a category with the same share of both classes:
 #                 uninformative.
@@ -142,12 +142,12 @@ iv                                               # 0.222
 #   0.3-0.5    strong
 #   > 0.5      suspicious -- too good; check for leakage
 #
-# region at 0.23 is a medium predictor. And "suspicious" is a real
+# region at 0.22 is a medium predictor. And "suspicious" is a real
 # category: a feature with IV 0.8 is either the target under another
 # name or a proxy for it (see 8.3).
 
-# WHERE THE IV COMES FROM: north and east contribute 0.20 of 0.23.
-# South is 40% of the rows and contributes 0.01 -- it barely leans.
+# WHERE THE IV COMES FROM: north and east contribute 0.18 of 0.22.
+# South is 40% of the rows and contributes 0.02 -- it barely leans.
 # IV rewards a strong lean in a LARGE share. A category with WoE +2
 # and 0.1% of rows adds almost nothing.
 
@@ -155,7 +155,7 @@ iv                                               # 0.222
 # = -inf. With eps = 0.5 it gets a large negative finite value. The
 # right eps is a judgement; 0.5 is the usual choice.
 `,
-      hl: [21, 26, 44, 52],
+      hl: [27, 28, 41, 64],
       caption: "**A logistic regression on WoE features has coefficients near 1, because the feature already is the log-odds shift.** That is the whole reason credit scoring uses it: the model is a sum of readable, per-attribute contributions."
     },
 
@@ -176,16 +176,16 @@ train, test = train_test_split(df, test_size=0.3, random_state=0, stratify=df["f
 # ONE-HOT: four columns, four coefficients (relative to the dropped one).
 X_oh_tr = pd.get_dummies(train["region"], drop_first=True, dtype=float)
 X_oh_te = pd.get_dummies(test["region"], drop_first=True, dtype=float).reindex(columns=X_oh_tr.columns, fill_value=0)
-m_oh = LogisticRegression(C=1e6).fit(X_oh_tr, train["fraud"])       # ~unregularised
+m_oh = LogisticRegression(alpha=0).fit(X_oh_tr, train["fraud"])     # unregularised
 dict(zip(X_oh_tr.columns, m_oh.coef_[0].round(3)))
-# {'north': 1.31, 'south': 0.44, 'west': 0.95}    -- each vs east
+# {'north': 1.247, 'south': 0.28, 'west': 0.941}  -- each vs east
 roc_auc_score(test["fraud"], m_oh.predict_proba(X_oh_te)[:, 1])     # 0.615
 
 # WoE: one column, one coefficient. FIT THE TABLE ON TRAIN ONLY.
 tbl, _ = woe_table(train["region"], train["fraud"])
 X_woe_tr = train["region"].map(tbl["woe"]).to_frame("region_woe")
 X_woe_te = test["region"].map(tbl["woe"]).fillna(0.0).to_frame("region_woe")    # unseen -> 0
-m_woe = LogisticRegression(C=1e6).fit(X_woe_tr, train["fraud"])
+m_woe = LogisticRegression(alpha=0).fit(X_woe_tr, train["fraud"])
 m_woe.coef_[0]                                                       # [1.00]
 m_woe.intercept_[0], np.log(train["fraud"].mean() / (1 - train["fraud"].mean()))
 # (-3.08, -3.08)                                                    -- the prior log-odds
@@ -230,17 +230,17 @@ def scorecard(model, woe_tables, base_score=600, base_odds=50, pdo=20):
 
 scorecard(m_woe, {"region": tbl})["region"]
 # region
-# east     565
-# south    556
-# west     546
-# north    539
+# east     592
+# south    584
+# west     564
+# north    556
 #
-# A north applicant scores 539 points from region; an east applicant
-# 565. Higher is better (lower fraud odds). Every attribute on the
+# A north applicant scores 556 points from region; an east applicant
+# 592. Higher is better (lower fraud odds). Every attribute on the
 # card is a printed number, and the total is the score. This is
 # why regulators accept it: nothing in the model is hidden.
 `,
-      hl: [19, 26, 42, 60],
+      hl: [19, 25, 37, 58],
       caption: "**One-hot: four coefficients, AUC 0.615. WoE: one coefficient equal to 1.0, AUC 0.615.** The WoE column already contained what the four one-hot coefficients encoded, and the intercept is the prior log-odds."
     },
 
@@ -273,26 +273,26 @@ d["bin"] = pd.qcut(d["income"], 10, duplicates="drop")
 tbl, iv = woe_table(d["bin"], d["default"])
 tbl.sort_index()[["n", "rate", "woe"]].round(3)
 #                        n   rate    woe
-# (2711, 18320]       2000  0.121  0.612
-# (18320, 24170]      2000  0.098  0.383
-# (24170, 29200]      2000  0.085  0.230
-# (29200, 34100]      2000  0.077  0.126
-# (34100, 39500]      2000  0.061 -0.117
-# (39500, 45800]      2000  0.058 -0.171
-# (45800, 53700]      2000  0.049 -0.352   <- 0.049 then 0.053: a wobble
-# (53700, 64600]      2000  0.053 -0.270
-# (64600, 82800]      2000  0.038 -0.617
-# (82800, 405000]     2000  0.030 -0.860
+# (4954, 19133]       2000  0.134  0.528
+# (19133, 23868]      2000  0.126  0.458
+# (23868, 27916]      2000  0.120  0.393
+# (27916, 31923]      2000  0.102  0.215
+# (31923, 36254]      2000  0.092  0.095
+# (36254, 41224]      2000  0.076 -0.114   <- -0.114 then -0.107: a wobble
+# (41224, 47079]      2000  0.076 -0.107
+# (47079, 55018]      2000  0.053 -0.490
+# (55018, 68627]      2000  0.040 -0.797
+# (68627, 245153]     2000  0.020 -1.466
 iv                                                        # 0.27
 #
-# NEARLY monotonic, with one wobble at bins 7-8. Sampling noise on
-# 2,000 rows at a 5% rate: the standard error on the rate is ~0.5%,
-# so 0.049 vs 0.053 is within noise. A scorecard cannot print "risk
+# NEARLY monotonic, with one wobble at bins 6-7. Sampling noise on
+# 2,000 rows at an 8% rate: the standard error on the rate is ~0.6%,
+# so two bins at 0.076 are within noise. A scorecard cannot print "risk
 # falls, then rises slightly, then falls" -- it needs the bins
 # merged until the trend is clean.
 
 # MONOTONIC BINNING: merge adjacent bins until WoE is monotonic.
-def monotonic_bins(x, y, n_start=20, min_share=0.05):
+def monotonic_bins(x, y, n_start=20, min_share=0.08):
     """Start with many quantile bins; merge neighbours that break
     monotonicity or are too small, until the WoE sequence is clean."""
     edges = list(np.unique(np.quantile(x, np.linspace(0, 1, n_start + 1))))
@@ -321,21 +321,24 @@ def monotonic_bins(x, y, n_start=20, min_share=0.05):
 edges, t_mono = monotonic_bins(d["income"], d["default"])
 t_mono[["n", "rate", "woe"]].round(3)
 #                        n   rate    woe
-# (-inf, 18320]       2000  0.121  0.612
-# (18320, 29200]      4000  0.092  0.310
-# (29200, 39500]      4000  0.069  0.005
-# (39500, 53700]      4000  0.053  -0.262
-# (53700, 82800]      4000  0.046  -0.420
-# (82800, inf]        2000  0.030  -0.860
+# (-inf, 23868]       4000  0.130  0.493
+# (23868, 27916]      2000  0.120  0.394
+# (27916, 31923]      2000  0.102  0.216
+# (31923, 36254]      2000  0.092  0.096
+# (36254, 43953]      3000  0.079 -0.061
+# (43953, 55018]      3000  0.057 -0.414
+# (55018, 68627]      2000  0.040 -0.796
+# (68627, inf]        2000  0.020 -1.466
 #
-# Six bins, strictly decreasing WoE. IV drops slightly
-# because merging loses a little resolution -- and gains a curve the
-# model can trust and a card that can be printed.
+# Eight bins, strictly decreasing WoE, IV still 0.27. Merging cost
+# almost no information -- and bought a curve the model can trust and
+# a card that can be printed. (min_share=0.05 would keep 13 bins: a
+# bin of exactly 1,000 rows is 5%, so it never counts as "too small".)
 
 # WHAT WoE-BINNING DOES TO THE MODEL: it turns a continuous feature
 # into a monotonic STEP FUNCTION on the log-odds scale.
-#   + non-linear effects captured (income's effect flattens at the top)
-#   + outliers neutralised (405,000 is in the last bin with 82,800)
+#   + non-linear effects captured (a step per bin, not one slope)
+#   + outliers neutralised (245,000 is in the last bin with 68,600)
 #   + missing values get their own bin, with their own WoE
 #   - resolution within a bin is lost; two incomes in the same bin
 #     are identical to the model
@@ -350,7 +353,7 @@ t_mono[["n", "rate", "woe"]].round(3)
 # (young and old riskier) -- forcing monotonicity would be wrong.
 # For a U, let the bins be non-monotonic, or split the feature.
 `,
-      hl: [12, 30, 55, 72],
+      hl: [8, 31, 55, 74],
       caption: "**Monotonic binning turns a continuous feature into a monotonic step function on the log-odds scale.** Non-linear effects survive, outliers land in the last bin, and missing values get their own WoE — but two incomes in the same bin are identical to the model."
     },
 
@@ -600,7 +603,7 @@ def test_coefficients_near_one_on_clean_features():
     keep, _ = enc.select()
     Xtr = enc.fit_transform(tr, tr["default"])[[f"{c}_woe" for c in keep]]
     Xte = enc.transform(te)[[f"{c}_woe" for c in keep]]
-    m = LogisticRegression(C=1e6, max_iter=1000).fit(Xtr, tr["default"])
+    m = LogisticRegression(alpha=0, max_iter=1000).fit(Xtr, tr["default"])
     coefs = dict(zip(Xtr.columns, m.coef_[0]))
     for c, b in coefs.items():
         assert 0.6 < b < 1.4, (c, b)
@@ -616,7 +619,7 @@ def test_oof_encoding_does_not_inflate_train_auc():
     Xtr_naive = enc.transform(tr)[cols]                 # in-sample tables
     Xte = enc.transform(te)[cols]
     for Xtr, label in [(Xtr_oof, "oof"), (Xtr_naive, "naive")]:
-        m = LogisticRegression(C=1e6, max_iter=1000).fit(Xtr, tr["default"])
+        m = LogisticRegression(alpha=0, max_iter=1000).fit(Xtr, tr["default"])
         tr_auc = roc_auc_score(tr["default"], m.predict_proba(Xtr)[:, 1])
         te_auc = roc_auc_score(te["default"], m.predict_proba(Xte)[:, 1])
         if label == "oof":
@@ -631,7 +634,7 @@ def test_leak_feature_coefficient_would_be_absurd():
     tr, te = _split()
     enc = WoEEncoder(CAT, CONT).fit(tr, tr["default"])
     X = enc.transform(tr)[["days_since_flag_woe"]]
-    m = LogisticRegression(C=1e6, max_iter=1000).fit(X, tr["default"])
+    m = LogisticRegression(alpha=0, max_iter=1000).fit(X, tr["default"])
     assert roc_auc_score(tr["default"], m.predict_proba(X)[:, 1]) > 0.98
 
 
@@ -639,7 +642,7 @@ def test_intercept_is_the_prior_log_odds():
     tr, _ = _split()
     enc = WoEEncoder(CAT, ["income"]).fit(tr, tr["default"])
     X = enc.fit_transform(tr, tr["default"])
-    m = LogisticRegression(C=1e6, max_iter=1000).fit(X, tr["default"])
+    m = LogisticRegression(alpha=0, max_iter=1000).fit(X, tr["default"])
     p = tr["default"].mean()
     assert abs(m.intercept_[0] - np.log(p / (1 - p))) < 0.15`,
         notes: [

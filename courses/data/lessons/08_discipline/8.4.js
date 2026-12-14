@@ -359,7 +359,7 @@ u = rng.normal(0, 1.2, n_cust)[cust]                                        # cu
 fp = pd.DataFrame({"age": rng.integers(18, 80, n_cust), "region": rng.integers(0, 50, n_cust),
                    "plan": rng.integers(0, 5, n_cust)}).iloc[cust].reset_index(drop=True)
 Z = rng.normal(0, 1, (len(cust), 3))
-drift = 1.0 - 1.2 * t / t.max()                                             # z0's effect decays and flips
+drift = 1.5 - 3.0 * t / t.max()                                             # z0's effect decays and flips
 y = (u + drift * Z[:, 0] + 0.6 * Z[:, 1] + rng.logistic(0, 1, len(cust)) > 0).astype(int)
 
 df = pd.concat([pd.DataFrame(Z, columns=["z0", "z1", "z2"]), fp], axis=1)
@@ -388,15 +388,15 @@ results = {
     "stratified":               estimate(StratifiedKFold(5, shuffle=True, random_state=0)),
     "group (by customer)":      estimate(GroupKFold(5), groups=groups),
     "time (walk-forward)":      estimate(TimeSeriesSplit(5)),
-    "future rows, new customers": estimate(list(future_unseen(t, groups, cuts=[12, 14, 16, 18]))),
+    "future rows, new customers": estimate(list(future_unseen(t, groups, cuts=[4, 6, 8, 10])))   # customers join in months 0-11,
 }
 for k, (m, s) in results.items():
     print(f"{k:28s} {m:.3f} ± {s:.3f}")
-# shuffled (KFold)             0.842 ± 0.010
-# stratified                   0.841 ± 0.009
-# group (by customer)          0.741 ± 0.018
-# time (walk-forward)          0.712 ± 0.031
-# future rows, new customers   0.655 ± 0.027
+# shuffled (KFold)             0.650 ± 0.006
+# stratified                   0.649 ± 0.015
+# group (by customer)          0.591 ± 0.024
+# time (walk-forward)          0.614 ± 0.027
+# future rows, new customers   0.514 ± 0.019
 
 def choose_split(deploy_on, ordered_in_time):
     """deploy_on: 'seen entities' or 'new entities'."""
@@ -419,8 +419,8 @@ assert m["future rows, new customers"] <= min(m["group (by customer)"], m["time 
     "the split that removes both advantages cannot score above either single one"
 print("report the estimate from the split that matches the deployment; the shuffled number is the ceiling, not the forecast")`,
         notes: [
-          { t: "p", text: "**0.84 shuffled, 0.74 by customer, 0.71 by time, 0.66 for new customers in the future.** Each number is correct for its question. The shuffled split had both advantages — it remembered customers and it saw the future — and the custom split had neither, which is the situation a model scoring new sign-ups next quarter is actually in." },
-          { t: "p", text: "**The spread grows as the split gets honest**: walk-forward folds differ in period and in size, and the future-unseen folds differ in how many new customers each cut has. That spread is real information about how variable the deployment will be, and belongs in the report." },
+          { t: "p", text: "**0.65 shuffled, 0.59 by customer, 0.61 by time, 0.51 for new customers in the future** — the last barely better than a coin. Each number is correct for its question. The shuffled split had both advantages — it remembered customers and it saw the future — and the custom split had neither, which is the situation a model scoring new sign-ups next quarter is actually in." },
+          { t: "p", text: "**The spread grows as the split gets honest**, from ±0.006 shuffled to ±0.027 walk-forward: walk-forward folds differ in period and in size, and the future-unseen folds differ in how many new customers each cut has. That spread is real information about how variable the deployment will be, and belongs in the report." },
           { t: "p", text: "**`choose_split` is four lines, and it is the decision most evaluations skip.** The ordering assertion is the regression test: if a change to the data or features ever makes the honest split score above the shuffled one, something has leaked." }
         ]
       }

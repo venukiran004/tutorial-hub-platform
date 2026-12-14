@@ -86,7 +86,7 @@ cabin = pd.Series(["A21", "B45", "C123", "A2", "n/a", "", "D7 D9", "E101", None,
 
 # THE TELLS:
 pd.to_numeric(cabin, errors="coerce").notna().mean()      # 0.0 -- nothing parses
-cabin.nunique() / cabin.notna().sum()                      # ~0.9 -- almost all unique
+cabin.nunique() / cabin.notna().sum()                      # 1.0 -- every value unique
 cabin.str.len().describe()                                 # short, varied
 #
 # A high-cardinality string column that is not free text is almost
@@ -175,7 +175,7 @@ out
 # the domain says so); n_cabins is a count; cabin_pattern encodes the
 # recording convention, which is the strongest of the four.
 `,
-      hl: [9, 24, 40, 62],
+      hl: [9, 24, 40, 63],
       caption: "**\"blank\" against \"recorded\" is the strongest signal in the column** — a recorded cabin means a first-class ticket. A parser that only extracts deck and number throws the pattern away."
     },
 
@@ -348,7 +348,7 @@ coverage
 # Fri") -- a date parser on that produces a wrong date with high
 # confidence. Leave them for a real NER model or a person.
 `,
-      hl: [10, 30, 36, 47],
+      hl: [10, 30, 37, 47],
       caption: "**The invoice reference is now a join key to the invoices table** — which is where the real features live. A notes column is several structured fields embedded in prose, plus the prose."
     },
 
@@ -417,8 +417,10 @@ import re
 
 
 WORDS = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6}
-TYPES = ["flat", "apartment", "house", "detached", "semi", "terrace", "terraced",
-         "maisonette", "bungalow", "studio", "room"]
+# MOST SPECIFIC FIRST: "Room in shared house" is a room, "studio flat"
+# is a studio, "semi-detached house" is a semi. First match wins.
+TYPES = ["room", "studio", "maisonette", "bungalow", "semi", "detached",
+         "terraced", "terrace", "flat", "apartment", "house"]
 TYPE_CANON = {"apartment": "flat", "terraced": "terrace", "semi": "semi"}
 PER_MONTH = {"month": 1.0, "pcm": 1.0, "pm": 1.0, "mo": 1.0, "monthly": 1.0,
              "year": 1 / 12, "pa": 1 / 12, "annum": 1 / 12, "yearly": 1 / 12,
@@ -453,10 +455,14 @@ def _price(s):
     period or currency: returns NaN and names what it saw."""
     if re.search(r"\\bPOA\\b", s, re.I):
         return np.nan, 1, "poa"
-    m = re.search(
+    # A PRICE HAS A CURRENCY OR A PERIOD. The first bare number in
+    # "3 bed flat, £1,250/month" is the bedroom count, so take the first
+    # number that carries one or the other.
+    pattern = re.compile(
         r"(?P<cur>[£$€])?\\s*(?P<val>\\d[\\d,]*(?:\\.\\d+)?)\\s*(?P<k>k)?\\s*"
         r"(?:/|per\\s+)?\\s*(?P<per>month|pcm|pm|mo|monthly|year|pa|annum|yearly|week|wk|pw|weekly)?\\b",
-        s, re.I)
+        re.I)
+    m = next((m for m in pattern.finditer(s) if m.group("cur") or m.group("per")), None)
     if not m:
         return np.nan, 0, "none"
     cur = m.group("cur") or "£"
@@ -617,7 +623,7 @@ def test_fit_free_and_row_independent():
             { t: "p", text: "The same rule for currency: `€2.000` is not converted, because a rate is dated and a guessed rate is a wrong number that looks like a price." }
           ]},
           { t: "p", text: "**`Studio` maps to zero bedrooms as a rule, and `Three` maps to 3 through a word table.** Both are domain decisions written into the parser; neither is something a regex on digits would find." },
-          { t: "p", text: "**Type matching is ordered so `room` beats `house` in `\"Room in shared house\"`.** The controlled list is checked in sequence and the first hit wins, which makes the order a decision — and the test that pins row 8 to `room` is what preserves it." },
+          { t: "p", text: "**Type matching is ordered so `room` beats `house` in `\"Room in shared house\"`.** The controlled list is checked in sequence and the first hit wins, which makes the order a decision — and the test that pins row 8 to `room` is what preserves it. The order is most specific first. **The price has the same trap:** the first number in `\"3 bed flat, £1,250/month\"` is the bedroom count, so the parser takes the first number carrying a currency symbol or a period." },
           { t: "p", text: "**The parser is fit-free, and the last test proves it**: parsing one row alone gives the same result as parsing it in the batch. No vocabulary, no quantile, no statistic — so there is nothing to leak and nothing to refit." },
           { t: "p", text: "**The coverage report lists unparsed reasons and examples.** A drop in `price_month` coverage from 0.8 to 0.3 between runs, with `currency:€` climbing the reasons list, is the feed changing under you — visible in the report, invisible in a column of NaN." }
         ]

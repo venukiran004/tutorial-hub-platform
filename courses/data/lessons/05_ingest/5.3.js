@@ -261,7 +261,7 @@ df["meta_raw"] = [json.dumps(r.get("meta")) for r in drifted]
 # It can be re-parsed when the schema is understood. A column
 # coerced to NaN cannot.
 `,
-      hl: [17, 29, 41, 62],
+      hl: [17, 29, 42, 62],
       caption: "**A new field is handled correctly and silently.** The silence is the problem — compare the column set to a declared schema on every load, because a new column is a finding, not a feature."
     },
 
@@ -367,7 +367,7 @@ pd.DataFrame({"t": [pd.Timestamp("2026-03-01")]}).to_json(orient="records", date
 # date_format="iso" every time. The epoch default is a trap for every
 # consumer that is not pandas.
 `,
-      hl: [15, 30, 50, 76],
+      hl: [15, 30, 51, 76],
       caption: "**`read_json` decided `1700000000` was a timestamp.** Its date inference is aggressive and wrong on IDs and large counts — `convert_dates=False` unless you name the date columns."
     },
 
@@ -461,6 +461,18 @@ def load_feed(lines):
             bad.append(i)
 
     report = {"bad_lines": len(bad), "shape": shape_report(records)}
+
+    # AN EMPTY FEED IS A VALID FEED. json_normalize([]) has no columns
+    # at all, so every column access below would KeyError.
+    if not records:
+        frame = lambda cols: pd.DataFrame({c: pd.Series(dtype="str" if c == "order_id" else "float64") for c in cols})
+        report.update({"orders": 0, "items": 0, "payments": 0,
+                       "orders_without_items": 0, "orders_without_payments": 0,
+                       "qty_coerced_from_string": 0, "qty_unparseable": 0,
+                       "total_mismatch_vs_items": [], "total_mismatch_vs_paid": []})
+        return (frame(["order_id", "total", "discount"]),
+                frame(["order_id", "qty", "unit_price", "line_total"]),
+                frame(["order_id", "amount"]), report)
 
     # NORMALISE ARRAY FIELDS BEFORE record_path: None -> [], missing -> [].
     # record_path raises on None and KeyErrors on missing.
@@ -630,7 +642,7 @@ def test_reconciliation_catches_a_bad_total():
 def test_order_ids_are_strings():
     orders, items, payments, _ = load_feed(FEED)
     for f in (orders, items, payments):
-        assert f["order_id"].dtype == object
+        assert pd.api.types.is_string_dtype(f["order_id"])     # str in pandas 3, object before
         assert f["order_id"].iloc[0] == "1"
 
 

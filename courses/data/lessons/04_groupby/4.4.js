@@ -333,14 +333,14 @@ daily.reindex(target, method="nearest", tolerance=pd.Timedelta("12h"))
 
     { t: "code", lang: "python", title: "localise, convert, and the daily total that was wrong", code: `
 # NAIVE vs AWARE:
-naive = pd.Timestamp("2026-03-29 01:30")
+naive = pd.Timestamp("2026-06-01 09:30")
 naive.tz                                  # None -- no zone at all
-aware = pd.Timestamp("2026-03-29 02:30", tz="Europe/London")
-aware.tz                                  # <DstTzInfo 'Europe/London'>
+aware = pd.Timestamp("2026-06-01 09:30", tz="Europe/London")
+aware.tz                                  # zoneinfo.ZoneInfo(key='Europe/London')
 
 # TWO OPERATIONS, OFTEN CONFUSED:
-naive.tz_localize("Europe/London")        # ATTACH a zone: "this WAS London time"
-aware.tz_convert("UTC")                   # TRANSLATE: the same instant, in UTC
+naive.tz_localize("Europe/London")        # 09:30+01:00 -- ATTACH: "this WAS London time"
+aware.tz_convert("UTC")                   # 08:30+00:00 -- TRANSLATE: same instant, in UTC
 #
 # tz_localize says what the naive stamp MEANT. tz_convert changes how
 # an aware stamp is DISPLAYED. Localising an already-aware stamp
@@ -350,7 +350,7 @@ aware.tz_convert("UTC")                   # TRANSLATE: the same instant, in UTC
 events = pd.DataFrame({
     "amount": [100, 200, 300],
     "ts": pd.to_datetime(["2026-06-01 23:30", "2026-06-02 00:30",
-                          "2026-06-02 23:45"]),          # NAIVE, from a DB in UTC
+                          "2026-06-02 22:45"]),          # NAIVE, from a DB in UTC
 })
 
 # Summed by naive day -- the UTC day:
@@ -377,14 +377,14 @@ local["amount"].resample("D").sum()
 try:
     pd.Timestamp("2026-03-29 01:30").tz_localize("Europe/London")
 except Exception as e:
-    print(type(e).__name__)   # NonExistentTimeError -- clocks skipped 01:00-02:00
+    print(type(e).__name__)   # ValueError: "... is a nonexistent time" -- clocks skipped 01:00-02:00
 #
 pd.Timestamp("2026-03-29 01:30").tz_localize("Europe/London", nonexistent="shift_forward")
 #
 try:
     pd.Timestamp("2026-10-25 01:30").tz_localize("Europe/London")
 except Exception as e:
-    print(type(e).__name__)   # AmbiguousTimeError -- 01:30 happened twice
+    print(type(e).__name__)   # ValueError: "Cannot infer dst time" -- 01:30 happened twice
 #
 pd.Timestamp("2026-10-25 01:30").tz_localize("Europe/London", ambiguous=True)   # DST side
 pd.Timestamp("2026-10-25 01:30").tz_localize("Europe/London", ambiguous=False)  # standard side
@@ -396,7 +396,10 @@ pd.Timestamp("2026-10-25 01:30").tz_localize("Europe/London", ambiguous=False)  
 
 # A "DAY" IS 23 OR 25 HOURS ON DST TRANSITION DATES:
 idx = pd.date_range("2026-03-28", periods=3, freq="D", tz="Europe/London")
-np.diff(idx.asi8) / 3.6e12               # [24., 23.] hours
+(idx[1:] - idx[:-1]) / pd.Timedelta(hours=1)   # [24.0, 23.0] hours
+#
+# Not np.diff(idx.asi8) / 3.6e12: asi8 counts in the index's UNIT, and
+# pandas 3 defaults to microseconds, so that formula is 1,000x too small.
 #
 # resample("D") on an aware index handles this. A daily total built
 # from resample("24h") does not -- it drifts an hour at every
@@ -418,7 +421,7 @@ pd.to_datetime(["2026-01-01T09:00+01:00", "2026-01-01T09:00Z"], utc=True)
 # choice for display; internal frames should be UTC.
 assert local.index.tz is not None, "naive datetime index -- zone unknown"
 `,
-      hl: [8, 24, 36, 61],
+      hl: [8, 24, 37, 61],
       caption: "**`tz_localize` says what a naive timestamp meant; `tz_convert` changes how an aware one is displayed.** Localising an aware stamp raises, converting a naive one raises — the errors are the guard against confusing them."
     },
 
@@ -589,7 +592,7 @@ def test_midnight_straddling_sale_lands_on_the_local_day():
     tx = _tx(["2026-06-01 23:30", "2026-06-02 00:30"], [100.0, 200.0])
     daily, _ = daily_revenue(tx)
 
-    assert pd.isna(daily.loc["2026-06-01", "revenue"])       # nothing local on 06-01
+    assert daily.loc["2026-06-01":"2026-06-01"].empty        # no local 06-01 row at all
     assert daily.loc["2026-06-02", "revenue"] == 300.0
 
 

@@ -35,10 +35,10 @@ EC.receiveLesson({
     ]},
 
     { t: "viz",
-      title: "The same model on two curves, 2 % positives",
-      caption: "ROC reads the model as strong — the curve bows well above the diagonal. Precision–recall reads the same model against its base rate: precision falls from 0.65 at high thresholds to 0.10 by the time recall reaches 0.9. Both are true; only the second one tells you what a flagged row is worth.",
-      svg: `<svg viewBox="0 0 880 320" role="img" aria-label="Two panels. Left: an ROC curve bowing towards the top-left with the diagonal shown, labelled AUC 0.86. Right: a precision-recall curve falling from high precision at low recall to near the base-rate line at high recall, labelled average precision 0.27, with the base rate 0.02 drawn as a dashed floor.">
-  <text x="60" y="34" class="s-label" style="font-weight:600">ROC · AUC 0.86</text>
+      title: "The same model on two curves, 1.6 % positives",
+      caption: "ROC reads the model as strong — the curve bows well above the diagonal. Precision–recall reads the same model against its base rate: precision is about 0.5 at the highest thresholds, 0.06 by the time recall reaches 0.5, and 0.03 at recall 0.9. Both are true; only the second one tells you what a flagged row is worth.",
+      svg: `<svg viewBox="0 0 880 320" role="img" aria-label="Two panels. Left: an ROC curve bowing towards the top-left with the diagonal shown, labelled AUC 0.82. Right: a precision-recall curve falling from high precision at low recall to near the base-rate line at high recall, labelled average precision 0.12, with the base rate 0.016 drawn as a dashed floor.">
+  <text x="60" y="34" class="s-label" style="font-weight:600">ROC · AUC 0.82</text>
   <line x1="60" y1="270" x2="400" y2="270" style="stroke:var(--line)" stroke-width="1"/>
   <line x1="60" y1="50" x2="60" y2="270" style="stroke:var(--line)" stroke-width="1"/>
   <line x1="60" y1="270" x2="400" y2="50" style="stroke:var(--ink-4)" stroke-width="1" stroke-dasharray="4 4"/>
@@ -49,20 +49,20 @@ EC.receiveLesson({
 
   <line x1="440" y1="50" x2="440" y2="290" style="stroke:var(--line)" stroke-width="1" stroke-dasharray="4 4"/>
 
-  <text x="500" y="34" class="s-label" style="font-weight:600">Precision–recall · AP 0.27</text>
+  <text x="500" y="34" class="s-label" style="font-weight:600">Precision–recall · AP 0.12</text>
   <line x1="500" y1="270" x2="840" y2="270" style="stroke:var(--line)" stroke-width="1"/>
   <line x1="500" y1="50" x2="500" y2="270" style="stroke:var(--line)" stroke-width="1"/>
   <line x1="500" y1="266" x2="840" y2="266" style="stroke:var(--crit)" stroke-width="1.5" stroke-dasharray="6 4"/>
-  <text x="760" y="258" class="s-sub" style="fill:var(--crit)">base rate 0.02</text>
-  <path d="M500,60 C520,70 540,110 580,130 C640,160 700,205 760,230 C800,245 830,258 840,262" fill="none" style="stroke:var(--accent)" stroke-width="2.5"/>
+  <text x="506" y="261" class="s-sub" style="fill:var(--crit)">base rate 0.016</text>
+  <path d="M500,120 C504,150 515,200 541,222 C560,232 570,237 578,239 C620,250 650,255 677,257 C740,262 800,264 840,265" fill="none" style="stroke:var(--accent)" stroke-width="2.5"/>
   <g style="fill:var(--accent)">
-    <circle cx="527" cy="88" r="4"/><circle cx="600" cy="140" r="4"/><circle cx="690" cy="200" r="4"/><circle cx="785" cy="243" r="4"/>
+    <circle cx="507" cy="160" r="4"/><circle cx="541" cy="222" r="4"/><circle cx="578" cy="239" r="4"/><circle cx="677" cy="257" r="4"/>
   </g>
   <g class="s-sub">
-    <text x="536" y="84">t = 0.5 · P 0.65 R 0.08</text>
-    <text x="610" y="138">t = 0.2 · P 0.42 R 0.40</text>
-    <text x="700" y="198">t = 0.1 · P 0.27 R 0.68</text>
-    <text x="700" y="240">t = 0.03 · P 0.10 R 0.93</text>
+    <text x="518" y="156">t = 0.5 · P 0.50 R 0.02</text>
+    <text x="552" y="212">t = 0.2 · P 0.22 R 0.12</text>
+    <text x="590" y="232">t = 0.1 · P 0.14 R 0.23</text>
+    <text x="688" y="249">t = 0.03 · P 0.06 R 0.52</text>
   </g>
   <text x="670" y="292" class="s-sub" text-anchor="middle">recall</text>
   <text x="480" y="160" class="s-sub" text-anchor="middle" transform="rotate(-90 480 160)">precision</text>
@@ -98,7 +98,7 @@ p = clf.predict_proba(X_va)[:, 1]
 print(round(roc_auc_score(y_va, p), 3), round(average_precision_score(y_va, p), 3))   # 0.82  0.124
 yhat = p >= 0.5
 print(yhat.mean().round(4), round(recall_score(y_va, yhat), 2), round(precision_score(y_va, yhat), 2))
-# 0.0028  0.08  0.65   <- the default flags 0.3 % of rows and finds 8 % of the positives
+# 0.0007  0.02  0.5   <- the default flags 0.07 % of rows and finds 2 % of the positives
 
 for t in [0.5, 0.2, 0.1, 0.05, 0.03]:
     yhat = p >= t
@@ -120,7 +120,7 @@ def total_cost(t):
     return fn * cost_fn + fp * cost_fp
 grid_t = np.linspace(0.005, 0.5, 200)
 print(grid_t[np.argmin([total_cost(t) for t in grid_t])].round(3))    # 0.060  -- agrees: the model is roughly calibrated`,
-      caption: "**Same model, same probabilities: threshold 0.5 finds 8 % of positives, threshold 0.04 finds 85 %.** The cost matrix gives the cut analytically for calibrated probabilities and the validation sweep confirms it empirically; when the two disagree, the probabilities are not calibrated, and that is worth knowing."
+      caption: "**Same model, same probabilities: threshold 0.5 finds 2 % of positives, threshold 0.04 finds 47 %.** The cost matrix gives the cut analytically for calibrated probabilities and the validation sweep confirms it empirically; when the two disagree, the probabilities are not calibrated, and that is worth knowing."
     },
 
     { t: "p", text: "Two other ways to state the decision, both read from the same curve: **recall at a required precision** ('we can tolerate one false alarm in three'), and **precision at a fixed capacity** ('the team can review the top 1 %'). Each is a point on the precision–recall curve chosen by a constraint, and none of them needs the training data changed." },
@@ -227,16 +227,16 @@ def ap(model, X, y):
 rf  = RandomForestClassifier(300, min_samples_leaf=5, random_state=0, n_jobs=-1)
 rfw = RandomForestClassifier(300, min_samples_leaf=5, random_state=0, n_jobs=-1, class_weight="balanced")
 print(ap(rf, X, y))                                                        # 0.10
-print(ap(rfw, X, y))                                                       # 0.09   weights: within noise
-print(ap(ImbPipeline([("smote", SMOTE(random_state=0)), ("rf", rf)]), X, y))   # 0.23   SMOTE, inside the fold: within noise
+print(ap(rfw, X, y))                                                       # 0.09   weights: no help
+print(ap(ImbPipeline([("smote", SMOTE(random_state=0)), ("rf", rf)]), X, y))   # 0.07   SMOTE, inside the fold: worse
 
 # the leak: resample everything, then cross-validate
 Xs, ys = SMOTE(random_state=0).fit_resample(X, y)
 print(ys.mean())                                                           # 0.5
-print(ap(rf, Xs, ys))                                                      # 0.97   every validation positive has children in training
+print(ap(rf, Xs, ys))                                                      # 0.99   every validation positive has children in training
 # the validation folds are half positive, and half of those positives are interpolations of rows
 # the model trained on. The number describes the resampler, not the model.`,
-      caption: "**Weights 0.25, SMOTE inside the fold 0.23, no resampling 0.24 — noise. SMOTE before the split: 0.97.** The last number is the one that ends up on a slide. The `imblearn` pipeline runs the sampler during `fit` only, so the validation fold is scored at its natural balance with no synthetic relatives in training."
+      caption: "**No resampling 0.10, weights 0.09, SMOTE inside the fold 0.07 — nothing beats doing nothing here. SMOTE before the split: 0.99.** The last number is the one that ends up on a slide. The `imblearn` pipeline runs the sampler during `fit` only, so the validation fold is scored at its natural balance with no synthetic relatives in training."
     },
 
     { t: "callout", kind: "trap", title: "Never evaluate on a resampled set", body: [
@@ -331,7 +331,7 @@ X = rng.normal(0, 1, (n, 6))
 logit = -5.2 + 1.1 * X[:, 0] + 0.8 * X[:, 1] - 0.6 * X[:, 2] + 0.5 * X[:, 3] * X[:, 4]
 y = (logit + rng.logistic(0, 1, n) > 0).astype(int)
 base_rate = y.mean()
-print(f"base rate {base_rate:.3f}, positives {y.sum()}")          # 0.016, ~320
+print(f"base rate {base_rate:.3f}, positives {y.sum()}")          # 0.017, 334
 
 cv = StratifiedKFold(5, shuffle=True, random_state=0)
 make = lambda **kw: RandomForestClassifier(300, min_samples_leaf=5, random_state=0, n_jobs=-1, **kw)
@@ -348,14 +348,16 @@ results = {
 }
 for k, v in results.items():
     print(f"{k:20s} AP {v:.3f}")
-# plain                AP 0.242
-# class_weight         AP 0.251
-# smote inside fold    AP 0.231
-# smote before split   AP 0.968
+# plain                AP 0.115
+# class_weight         AP 0.092
+# smote inside fold    AP 0.072
+# smote before split   AP 0.992
+# (Base rate 0.017 is what AP is measured against. Weights and in-fold
+#  SMOTE do not help the ranking -- here they hurt it a little.)
 
 # --- 2. out-of-fold probabilities and the threshold ------------------------
 p = cross_val_predict(make(), X, y, cv=cv, method="predict_proba")[:, 1]
-print(f"OOF AP {average_precision_score(y, p):.3f}")
+print(f"OOF AP {average_precision_score(y, p):.3f}")                 # 0.103
 
 cost_fn, cost_fp = 50, 2
 def cost_at(t):
@@ -365,28 +367,32 @@ def cost_at(t):
 grid_t = np.linspace(0.005, 0.5, 200)
 t_star = grid_t[np.argmin([cost_at(t) for t in grid_t])]
 bayes = cost_fp / (cost_fp + cost_fn)
-print(f"chosen threshold {t_star:.3f}   analytic {bayes:.3f}")
+print(f"chosen threshold {t_star:.3f}   analytic {bayes:.3f}")      # 0.035   0.038
 
 def report(t):
     yhat = p >= t
-    return dict(t=round(float(t), 3), flagged=round(yhat.mean(), 3),
-                precision=round(precision_score(y, yhat), 3), recall=round(recall_score(y, yhat), 3),
+    return dict(t=round(float(t), 3), flagged=round(float(yhat.mean()), 3),
+                precision=round(precision_score(y, yhat, zero_division=0), 3),
+                recall=round(recall_score(y, yhat), 3),
                 cost=int(cost_at(t)))
 default, chosen = report(0.5), report(t_star)
-print("default:", default)     # {'t': 0.5, 'flagged': 0.003, 'precision': 0.62, 'recall': 0.09, 'cost': 19146}
-print("chosen: ", chosen)      # {'t': 0.04, 'flagged': 0.13, 'precision': 0.14, 'recall': 0.84, 'cost': 7844}
+print("default:", default)     # {'t': 0.5, 'flagged': 0.0, 'precision': 0.0, 'recall': 0.0, 'cost': 16700}
+print("chosen: ", chosen)      # {'t': 0.035, 'flagged': 0.133, 'precision': 0.074, 'recall': 0.593, 'cost': 11720}
+# The default cut flags nothing: no forest probability reaches 0.5 at a
+# 1.7 % base rate. The cost-chosen cut finds 59 % of positives and cuts
+# the total cost by 30 %.
 
 # --- 3. assertions -----------------------------------------------------------
 assert default["recall"] < 0.15,                                   "the default cut finds almost nothing"
-assert chosen["recall"] > 0.6 and chosen["cost"] < default["cost"], "the chosen cut finds most positives at lower total cost"
-assert abs(results["class_weight"] - results["plain"]) < 0.03,     "weights do not change the ranking here"
-assert abs(results["smote inside fold"] - results["plain"]) < 0.03, "in-fold SMOTE does not change the ranking here"
+assert chosen["recall"] > 0.5 and chosen["cost"] < 0.8 * default["cost"], "the chosen cut finds most positives at lower total cost"
+assert results["class_weight"] < results["plain"] + 0.01,          "weights do not improve the ranking"
+assert results["smote inside fold"] < results["plain"] + 0.01,     "in-fold SMOTE does not improve the ranking"
 assert results["smote before split"] > results["plain"] + 0.3,     "pre-split SMOTE is a leak, not a result"
 assert ys.mean() > 0.4 and base_rate < 0.05,                       "the leaky evaluation ran at 50 %; every honest one ran at ~2 %"
 print("imbalance: threshold first, weights second, resampling inside the fold or not at all")`,
         notes: [
-          { t: "p", text: "**Plain 0.24, weights 0.25, in-fold SMOTE 0.23 — one number with fold noise around it. Pre-split SMOTE 0.97.** The forest was trained on interpolations of the rows it was later scored on, and the validation folds were half positive; the score describes the resampler." },
-          { t: "p", text: "**The threshold moved recall from 0.09 to 0.84 without touching the model.** The cost-minimising cut and the analytic Bayes cut agree to two decimals because the forest's out-of-fold probabilities are roughly calibrated at this depth; had they disagreed, the fix would be calibration, not resampling." },
+          { t: "p", text: "**Plain 0.115, weights 0.092, in-fold SMOTE 0.072 — against a base rate of 0.017. Neither fix improved the ranking; here both made it a little worse. Pre-split SMOTE 0.992.** The forest was trained on interpolations of the rows it was later scored on, and the validation folds were half positive; the score describes the resampler." },
+          { t: "p", text: "**The threshold moved recall from 0 to 0.59 and cut the total cost by 30% (16,700 to 11,720) without touching the model.** At the default 0.5 the forest flags nothing: no probability reaches it at a 1.7% base rate. The cost-minimising cut (0.035) and the analytic Bayes cut (0.038) nearly agree, because the forest's out-of-fold probabilities are roughly calibrated at this depth; had they disagreed, the fix would be calibration, not resampling." },
           { t: "p", text: "**The last assertion is the one people forget**: every honest number in the file was computed on rows with the deployment's base rate. The single number computed at 50 % is the one the file exists to discredit." }
         ]
       }
@@ -442,10 +448,10 @@ print("imbalance: threshold first, weights second, resampling inside the fold or
         why: "ROC measures true-positive against false-positive *rates*; with 49 negatives per positive, a 5 % false-positive rate is 2.5 negatives flagged per positive found. The precision–recall curve shows this directly; ROC hides it."
       },
       {
-        stem: "SMOTE is applied to the whole dataset, then 5-fold cross-validation reports average precision 0.97 versus 0.24 without it. What does 0.97 measure?",
+        stem: "SMOTE is applied to the whole dataset, then 5-fold cross-validation reports average precision 0.99 versus 0.10 without it. What does 0.99 measure?",
         options: ["The improvement SMOTE brought to the model", "Recognising interpolations of training rows", "The model's true generalisation performance", "Overfitting that regularisation would fix"],
         answer: 1,
-        why: "Synthetic rows are functions of real rows. Resampling before the split puts a validation row's relatives into training and balances the validation fold to a rate the deployment will never have. Inside an imblearn pipeline, SMOTE scores 0.23 — noise around the plain 0.24."
+        why: "Synthetic rows are functions of real rows. Resampling before the split puts a validation row's relatives into training and balances the validation fold to a rate the deployment will never have. Inside an imblearn pipeline, SMOTE scores 0.07 — no better than the plain 0.10."
       },
       {
         stem: "A missed positive costs 50, a false alarm costs 2, and the model's probabilities are calibrated. At what probability should a row be flagged?",

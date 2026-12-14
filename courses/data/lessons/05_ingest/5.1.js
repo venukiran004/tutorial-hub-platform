@@ -166,7 +166,7 @@ pd.read_csv(raw2, na_values=["-999", "."])["v"].tolist()
 # On a 200-column export where you need 5, this is a 40x memory
 # reduction before any dtype work.
 `,
-      hl: [12, 23, 45, 66],
+      hl: [12, 23, 45, 67],
       caption: "**One blank cell turns an integer column into `float64`.** The same file with the same schema produces different dtypes on different days — `dtype=` is the only thing that makes it stable."
     },
 
@@ -280,7 +280,7 @@ pd.read_csv(short)
 # multi-threaded and much faster on large files, with fewer options:
 # pd.read_csv(f, engine="pyarrow", dtype_backend="pyarrow")
 `,
-      hl: [13, 33, 47, 58],
+      hl: [13, 34, 47, 58],
       caption: "**Too many fields raises; too few is silently padded with NaN.** A row that lost its last field is indistinguishable from a row with a missing value, and only a field-count check after loading can tell."
     },
 
@@ -360,7 +360,7 @@ def rows_for(path, region, chunksize=500_000):
 # for i, chunk in enumerate(pd.read_csv(path, chunksize=1_000_000, dtype=SCHEMA)):
 #     chunk.to_parquet(f"out/part-{i:04d}.parquet")
 `,
-      hl: [10, 24, 40, 60],
+      hl: [10, 24, 41, 60],
       caption: "**Type inference happens per chunk.** A column that is integer in chunk 1 and has a blank in chunk 2 is `int64` then `float64`, and the concatenation upcasts — or, for a string that looks numeric in one chunk, produces mixed types."
     },
 
@@ -428,7 +428,7 @@ df.to_csv("out.csv", index=False, lineterminator="\\n")
 # read, and it is the difference between a file that transfers in a
 # minute and one that takes ten.
 `,
-      hl: [4, 11, 27, 43],
+      hl: [4, 12, 27, 43],
       caption: "**A CSV round trip keeps the values and loses everything else** — dtypes, index, categoricals, timezone, leading zeros. It is an interchange format, not a storage format."
     },
 
@@ -634,7 +634,7 @@ def test_garbage_date_is_nat_and_counted():
 
 
 def test_dtypes_are_identical_with_and_without_blanks():
-    full = GOOD.replace(",,,12.50", ",3,12.50")     # fill the blank
+    full = GOOD.replace(",,,12.50", ",,3,12.50")    # fill the blank quantity
     a, _ = load(io.StringIO(GOOD))
     b, _ = load(io.StringIO(full))
     assert a.dtypes.equals(b.dtypes)

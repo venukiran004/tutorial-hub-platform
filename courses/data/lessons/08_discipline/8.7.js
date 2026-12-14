@@ -105,7 +105,7 @@ EC.receiveLesson({
         ["Categorical explosion", "`groupby` on categoricals returning every combination", "`observed=True`", "4.1"],
         ["MNAR treated as ignorable", "`fillna(median)` on income, blood pressure, a salary field", "Missingness rate against the target; the missing-indicator feature's importance", "6.5, 6.6"],
         ["Outliers removed without a cause", "`df[df.x < df.x.quantile(.99)]` before modelling, also applied to the test rows", "Why is each one there? Cap in the pipeline, never drop test rows", "6.7, 6.8"],
-        ["Chained assignment", "`df[mask].col = value`; a `SettingWithCopyWarning` in the log", "`.loc[mask, col] = value`; enable copy-on-write", "3.2"]
+        ["Chained assignment", "`df[mask][\"col\"] = value`; a `ChainedAssignmentError` warning in the log (pandas 3), or `SettingWithCopyWarning` (pandas 2)", "`.loc[mask, col] = value`; in pandas 3 the chained form never writes", "3.2"]
       ]
     },
 
@@ -218,6 +218,7 @@ def review(df, y, build_features, pipeline, time_col=None, group_col=None, seed=
     return out
 
 # review(df, y, build_features=features, pipeline=pipe, time_col="order_date", group_col="customer_id")
+# Illustrative output for an extract like the one described (the lesson ships no orders.csv):
 # -> {'single_feature_flags': [], 'twin_share': 0.0, 'group_overlap': 0.61, 'truncation_flags': [],
 #     'shuffled_auc': 0.502, 'shuffled_cv_auc': 0.81, 'time_split_auc': 0.77, 'ordering_ok': True, 'base_rate': 0.034}`,
       caption: "One function, six checks, all built in earlier lessons. `group_overlap` of 0.61 is not a fault by itself — it is the prompt to ask who will be scored. What it cannot see is in the manifest: when each column is populated, and whether the label window had closed."
@@ -273,7 +274,7 @@ def review(df, y, build_features, pipeline, time_col=None, group_col=None, seed=
 
 def drift_report(train_df, live_df, cols):
     return pd.Series({c: psi(train_df[c].dropna(), live_df[c].dropna()) for c in cols}).sort_values(ascending=False)
-# amount 0.31  <- a pricing change; cust_prior_avg 0.04; category 0.02 ...
+# e.g. amount 0.31  <- a pricing change; cust_prior_avg 0.04; category 0.02 ...
 
 contract = {
     "amount":   dict(dtype="float64", lo=0, hi=50_000, null_max=0.01),
@@ -314,7 +315,7 @@ def check_contract(df, contract):
     { t: "p", text: "A result that cannot be rerun cannot be reviewed. Four things make it rerunnable: **a seed** for every random step (1.5); **a fingerprint** of the data the run used, because extracts change under you; **pinned versions** of the libraries, because a pickle and a default both change between releases; and **the split definition and the metric**, written down. The test is the simplest one there is: run it twice and diff the predictions." },
 
     { t: "code", lang: "python", title: "The run card, and the run-it-twice test",
-      hl: [11, 12, 19, 20],
+      hl: [11, 12, 20],
       code: `import hashlib, sys, json
 import numpy, pandas, sklearn
 
@@ -426,8 +427,9 @@ print("accuracy", accuracy_score(y_te, model.predict(X_te)))      # 0.96` }
 # 9  no censoring: orders from the last refund-window days are labelled 'not refunded' because the window
 #    has not closed. (8.3; label rate by recency)
 # Report order: 1 first (the score is the label), then 6 and 7 (the evaluation is not an evaluation),
-# then 2, 3, 5, 9 (the features and rows), then 4 and 8. Fixing 1 alone drops 0.96 to ~0.9; fixing all
-# of them lands near 0.3 average precision at a 3-4 % base rate -- and that number can ship.
+# then 2, 3, 5, 9 (the features and rows), then 4 and 8. Fixing 1 alone barely moves the score, because
+# the other leaks still carry it; only fixing all of them gives the honest number -- much lower, read
+# against the natural base rate -- and that is the number that can ship.
 
 # ---- the rewrite -----------------------------------------------------------
 import numpy as np
@@ -450,7 +452,7 @@ df = (pd.read_csv("orders.csv", dtype={"customer_id": "string", "zip": "string",
 extract_date = df.order_date.max()
 df = df[df.order_date <= extract_date - HORIZON].copy()
 y = ((df.refund_date - df.order_date) <= HORIZON).fillna(False).astype(int)
-print("base rate", round(y.mean(), 4))                          # 0.034
+print("base rate", round(y.mean(), 4))                          # the yardstick for AP
 
 # features: only what exists at order time. Aggregates are strictly prior.
 g = df.groupby("customer_id").amount
@@ -476,7 +478,7 @@ p = cross_val_predict(pipe, feats, y, cv=cv, method="predict_proba")[:, 1]
 scored = np.zeros(len(y), bool)
 for _, te in cv.split(feats): scored[te] = True                                   # rows that received an OOF prediction
 ap = average_precision_score(y[scored], p[scored])
-print("average precision, natural rate, walk-forward:", round(ap, 3))              # ~0.31
+print("average precision, natural rate, walk-forward:", round(ap, 3))              # report beside the base rate
 
 # threshold from costs on the OOF predictions (a missed refund costs 20, a needless hold costs 1)
 cost_fn, cost_fp = 20, 1
@@ -487,7 +489,7 @@ yhat = p[scored] >= t_star
 print(f"threshold {t_star:.2f}: precision {precision_score(y[scored], yhat):.2f}  recall {recall_score(y[scored], yhat):.2f}")
 
 # the automated checks from section 03 go here: review(df, y, build_features, pipe, time_col="order_date", group_col="customer_id")
-# and the run card: data fingerprint, SEED, versions, the split definition above, and 'AP at base rate 0.034'.`,
+# and the run card: data fingerprint, SEED, versions, the split definition above, and the AP with its base rate.`,
         notes: [
           { t: "p", text: "**Nine faults, and the first one is the whole score.** `days_to_refund` is `refund_date − order_date`, which exists only when a refund happened; after `fillna` it is a real number for refunds and the median for everything else. The forest learns that in one split. Reported first because nothing else in the script can be assessed until it is gone." },
           { t: "p", text: "**The evaluation was not an evaluation**: SMOTE before the split put synthetic relatives of test rows in training and balanced the test set to 50 %; the shuffled split put future orders in training; accuracy at 50 % with the default threshold measured nothing the business will see. Those three are reported together, because fixing the features without fixing them changes a meaningless 0.96 into a meaningless 0.9." },

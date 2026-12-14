@@ -109,7 +109,7 @@ df = pd.read_sql(text("SELECT ..."), engine,
 # strings as Arrow strings, which for a database read is usually
 # right.
 `,
-      hl: [15, 28, 39, 60],
+      hl: [15, 28, 39, 61],
       caption: "**A region called `O'Brien's` breaks a formatted query before any attacker does.** The apostrophe ends the string. Parameters make the value data and never SQL — there is no situation in which formatting a value into a query is correct."
     },
 
@@ -198,7 +198,7 @@ while True:
 # WHEN THE RESULT IS SMALL BUT THE QUERY IS SLOW, chunking does
 # nothing. The time is in the database. See the next section.
 `,
-      hl: [5, 13, 34, 55],
+      hl: [5, 13, 34, 56],
       caption: "**Without a server-side cursor, `chunksize` chunks a result that has already been fetched in full.** Memory peaks at the whole result; only `stream_results=True` makes the database hold it and send pieces on request."
     },
 
@@ -478,7 +478,7 @@ with engine.begin() as conn:
 # Re-running for the same day replaces that day's rows and nothing
 # else. This is the shape of every safe batch writer.
 `,
-      hl: [9, 20, 31, 68],
+      hl: [9, 21, 32, 68],
       caption: "**`if_exists=\"replace\"` drops the table** — every index, constraint, default and grant with it. For a managed table, `TRUNCATE` then append inside one transaction."
     },
 

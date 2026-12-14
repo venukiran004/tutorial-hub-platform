@@ -170,7 +170,7 @@ except ValueError as e:
 # guess. That refusal is the safety net -- because pivot_table WILL
 # guess, and its guess is the mean.
 `,
-      hl: [23, 30, 40, 66],
+      hl: [24, 30, 40, 66],
       caption: "**`pivot` puts the index column into the index and sorts the new columns alphabetically.** Both need undoing for a faithful round trip, and `columns.name` is a residue that surfaces as a stray header row in `to_csv`."
     },
 
@@ -256,7 +256,7 @@ cat["product"] = cat["product"].astype("category")
 cat.pivot_table(index="region", columns="product", values="qty",
                 aggfunc="sum", observed=True)
 `,
-      hl: [9, 32, 44, 55],
+      hl: [9, 32, 45, 55],
       caption: "**`pivot_table` defaults to `mean`, so a quantity report shows 1.5 units.** It does exactly what it says, and nobody asked for an average — pass `aggfunc` every time."
     },
 
@@ -296,12 +296,12 @@ g.unstack(fill_value=0)       # innermost level, zeros for gaps
 # stack DROPS MISSING VALUES BY DEFAULT -- a row count surprise:
 w2 = w.copy()
 w2.loc["A", "feb"] = np.nan
-len(w2.stack())               # 3, not 4
-len(w2.stack(future_stack=True))       # 4 -- pandas 2.1+ keeps them
+len(w2.stack())               # 4 -- pandas 3 keeps the gap as NaN
+len(w2.stack().dropna())      # 3 -- what stack() did by default in pandas 2
 #
-# A long frame built with stack() from a wide one with gaps has fewer
-# rows than entities x variables, and a downstream pivot then shows
-# NaN where the gap was -- the same gap, having taken a round trip.
+# CODE WRITTEN FOR PANDAS 2 changes behaviour here: its long frames had
+# fewer rows than entities x variables, and any count or mean taken
+# from them now sees the NaN rows. Say which you want: dropna() or not.
 
 # explode -- ONE ROW PER LIST ELEMENT:
 tags = pd.DataFrame({
@@ -575,7 +575,9 @@ def test_the_old_behaviour_loses_rows():
     naive = tx.pivot_table(index="store", columns="month",
                            values="amount", aggfunc="sum")
 
-    assert naive.to_numpy().sum() < tx["amount"].sum()     # 7.0 gone
+    # pandas' sum skips the empty (store, month) cells; a NumPy sum
+    # over to_numpy() would return nan and hide the loss.
+    assert naive.sum().sum() == tx["amount"].sum() - 7.0     # 7.0 gone
 
 
 def test_all_twelve_months_in_order():
@@ -689,7 +691,7 @@ def test_empty_input():
     "**`columns.name` is a residue of pivoting** that surfaces as a stray header row in `to_csv`; clear it.",
     "**`pivot_table` is `groupby` followed by `unstack`**, and the groupby form takes any aggregation groupby can express.",
     "**`fill_value=0` is right for a sum and wrong for a mean** — the meaning of an absent combination depends on the aggregation.",
-    "**`stack` drops missing values by default**, so a long frame built from a wide one with gaps has fewer rows than entities × variables.",
+    "**`stack` keeps missing values as `NaN` rows in pandas 3 and dropped them in pandas 2** — state the intent with `.dropna()` so the row count does not change with the version.",
     "**`explode` duplicates the index and turns an empty list into a single NaN row** — reset the index and decide what an empty list means.",
     "**`crosstab` takes Series rather than column names**, and `normalize=` turns counts into proportions.",
     "**Reconcile a reshaped total to its source.** The sum of a `pivot_table(aggfunc=\"sum\")` must equal the sum of the source column, or rows left silently."
