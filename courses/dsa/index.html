@@ -45,14 +45,15 @@
       organised by those patterns — two pointers, hashing for counting, monotonic stacks, one
       BFS template and one DFS template, binary search on the answer rather than the array,
       and the march from brute force to memoised to tabulated. <b>Every complexity claim here is
-      measured rather than asserted</b>, and every structure is drawn before it is coded, because
-      a diagram of a traversal is worth more than a paragraph about one. The interview bank sits
+      measured rather than asserted</b>, every solution is tested against a brute force, and the
+      core algorithms can be stepped through frame by frame, because watching a traversal is worth
+      more than a paragraph about one. The interview bank sits
       in the same course, so the questions are next to the patterns that answer them.
     </p>
     <div class="hero-cta">
-      <a class="cta primary" id="start-btn" href="lesson.html?id=1.1">
+      <a class="cta primary" id="start-btn" href="lesson.html?id=0.1">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="12" x2="19" y2="12"/><polyline points="13 6 19 12 13 18"/></svg>
-        <span id="start-label">Start with two pointers</span>
+        <span id="start-label">Start with complexity</span>
       </a>
       <a class="cta ghost" href="#curriculum">View full curriculum</a>
       <span class="cta-note" id="cta-note"></span>
@@ -66,10 +67,10 @@
     <div class="sec-kicker">The progression</div>
     <div class="sec-h"><h2>Five states, in order</h2></div>
     <p class="sec-lede">
-      Three phases and an interview track: the linear structures and the patterns that use them,
-      then trees, graphs and search, then recursion through to dynamic programming and the
-      question of which paradigm a problem wants. The interview bank follows, with its answers
-      folded away.
+      Complexity and a method for unseen problems first; then the linear structures and their
+      patterns; trees, graphs, sorting and search; recursion, backtracking and dynamic programming;
+      advanced and competitive topics, marked as such; and finally problem ladders and mock
+      interviews. The interview bank follows, with its answers folded away.
     </p>
     <div class="ladder-strip">
       <div class="ls-step" style="--c:var(--d-foundation)">
@@ -104,10 +105,10 @@
       <button class="ghost-btn" id="expand-all" type="button">Expand all</button>
     </div>
     <p class="sec-lede">
-      Three phases and an interview track: the linear structures and the patterns that use
-      them, then trees, graphs and search, then recursion through to dynamic programming and
-      the question of which paradigm a problem wants. Seven lessons and the interview bank,
-      with every complexity claim measured rather than asserted.
+      Six phases and an interview track: foundations, linear structures, trees and graphs,
+      recursion and DP, advanced and competitive material, and the practice ladders with mock
+      interviews. Phase 4 beyond Lesson 4.2 is for senior and competitive preparation; everything
+      else is core interview material.
     </p>
     <div class="track-tabs" id="track-tabs"></div>
     <div id="curriculum-list"></div>
@@ -138,7 +139,7 @@
   EC.renderCoursePage({
     icon: I.link,
     badge: "Course 13 · Data Structures & Algorithms",
-    startLabel: "Start with two pointers",
+    startLabel: "Start with complexity",
     statTail: "Measured",
     statTailLabel: "Every complexity claim",
   });

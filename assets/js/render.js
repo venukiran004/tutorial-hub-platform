@@ -444,6 +444,9 @@
     table: table,
     viz: viz,
     diagram: function (b) { return EC.diagram ? EC.diagram(b) : ""; },
+    // Step-through execution, drawn by trace.js. A page that does not load
+    // it renders nothing rather than a broken figure.
+    trace: function (b) { return EC.trace ? EC.trace(b) : ""; },
     disclose: disclose,
     drill: drill,
     exercise: exercise,
