@@ -30,6 +30,8 @@ EC.receiveLesson({
      "items": [
       "**Answer before you reveal.** Even a wrong attempt makes the answer stick; reading first does not.",
       "**Say the complexity out loud** where the problem has one. Getting it wrong is the useful part.",
+      "**Outputs are real.** Every Output panel is what the program printed on CPython 3.14.6 (64-bit, Windows). A panel marked *one run* holds times, ids or orderings that change from run to run, and paths print with `\\` where macOS and Linux print `/`.",
+      "**Filter by level** in the bar. Levels are assigned by rule (the module, the length of the solution and the techniques it needs), so treat them as a guide to order, not a verdict.",
       "Use the bar above to open or close everything at once, and **Ctrl K** to jump to another set."
      ]
     }
@@ -44,9 +46,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "print(\"Hello, World!\")\n# Output: Hello, World!",
-     "numbered": false
+     "numbered": false,
+     "out": "Hello, World!"
     }
-   ]
+   ],
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -57,9 +61,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "a, b = 10, 20\na, b = b, a\nprint(a, b)  # Output: 20 10",
-     "numbered": false
+     "numbered": false,
+     "out": "20 10"
     }
-   ]
+   ],
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -70,9 +76,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def factorial(n):\n    return 1 if n <= 1 else n * factorial(n - 1)\n\nprint(factorial(5))  # Output: 120",
-     "numbered": false
+     "numbered": false,
+     "out": "120"
     }
-   ]
+   ],
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -83,9 +91,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def fibonacci(n):\n    a, b = 0, 1\n    result = []\n    for _ in range(n):\n        result.append(a)\n        a, b = b, a + b\n    return result\n\nprint(fibonacci(10))  # Output: [0, 1, 1, 2, 3, 5, 8, 13, 21, 34]",
-     "numbered": false
+     "numbered": false,
+     "out": "[0, 1, 1, 2, 3, 5, 8, 13, 21, 34]"
     }
-   ]
+   ],
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -96,7 +106,8 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def is_prime(n):\n    if n < 2:\n        return False\n    for i in range(2, int(n**0.5) + 1):\n        if n % i == 0:\n            return False\n    return True\n\nprint(is_prime(17))  # Output: True\nprint(is_prime(15))  # Output: False",
-     "numbered": false
+     "numbered": false,
+     "out": "True\nFalse"
     },
     {
      "t": "p",
@@ -107,9 +118,11 @@ EC.receiveLesson({
      "lang": "python",
      "title": "Alternative — a comprehension",
      "code": "def is_prime(n):\n    if n < 2:\n        return False\n    for i in range(2, int(n**0.5) + 1):\n        if n % i == 0:\n            return False\n    return True\n\nprint([n for n in range(2, 50) if is_prime(n)])",
-     "numbered": false
+     "numbered": false,
+     "out": "[2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47]"
     }
-   ]
+   ],
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -120,9 +133,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def count_vowels(s):\n    return sum(1 for c in s.lower() if c in 'aeiou')\n\nprint(count_vowels(\"Hello World\"))  # Output: 3",
-     "numbered": false
+     "numbered": false,
+     "out": "3"
     }
-   ]
+   ],
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -133,9 +148,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "numbers = [1, 2, 3, 4, 5]\nprint(sum(numbers))  # Output: 15",
-     "numbered": false
+     "numbered": false,
+     "out": "15"
     }
-   ]
+   ],
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -146,9 +163,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def binary_search(arr, target):\n    left, right = 0, len(arr) - 1\n    while left <= right:\n        mid = (left + right) // 2\n        if arr[mid] == target:\n            return mid\n        elif arr[mid] < target:\n            left = mid + 1\n        else:\n            right = mid - 1\n    return -1\n\nprint(binary_search([1, 3, 5, 7, 9], 7))  # Output: 3",
-     "numbered": false
+     "numbered": false,
+     "out": "3"
     }
-   ]
+   ],
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -159,7 +178,8 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def selection_sort(arr):\n    for i in range(len(arr)):\n        min_idx = i\n        for j in range(i + 1, len(arr)):\n            if arr[j] < arr[min_idx]:\n                min_idx = j\n        arr[i], arr[min_idx] = arr[min_idx], arr[i]\n    return arr\n\nprint(selection_sort([29, 10, 14, 37, 13]))\n# Output: [10, 13, 14, 29, 37]",
-     "numbered": false
+     "numbered": false,
+     "out": "[10, 13, 14, 29, 37]"
     },
     {
      "t": "p",
@@ -170,16 +190,19 @@ EC.receiveLesson({
      "lang": "python",
      "title": "Alternative — recursive",
      "code": "def selection_sort(lst):\n    for i in range(len(lst)):\n        min_idx = i\n        for j in range(i + 1, len(lst)):\n            if lst[j] < lst[min_idx]:\n                min_idx = j\n        lst[i], lst[min_idx] = lst[min_idx], lst[i]\n    return lst\n\nprint(selection_sort([64, 25, 12, 22, 11]))\n# Output: [11, 12, 22, 25, 64]",
-     "numbered": false
+     "numbered": false,
+     "out": "[11, 12, 22, 25, 64]"
     },
     {
      "t": "code",
      "lang": "python",
      "title": "Alternative — recursive",
      "code": "def selection_sort(arr):\n    arr = arr[:]\n    for i in range(len(arr)):\n        min_idx = i\n        for j in range(i + 1, len(arr)):\n            if arr[j] < arr[min_idx]:\n                min_idx = j\n        arr[i], arr[min_idx] = arr[min_idx], arr[i]\n    return arr\n\nprint(selection_sort([64, 25, 12, 22, 11]))",
-     "numbered": false
+     "numbered": false,
+     "out": "[11, 12, 22, 25, 64]"
     }
-   ]
+   ],
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -190,7 +213,8 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def insertion_sort(arr):\n    for i in range(1, len(arr)):\n        key = arr[i]\n        j = i - 1\n        while j >= 0 and arr[j] > key:\n            arr[j + 1] = arr[j]\n            j -= 1\n        arr[j + 1] = key\n    return arr\n\nprint(insertion_sort([12, 11, 13, 5, 6]))\n# Output: [5, 6, 11, 12, 13]",
-     "numbered": false
+     "numbered": false,
+     "out": "[5, 6, 11, 12, 13]"
     },
     {
      "t": "p",
@@ -201,9 +225,11 @@ EC.receiveLesson({
      "lang": "python",
      "title": "Alternative — an explicit loop",
      "code": "def insertion_sort(lst):\n    for i in range(1, len(lst)):\n        key = lst[i]\n        j = i - 1\n        while j >= 0 and lst[j] > key:\n            lst[j + 1] = lst[j]\n            j -= 1\n        lst[j + 1] = key\n    return lst\n\nprint(insertion_sort([12, 11, 13, 5, 6]))\n# Output: [5, 6, 11, 12, 13]",
-     "numbered": false
+     "numbered": false,
+     "out": "[5, 6, 11, 12, 13]"
     }
-   ]
+   ],
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -214,9 +240,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def merge_sort(arr):\n    if len(arr) <= 1:\n        return arr\n    mid = len(arr) // 2\n    left = merge_sort(arr[:mid])\n    right = merge_sort(arr[mid:])\n    return merge(left, right)\n\ndef merge(left, right):\n    result = []\n    i = j = 0\n    while i < len(left) and j < len(right):\n        if left[i] <= right[j]:\n            result.append(left[i])\n            i += 1\n        else:\n            result.append(right[j])\n            j += 1\n    result.extend(left[i:])\n    result.extend(right[j:])\n    return result\n\nprint(merge_sort([38, 27, 43, 3, 9, 82, 10]))\n# Output: [3, 9, 10, 27, 38, 43, 82]",
-     "numbered": false
+     "numbered": false,
+     "out": "[3, 9, 10, 27, 38, 43, 82]"
     }
-   ]
+   ],
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -227,9 +255,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def gcd(a, b):\n    while b:\n        a, b = b, a % b\n    return a\n\nprint(gcd(48, 18))  # Output: 6",
-     "numbered": false
+     "numbered": false,
+     "out": "6"
     }
-   ]
+   ],
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -240,9 +270,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def lcm(a, b):\n    return abs(a * b) // gcd(a, b)\n\ndef gcd(a, b):\n    while b:\n        a, b = b, a % b\n    return a\n\nprint(lcm(12, 18))  # Output: 36",
-     "numbered": false
+     "numbered": false,
+     "out": "36"
     }
-   ]
+   ],
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -253,9 +285,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def power(base, exp):\n    if exp == 0:\n        return 1\n    if exp % 2 == 0:\n        half = power(base, exp // 2)\n        return half * half\n    return base * power(base, exp - 1)\n\nprint(power(2, 10))  # Output: 1024",
-     "numbered": false
+     "numbered": false,
+     "out": "1024"
     }
-   ]
+   ],
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -266,9 +300,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def is_armstrong(n):\n    digits = str(n)\n    num_digits = len(digits)\n    return n == sum(int(d) ** num_digits for d in digits)\n\nprint(is_armstrong(153))   # Output: True (1³+5³+3³=153)\nprint(is_armstrong(370))   # Output: True\nprint(is_armstrong(123))   # Output: False",
-     "numbered": false
+     "numbered": false,
+     "out": "True\nTrue\nFalse"
     }
-   ]
+   ],
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -279,9 +315,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def digit_sum(n):\n    return sum(int(d) for d in str(abs(n)))\n\nprint(digit_sum(12345))  # Output: 15",
-     "numbered": false
+     "numbered": false,
+     "out": "15"
     }
-   ]
+   ],
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -292,9 +330,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def reverse_number(n):\n    sign = -1 if n < 0 else 1\n    return sign * int(str(abs(n))[::-1])\n\nprint(reverse_number(12345))   # Output: 54321\nprint(reverse_number(-123))    # Output: -321",
-     "numbered": false
+     "numbered": false,
+     "out": "54321\n-321"
     }
-   ]
+   ],
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -305,9 +345,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def count_words(s):\n    return len(s.split())\n\nprint(count_words(\"Hello World from Python\"))  # Output: 4",
-     "numbered": false
+     "numbered": false,
+     "out": "4"
     }
-   ]
+   ],
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -318,9 +360,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "s = \"hello world from python\"\nprint(s.title())  # Output: Hello World From Python",
-     "numbered": false
+     "numbered": false,
+     "out": "Hello World From Python"
     }
-   ]
+   ],
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -331,9 +375,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "s = \"  Hello   World  \"\nprint(\"\".join(s.split()))  # Output: HelloWorld\n# Or using replace\nprint(s.replace(\" \", \"\"))  # Output: HelloWorld",
-     "numbered": false
+     "numbered": false,
+     "out": "HelloWorld\nHelloWorld"
     }
-   ]
+   ],
+   "level": "beginner"
   }
  ],
  "takeaways": [

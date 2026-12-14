@@ -26,6 +26,8 @@ EC.receiveLesson({
      "items": [
       "**Answer before you reveal.** Even a wrong attempt makes the answer stick; reading first does not.",
       "**Say the complexity out loud** where the problem has one. Getting it wrong is the useful part.",
+      "**Outputs are real.** Every Output panel is what the program printed on CPython 3.14.6 (64-bit, Windows). A panel marked *one run* holds times, ids or orderings that change from run to run, and paths print with `\\` where macOS and Linux print `/`.",
+      "**Filter by level** in the bar. Levels are assigned by rule (the module, the length of the solution and the techniques it needs), so treat them as a guide to order, not a verdict.",
       "Use the bar above to open or close everything at once, and **Ctrl K** to jump to another set."
      ]
     }
@@ -45,19 +47,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "print(\"Load balancing\")\nprint(\"  Distribute traffic across multiple servers.\")\nprint(\"  Algorithms: round-robin, least-connections, IP hash, weighted\")\nprint(\"  Layer 4 (TCP) vs Layer 7 (HTTP)\")\nprint(\"  Tools: Nginx, HAProxy, AWS ELB/ALB\")\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Load balancing\n  Distribute traffic across multiple servers.\n  Algorithms: round-robin, least-connections, IP hash, weighted\n  Layer 4 (TCP) vs Layer 7 (HTTP)\n  Tools: Nginx, HAProxy, AWS ELB/ALB",
-     "numbered": false
+     "numbered": false,
+     "out": "Load balancing\n  Distribute traffic across multiple servers.\n  Algorithms: round-robin, least-connections, IP hash, weighted\n  Layer 4 (TCP) vs Layer 7 (HTTP)\n  Tools: Nginx, HAProxy, AWS ELB/ALB"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -68,19 +62,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "print(\"Horizontal scaling\")\nprint(\"  Add more machines to handle more load.\")\nprint(\"  Stateless services → easy to scale horizontally\")\nprint(\"  Challenges: session management, data consistency\")\nprint(\"  Use: load balancer + multiple app instances\")\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Horizontal scaling\n  Add more machines to handle more load.\n  Stateless services → easy to scale horizontally\n  Challenges: session management, data consistency\n  Use: load balancer + multiple app instances",
-     "numbered": false
+     "numbered": false,
+     "out": "Horizontal scaling\n  Add more machines to handle more load.\n  Stateless services → easy to scale horizontally\n  Challenges: session management, data consistency\n  Use: load balancer + multiple app instances"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -91,19 +77,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "print(\"Vertical scaling\")\nprint(\"  Add more resources (CPU, RAM) to existing machine.\")\nprint(\"  Simpler but has limits (hardware ceiling).\")\nprint(\"  Good for: databases, single-process applications\")\nprint(\"  Limits: single point of failure, cost curve\")\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Vertical scaling\n  Add more resources (CPU, RAM) to existing machine.\n  Simpler but has limits (hardware ceiling).\n  Good for: databases, single-process applications\n  Limits: single point of failure, cost curve",
-     "numbered": false
+     "numbered": false,
+     "out": "Vertical scaling\n  Add more resources (CPU, RAM) to existing machine.\n  Simpler but has limits (hardware ceiling).\n  Good for: databases, single-process applications\n  Limits: single point of failure, cost curve"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -114,19 +92,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "print(\"Health checks\")\nprint(\"  Endpoints that report service health.\")\nprint(\"  @app.get('/health')\")\nprint(\"  async def health(): return {'status': 'ok', 'db': check_db()}\")\nprint(\"  Types: liveness (is alive?), readiness (can serve?)\")\nprint(\"  Used by: load balancers, Kubernetes, monitoring\")\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Health checks\n  Endpoints that report service health.\n  @app.get('/health')\n  async def health(): return {'status': 'ok', 'db': check_db()}\n  Types: liveness (is alive?), readiness (can serve?)\n  Used by: load balancers, Kubernetes, monitoring",
-     "numbered": false
+     "numbered": false,
+     "out": "Health checks\n  Endpoints that report service health.\n  @app.get('/health')\n  async def health(): return {'status': 'ok', 'db': check_db()}\n  Types: liveness (is alive?), readiness (can serve?)\n  Used by: load balancers, Kubernetes, monitoring"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -137,19 +107,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "print(\"Bulkhead pattern\")\nprint(\"  Isolate components so failure in one doesn't affect others.\")\nprint(\"  Like ship bulkheads: compartmentalize resources.\")\nprint(\"  Implementation: separate thread/process pools per service\")\nprint(\"  Example: dedicated connection pool per downstream service\")\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Bulkhead pattern\n  Isolate components so failure in one doesn't affect others.\n  Like ship bulkheads: compartmentalize resources.\n  Implementation: separate thread/process pools per service\n  Example: dedicated connection pool per downstream service",
-     "numbered": false
+     "numbered": false,
+     "out": "Bulkhead pattern\n  Isolate components so failure in one doesn't affect others.\n  Like ship bulkheads: compartmentalize resources.\n  Implementation: separate thread/process pools per service\n  Example: dedicated connection pool per downstream service"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -160,19 +122,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "print(\"Retry strategies\")\nprint(\"  Retry failed operations with increasing delays.\")\nprint(\"  Patterns: fixed delay, exponential backoff, jitter\")\nprint(\"  Libraries: tenacity, backoff\")\nprint(\"  from tenacity import retry, stop_after_attempt, wait_exponential\")\nprint(\"  @retry(stop=stop_after_attempt(3), wait=wait_exponential())\")\nprint(\"  def call_api(): ...\")\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Retry strategies\n  Retry failed operations with increasing delays.\n  Patterns: fixed delay, exponential backoff, jitter\n  Libraries: tenacity, backoff\n  from tenacity import retry, stop_after_attempt, wait_exponential\n  @retry(stop=stop_after_attempt(3), wait=wait_exponential())\n  def call_api(): ...",
-     "numbered": false
+     "numbered": false,
+     "out": "Retry strategies\n  Retry failed operations with increasing delays.\n  Patterns: fixed delay, exponential backoff, jitter\n  Libraries: tenacity, backoff\n  from tenacity import retry, stop_after_attempt, wait_exponential\n  @retry(stop=stop_after_attempt(3), wait=wait_exponential())\n  def call_api(): ..."
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -183,19 +137,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "print(\"Idempotency\")\nprint(\"  Same request produces same result regardless of repetitions.\")\nprint(\"  GET, PUT, DELETE are naturally idempotent.\")\nprint(\"  POST needs idempotency key: X-Idempotency-Key header\")\nprint(\"  Implementation: store request ID, return cached response\")\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Idempotency\n  Same request produces same result regardless of repetitions.\n  GET, PUT, DELETE are naturally idempotent.\n  POST needs idempotency key: X-Idempotency-Key header\n  Implementation: store request ID, return cached response",
-     "numbered": false
+     "numbered": false,
+     "out": "Idempotency\n  Same request produces same result regardless of repetitions.\n  GET, PUT, DELETE are naturally idempotent.\n  POST needs idempotency key: X-Idempotency-Key header\n  Implementation: store request ID, return cached response"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -205,20 +151,12 @@ EC.receiveLesson({
     {
      "t": "code",
      "lang": "python",
-     "code": "print(\"Sagas\")\nprint(\"  Manage distributed transactions across microservices.\")\nprint(\"  Types: Choreography (events) vs Orchestration (central coordinator)\")\nprint(\"  Each step has a compensating action for rollback.\")\nprint(\"  Example: Order → Payment → Inventory → Shipping\")\nprint(\"  If Payment fails → compensate Order (cancel)\")\nprint()\n\nprint(\"=\" * 70)\nprint(\"FILE 9 COMPLETE: Questions 451-500 (Databases, APIs, Backend)\")\nprint(\"=\" * 70)",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Sagas\n  Manage distributed transactions across microservices.\n  Types: Choreography (events) vs Orchestration (central coordinator)\n  Each step has a compensating action for rollback.\n  Example: Order → Payment → Inventory → Shipping\n  If Payment fails → compensate Order (cancel)\n\n======================================================================\nFILE 9 COMPLETE: Questions 451-500 (Databases, APIs, Backend)\n======================================================================",
-     "numbered": false
+     "code": "print(\"Sagas\")\nprint(\"  Manage distributed transactions across microservices.\")\nprint(\"  Types: Choreography (events) vs Orchestration (central coordinator)\")\nprint(\"  Each step has a compensating action for rollback.\")\nprint(\"  Example: Order → Payment → Inventory → Shipping\")\nprint(\"  If Payment fails → compensate Order (cancel)\")\nprint()",
+     "numbered": false,
+     "out": "Sagas\n  Manage distributed transactions across microservices.\n  Types: Choreography (events) vs Orchestration (central coordinator)\n  Each step has a compensating action for rollback.\n  Example: Order → Payment → Inventory → Shipping\n  If Payment fails → compensate Order (cancel)"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -229,19 +167,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "print(\"Microservices\")\nprint(\"  Architectural style: small, independent, deployable services.\")\nprint(\"  Each service owns its data, communicates via APIs/events.\")\nprint(\"  Benefits: independent deployment, scaling, tech diversity\")\nprint(\"  Challenges: complexity, distributed transactions, debugging\")\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Microservices\n  Architectural style: small, independent, deployable services.\n  Each service owns its data, communicates via APIs/events.\n  Benefits: independent deployment, scaling, tech diversity\n  Challenges: complexity, distributed transactions, debugging",
-     "numbered": false
+     "numbered": false,
+     "out": "Microservices\n  Architectural style: small, independent, deployable services.\n  Each service owns its data, communicates via APIs/events.\n  Benefits: independent deployment, scaling, tech diversity\n  Challenges: complexity, distributed transactions, debugging"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -252,19 +182,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "print(\"Monolith vs microservices\")\nprint(\"  Monolith: single deployable unit, shared DB\")\nprint(\"    + Simple, easy debugging, no network overhead\")\nprint(\"    - Hard to scale, deploy, and maintain at large scale\")\nprint(\"  Microservices: multiple independent services\")\nprint(\"    + Scale independently, team autonomy, resilience\")\nprint(\"    - Distributed complexity, operational overhead\")\nprint(\"  Start monolith, extract services when needed.\")\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Monolith vs microservices\n  Monolith: single deployable unit, shared DB\n    + Simple, easy debugging, no network overhead\n    - Hard to scale, deploy, and maintain at large scale\n  Microservices: multiple independent services\n    + Scale independently, team autonomy, resilience\n    - Distributed complexity, operational overhead\n  Start monolith, extract services when needed.",
-     "numbered": false
+     "numbered": false,
+     "out": "Monolith vs microservices\n  Monolith: single deployable unit, shared DB\n    + Simple, easy debugging, no network overhead\n    - Hard to scale, deploy, and maintain at large scale\n  Microservices: multiple independent services\n    + Scale independently, team autonomy, resilience\n    - Distributed complexity, operational overhead\n  Start monolith, extract services when needed."
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -275,19 +197,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "print(\"Service discovery\")\nprint(\"  How services find each other in dynamic environments.\")\nprint(\"  Client-side: client queries registry (Consul, eureka)\")\nprint(\"  Server-side: load balancer routes (Kubernetes Services)\")\nprint(\"  DNS-based: service.namespace.svc.cluster.local\")\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Service discovery\n  How services find each other in dynamic environments.\n  Client-side: client queries registry (Consul, eureka)\n  Server-side: load balancer routes (Kubernetes Services)\n  DNS-based: service.namespace.svc.cluster.local",
-     "numbered": false
+     "numbered": false,
+     "out": "Service discovery\n  How services find each other in dynamic environments.\n  Client-side: client queries registry (Consul, eureka)\n  Server-side: load balancer routes (Kubernetes Services)\n  DNS-based: service.namespace.svc.cluster.local"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -298,19 +212,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "print(\"Distributed tracing\")\nprint(\"  Track requests across multiple services.\")\nprint(\"  Each request gets a trace ID propagated through all services.\")\nprint(\"  Tools: Jaeger, Zipkin, OpenTelemetry, Datadog APM\")\nprint(\"  Concepts: trace, span, parent span, baggage\")\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Distributed tracing\n  Track requests across multiple services.\n  Each request gets a trace ID propagated through all services.\n  Tools: Jaeger, Zipkin, OpenTelemetry, Datadog APM\n  Concepts: trace, span, parent span, baggage",
-     "numbered": false
+     "numbered": false,
+     "out": "Distributed tracing\n  Track requests across multiple services.\n  Each request gets a trace ID propagated through all services.\n  Tools: Jaeger, Zipkin, OpenTelemetry, Datadog APM\n  Concepts: trace, span, parent span, baggage"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -321,19 +227,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "print(\"OpenTelemetry\")\nprint(\"  Vendor-neutral observability framework.\")\nprint(\"  Three signals: traces, metrics, logs\")\nprint(\"  from opentelemetry import trace\")\nprint(\"  tracer = trace.get_tracer('myapp')\")\nprint(\"  with tracer.start_as_current_span('operation'):\")\nprint(\"      do_work()\")\nprint(\"  Exporters: Jaeger, Prometheus, OTLP, console\")\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "OpenTelemetry\n  Vendor-neutral observability framework.\n  Three signals: traces, metrics, logs\n  from opentelemetry import trace\n  tracer = trace.get_tracer('myapp')\n  with tracer.start_as_current_span('operation'):\n      do_work()\n  Exporters: Jaeger, Prometheus, OTLP, console",
-     "numbered": false
+     "numbered": false,
+     "out": "OpenTelemetry\n  Vendor-neutral observability framework.\n  Three signals: traces, metrics, logs\n  from opentelemetry import trace\n  tracer = trace.get_tracer('myapp')\n  with tracer.start_as_current_span('operation'):\n      do_work()\n  Exporters: Jaeger, Prometheus, OTLP, console"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -344,19 +242,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "print(\"Metrics collection\")\nprint(\"  Numeric measurements of system behavior over time.\")\nprint(\"  Types: counters, gauges, histograms, summaries\")\nprint(\"  Counter: total requests served (only goes up)\")\nprint(\"  Gauge: current memory usage (goes up and down)\")\nprint(\"  Histogram: request latency distribution\")\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Metrics collection\n  Numeric measurements of system behavior over time.\n  Types: counters, gauges, histograms, summaries\n  Counter: total requests served (only goes up)\n  Gauge: current memory usage (goes up and down)\n  Histogram: request latency distribution",
-     "numbered": false
+     "numbered": false,
+     "out": "Metrics collection\n  Numeric measurements of system behavior over time.\n  Types: counters, gauges, histograms, summaries\n  Counter: total requests served (only goes up)\n  Gauge: current memory usage (goes up and down)\n  Histogram: request latency distribution"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -367,19 +257,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "print(\"Prometheus\")\nprint(\"  Time-series database for metrics + alerting.\")\nprint(\"  Pull-based: Prometheus scrapes /metrics endpoints\")\nprint(\"  PromQL: query language for metrics\")\nprint(\"  Python: prometheus_client library\")\nprint(\"  from prometheus_client import Counter, Histogram\")\nprint(\"  REQUEST_COUNT = Counter('requests_total', 'Total requests')\")\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Prometheus\n  Time-series database for metrics + alerting.\n  Pull-based: Prometheus scrapes /metrics endpoints\n  PromQL: query language for metrics\n  Python: prometheus_client library\n  from prometheus_client import Counter, Histogram\n  REQUEST_COUNT = Counter('requests_total', 'Total requests')",
-     "numbered": false
+     "numbered": false,
+     "out": "Prometheus\n  Time-series database for metrics + alerting.\n  Pull-based: Prometheus scrapes /metrics endpoints\n  PromQL: query language for metrics\n  Python: prometheus_client library\n  from prometheus_client import Counter, Histogram\n  REQUEST_COUNT = Counter('requests_total', 'Total requests')"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -390,19 +272,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "print(\"Grafana\")\nprint(\"  Visualization platform for metrics, logs, traces.\")\nprint(\"  Data sources: Prometheus, Elasticsearch, Loki, InfluxDB\")\nprint(\"  Dashboards with panels, alerts, annotations\")\nprint(\"  Pre-built dashboards for common stacks\")\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Grafana\n  Visualization platform for metrics, logs, traces.\n  Data sources: Prometheus, Elasticsearch, Loki, InfluxDB\n  Dashboards with panels, alerts, annotations\n  Pre-built dashboards for common stacks",
-     "numbered": false
+     "numbered": false,
+     "out": "Grafana\n  Visualization platform for metrics, logs, traces.\n  Data sources: Prometheus, Elasticsearch, Loki, InfluxDB\n  Dashboards with panels, alerts, annotations\n  Pre-built dashboards for common stacks"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -413,19 +287,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "print(\"Monitoring strategies\")\nprint(\"  USE method: Utilization, Saturation, Errors (infrastructure)\")\nprint(\"  RED method: Rate, Errors, Duration (services)\")\nprint(\"  Four golden signals: Latency, Traffic, Errors, Saturation\")\nprint(\"  Layers: infrastructure → platform → application → business\")\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Monitoring strategies\n  USE method: Utilization, Saturation, Errors (infrastructure)\n  RED method: Rate, Errors, Duration (services)\n  Four golden signals: Latency, Traffic, Errors, Saturation\n  Layers: infrastructure → platform → application → business",
-     "numbered": false
+     "numbered": false,
+     "out": "Monitoring strategies\n  USE method: Utilization, Saturation, Errors (infrastructure)\n  RED method: Rate, Errors, Duration (services)\n  Four golden signals: Latency, Traffic, Errors, Saturation\n  Layers: infrastructure → platform → application → business"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -436,19 +302,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "print(\"Alerting strategies\")\nprint(\"  Alert on symptoms, not causes.\")\nprint(\"  Severity levels: critical (page), warning (ticket), info (log)\")\nprint(\"  Avoid alert fatigue: meaningful thresholds, grouped alerts\")\nprint(\"  Runbooks: documented response procedures for each alert\")\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Alerting strategies\n  Alert on symptoms, not causes.\n  Severity levels: critical (page), warning (ticket), info (log)\n  Avoid alert fatigue: meaningful thresholds, grouped alerts\n  Runbooks: documented response procedures for each alert",
-     "numbered": false
+     "numbered": false,
+     "out": "Alerting strategies\n  Alert on symptoms, not causes.\n  Severity levels: critical (page), warning (ticket), info (log)\n  Avoid alert fatigue: meaningful thresholds, grouped alerts\n  Runbooks: documented response procedures for each alert"
     }
-   ]
+   ],
+   "level": "advanced"
   }
  ],
  "takeaways": [

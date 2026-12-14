@@ -26,6 +26,8 @@ EC.receiveLesson({
      "items": [
       "**Answer before you reveal.** Even a wrong attempt makes the answer stick; reading first does not.",
       "**Say the complexity out loud** where the problem has one. Getting it wrong is the useful part.",
+      "**Outputs are real.** Every Output panel is what the program printed on CPython 3.14.6 (64-bit, Windows). A panel marked *one run* holds times, ids or orderings that change from run to run, and paths print with `\\` where macOS and Linux print `/`.",
+      "**Filter by level** in the bar. Levels are assigned by rule (the module, the length of the solution and the techniques it needs), so treat them as a guide to order, not a verdict.",
       "Use the bar above to open or close everything at once, and **Ctrl K** to jump to another set."
      ]
     }
@@ -40,19 +42,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "\"\"\"\nCount how many times each word appears.\nTime Complexity: O(n) where n is number of words\n\"\"\"\n\n\ndef word_frequencies(sentence):\n    \"\"\"Count frequency of each word.\"\"\"\n    words = sentence.lower().split()\n    freq = {}\n    for word in words:\n        # Remove punctuation\n        word = word.strip(\".,!?;:\")\n        freq[word] = freq.get(word, 0) + 1\n    return freq\n\n\n# Examples\nprint(\"Word Frequencies\")\nprint(word_frequencies(\"the cat sat on the mat the cat\"))\n# {'the': 3, 'cat': 2, 'sat': 1, 'on': 1, 'mat': 1}\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Word Frequencies\n{'the': 3, 'cat': 2, 'sat': 1, 'on': 1, 'mat': 1}",
-     "numbered": false
+     "numbered": false,
+     "out": "Word Frequencies\n{'the': 3, 'cat': 2, 'sat': 1, 'on': 1, 'mat': 1}"
     }
-   ]
+   ],
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -63,19 +57,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "\"\"\"\nSwap keys and values. Handle duplicate values carefully.\nTime Complexity: O(n)\n\"\"\"\n\n\ndef invert_dict(d):\n    \"\"\"Simple inversion - may lose data if values aren't unique.\"\"\"\n    return {v: k for k, v in d.items()}\n\n\ndef invert_dict_safe(d):\n    \"\"\"Safe inversion - maps values to lists of keys.\"\"\"\n    inverted = {}\n    for k, v in d.items():\n        if v not in inverted:\n            inverted[v] = []\n        inverted[v].append(k)\n    return inverted\n\n\n# Examples\nprint(\"Invert Dictionary\")\nprint(invert_dict({\"a\": 1, \"b\": 2, \"c\": 3}))  # {1: 'a', 2: 'b', 3: 'c'}\nprint(invert_dict_safe({\"a\": 1, \"b\": 2, \"c\": 1}))  # {1: ['a', 'c'], 2: ['b']}\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Invert Dictionary\n{1: 'a', 2: 'b', 3: 'c'}\n{1: ['a', 'c'], 2: ['b']}",
-     "numbered": false
+     "numbered": false,
+     "out": "Invert Dictionary\n{1: 'a', 2: 'b', 3: 'c'}\n{1: ['a', 'c'], 2: ['b']}"
     }
-   ]
+   ],
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -86,19 +72,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "\"\"\"\nCombine two dictionaries. Later values override earlier ones for duplicate keys.\nPython 3.9+: d1 | d2\nPython 3.5+: {**d1, **d2}\n\"\"\"\n\n\ndef merge_dicts(d1, d2):\n    \"\"\"Merge using unpacking (Python 3.5+).\"\"\"\n    return {**d1, **d2}\n\n\ndef merge_dicts_update(d1, d2):\n    \"\"\"Merge using update (modifies d1).\"\"\"\n    result = d1.copy()\n    result.update(d2)\n    return result\n\n\ndef merge_dicts_combine_values(d1, d2):\n    \"\"\"Merge combining values for duplicate keys.\"\"\"\n    result = d1.copy()\n    for k, v in d2.items():\n        if k in result:\n            result[k] = [result[k], v] if not isinstance(result[k], list) else result[k] + [v]\n        else:\n            result[k] = v\n    return result\n\n\n# Examples\nprint(\"Merge Dictionaries\")\nprint(merge_dicts({\"a\": 1, \"b\": 2}, {\"b\": 3, \"c\": 4}))  # {'a': 1, 'b': 3, 'c': 4}\nprint(merge_dicts_combine_values({\"a\": 1, \"b\": 2}, {\"b\": 3, \"c\": 4}))\n# {'a': 1, 'b': [2, 3], 'c': 4}\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Merge Dictionaries\n{'a': 1, 'b': 3, 'c': 4}\n{'a': 1, 'b': [2, 3], 'c': 4}",
-     "numbered": false
+     "numbered": false,
+     "out": "Merge Dictionaries\n{'a': 1, 'b': 3, 'c': 4}\n{'a': 1, 'b': [2, 3], 'c': 4}"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -109,19 +87,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "\"\"\"\nFind values that appear more than once across different keys.\nTime Complexity: O(n)\n\"\"\"\n\n\ndef duplicate_values(d):\n    \"\"\"Find values that appear more than once.\"\"\"\n    value_count = {}\n    for v in d.values():\n        value_count[v] = value_count.get(v, 0) + 1\n    return [v for v, count in value_count.items() if count > 1]\n\n\ndef keys_with_duplicate_values(d):\n    \"\"\"Find keys that share duplicate values.\"\"\"\n    value_to_keys = {}\n    for k, v in d.items():\n        if v not in value_to_keys:\n            value_to_keys[v] = []\n        value_to_keys[v].append(k)\n    return {v: keys for v, keys in value_to_keys.items() if len(keys) > 1}\n\n\n# Examples\nprint(\"Duplicate Values in Dictionary\")\nprint(duplicate_values({\"a\": 1, \"b\": 2, \"c\": 1, \"d\": 3, \"e\": 2}))  # [1, 2]\nprint(keys_with_duplicate_values({\"a\": 1, \"b\": 2, \"c\": 1}))  # {1: ['a', 'c']}\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Duplicate Values in Dictionary\n[1, 2]\n{1: ['a', 'c']}",
-     "numbered": false
+     "numbered": false,
+     "out": "Duplicate Values in Dictionary\n[1, 2]\n{1: ['a', 'c']}"
     }
-   ]
+   ],
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -132,19 +102,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "\"\"\"\nGiven a list of words, group them by word length.\nTime Complexity: O(n)\n\"\"\"\n\n\ndef group_by_length(words):\n    \"\"\"Group words by their character length.\"\"\"\n    groups = {}\n    for word in words:\n        length = len(word)\n        if length not in groups:\n            groups[length] = []\n        groups[length].append(word)\n    return groups\n\n\n# Examples\nprint(\"Group Words by Length\")\nprint(group_by_length([\"hi\", \"hello\", \"hey\", \"world\", \"go\", \"python\"]))\n# {2: ['hi', 'go'], 5: ['hello', 'world'], 3: ['hey'], 6: ['python']}\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Group Words by Length\n{2: ['hi', 'go'], 5: ['hello', 'world'], 3: ['hey'], 6: ['python']}",
-     "numbered": false
+     "numbered": false,
+     "out": "Group Words by Length\n{2: ['hi', 'go'], 5: ['hello', 'world'], 3: ['hey'], 6: ['python']}"
     }
-   ]
+   ],
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -155,19 +117,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "\"\"\"\nGroup words by their first character.\nTime Complexity: O(n)\n\"\"\"\n\n\ndef group_by_first_letter(words):\n    \"\"\"Group words by their first letter.\"\"\"\n    groups = {}\n    for word in words:\n        if word:\n            letter = word[0].lower()\n            if letter not in groups:\n                groups[letter] = []\n            groups[letter].append(word)\n    return groups\n\n\n# Examples\nprint(\"Group Words by First Letter\")\nprint(group_by_first_letter([\"apple\", \"banana\", \"avocado\", \"blueberry\", \"cherry\"]))\n# {'a': ['apple', 'avocado'], 'b': ['banana', 'blueberry'], 'c': ['cherry']}\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Group Words by First Letter\n{'a': ['apple', 'avocado'], 'b': ['banana', 'blueberry'], 'c': ['cherry']}",
-     "numbered": false
+     "numbered": false,
+     "out": "Group Words by First Letter\n{'a': ['apple', 'avocado'], 'b': ['banana', 'blueberry'], 'c': ['cherry']}"
     }
-   ]
+   ],
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -177,20 +131,12 @@ EC.receiveLesson({
     {
      "t": "code",
      "lang": "python",
-     "code": "\"\"\"\nFind keys that exist in both dictionaries.\nTime Complexity: O(min(n, m))\n\"\"\"\n\n\ndef common_keys(d1, d2):\n    \"\"\"Find keys present in both dictionaries.\"\"\"\n    return list(set(d1.keys()) & set(d2.keys()))\n\n\n# Examples\nprint(\"Common Keys\")\nprint(common_keys({\"a\": 1, \"b\": 2, \"c\": 3}, {\"b\": 4, \"c\": 5, \"d\": 6}))  # ['b', 'c']\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Common Keys\n['c', 'b']",
-     "numbered": false
+     "code": "\"\"\"\nFind keys that exist in both dictionaries.\nTime Complexity: O(min(n, m)): one hash lookup per key of the smaller dict.\n\"\"\"\ndef common_keys(d1, d2):\n    \"\"\"Keys present in both dictionaries, in the order of the smaller one.\"\"\"\n    if len(d2) < len(d1):\n        d1, d2 = d2, d1\n    return [k for k in d1 if k in d2]\n\n\n# Examples\nprint(\"Common Keys\")\nprint(common_keys({\"a\": 1, \"b\": 2, \"c\": 3}, {\"b\": 4, \"c\": 5, \"d\": 6}))  # ['b', 'c']\nprint()\n\n# d1.keys() & d2.keys() also works, but returns a set: its order is not fixed,\n# and building it costs O(n + m) rather than O(min(n, m)).",
+     "numbered": false,
+     "out": "Common Keys\n['b', 'c']"
     }
-   ]
+   ],
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -201,19 +147,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "\"\"\"\nFind values that appear in both dictionaries.\nTime Complexity: O(n + m)\n\"\"\"\n\n\ndef common_values(d1, d2):\n    \"\"\"Find values present in both dictionaries.\"\"\"\n    return list(set(d1.values()) & set(d2.values()))\n\n\n# Examples\nprint(\"Common Values\")\nprint(common_values({\"a\": 1, \"b\": 2, \"c\": 3}, {\"d\": 2, \"e\": 3, \"f\": 4}))  # [2, 3]\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Common Values\n[2, 3]",
-     "numbered": false
+     "numbered": false,
+     "out": "Common Values\n[2, 3]"
     }
-   ]
+   ],
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -224,19 +162,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "\"\"\"\nReturn a new dictionary sorted by its keys.\nTime Complexity: O(n log n)\n\"\"\"\n\n\ndef sort_dict_by_key(d, reverse=False):\n    \"\"\"Sort dictionary by keys.\"\"\"\n    return dict(sorted(d.items(), key=lambda x: x[0], reverse=reverse))\n\n\n# Examples\nprint(\"Sort Dictionary by Key\")\nprint(sort_dict_by_key({\"banana\": 3, \"apple\": 1, \"cherry\": 2}))\n# {'apple': 1, 'banana': 3, 'cherry': 2}\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Sort Dictionary by Key\n{'apple': 1, 'banana': 3, 'cherry': 2}",
-     "numbered": false
+     "numbered": false,
+     "out": "Sort Dictionary by Key\n{'apple': 1, 'banana': 3, 'cherry': 2}"
     }
-   ]
+   ],
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -247,19 +177,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "\"\"\"\nReturn a new dictionary sorted by its values.\nTime Complexity: O(n log n)\n\"\"\"\n\n\ndef sort_dict_by_value(d, reverse=False):\n    \"\"\"Sort dictionary by values.\"\"\"\n    return dict(sorted(d.items(), key=lambda x: x[1], reverse=reverse))\n\n\n# Examples\nprint(\"Sort Dictionary by Value\")\nprint(sort_dict_by_value({\"banana\": 3, \"apple\": 1, \"cherry\": 2}))\n# {'apple': 1, 'cherry': 2, 'banana': 3}\nprint(sort_dict_by_value({\"banana\": 3, \"apple\": 1, \"cherry\": 2}, reverse=True))\n# {'banana': 3, 'cherry': 2, 'apple': 1}\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Sort Dictionary by Value\n{'apple': 1, 'cherry': 2, 'banana': 3}\n{'banana': 3, 'cherry': 2, 'apple': 1}",
-     "numbered": false
+     "numbered": false,
+     "out": "Sort Dictionary by Value\n{'apple': 1, 'cherry': 2, 'banana': 3}\n{'banana': 3, 'cherry': 2, 'apple': 1}"
     }
-   ]
+   ],
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -270,19 +192,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "\"\"\"\nKeep only the first occurrence of each value.\nTime Complexity: O(n)\n\"\"\"\n\n\ndef remove_duplicate_values(d):\n    \"\"\"Remove entries with duplicate values, keep first occurrence.\"\"\"\n    seen_values = set()\n    result = {}\n    for k, v in d.items():\n        if v not in seen_values:\n            seen_values.add(v)\n            result[k] = v\n    return result\n\n\n# Examples\nprint(\"Remove Duplicate Values\")\nprint(remove_duplicate_values({\"a\": 1, \"b\": 2, \"c\": 1, \"d\": 3, \"e\": 2}))\n# {'a': 1, 'b': 2, 'd': 3}\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Remove Duplicate Values\n{'a': 1, 'b': 2, 'd': 3}",
-     "numbered": false
+     "numbered": false,
+     "out": "Remove Duplicate Values\n{'a': 1, 'b': 2, 'd': 3}"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -293,19 +207,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "\"\"\"\nCreate a dictionary where one list provides keys and another provides values.\nTime Complexity: O(n)\n\"\"\"\n\n\ndef dict_from_lists(keys, values):\n    \"\"\"Create dictionary from two lists using zip.\"\"\"\n    return dict(zip(keys, values))\n\n\ndef dict_from_lists_manual(keys, values):\n    \"\"\"Manual approach.\"\"\"\n    result = {}\n    for i in range(min(len(keys), len(values))):\n        result[keys[i]] = values[i]\n    return result\n\n\n# Examples\nprint(\"Dictionary from Two Lists\")\nprint(dict_from_lists([\"a\", \"b\", \"c\"], [1, 2, 3]))  # {'a': 1, 'b': 2, 'c': 3}\nprint(dict_from_lists_manual([\"x\", \"y\"], [10, 20]))  # {'x': 10, 'y': 20}\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Dictionary from Two Lists\n{'a': 1, 'b': 2, 'c': 3}\n{'x': 10, 'y': 20}",
-     "numbered": false
+     "numbered": false,
+     "out": "Dictionary from Two Lists\n{'a': 1, 'b': 2, 'c': 3}\n{'x': 10, 'y': 20}"
     }
-   ]
+   ],
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -316,19 +222,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "\"\"\"\nCount the number of distinct words in a paragraph.\nTime Complexity: O(n)\n\"\"\"\n\n\ndef count_unique_words(paragraph):\n    \"\"\"Count unique words using a set.\"\"\"\n    words = paragraph.lower().split()\n    # Clean punctuation\n    cleaned = [word.strip(\".,!?;:'\\\"\") for word in words]\n    return len(set(cleaned))\n\n\n# Examples\nprint(\"Count Unique Words\")\nprint(count_unique_words(\"the cat sat on the mat and the cat played\"))  # 7\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Count Unique Words\n7",
-     "numbered": false
+     "numbered": false,
+     "out": "Count Unique Words\n7"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -339,19 +237,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "\"\"\"\nFind the word that appears most often.\nTime Complexity: O(n)\n\"\"\"\n\n\ndef most_frequent_word(sentence):\n    \"\"\"Find the most frequent word.\"\"\"\n    words = sentence.lower().split()\n    freq = {}\n    for word in words:\n        word = word.strip(\".,!?;:\")\n        freq[word] = freq.get(word, 0) + 1\n    return max(freq, key=freq.get)\n\n\n# Examples\nprint(\"Most Frequent Word\")\nprint(most_frequent_word(\"the cat sat on the mat the cat\"))  # the\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Most Frequent Word\nthe",
-     "numbered": false
+     "numbered": false,
+     "out": "Most Frequent Word\nthe"
     }
-   ]
+   ],
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -362,19 +252,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "\"\"\"\nFind the word that appears least often.\nTime Complexity: O(n)\n\"\"\"\n\n\ndef least_frequent_word(sentence):\n    \"\"\"Find the least frequent word.\"\"\"\n    words = sentence.lower().split()\n    freq = {}\n    for word in words:\n        word = word.strip(\".,!?;:\")\n        freq[word] = freq.get(word, 0) + 1\n    return min(freq, key=freq.get)\n\n\n# Examples\nprint(\"Least Frequent Word\")\nprint(least_frequent_word(\"the cat sat on the mat the cat\"))  # sat (or on or mat)\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Least Frequent Word\nsat",
-     "numbered": false
+     "numbered": false,
+     "out": "Least Frequent Word\nsat"
     }
-   ]
+   ],
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -385,19 +267,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "\"\"\"\nA simple cache stores computed values for quick retrieval.\nImplements basic get/set/has operations with optional TTL (time-to-live).\n\"\"\"\nimport time\n\n\nclass SimpleCache:\n    \"\"\"Simple dictionary-based cache with optional TTL.\"\"\"\n\n    def __init__(self, default_ttl=None):\n        self._cache = {}\n        self._timestamps = {}\n        self.default_ttl = default_ttl  # seconds\n\n    def set(self, key, value, ttl=None):\n        \"\"\"Store a value in cache.\"\"\"\n        self._cache[key] = value\n        self._timestamps[key] = time.time()\n        # TTL stored per key if needed\n\n    def get(self, key, default=None):\n        \"\"\"Retrieve a value from cache.\"\"\"\n        if key in self._cache:\n            if self.default_ttl:\n                elapsed = time.time() - self._timestamps[key]\n                if elapsed > self.default_ttl:\n                    self.delete(key)\n                    return default\n            return self._cache[key]\n        return default\n\n    def has(self, key):\n        \"\"\"Check if key exists in cache.\"\"\"\n        return key in self._cache\n\n    def delete(self, key):\n        \"\"\"Remove a key from cache.\"\"\"\n        self._cache.pop(key, None)\n        self._timestamps.pop(key, None)\n\n    def clear(self):\n        \"\"\"Clear entire cache.\"\"\"\n        self._cache.clear()\n        self._timestamps.clear()\n\n    def size(self):\n        \"\"\"Return number of cached items.\"\"\"\n        return len(self._cache)\n\n\n# Examples\nprint(\"Simple Cache\")\ncache = SimpleCache()\ncache.set(\"user_1\", {\"name\": \"Alice\", \"age\": 30})\ncache.set(\"user_2\", {\"name\": \"Bob\", \"age\": 25})\nprint(cache.get(\"user_1\"))  # {'name': 'Alice', 'age': 30}\nprint(cache.has(\"user_2\"))  # True\nprint(cache.size())  # 2\ncache.delete(\"user_1\")\nprint(cache.get(\"user_1\"))  # None\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Simple Cache\n{'name': 'Alice', 'age': 30}\nTrue\n2\nNone",
-     "numbered": false
+     "numbered": false,
+     "out": "Simple Cache\n{'name': 'Alice', 'age': 30}\nTrue\n2\nNone"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -408,19 +282,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "\"\"\"\nLeast Recently Used (LRU) Cache:\n- Fixed capacity\n- When full, evict the least recently used item\n- Get and put operations should be O(1)\nUses OrderedDict for O(1) move-to-end operation.\n\"\"\"\nfrom collections import OrderedDict\n\n\nclass LRUCache:\n    \"\"\"LRU Cache using OrderedDict.\"\"\"\n\n    def __init__(self, capacity):\n        self.capacity = capacity\n        self.cache = OrderedDict()\n\n    def get(self, key):\n        \"\"\"Get value and mark as recently used.\"\"\"\n        if key not in self.cache:\n            return -1\n        # Move to end (most recently used)\n        self.cache.move_to_end(key)\n        return self.cache[key]\n\n    def put(self, key, value):\n        \"\"\"Insert/update value, evict LRU if at capacity.\"\"\"\n        if key in self.cache:\n            self.cache.move_to_end(key)\n        self.cache[key] = value\n        if len(self.cache) > self.capacity:\n            # Pop first item (least recently used)\n            self.cache.popitem(last=False)\n\n    def __repr__(self):\n        return f\"LRUCache({list(self.cache.items())})\"\n\n\n# Examples\nprint(\"LRU Cache\")\nlru = LRUCache(3)\nlru.put(\"a\", 1)\nlru.put(\"b\", 2)\nlru.put(\"c\", 3)\nprint(lru)  # LRUCache([('a', 1), ('b', 2), ('c', 3)])\nlru.get(\"a\")  # Access 'a', moves to end\nlru.put(\"d\", 4)  # Evicts 'b' (LRU)\nprint(lru)  # LRUCache([('c', 3), ('a', 1), ('d', 4)])\nprint(lru.get(\"b\"))  # -1 (evicted)\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "LRU Cache\nLRUCache([('a', 1), ('b', 2), ('c', 3)])\nLRUCache([('c', 3), ('a', 1), ('d', 4)])\n-1",
-     "numbered": false
+     "numbered": false,
+     "out": "LRU Cache\nLRUCache([('a', 1), ('b', 2), ('c', 3)])\nLRUCache([('c', 3), ('a', 1), ('d', 4)])\n-1"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -431,19 +297,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "\"\"\"\nUse a set to count the number of unique characters.\nTime Complexity: O(n)\nSpace Complexity: O(k) where k is unique characters\n\"\"\"\n\n\ndef count_unique_chars(s):\n    \"\"\"Count unique characters using a set.\"\"\"\n    return len(set(s))\n\n\ndef unique_chars_list(s):\n    \"\"\"Return the unique characters.\"\"\"\n    return sorted(set(s))\n\n\n# Examples\nprint(\"Unique Characters Using Set\")\nprint(count_unique_chars(\"hello world\"))  # 8 (h,e,l,o,' ',w,r,d)\nprint(unique_chars_list(\"programming\"))  # sorted unique chars\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Unique Characters Using Set\n8\n['a', 'g', 'i', 'm', 'n', 'o', 'p', 'r']",
-     "numbered": false
+     "numbered": false,
+     "out": "Unique Characters Using Set\n8\n['a', 'g', 'i', 'm', 'n', 'o', 'p', 'r']"
     }
-   ]
+   ],
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -454,19 +312,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "\"\"\"\nSymmetric difference: elements in either set but not in both.\nA △ B = (A - B) ∪ (B - A) = (A ∪ B) - (A ∩ B)\nTime Complexity: O(n + m)\n\"\"\"\n\n\ndef symmetric_difference(set1, set2):\n    \"\"\"Find symmetric difference.\"\"\"\n    return set1 ^ set2  # Built-in operator\n\n\ndef symmetric_difference_manual(set1, set2):\n    \"\"\"Manual implementation.\"\"\"\n    result = set()\n    for item in set1:\n        if item not in set2:\n            result.add(item)\n    for item in set2:\n        if item not in set1:\n            result.add(item)\n    return result\n\n\n# Examples\nprint(\"Symmetric Difference\")\nprint(symmetric_difference({1, 2, 3, 4}, {3, 4, 5, 6}))  # {1, 2, 5, 6}\nprint(symmetric_difference_manual({1, 2, 3}, {2, 3, 4}))  # {1, 4}\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Symmetric Difference\n{1, 2, 5, 6}\n{1, 4}",
-     "numbered": false
+     "numbered": false,
+     "out": "Symmetric Difference\n{1, 2, 5, 6}\n{1, 4}"
     }
-   ]
+   ],
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -477,19 +327,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "\"\"\"\nTwo sets are disjoint if they have no common elements.\nA ∩ B = ∅\nTime Complexity: O(min(n, m))\n\"\"\"\n\n\ndef are_disjoint(set1, set2):\n    \"\"\"Check if two sets have no common elements.\"\"\"\n    return set1.isdisjoint(set2)\n\n\ndef are_disjoint_manual(set1, set2):\n    \"\"\"Manual check.\"\"\"\n    for item in set1:\n        if item in set2:\n            return False\n    return True\n\n\n# Examples\nprint(\"Disjoint Sets\")\nprint(are_disjoint({1, 2, 3}, {4, 5, 6}))  # True\nprint(are_disjoint({1, 2, 3}, {3, 4, 5}))  # False\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Disjoint Sets\nTrue\nFalse",
-     "numbered": false
+     "numbered": false,
+     "out": "Disjoint Sets\nTrue\nFalse"
     }
-   ]
+   ],
+   "level": "beginner"
   }
  ],
  "takeaways": [

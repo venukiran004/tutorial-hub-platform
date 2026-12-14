@@ -26,6 +26,8 @@ EC.receiveLesson({
      "items": [
       "**Answer before you reveal.** Even a wrong attempt makes the answer stick; reading first does not.",
       "**Say the complexity out loud** where the problem has one. Getting it wrong is the useful part.",
+      "**Outputs are real.** Every Output panel is what the program printed on CPython 3.14.6 (64-bit, Windows). A panel marked *one run* holds times, ids or orderings that change from run to run, and paths print with `\\` where macOS and Linux print `/`.",
+      "**Filter by level** in the bar. Levels are assigned by rule (the module, the length of the solution and the techniques it needs), so treat them as a guide to order, not a verdict.",
       "Use the bar above to open or close everything at once, and **Ctrl K** to jump to another set."
      ]
     }
@@ -50,19 +52,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "print(\"Threading bottlenecks\")\nprint(\"  GIL: limits CPU parallelism to one thread\")\nprint(\"  Lock contention: threads waiting for locks\")\nprint(\"  Thread creation overhead: use thread pools\")\nprint(\"  Solutions: multiprocessing for CPU, asyncio for I/O\")\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Threading bottlenecks\n  GIL: limits CPU parallelism to one thread\n  Lock contention: threads waiting for locks\n  Thread creation overhead: use thread pools\n  Solutions: multiprocessing for CPU, asyncio for I/O",
-     "numbered": false
+     "numbered": false,
+     "out": "Threading bottlenecks\n  GIL: limits CPU parallelism to one thread\n  Lock contention: threads waiting for locks\n  Thread creation overhead: use thread pools\n  Solutions: multiprocessing for CPU, asyncio for I/O"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -73,19 +67,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "print(\"Security best practices\")\nprint(\"  1. Input validation (never trust user input)\")\nprint(\"  2. Parameterized queries (prevent SQL injection)\")\nprint(\"  3. Output encoding (prevent XSS)\")\nprint(\"  4. Authentication + authorization on every endpoint\")\nprint(\"  5. HTTPS everywhere\")\nprint(\"  6. Secrets in environment/vault, not code\")\nprint(\"  7. Dependency scanning + updates\")\nprint(\"  8. Least privilege principle\")\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Security best practices\n  1. Input validation (never trust user input)\n  2. Parameterized queries (prevent SQL injection)\n  3. Output encoding (prevent XSS)\n  4. Authentication + authorization on every endpoint\n  5. HTTPS everywhere\n  6. Secrets in environment/vault, not code\n  7. Dependency scanning + updates\n  8. Least privilege principle",
-     "numbered": false
+     "numbered": false,
+     "out": "Security best practices\n  1. Input validation (never trust user input)\n  2. Parameterized queries (prevent SQL injection)\n  3. Output encoding (prevent XSS)\n  4. Authentication + authorization on every endpoint\n  5. HTTPS everywhere\n  6. Secrets in environment/vault, not code\n  7. Dependency scanning + updates\n  8. Least privilege principle"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -96,19 +82,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "print(\"Secure coding\")\nprint(\"  Avoid: eval(), exec(), pickle with untrusted data\")\nprint(\"  Use: parameterized queries, not string formatting for SQL\")\nprint(\"  Validate: file uploads (type, size, content)\")\nprint(\"  Sanitize: HTML output, file paths, URLs\")\nprint(\"  Hash passwords: bcrypt/argon2, never SHA/MD5\")\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Secure coding\n  Avoid: eval(), exec(), pickle with untrusted data\n  Use: parameterized queries, not string formatting for SQL\n  Validate: file uploads (type, size, content)\n  Sanitize: HTML output, file paths, URLs\n  Hash passwords: bcrypt/argon2, never SHA/MD5",
-     "numbered": false
+     "numbered": false,
+     "out": "Secure coding\n  Avoid: eval(), exec(), pickle with untrusted data\n  Use: parameterized queries, not string formatting for SQL\n  Validate: file uploads (type, size, content)\n  Sanitize: HTML output, file paths, URLs\n  Hash passwords: bcrypt/argon2, never SHA/MD5"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -119,19 +97,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "print(\"Secret management\")\nprint(\"  Never commit secrets to git!\")\nprint(\"  Tools: HashiCorp Vault, AWS Secrets Manager, Azure Key Vault\")\nprint(\"  Environment variables for simple cases\")\nprint(\"  .env files (gitignored) for local development\")\nprint(\"  Rotate secrets regularly, audit access logs\")\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Secret management\n  Never commit secrets to git!\n  Tools: HashiCorp Vault, AWS Secrets Manager, Azure Key Vault\n  Environment variables for simple cases\n  .env files (gitignored) for local development\n  Rotate secrets regularly, audit access logs",
-     "numbered": false
+     "numbered": false,
+     "out": "Secret management\n  Never commit secrets to git!\n  Tools: HashiCorp Vault, AWS Secrets Manager, Azure Key Vault\n  Environment variables for simple cases\n  .env files (gitignored) for local development\n  Rotate secrets regularly, audit access logs"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -142,19 +112,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "print(\"Encryption basics\")\nprint(\"  Symmetric: same key to encrypt/decrypt (AES, ChaCha20)\")\nprint(\"    Fast, used for data encryption\")\nprint(\"  Asymmetric: public/private key pair (RSA, Ed25519)\")\nprint(\"    Slower, used for key exchange, signatures\")\nprint(\"  TLS: combines both for secure communication\")\nprint()\n\nimport hashlib",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Encryption basics\n  Symmetric: same key to encrypt/decrypt (AES, ChaCha20)\n    Fast, used for data encryption\n  Asymmetric: public/private key pair (RSA, Ed25519)\n    Slower, used for key exchange, signatures\n  TLS: combines both for secure communication",
-     "numbered": false
+     "numbered": false,
+     "out": "Encryption basics\n  Symmetric: same key to encrypt/decrypt (AES, ChaCha20)\n    Fast, used for data encryption\n  Asymmetric: public/private key pair (RSA, Ed25519)\n    Slower, used for key exchange, signatures\n  TLS: combines both for secure communication"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -165,19 +127,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import hashlib\n\nprint(\"Hashing basics\")\nprint(\"  One-way function: can't reverse hash to get original data.\")\nprint(\"  Properties: deterministic, fixed output, collision resistant\")\nmd5_hash = hashlib.md5(b\"hello\").hexdigest()\nsha256_hash = hashlib.sha256(b\"hello\").hexdigest()\nprint(f\"  MD5('hello'): {md5_hash}\")\nprint(f\"  SHA256('hello'): {sha256_hash}\")\nprint(\"  Use SHA-256+ for security, bcrypt/argon2 for passwords\")\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Hashing basics\n  One-way function: can't reverse hash to get original data.\n  Properties: deterministic, fixed output, collision resistant\n  MD5('hello'): 5d41402abc4b2a76b9719d911017c592\n  SHA256('hello'): 2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824\n  Use SHA-256+ for security, bcrypt/argon2 for passwords",
-     "numbered": false
+     "numbered": false,
+     "out": "Hashing basics\n  One-way function: can't reverse hash to get original data.\n  Properties: deterministic, fixed output, collision resistant\n  MD5('hello'): 5d41402abc4b2a76b9719d911017c592\n  SHA256('hello'): 2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824\n  Use SHA-256+ for security, bcrypt/argon2 for passwords"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -188,19 +142,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "print(\"Password storage\")\nprint(\"  NEVER store plaintext passwords!\")\nprint(\"  Use: bcrypt, argon2, scrypt (adaptive hashing)\")\nprint(\"  import bcrypt\")\nprint(\"  hashed = bcrypt.hashpw(password.encode(), bcrypt.gensalt())\")\nprint(\"  bcrypt.checkpw(password.encode(), hashed)  # Verify\")\nprint(\"  Salt is included in hash (no separate storage needed)\")\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Password storage\n  NEVER store plaintext passwords!\n  Use: bcrypt, argon2, scrypt (adaptive hashing)\n  import bcrypt\n  hashed = bcrypt.hashpw(password.encode(), bcrypt.gensalt())\n  bcrypt.checkpw(password.encode(), hashed)  # Verify\n  Salt is included in hash (no separate storage needed)",
-     "numbered": false
+     "numbered": false,
+     "out": "Password storage\n  NEVER store plaintext passwords!\n  Use: bcrypt, argon2, scrypt (adaptive hashing)\n  import bcrypt\n  hashed = bcrypt.hashpw(password.encode(), bcrypt.gensalt())\n  bcrypt.checkpw(password.encode(), hashed)  # Verify\n  Salt is included in hash (no separate storage needed)"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -211,19 +157,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "print(\"SQL injection prevention\")\nprint(\"  NEVER use string formatting for SQL queries!\")\nprint(\"  Bad:  f\\\"SELECT * FROM users WHERE id = {user_id}\\\"\")\nprint(\"  Good: cursor.execute('SELECT * FROM users WHERE id = %s', (user_id,))\")\nprint(\"  ORM: User.objects.filter(id=user_id)  # Safe\")\nprint(\"  Prepared statements, parameterized queries, ORM\")\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "SQL injection prevention\n  NEVER use string formatting for SQL queries!\n  Bad:  f\"SELECT * FROM users WHERE id = {user_id}\"\n  Good: cursor.execute('SELECT * FROM users WHERE id = %s', (user_id,))\n  ORM: User.objects.filter(id=user_id)  # Safe\n  Prepared statements, parameterized queries, ORM",
-     "numbered": false
+     "numbered": false,
+     "out": "SQL injection prevention\n  NEVER use string formatting for SQL queries!\n  Bad:  f\"SELECT * FROM users WHERE id = {user_id}\"\n  Good: cursor.execute('SELECT * FROM users WHERE id = %s', (user_id,))\n  ORM: User.objects.filter(id=user_id)  # Safe\n  Prepared statements, parameterized queries, ORM"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -234,19 +172,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "print(\"XSS prevention\")\nprint(\"  Cross-Site Scripting: inject malicious scripts into web pages.\")\nprint(\"  Prevention:\")\nprint(\"    - Escape HTML output (Jinja2 auto-escapes)\")\nprint(\"    - Content-Security-Policy header\")\nprint(\"    - HttpOnly cookies (prevent JS access)\")\nprint(\"    - Sanitize user input (bleach library)\")\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "XSS prevention\n  Cross-Site Scripting: inject malicious scripts into web pages.\n  Prevention:\n    - Escape HTML output (Jinja2 auto-escapes)\n    - Content-Security-Policy header\n    - HttpOnly cookies (prevent JS access)\n    - Sanitize user input (bleach library)",
-     "numbered": false
+     "numbered": false,
+     "out": "XSS prevention\n  Cross-Site Scripting: inject malicious scripts into web pages.\n  Prevention:\n    - Escape HTML output (Jinja2 auto-escapes)\n    - Content-Security-Policy header\n    - HttpOnly cookies (prevent JS access)\n    - Sanitize user input (bleach library)"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -257,19 +187,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "print(\"SSRF prevention\")\nprint(\"  Server-Side Request Forgery: trick server into making requests.\")\nprint(\"  Attack: user provides URL → server fetches → accesses internal resources\")\nprint(\"  Prevention:\")\nprint(\"    - Whitelist allowed domains/IPs\")\nprint(\"    - Block private IP ranges (10.x, 172.16-31.x, 192.168.x)\")\nprint(\"    - Don't follow redirects blindly\")\nprint(\"    - Use network segmentation\")\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "SSRF prevention\n  Server-Side Request Forgery: trick server into making requests.\n  Attack: user provides URL → server fetches → accesses internal resources\n  Prevention:\n    - Whitelist allowed domains/IPs\n    - Block private IP ranges (10.x, 172.16-31.x, 192.168.x)\n    - Don't follow redirects blindly\n    - Use network segmentation",
-     "numbered": false
+     "numbered": false,
+     "out": "SSRF prevention\n  Server-Side Request Forgery: trick server into making requests.\n  Attack: user provides URL → server fetches → accesses internal resources\n  Prevention:\n    - Whitelist allowed domains/IPs\n    - Block private IP ranges (10.x, 172.16-31.x, 192.168.x)\n    - Don't follow redirects blindly\n    - Use network segmentation"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -279,20 +201,12 @@ EC.receiveLesson({
     {
      "t": "code",
      "lang": "python",
-     "code": "print(\"Deserialization attacks\")\nprint(\"  Deserializing untrusted data can execute arbitrary code.\")\nprint(\"  NEVER use pickle with untrusted data!\")\nprint(\"  import pickle\")\nprint(\"  # pickle.loads(untrusted_data)  # DANGEROUS!\")\nprint(\"  Safe alternatives: JSON, msgpack, protobuf\")\nprint(\"  If pickle needed: use hmac signing to verify integrity\")\nprint()\n\nprint(\"=\" * 70)\nprint(\"FILE 10 COMPLETE: Questions 501-550 (Infrastructure, Security)\")\nprint(\"=\" * 70)",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Deserialization attacks\n  Deserializing untrusted data can execute arbitrary code.\n  NEVER use pickle with untrusted data!\n  import pickle\n  # pickle.loads(untrusted_data)  # DANGEROUS!\n  Safe alternatives: JSON, msgpack, protobuf\n  If pickle needed: use hmac signing to verify integrity\n\n======================================================================\nFILE 10 COMPLETE: Questions 501-550 (Infrastructure, Security)\n======================================================================",
-     "numbered": false
+     "code": "print(\"Deserialization attacks\")\nprint(\"  Deserializing untrusted data can execute arbitrary code.\")\nprint(\"  NEVER use pickle with untrusted data!\")\nprint(\"  import pickle\")\nprint(\"  # pickle.loads(untrusted_data)  # DANGEROUS!\")\nprint(\"  Safe alternatives: JSON, msgpack, protobuf\")\nprint(\"  If pickle needed: use hmac signing to verify integrity\")\nprint()",
+     "numbered": false,
+     "out": "Deserialization attacks\n  Deserializing untrusted data can execute arbitrary code.\n  NEVER use pickle with untrusted data!\n  import pickle\n  # pickle.loads(untrusted_data)  # DANGEROUS!\n  Safe alternatives: JSON, msgpack, protobuf\n  If pickle needed: use hmac signing to verify integrity"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -303,19 +217,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "print(\"Dependency vulnerabilities\")\nprint(\"  Third-party packages may have known vulnerabilities.\")\nprint(\"  Scan: pip-audit, safety, snyk, dependabot\")\nprint(\"  pip-audit  # Scan installed packages\")\nprint(\"  Automate: Dependabot/Renovate for auto-update PRs\")\nprint(\"  Lock + hash dependencies in production\")\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Dependency vulnerabilities\n  Third-party packages may have known vulnerabilities.\n  Scan: pip-audit, safety, snyk, dependabot\n  pip-audit  # Scan installed packages\n  Automate: Dependabot/Renovate for auto-update PRs\n  Lock + hash dependencies in production",
-     "numbered": false
+     "numbered": false,
+     "out": "Dependency vulnerabilities\n  Third-party packages may have known vulnerabilities.\n  Scan: pip-audit, safety, snyk, dependabot\n  pip-audit  # Scan installed packages\n  Automate: Dependabot/Renovate for auto-update PRs\n  Lock + hash dependencies in production"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -326,19 +232,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "print(\"Audit logging\")\nprint(\"  Record security-relevant events for compliance.\")\nprint(\"  Events: login, logout, access, modification, admin actions\")\nprint(\"  Include: who, what, when, where (IP), outcome\")\nprint(\"  Store: tamper-proof, separate from app logs\")\nprint(\"  Retention: per compliance requirements (7 years for SOX)\")\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Audit logging\n  Record security-relevant events for compliance.\n  Events: login, logout, access, modification, admin actions\n  Include: who, what, when, where (IP), outcome\n  Store: tamper-proof, separate from app logs\n  Retention: per compliance requirements (7 years for SOX)",
-     "numbered": false
+     "numbered": false,
+     "out": "Audit logging\n  Record security-relevant events for compliance.\n  Events: login, logout, access, modification, admin actions\n  Include: who, what, when, where (IP), outcome\n  Store: tamper-proof, separate from app logs\n  Retention: per compliance requirements (7 years for SOX)"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -349,19 +247,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "print(\"Compliance considerations\")\nprint(\"  SOC 2: security controls for service organizations\")\nprint(\"  PCI DSS: payment card data handling\")\nprint(\"  HIPAA: healthcare data protection\")\nprint(\"  ISO 27001: information security management\")\nprint(\"  Requirements: access control, encryption, audit logs, incident response\")\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Compliance considerations\n  SOC 2: security controls for service organizations\n  PCI DSS: payment card data handling\n  HIPAA: healthcare data protection\n  ISO 27001: information security management\n  Requirements: access control, encryption, audit logs, incident response",
-     "numbered": false
+     "numbered": false,
+     "out": "Compliance considerations\n  SOC 2: security controls for service organizations\n  PCI DSS: payment card data handling\n  HIPAA: healthcare data protection\n  ISO 27001: information security management\n  Requirements: access control, encryption, audit logs, incident response"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -372,19 +262,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "print(\"Data retention policies\")\nprint(\"  Define how long data is kept and when it's deleted.\")\nprint(\"  Legal requirements vary by jurisdiction and data type.\")\nprint(\"  Implement: automated deletion, anonymization, archiving\")\nprint(\"  Document: what data, retention period, deletion method\")\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Data retention policies\n  Define how long data is kept and when it's deleted.\n  Legal requirements vary by jurisdiction and data type.\n  Implement: automated deletion, anonymization, archiving\n  Document: what data, retention period, deletion method",
-     "numbered": false
+     "numbered": false,
+     "out": "Data retention policies\n  Define how long data is kept and when it's deleted.\n  Legal requirements vary by jurisdiction and data type.\n  Implement: automated deletion, anonymization, archiving\n  Document: what data, retention period, deletion method"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -395,19 +277,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "print(\"GDPR basics\")\nprint(\"  General Data Protection Regulation (EU data privacy law).\")\nprint(\"  Principles: lawfulness, purpose limitation, data minimization\")\nprint(\"  Rights: access, erasure (right to be forgotten), portability\")\nprint(\"  Requirements: consent, DPO, breach notification (72 hours)\")\nprint(\"  Technical: encryption, pseudonymization, access controls\")\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "GDPR basics\n  General Data Protection Regulation (EU data privacy law).\n  Principles: lawfulness, purpose limitation, data minimization\n  Rights: access, erasure (right to be forgotten), portability\n  Requirements: consent, DPO, breach notification (72 hours)\n  Technical: encryption, pseudonymization, access controls",
-     "numbered": false
+     "numbered": false,
+     "out": "GDPR basics\n  General Data Protection Regulation (EU data privacy law).\n  Principles: lawfulness, purpose limitation, data minimization\n  Rights: access, erasure (right to be forgotten), portability\n  Requirements: consent, DPO, breach notification (72 hours)\n  Technical: encryption, pseudonymization, access controls"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -418,19 +292,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "print(\"System design for file processing\")\nprint(\"  Components: Upload API → Object Storage (S3) → Queue → Workers\")\nprint(\"  Workers: process files (parse, transform, validate)\")\nprint(\"  Scaling: more workers for more throughput\")\nprint(\"  Monitoring: queue depth, processing time, error rate\")\nprint(\"  Considerations: large files (streaming), retries, idempotency\")\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "System design for file processing\n  Components: Upload API → Object Storage (S3) → Queue → Workers\n  Workers: process files (parse, transform, validate)\n  Scaling: more workers for more throughput\n  Monitoring: queue depth, processing time, error rate\n  Considerations: large files (streaming), retries, idempotency",
-     "numbered": false
+     "numbered": false,
+     "out": "System design for file processing\n  Components: Upload API → Object Storage (S3) → Queue → Workers\n  Workers: process files (parse, transform, validate)\n  Scaling: more workers for more throughput\n  Monitoring: queue depth, processing time, error rate\n  Considerations: large files (streaming), retries, idempotency"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -441,19 +307,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "print(\"System design for notification service\")\nprint(\"  Channels: email, SMS, push, in-app, webhook\")\nprint(\"  Architecture: API → Priority Queue → Channel Dispatchers\")\nprint(\"  Features: templates, preferences, rate limiting, scheduling\")\nprint(\"  Delivery: at-least-once, deduplication, retry with backoff\")\nprint(\"  Storage: notification history, read/unread status\")\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "System design for notification service\n  Channels: email, SMS, push, in-app, webhook\n  Architecture: API → Priority Queue → Channel Dispatchers\n  Features: templates, preferences, rate limiting, scheduling\n  Delivery: at-least-once, deduplication, retry with backoff\n  Storage: notification history, read/unread status",
-     "numbered": false
+     "numbered": false,
+     "out": "System design for notification service\n  Channels: email, SMS, push, in-app, webhook\n  Architecture: API → Priority Queue → Channel Dispatchers\n  Features: templates, preferences, rate limiting, scheduling\n  Delivery: at-least-once, deduplication, retry with backoff\n  Storage: notification history, read/unread status"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -464,19 +322,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "print(\"System design for URL shortener\")\nprint(\"  Generate short URLs that redirect to long URLs.\")\nprint(\"  Components: API → ID Generator → Database → Cache\")\nprint(\"  ID generation: base62 encoding of auto-increment or hash\")\nprint(\"  Storage: key-value store (DynamoDB, Redis)\")\nprint(\"  Features: analytics, custom aliases, expiration\")\nprint(\"  Scale: read-heavy → cache aggressively\")\n\ndef encode_base62(num):\n    chars = \"0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ\"\n    result = []\n    while num > 0:\n        result.append(chars[num % 62])\n        num //= 62\n    return ''.join(reversed(result)) or '0'\n\nprint(f\"  base62(123456) = {encode_base62(123456)}\")\nprint(f\"  base62(999999999) = {encode_base62(999999999)}\")\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "System design for URL shortener\n  Generate short URLs that redirect to long URLs.\n  Components: API → ID Generator → Database → Cache\n  ID generation: base62 encoding of auto-increment or hash\n  Storage: key-value store (DynamoDB, Redis)\n  Features: analytics, custom aliases, expiration\n  Scale: read-heavy → cache aggressively\n  base62(123456) = w7e\n  base62(999999999) = 15FTGf",
-     "numbered": false
+     "numbered": false,
+     "out": "System design for URL shortener\n  Generate short URLs that redirect to long URLs.\n  Components: API → ID Generator → Database → Cache\n  ID generation: base62 encoding of auto-increment or hash\n  Storage: key-value store (DynamoDB, Redis)\n  Features: analytics, custom aliases, expiration\n  Scale: read-heavy → cache aggressively\n  base62(123456) = w7e\n  base62(999999999) = 15FTGf"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -487,19 +337,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "print(\"System design for chat service\")\nprint(\"  Real-time messaging between users.\")\nprint(\"  Protocol: WebSocket for real-time, HTTP for history/search\")\nprint(\"  Components: WebSocket Server → Message Queue → Storage\")\nprint(\"  Storage: messages (Cassandra), user presence (Redis)\")\nprint(\"  Features: 1:1, groups, read receipts, typing indicators\")\nprint(\"  Scale: partition by chat room, sticky sessions for WebSocket\")\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "System design for chat service\n  Real-time messaging between users.\n  Protocol: WebSocket for real-time, HTTP for history/search\n  Components: WebSocket Server → Message Queue → Storage\n  Storage: messages (Cassandra), user presence (Redis)\n  Features: 1:1, groups, read receipts, typing indicators\n  Scale: partition by chat room, sticky sessions for WebSocket",
-     "numbered": false
+     "numbered": false,
+     "out": "System design for chat service\n  Real-time messaging between users.\n  Protocol: WebSocket for real-time, HTTP for history/search\n  Components: WebSocket Server → Message Queue → Storage\n  Storage: messages (Cassandra), user presence (Redis)\n  Features: 1:1, groups, read receipts, typing indicators\n  Scale: partition by chat room, sticky sessions for WebSocket"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -510,19 +352,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "print(\"System design for task queue\")\nprint(\"  Distribute and execute background tasks reliably.\")\nprint(\"  Components: Producer → Broker (Redis/RabbitMQ) → Workers\")\nprint(\"  Features: priorities, retries, dead letter queue, scheduling\")\nprint(\"  Monitoring: queue depth, processing rate, failure rate\")\nprint(\"  Implementation: Celery, RQ, Dramatiq, custom\")\n\nclass SimpleTaskQueue:\n    def __init__(self):\n        self.queues = {\"high\": [], \"default\": [], \"low\": []}\n\n    def enqueue(self, task, priority=\"default\"):\n        self.queues[priority].append(task)\n\n    def dequeue(self):\n        for priority in [\"high\", \"default\", \"low\"]:\n            if self.queues[priority]:\n                return self.queues[priority].pop(0)\n        return None\n\ntq = SimpleTaskQueue()\ntq.enqueue(\"send_email\", \"high\")\ntq.enqueue(\"generate_report\", \"low\")\ntq.enqueue(\"process_payment\", \"high\")\nprint(f\"  Next task: {tq.dequeue()}\")  # high priority first\nprint(f\"  Next task: {tq.dequeue()}\")\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "System design for task queue\n  Distribute and execute background tasks reliably.\n  Components: Producer → Broker (Redis/RabbitMQ) → Workers\n  Features: priorities, retries, dead letter queue, scheduling\n  Monitoring: queue depth, processing rate, failure rate\n  Implementation: Celery, RQ, Dramatiq, custom\n  Next task: send_email\n  Next task: process_payment",
-     "numbered": false
+     "numbered": false,
+     "out": "System design for task queue\n  Distribute and execute background tasks reliably.\n  Components: Producer → Broker (Redis/RabbitMQ) → Workers\n  Features: priorities, retries, dead letter queue, scheduling\n  Monitoring: queue depth, processing rate, failure rate\n  Implementation: Celery, RQ, Dramatiq, custom\n  Next task: send_email\n  Next task: process_payment"
     }
-   ]
+   ],
+   "level": "expert"
   },
   {
    "t": "drill",
@@ -533,19 +367,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "print(\"System design for document processing\")\nprint(\"  Pipeline: Upload → Extract → Transform → Store → Index\")\nprint(\"  OCR: Tesseract, AWS Textract for image/PDF text extraction\")\nprint(\"  Processing: async workers (Celery), chunked for large docs\")\nprint(\"  Search: Elasticsearch for full-text search\")\nprint(\"  Storage: S3 for originals, DB for metadata\")\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "System design for document processing\n  Pipeline: Upload → Extract → Transform → Store → Index\n  OCR: Tesseract, AWS Textract for image/PDF text extraction\n  Processing: async workers (Celery), chunked for large docs\n  Search: Elasticsearch for full-text search\n  Storage: S3 for originals, DB for metadata",
-     "numbered": false
+     "numbered": false,
+     "out": "System design for document processing\n  Pipeline: Upload → Extract → Transform → Store → Index\n  OCR: Tesseract, AWS Textract for image/PDF text extraction\n  Processing: async workers (Celery), chunked for large docs\n  Search: Elasticsearch for full-text search\n  Storage: S3 for originals, DB for metadata"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -556,19 +382,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "print(\"System design for caching layer\")\nprint(\"  Multi-level cache: L1 (in-process) → L2 (Redis) → DB\")\nprint(\"  Cache strategies: cache-aside, read-through, write-through\")\nprint(\"  Invalidation: TTL, event-based, version keys\")\nprint(\"  Consistency: eventual consistency is usually acceptable\")\nprint(\"  Monitoring: hit rate, miss rate, eviction rate, latency\")\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "System design for caching layer\n  Multi-level cache: L1 (in-process) → L2 (Redis) → DB\n  Cache strategies: cache-aside, read-through, write-through\n  Invalidation: TTL, event-based, version keys\n  Consistency: eventual consistency is usually acceptable\n  Monitoring: hit rate, miss rate, eviction rate, latency",
-     "numbered": false
+     "numbered": false,
+     "out": "System design for caching layer\n  Multi-level cache: L1 (in-process) → L2 (Redis) → DB\n  Cache strategies: cache-aside, read-through, write-through\n  Invalidation: TTL, event-based, version keys\n  Consistency: eventual consistency is usually acceptable\n  Monitoring: hit rate, miss rate, eviction rate, latency"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -579,19 +397,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "print(\"System design for API gateway\")\nprint(\"  Central entry point for all client requests.\")\nprint(\"  Features: routing, auth, rate limiting, transformation,\")\nprint(\"    caching, circuit breaking, request/response logging\")\nprint(\"  Tools: Kong, AWS API Gateway, custom (FastAPI)\")\nprint(\"  Pattern: BFF (Backend for Frontend) per client type\")\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "System design for API gateway\n  Central entry point for all client requests.\n  Features: routing, auth, rate limiting, transformation,\n    caching, circuit breaking, request/response logging\n  Tools: Kong, AWS API Gateway, custom (FastAPI)\n  Pattern: BFF (Backend for Frontend) per client type",
-     "numbered": false
+     "numbered": false,
+     "out": "System design for API gateway\n  Central entry point for all client requests.\n  Features: routing, auth, rate limiting, transformation,\n    caching, circuit breaking, request/response logging\n  Tools: Kong, AWS API Gateway, custom (FastAPI)\n  Pattern: BFF (Backend for Frontend) per client type"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -602,19 +412,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "print(\"System design for search service\")\nprint(\"  Components: Indexer → Search Engine → API\")\nprint(\"  Engine: Elasticsearch, OpenSearch, Meilisearch\")\nprint(\"  Indexing: real-time (on write) or batch (periodic)\")\nprint(\"  Features: full-text, facets, autocomplete, fuzzy matching\")\nprint(\"  Scale: shard index, read replicas\")\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "System design for search service\n  Components: Indexer → Search Engine → API\n  Engine: Elasticsearch, OpenSearch, Meilisearch\n  Indexing: real-time (on write) or batch (periodic)\n  Features: full-text, facets, autocomplete, fuzzy matching\n  Scale: shard index, read replicas",
-     "numbered": false
+     "numbered": false,
+     "out": "System design for search service\n  Components: Indexer → Search Engine → API\n  Engine: Elasticsearch, OpenSearch, Meilisearch\n  Indexing: real-time (on write) or batch (periodic)\n  Features: full-text, facets, autocomplete, fuzzy matching\n  Scale: shard index, read replicas"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -625,19 +427,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "print(\"System design for recommendation service\")\nprint(\"  Approaches: collaborative filtering, content-based, hybrid\")\nprint(\"  Pipeline: Data collection → Feature engineering → Model → Serving\")\nprint(\"  Real-time: user actions → feature store → model inference\")\nprint(\"  Batch: nightly training on interaction data\")\nprint(\"  Storage: feature store (Redis), model store (S3)\")\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "System design for recommendation service\n  Approaches: collaborative filtering, content-based, hybrid\n  Pipeline: Data collection → Feature engineering → Model → Serving\n  Real-time: user actions → feature store → model inference\n  Batch: nightly training on interaction data\n  Storage: feature store (Redis), model store (S3)",
-     "numbered": false
+     "numbered": false,
+     "out": "System design for recommendation service\n  Approaches: collaborative filtering, content-based, hybrid\n  Pipeline: Data collection → Feature engineering → Model → Serving\n  Real-time: user actions → feature store → model inference\n  Batch: nightly training on interaction data\n  Storage: feature store (Redis), model store (S3)"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -648,19 +442,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "print(\"System design for analytics pipeline\")\nprint(\"  Collect → Process → Store → Visualize\")\nprint(\"  Collect: event tracking, logs, metrics\")\nprint(\"  Process: stream (Kafka Streams, Flink) or batch (Spark)\")\nprint(\"  Store: data warehouse (BigQuery, Redshift, Snowflake)\")\nprint(\"  Visualize: dashboards (Grafana, Looker, Metabase)\")\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "System design for analytics pipeline\n  Collect → Process → Store → Visualize\n  Collect: event tracking, logs, metrics\n  Process: stream (Kafka Streams, Flink) or batch (Spark)\n  Store: data warehouse (BigQuery, Redshift, Snowflake)\n  Visualize: dashboards (Grafana, Looker, Metabase)",
-     "numbered": false
+     "numbered": false,
+     "out": "System design for analytics pipeline\n  Collect → Process → Store → Visualize\n  Collect: event tracking, logs, metrics\n  Process: stream (Kafka Streams, Flink) or batch (Spark)\n  Store: data warehouse (BigQuery, Redshift, Snowflake)\n  Visualize: dashboards (Grafana, Looker, Metabase)"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -671,19 +457,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "print(\"System design for ETL service\")\nprint(\"  Extract-Transform-Load: move data between systems.\")\nprint(\"  Tools: Airflow, Prefect, Dagster, dbt\")\nprint(\"  Extract: APIs, databases, files, streams\")\nprint(\"  Transform: clean, validate, aggregate, join\")\nprint(\"  Load: data warehouse, data lake, analytics DB\")\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "System design for ETL service\n  Extract-Transform-Load: move data between systems.\n  Tools: Airflow, Prefect, Dagster, dbt\n  Extract: APIs, databases, files, streams\n  Transform: clean, validate, aggregate, join\n  Load: data warehouse, data lake, analytics DB",
-     "numbered": false
+     "numbered": false,
+     "out": "System design for ETL service\n  Extract-Transform-Load: move data between systems.\n  Tools: Airflow, Prefect, Dagster, dbt\n  Extract: APIs, databases, files, streams\n  Transform: clean, validate, aggregate, join\n  Load: data warehouse, data lake, analytics DB"
     }
-   ]
+   ],
+   "level": "advanced"
   }
  ],
  "takeaways": [

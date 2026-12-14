@@ -26,6 +26,8 @@ EC.receiveLesson({
      "items": [
       "**Answer before you reveal.** Even a wrong attempt makes the answer stick; reading first does not.",
       "**Say the complexity out loud** where the problem has one. Getting it wrong is the useful part.",
+      "**Outputs are real.** Every Output panel is what the program printed on CPython 3.14.6 (64-bit, Windows). A panel marked *one run* holds times, ids or orderings that change from run to run, and paths print with `\\` where macOS and Linux print `/`.",
+      "**Filter by level** in the bar. Levels are assigned by rule (the module, the length of the solution and the techniques it needs), so treat them as a guide to order, not a verdict.",
       "Use the bar above to open or close everything at once, and **Ctrl K** to jump to another set."
      ]
     }
@@ -45,19 +47,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "print(\"Explain query execution plans\")\nprint(\"  EXPLAIN ANALYZE shows how the DB executes a query.\")\nprint(\"  Key elements: scan type, join method, cost, rows, time\")\nprint(\"  Scan types: Seq Scan, Index Scan, Bitmap Scan, Index Only Scan\")\nprint(\"  Join types: Nested Loop, Hash Join, Merge Join\")\nprint(\"  Look for: Seq Scans on large tables, high actual vs estimated rows\")\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Explain query execution plans\n  EXPLAIN ANALYZE shows how the DB executes a query.\n  Key elements: scan type, join method, cost, rows, time\n  Scan types: Seq Scan, Index Scan, Bitmap Scan, Index Only Scan\n  Join types: Nested Loop, Hash Join, Merge Join\n  Look for: Seq Scans on large tables, high actual vs estimated rows",
-     "numbered": false
+     "numbered": false,
+     "out": "Explain query execution plans\n  EXPLAIN ANALYZE shows how the DB executes a query.\n  Key elements: scan type, join method, cost, rows, time\n  Scan types: Seq Scan, Index Scan, Bitmap Scan, Index Only Scan\n  Join types: Nested Loop, Hash Join, Merge Join\n  Look for: Seq Scans on large tables, high actual vs estimated rows"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -68,19 +62,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "print(\"Covering indexes\")\nprint(\"  Index contains all columns needed by query -> Index Only Scan.\")\nprint(\"  CREATE INDEX idx_cover ON orders(user_id) INCLUDE (total, status);\")\nprint(\"  Query: SELECT total, status FROM orders WHERE user_id = 1\")\nprint(\"  No need to read table (heap) -> much faster\")\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Covering indexes\n  Index contains all columns needed by query -> Index Only Scan.\n  CREATE INDEX idx_cover ON orders(user_id) INCLUDE (total, status);\n  Query: SELECT total, status FROM orders WHERE user_id = 1\n  No need to read table (heap) -> much faster",
-     "numbered": false
+     "numbered": false,
+     "out": "Covering indexes\n  Index contains all columns needed by query -> Index Only Scan.\n  CREATE INDEX idx_cover ON orders(user_id) INCLUDE (total, status);\n  Query: SELECT total, status FROM orders WHERE user_id = 1\n  No need to read table (heap) -> much faster"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -91,19 +77,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "print(\"Clustered vs non-clustered indexes\")\nprint(\"  Clustered: table rows physically sorted by index (one per table)\")\nprint(\"    PostgreSQL: table is a heap, CLUSTER command sorts once\")\nprint(\"  Non-clustered: separate structure pointing to table rows\")\nprint(\"    Most indexes are non-clustered\")\nprint(\"  InnoDB (MySQL): primary key is clustered index\")\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Clustered vs non-clustered indexes\n  Clustered: table rows physically sorted by index (one per table)\n    PostgreSQL: table is a heap, CLUSTER command sorts once\n  Non-clustered: separate structure pointing to table rows\n    Most indexes are non-clustered\n  InnoDB (MySQL): primary key is clustered index",
-     "numbered": false
+     "numbered": false,
+     "out": "Clustered vs non-clustered indexes\n  Clustered: table rows physically sorted by index (one per table)\n    PostgreSQL: table is a heap, CLUSTER command sorts once\n  Non-clustered: separate structure pointing to table rows\n    Most indexes are non-clustered\n  InnoDB (MySQL): primary key is clustered index"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -114,19 +92,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "print(\"Database normalization\")\nprint(\"  Organize data to reduce redundancy.\")\nprint(\"  1NF: atomic values, no repeating groups\")\nprint(\"  2NF: 1NF + no partial dependencies on composite key\")\nprint(\"  3NF: 2NF + no transitive dependencies\")\nprint(\"  BCNF: every determinant is a candidate key\")\nprint(\"  Trade-off: normalized = less redundancy, more joins\")\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Database normalization\n  Organize data to reduce redundancy.\n  1NF: atomic values, no repeating groups\n  2NF: 1NF + no partial dependencies on composite key\n  3NF: 2NF + no transitive dependencies\n  BCNF: every determinant is a candidate key\n  Trade-off: normalized = less redundancy, more joins",
-     "numbered": false
+     "numbered": false,
+     "out": "Database normalization\n  Organize data to reduce redundancy.\n  1NF: atomic values, no repeating groups\n  2NF: 1NF + no partial dependencies on composite key\n  3NF: 2NF + no transitive dependencies\n  BCNF: every determinant is a candidate key\n  Trade-off: normalized = less redundancy, more joins"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -137,19 +107,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "print(\"Denormalization trade-offs\")\nprint(\"  Intentionally add redundancy for read performance.\")\nprint(\"  Pros: faster reads, simpler queries, fewer joins\")\nprint(\"  Cons: data inconsistency risk, more storage, slower writes\")\nprint(\"  When: read-heavy workloads, reporting, materialized views\")\nprint(\"  How: duplicate columns, pre-computed aggregates, caching\")\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Denormalization trade-offs\n  Intentionally add redundancy for read performance.\n  Pros: faster reads, simpler queries, fewer joins\n  Cons: data inconsistency risk, more storage, slower writes\n  When: read-heavy workloads, reporting, materialized views\n  How: duplicate columns, pre-computed aggregates, caching",
-     "numbered": false
+     "numbered": false,
+     "out": "Denormalization trade-offs\n  Intentionally add redundancy for read performance.\n  Pros: faster reads, simpler queries, fewer joins\n  Cons: data inconsistency risk, more storage, slower writes\n  When: read-heavy workloads, reporting, materialized views\n  How: duplicate columns, pre-computed aggregates, caching"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -160,19 +122,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "print(\"Partitioning strategies\")\nprint(\"  Split large table into smaller partitions for performance.\")\nprint(\"  Range: by date (orders_2024_q1, orders_2024_q2)\")\nprint(\"  List: by region (orders_us, orders_eu)\")\nprint(\"  Hash: by hash(id) % N for even distribution\")\nprint(\"  Benefits: faster queries, easier maintenance, parallel scans\")\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Partitioning strategies\n  Split large table into smaller partitions for performance.\n  Range: by date (orders_2024_q1, orders_2024_q2)\n  List: by region (orders_us, orders_eu)\n  Hash: by hash(id) % N for even distribution\n  Benefits: faster queries, easier maintenance, parallel scans",
-     "numbered": false
+     "numbered": false,
+     "out": "Partitioning strategies\n  Split large table into smaller partitions for performance.\n  Range: by date (orders_2024_q1, orders_2024_q2)\n  List: by region (orders_us, orders_eu)\n  Hash: by hash(id) % N for even distribution\n  Benefits: faster queries, easier maintenance, parallel scans"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -183,19 +137,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "print(\"Sharding strategies\")\nprint(\"  Distribute data across multiple database instances.\")\nprint(\"  Hash-based: shard = hash(key) % num_shards\")\nprint(\"  Range-based: key ranges per shard (A-M, N-Z)\")\nprint(\"  Directory-based: lookup table maps key -> shard\")\nprint(\"  Challenges: cross-shard queries, rebalancing, joins\")\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Sharding strategies\n  Distribute data across multiple database instances.\n  Hash-based: shard = hash(key) % num_shards\n  Range-based: key ranges per shard (A-M, N-Z)\n  Directory-based: lookup table maps key -> shard\n  Challenges: cross-shard queries, rebalancing, joins",
-     "numbered": false
+     "numbered": false,
+     "out": "Sharding strategies\n  Distribute data across multiple database instances.\n  Hash-based: shard = hash(key) % num_shards\n  Range-based: key ranges per shard (A-M, N-Z)\n  Directory-based: lookup table maps key -> shard\n  Challenges: cross-shard queries, rebalancing, joins"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -206,19 +152,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "print(\"Distributed transactions\")\nprint(\"  Transactions spanning multiple databases/services.\")\nprint(\"  2PC (Two-Phase Commit): coordinator-based, blocking\")\nprint(\"  Saga: compensating transactions, eventual consistency\")\nprint(\"  Outbox pattern: reliable event publishing from DB\")\nprint(\"  Best avoided: prefer eventual consistency when possible\")\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Distributed transactions\n  Transactions spanning multiple databases/services.\n  2PC (Two-Phase Commit): coordinator-based, blocking\n  Saga: compensating transactions, eventual consistency\n  Outbox pattern: reliable event publishing from DB\n  Best avoided: prefer eventual consistency when possible",
-     "numbered": false
+     "numbered": false,
+     "out": "Distributed transactions\n  Transactions spanning multiple databases/services.\n  2PC (Two-Phase Commit): coordinator-based, blocking\n  Saga: compensating transactions, eventual consistency\n  Outbox pattern: reliable event publishing from DB\n  Best avoided: prefer eventual consistency when possible"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -229,19 +167,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "print(\"CAP theorem\")\nprint(\"  Distributed system can have at most 2 of 3:\")\nprint(\"  Consistency: all nodes see same data at same time\")\nprint(\"  Availability: every request gets a response\")\nprint(\"  Partition tolerance: system works despite network failures\")\nprint(\"  Reality: P is mandatory -> choose C or A\")\nprint(\"  CP: strong consistency (most RDBMS, ZooKeeper)\")\nprint(\"  AP: high availability (Cassandra, DynamoDB)\")\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "CAP theorem\n  Distributed system can have at most 2 of 3:\n  Consistency: all nodes see same data at same time\n  Availability: every request gets a response\n  Partition tolerance: system works despite network failures\n  Reality: P is mandatory -> choose C or A\n  CP: strong consistency (most RDBMS, ZooKeeper)\n  AP: high availability (Cassandra, DynamoDB)",
-     "numbered": false
+     "numbered": false,
+     "out": "CAP theorem\n  Distributed system can have at most 2 of 3:\n  Consistency: all nodes see same data at same time\n  Availability: every request gets a response\n  Partition tolerance: system works despite network failures\n  Reality: P is mandatory -> choose C or A\n  CP: strong consistency (most RDBMS, ZooKeeper)\n  AP: high availability (Cassandra, DynamoDB)"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -251,20 +181,12 @@ EC.receiveLesson({
     {
      "t": "code",
      "lang": "python",
-     "code": "print(\"Eventual consistency\")\nprint(\"  After a write, reads may return stale data temporarily.\")\nprint(\"  Eventually all replicas converge to same state.\")\nprint(\"  Common in: NoSQL DBs, caches, distributed systems\")\nprint(\"  Strategies: read-your-writes, causal consistency, session consistency\")\nprint()\n\nprint(\"=\" * 70)\nprint(\"FILE 12 COMPLETE: Questions 601-625\")\nprint(\"=\" * 70)",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Eventual consistency\n  After a write, reads may return stale data temporarily.\n  Eventually all replicas converge to same state.\n  Common in: NoSQL DBs, caches, distributed systems\n  Strategies: read-your-writes, causal consistency, session consistency\n\n======================================================================\nFILE 12 COMPLETE: Questions 601-625\n======================================================================",
-     "numbered": false
+     "code": "print(\"Eventual consistency\")\nprint(\"  After a write, reads may return stale data temporarily.\")\nprint(\"  Eventually all replicas converge to same state.\")\nprint(\"  Common in: NoSQL DBs, caches, distributed systems\")\nprint(\"  Strategies: read-your-writes, causal consistency, session consistency\")\nprint()",
+     "numbered": false,
+     "out": "Eventual consistency\n  After a write, reads may return stale data temporarily.\n  Eventually all replicas converge to same state.\n  Common in: NoSQL DBs, caches, distributed systems\n  Strategies: read-your-writes, causal consistency, session consistency"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -275,19 +197,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "print(\"CQRS implementation\")\nprint(\"  Command Query Responsibility Segregation:\")\nprint(\"  Separate read model from write model.\")\nprint(\"  Write: normalized DB (PostgreSQL)\")\nprint(\"  Read: denormalized/optimized (Elasticsearch, materialized views)\")\nprint(\"  Sync via events or change data capture\")\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "CQRS implementation\n  Command Query Responsibility Segregation:\n  Separate read model from write model.\n  Write: normalized DB (PostgreSQL)\n  Read: denormalized/optimized (Elasticsearch, materialized views)\n  Sync via events or change data capture",
-     "numbered": false
+     "numbered": false,
+     "out": "CQRS implementation\n  Command Query Responsibility Segregation:\n  Separate read model from write model.\n  Write: normalized DB (PostgreSQL)\n  Read: denormalized/optimized (Elasticsearch, materialized views)\n  Sync via events or change data capture"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -298,19 +212,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "print(\"Outbox pattern\")\nprint(\"  Reliably publish events when updating database.\")\nprint(\"  1. Write to DB + outbox table in same transaction\")\nprint(\"  2. Separate process reads outbox -> publishes to message broker\")\nprint(\"  3. Mark outbox entry as published\")\nprint(\"  Guarantees: at-least-once event publishing\")\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Outbox pattern\n  Reliably publish events when updating database.\n  1. Write to DB + outbox table in same transaction\n  2. Separate process reads outbox -> publishes to message broker\n  3. Mark outbox entry as published\n  Guarantees: at-least-once event publishing",
-     "numbered": false
+     "numbered": false,
+     "out": "Outbox pattern\n  Reliably publish events when updating database.\n  1. Write to DB + outbox table in same transaction\n  2. Separate process reads outbox -> publishes to message broker\n  3. Mark outbox entry as published\n  Guarantees: at-least-once event publishing"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -321,19 +227,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "print(\"Change Data Capture (CDC)\")\nprint(\"  Capture database changes as events in real-time.\")\nprint(\"  Tools: Debezium (reads DB transaction log)\")\nprint(\"  Use cases: sync data to search/cache, event sourcing,\")\nprint(\"    data replication, audit logging\")\nprint(\"  Sources: PostgreSQL WAL, MySQL binlog, MongoDB oplog\")\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Change Data Capture (CDC)\n  Capture database changes as events in real-time.\n  Tools: Debezium (reads DB transaction log)\n  Use cases: sync data to search/cache, event sourcing,\n    data replication, audit logging\n  Sources: PostgreSQL WAL, MySQL binlog, MongoDB oplog",
-     "numbered": false
+     "numbered": false,
+     "out": "Change Data Capture (CDC)\n  Capture database changes as events in real-time.\n  Tools: Debezium (reads DB transaction log)\n  Use cases: sync data to search/cache, event sourcing,\n    data replication, audit logging\n  Sources: PostgreSQL WAL, MySQL binlog, MongoDB oplog"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -344,19 +242,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "print(\"Materialized views\")\nprint(\"  Precomputed query results stored as a table.\")\nprint(\"  CREATE MATERIALIZED VIEW user_stats AS SELECT ...\")\nprint(\"  Refresh: REFRESH MATERIALIZED VIEW user_stats;\")\nprint(\"  Pros: instant reads for expensive queries\")\nprint(\"  Cons: stale data, storage overhead, refresh cost\")\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Materialized views\n  Precomputed query results stored as a table.\n  CREATE MATERIALIZED VIEW user_stats AS SELECT ...\n  Refresh: REFRESH MATERIALIZED VIEW user_stats;\n  Pros: instant reads for expensive queries\n  Cons: stale data, storage overhead, refresh cost",
-     "numbered": false
+     "numbered": false,
+     "out": "Materialized views\n  Precomputed query results stored as a table.\n  CREATE MATERIALIZED VIEW user_stats AS SELECT ...\n  Refresh: REFRESH MATERIALIZED VIEW user_stats;\n  Pros: instant reads for expensive queries\n  Cons: stale data, storage overhead, refresh cost"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -367,19 +257,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "print(\"Database failover strategies\")\nprint(\"  Automatic: replica promoted when primary fails\")\nprint(\"  Manual: DBA triggers failover\")\nprint(\"  Tools: Patroni (PostgreSQL), MHA (MySQL)\")\nprint(\"  Considerations: data loss (async replication), split brain,\")\nprint(\"    connection routing, DNS update time\")\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Database failover strategies\n  Automatic: replica promoted when primary fails\n  Manual: DBA triggers failover\n  Tools: Patroni (PostgreSQL), MHA (MySQL)\n  Considerations: data loss (async replication), split brain,\n    connection routing, DNS update time",
-     "numbered": false
+     "numbered": false,
+     "out": "Database failover strategies\n  Automatic: replica promoted when primary fails\n  Manual: DBA triggers failover\n  Tools: Patroni (PostgreSQL), MHA (MySQL)\n  Considerations: data loss (async replication), split brain,\n    connection routing, DNS update time"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -390,19 +272,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "print(\"Hexagonal architecture\")\nprint(\"  aka Ports and Adapters. Domain at center, external\")\nprint(\"  concerns on edges. Ports = interfaces, Adapters = implementations.\")\nprint(\"  Benefits: domain logic testable in isolation, swap infrastructure\")\nprint(\"  Ports: UserRepository (interface)\")\nprint(\"  Adapters: PostgresUserRepository, InMemoryUserRepository\")\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Hexagonal architecture\n  aka Ports and Adapters. Domain at center, external\n  concerns on edges. Ports = interfaces, Adapters = implementations.\n  Benefits: domain logic testable in isolation, swap infrastructure\n  Ports: UserRepository (interface)\n  Adapters: PostgresUserRepository, InMemoryUserRepository",
-     "numbered": false
+     "numbered": false,
+     "out": "Hexagonal architecture\n  aka Ports and Adapters. Domain at center, external\n  concerns on edges. Ports = interfaces, Adapters = implementations.\n  Benefits: domain logic testable in isolation, swap infrastructure\n  Ports: UserRepository (interface)\n  Adapters: PostgresUserRepository, InMemoryUserRepository"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -413,19 +287,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "print(\"Clean architecture\")\nprint(\"  Layers (inside -> out): Entities -> Use Cases -> Adapters -> Frameworks\")\nprint(\"  Dependency rule: inner layers don't know about outer layers\")\nprint(\"  Domain entities: pure business logic, no framework deps\")\nprint(\"  Use cases: application-specific business rules\")\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Clean architecture\n  Layers (inside -> out): Entities -> Use Cases -> Adapters -> Frameworks\n  Dependency rule: inner layers don't know about outer layers\n  Domain entities: pure business logic, no framework deps\n  Use cases: application-specific business rules",
-     "numbered": false
+     "numbered": false,
+     "out": "Clean architecture\n  Layers (inside -> out): Entities -> Use Cases -> Adapters -> Frameworks\n  Dependency rule: inner layers don't know about outer layers\n  Domain entities: pure business logic, no framework deps\n  Use cases: application-specific business rules"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -436,19 +302,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "print(\"Onion architecture\")\nprint(\"  Similar to clean architecture, concentric layers.\")\nprint(\"  Core: Domain Model -> Domain Services -> Application Services -> UI/Infra\")\nprint(\"  Dependencies point inward only.\")\nprint(\"  Infrastructure is outermost layer (DB, APIs, UI)\")\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Onion architecture\n  Similar to clean architecture, concentric layers.\n  Core: Domain Model -> Domain Services -> Application Services -> UI/Infra\n  Dependencies point inward only.\n  Infrastructure is outermost layer (DB, APIs, UI)",
-     "numbered": false
+     "numbered": false,
+     "out": "Onion architecture\n  Similar to clean architecture, concentric layers.\n  Core: Domain Model -> Domain Services -> Application Services -> UI/Infra\n  Dependencies point inward only.\n  Infrastructure is outermost layer (DB, APIs, UI)"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -459,19 +317,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "print(\"Layered architecture\")\nprint(\"  Traditional: Presentation -> Business -> Data Access -> Database\")\nprint(\"  Each layer only communicates with adjacent layers.\")\nprint(\"  Simple, well-understood, good for small-medium apps.\")\nprint(\"  Drawback: tight coupling between layers, hard to swap\")\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Layered architecture\n  Traditional: Presentation -> Business -> Data Access -> Database\n  Each layer only communicates with adjacent layers.\n  Simple, well-understood, good for small-medium apps.\n  Drawback: tight coupling between layers, hard to swap",
-     "numbered": false
+     "numbered": false,
+     "out": "Layered architecture\n  Traditional: Presentation -> Business -> Data Access -> Database\n  Each layer only communicates with adjacent layers.\n  Simple, well-understood, good for small-medium apps.\n  Drawback: tight coupling between layers, hard to swap"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -482,19 +332,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "print(\"Microservices communication patterns\")\nprint(\"  Synchronous: REST, gRPC (request-response)\")\nprint(\"  Asynchronous: message queues, event bus (fire-and-forget)\")\nprint(\"  Patterns: API Gateway, Service Mesh, Saga, Circuit Breaker\")\nprint(\"  Choose: sync for queries, async for commands/events\")\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Microservices communication patterns\n  Synchronous: REST, gRPC (request-response)\n  Asynchronous: message queues, event bus (fire-and-forget)\n  Patterns: API Gateway, Service Mesh, Saga, Circuit Breaker\n  Choose: sync for queries, async for commands/events",
-     "numbered": false
+     "numbered": false,
+     "out": "Microservices communication patterns\n  Synchronous: REST, gRPC (request-response)\n  Asynchronous: message queues, event bus (fire-and-forget)\n  Patterns: API Gateway, Service Mesh, Saga, Circuit Breaker\n  Choose: sync for queries, async for commands/events"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -505,19 +347,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "print(\"API Gateway pattern\")\nprint(\"  Single entry point for clients to access microservices.\")\nprint(\"  Responsibilities: routing, auth, rate limiting, caching,\")\nprint(\"    response aggregation, protocol translation\")\nprint(\"  Implementations: Kong, AWS API Gateway, custom (FastAPI)\")\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "API Gateway pattern\n  Single entry point for clients to access microservices.\n  Responsibilities: routing, auth, rate limiting, caching,\n    response aggregation, protocol translation\n  Implementations: Kong, AWS API Gateway, custom (FastAPI)",
-     "numbered": false
+     "numbered": false,
+     "out": "API Gateway pattern\n  Single entry point for clients to access microservices.\n  Responsibilities: routing, auth, rate limiting, caching,\n    response aggregation, protocol translation\n  Implementations: Kong, AWS API Gateway, custom (FastAPI)"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -528,19 +362,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "print(\"Service Mesh\")\nprint(\"  Infrastructure layer for service-to-service communication.\")\nprint(\"  Sidecar proxy handles: mTLS, retries, circuit breaking,\")\nprint(\"    load balancing, observability\")\nprint(\"  Tools: Istio, Linkerd, Consul Connect\")\nprint(\"  Benefit: cross-cutting concerns without code changes\")\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Service Mesh\n  Infrastructure layer for service-to-service communication.\n  Sidecar proxy handles: mTLS, retries, circuit breaking,\n    load balancing, observability\n  Tools: Istio, Linkerd, Consul Connect\n  Benefit: cross-cutting concerns without code changes",
-     "numbered": false
+     "numbered": false,
+     "out": "Service Mesh\n  Infrastructure layer for service-to-service communication.\n  Sidecar proxy handles: mTLS, retries, circuit breaking,\n    load balancing, observability\n  Tools: Istio, Linkerd, Consul Connect\n  Benefit: cross-cutting concerns without code changes"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -551,19 +377,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "print(\"BFF (Backend for Frontend)\")\nprint(\"  Dedicated backend per frontend type (web, mobile, TV).\")\nprint(\"  Each BFF optimized for its client's needs.\")\nprint(\"  BFF aggregates/transforms data from microservices.\")\nprint(\"  Prevents: one-size-fits-all API that satisfies nobody\")\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "BFF (Backend for Frontend)\n  Dedicated backend per frontend type (web, mobile, TV).\n  Each BFF optimized for its client's needs.\n  BFF aggregates/transforms data from microservices.\n  Prevents: one-size-fits-all API that satisfies nobody",
-     "numbered": false
+     "numbered": false,
+     "out": "BFF (Backend for Frontend)\n  Dedicated backend per frontend type (web, mobile, TV).\n  Each BFF optimized for its client's needs.\n  BFF aggregates/transforms data from microservices.\n  Prevents: one-size-fits-all API that satisfies nobody"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -574,19 +392,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "print(\"Saga pattern\")\nprint(\"  Manage distributed transactions as a sequence of local transactions.\")\nprint(\"  Each step has a compensating action for rollback.\")\nprint(\"  Choreography: events trigger next steps (decentralized)\")\nprint(\"  Orchestration: central coordinator manages flow\")\nprint(\"  Example: Order -> Payment -> Inventory -> Shipping\")\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Saga pattern\n  Manage distributed transactions as a sequence of local transactions.\n  Each step has a compensating action for rollback.\n  Choreography: events trigger next steps (decentralized)\n  Orchestration: central coordinator manages flow\n  Example: Order -> Payment -> Inventory -> Shipping",
-     "numbered": false
+     "numbered": false,
+     "out": "Saga pattern\n  Manage distributed transactions as a sequence of local transactions.\n  Each step has a compensating action for rollback.\n  Choreography: events trigger next steps (decentralized)\n  Orchestration: central coordinator manages flow\n  Example: Order -> Payment -> Inventory -> Shipping"
     }
-   ]
+   ],
+   "level": "advanced"
   }
  ],
  "takeaways": [

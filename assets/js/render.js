@@ -402,7 +402,16 @@
         '<span class="drill-cue">Reveal</span>' +
         prompt +
       "</summary>" +
-      '<div class="drill-a">' + terms + render(b.body || []) + "</div>" +
+      '<div class="drill-a">' + terms + render(b.body || []) +
+        // A self-assessment, offered only once the answer is open. practice.js
+        // records it; without that script the buttons are inert.
+        '<div class="drill-mark" role="group" aria-label="How did this one go?">' +
+          '<span class="drill-mark-l">How did it go?</span>' +
+          '<button type="button" class="mk" data-mark="s" aria-pressed="false">Solved</button>' +
+          '<button type="button" class="mk" data-mark="k" aria-pressed="false">Shaky</button>' +
+          '<button type="button" class="mk" data-mark="m" aria-pressed="false">Missed</button>' +
+        "</div>" +
+      "</div>" +
       "</details>";
   }
 

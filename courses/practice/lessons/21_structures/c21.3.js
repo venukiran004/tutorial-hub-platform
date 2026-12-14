@@ -26,6 +26,8 @@ EC.receiveLesson({
      "items": [
       "**Answer before you reveal.** Even a wrong attempt makes the answer stick; reading first does not.",
       "**Say the complexity out loud** where the problem has one. Getting it wrong is the useful part.",
+      "**Outputs are real.** Every Output panel is what the program printed on CPython 3.14.6 (64-bit, Windows). A panel marked *one run* holds times, ids or orderings that change from run to run, and paths print with `\\` where macOS and Linux print `/`.",
+      "**Filter by level** in the bar. Levels are assigned by rule (the module, the length of the solution and the techniques it needs), so treat them as a guide to order, not a verdict.",
       "Use the bar above to open or close everything at once, and **Ctrl K** to jump to another set."
      ]
     }
@@ -40,9 +42,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import bisect\n\ndef search_range(nums, target):\n    left = bisect.bisect_left(nums, target)\n    right = bisect.bisect_right(nums, target) - 1\n    if left <= right and left < len(nums) and nums[left] == target:\n        return [left, right]\n    return [-1, -1]\n\nprint(search_range([5,7,7,8,8,10], 8))  # Output: [3, 4]",
-     "numbered": false
+     "numbered": false,
+     "out": "[3, 4]"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -53,9 +57,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import hashlib\n\nclass BloomFilter:\n    def __init__(self, size=1000, num_hashes=3):\n        self.size = size\n        self.bits = [False] * size\n        self.num_hashes = num_hashes\n    \n    def _hashes(self, item):\n        hashes = []\n        for i in range(self.num_hashes):\n            h = hashlib.md5(f\"{item}{i}\".encode()).hexdigest()\n            hashes.append(int(h, 16) % self.size)\n        return hashes\n    \n    def add(self, item):\n        for h in self._hashes(item):\n            self.bits[h] = True\n    \n    def might_contain(self, item):\n        return all(self.bits[h] for h in self._hashes(item))\n\nbf = BloomFilter()\nbf.add(\"hello\"); bf.add(\"world\")\nprint(bf.might_contain(\"hello\"))  # True\nprint(bf.might_contain(\"xyz\"))    # False (probably)",
-     "numbered": false
+     "numbered": false,
+     "out": "True\nFalse"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -66,9 +72,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "class SegmentTree:\n    def __init__(self, nums):\n        self.n = len(nums)\n        self.tree = [0] * (4 * self.n)\n        self._build(nums, 1, 0, self.n - 1)\n    \n    def _build(self, nums, node, start, end):\n        if start == end:\n            self.tree[node] = nums[start]\n            return\n        mid = (start + end) // 2\n        self._build(nums, 2*node, start, mid)\n        self._build(nums, 2*node+1, mid+1, end)\n        self.tree[node] = self.tree[2*node] + self.tree[2*node+1]\n    \n    def query(self, l, r):\n        return self._query(1, 0, self.n-1, l, r)\n    \n    def _query(self, node, start, end, l, r):\n        if r < start or end < l:\n            return 0\n        if l <= start and end <= r:\n            return self.tree[node]\n        mid = (start + end) // 2\n        return self._query(2*node, start, mid, l, r) + \\\n               self._query(2*node+1, mid+1, end, l, r)\n\nst = SegmentTree([1, 3, 5, 7, 9, 11])\nprint(st.query(1, 3))  # Output: 15 (3+5+7)",
-     "numbered": false
+     "numbered": false,
+     "out": "15"
     }
-   ]
+   ],
+   "level": "expert"
   },
   {
    "t": "drill",
@@ -79,9 +87,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import math\n\nclass SparseTable:\n    def __init__(self, arr):\n        n = len(arr)\n        k = int(math.log2(n)) + 1\n        self.table = [[0] * n for _ in range(k)]\n        self.table[0] = arr[:]\n        for j in range(1, k):\n            for i in range(n - (1 << j) + 1):\n                self.table[j][i] = min(\n                    self.table[j-1][i],\n                    self.table[j-1][i + (1 << (j-1))]\n                )\n    \n    def query(self, l, r):\n        j = int(math.log2(r - l + 1))\n        return min(self.table[j][l], self.table[j][r - (1 << j) + 1])\n\nst = SparseTable([3, 1, 4, 1, 5, 9, 2, 6])\nprint(st.query(2, 5))  # Output: 1 (min of [4,1,5,9])",
-     "numbered": false
+     "numbered": false,
+     "out": "1"
     }
-   ]
+   ],
+   "level": "expert"
   },
   {
    "t": "drill",
@@ -92,9 +102,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def topo_sort_dfs(graph, n):\n    visited = [False] * n\n    stack = []\n    \n    def dfs(node):\n        visited[node] = True\n        for neighbor in graph.get(node, []):\n            if not visited[neighbor]:\n                dfs(neighbor)\n        stack.append(node)\n    \n    for i in range(n):\n        if not visited[i]:\n            dfs(i)\n    \n    return stack[::-1]\n\ngraph = {0: [1, 2], 1: [3], 2: [3], 3: []}\nprint(topo_sort_dfs(graph, 4))  # Output: [0, 2, 1, 3]",
-     "numbered": false
+     "numbered": false,
+     "out": "[0, 2, 1, 3]"
     }
-   ]
+   ],
+   "level": "expert"
   },
   {
    "t": "drill",
@@ -105,9 +117,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "class UnionFind:\n    def __init__(self, n):\n        self.parent = list(range(n))\n\n    def find(self, x):\n        while self.parent[x] != x:\n            self.parent[x] = self.parent[self.parent[x]]\n            x = self.parent[x]\n        return x\n\n    def union(self, a, b):\n        ra, rb = self.find(a), self.find(b)\n        if ra == rb:\n            return False\n        self.parent[ra] = rb\n        return True\n\ndef kruskal(n, edges):\n    edges.sort(key=lambda x: x[2])\n    uf = UnionFind(n)\n    mst = []\n    total_weight = 0\n    for u, v, w in edges:\n        if uf.union(u, v):\n            mst.append((u, v, w))\n            total_weight += w\n            if len(mst) == n - 1:\n                break\n    return mst, total_weight\n\nedges = [(0,1,4), (0,2,3), (1,2,1), (1,3,2), (2,3,5)]\nmst, weight = kruskal(4, edges)\nprint(f\"MST weight: {weight}\")  # Output: MST weight: 6",
-     "numbered": false
+     "numbered": false,
+     "out": "MST weight: 6"
     }
-   ]
+   ],
+   "level": "expert"
   },
   {
    "t": "drill",
@@ -118,9 +132,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def kosaraju(graph, n):\n    # Step 1: Fill order by finish time\n    visited = [False] * n\n    order = []\n    def dfs1(node):\n        visited[node] = True\n        for neighbor in graph.get(node, []):\n            if not visited[neighbor]:\n                dfs1(neighbor)\n        order.append(node)\n    for i in range(n):\n        if not visited[i]:\n            dfs1(i)\n    \n    # Step 2: Transpose graph\n    transposed = {}\n    for u in graph:\n        for v in graph[u]:\n            transposed.setdefault(v, []).append(u)\n    \n    # Step 3: DFS in reverse order\n    visited = [False] * n\n    sccs = []\n    def dfs2(node, component):\n        visited[node] = True\n        component.append(node)\n        for neighbor in transposed.get(node, []):\n            if not visited[neighbor]:\n                dfs2(neighbor, component)\n    \n    for node in reversed(order):\n        if not visited[node]:\n            component = []\n            dfs2(node, component)\n            sccs.append(component)\n    return sccs\n\ngraph = {0: [1], 1: [2], 2: [0, 3], 3: [4], 4: [3]}\nprint(kosaraju(graph, 5))  # Output: [[0, 2, 1], [3, 4]]",
-     "numbered": false
+     "numbered": false,
+     "out": "[[0, 2, 1], [3, 4]]"
     }
-   ]
+   ],
+   "level": "expert"
   },
   {
    "t": "drill",
@@ -131,9 +147,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def max_intervals(intervals):\n    intervals.sort(key=lambda x: x[1])\n    count = 0\n    last_end = float('-inf')\n    for start, end in intervals:\n        if start >= last_end:\n            count += 1\n            last_end = end\n    return count\n\nprint(max_intervals([(1,3),(2,5),(3,7),(4,6),(6,8)]))  # Output: 3",
-     "numbered": false
+     "numbered": false,
+     "out": "3"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -144,9 +162,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def longest_path_dag(graph, n):\n    from collections import deque\n    in_degree = [0] * n\n    for u in graph:\n        for v, w in graph[u]:\n            in_degree[v] += 1\n    dist = [float('-inf')] * n\n    queue = deque()\n    for i in range(n):\n        if in_degree[i] == 0:\n            queue.append(i)\n            dist[i] = 0\n    while queue:\n        u = queue.popleft()\n        for v, w in graph.get(u, []):\n            if dist[u] + w > dist[v]:\n                dist[v] = dist[u] + w\n            in_degree[v] -= 1\n            if in_degree[v] == 0:\n                queue.append(v)\n    return max(dist)\n\ngraph = {0: [(1,3),(2,6)], 1: [(3,4),(2,2)], 2: [(3,1)], 3: []}\nprint(longest_path_dag(graph, 4))  # Output: 7",
-     "numbered": false
+     "numbered": false,
+     "out": "7"
     }
-   ]
+   ],
+   "level": "expert"
   },
   {
    "t": "drill",
@@ -157,9 +177,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def matrix_chain(dims):\n    n = len(dims) - 1\n    dp = [[0]*n for _ in range(n)]\n    for length in range(2, n+1):\n        for i in range(n-length+1):\n            j = i + length - 1\n            dp[i][j] = float('inf')\n            for k in range(i, j):\n                cost = dp[i][k] + dp[k+1][j] + dims[i]*dims[k+1]*dims[j+1]\n                dp[i][j] = min(dp[i][j], cost)\n    return dp[0][n-1]\n\nprint(matrix_chain([10, 30, 5, 60]))  # Output: 4500",
-     "numbered": false
+     "numbered": false,
+     "out": "4500"
     }
-   ]
+   ],
+   "level": "expert"
   },
   {
    "t": "drill",
@@ -170,9 +192,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def subset_sum(nums, target):\n    dp = [False] * (target + 1)\n    dp[0] = True\n    for num in nums:\n        for t in range(target, num - 1, -1):\n            dp[t] = dp[t] or dp[t - num]\n    return dp[target]\n\nprint(subset_sum([3, 34, 4, 12, 5, 2], 9))  # Output: True (4+5)",
-     "numbered": false
+     "numbered": false,
+     "out": "True"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -183,9 +207,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def longest_common_substring(s1, s2):\n    m, n = len(s1), len(s2)\n    dp = [[0]*(n+1) for _ in range(m+1)]\n    max_len = 0\n    end_idx = 0\n    for i in range(1, m+1):\n        for j in range(1, n+1):\n            if s1[i-1] == s2[j-1]:\n                dp[i][j] = dp[i-1][j-1] + 1\n                if dp[i][j] > max_len:\n                    max_len = dp[i][j]\n                    end_idx = i\n    return s1[end_idx-max_len:end_idx]\n\nprint(longest_common_substring(\"abcdef\", \"zbcdf\"))  # Output: \"bcd\"",
-     "numbered": false
+     "numbered": false,
+     "out": "bcd"
     }
-   ]
+   ],
+   "level": "expert"
   },
   {
    "t": "drill",
@@ -196,9 +222,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def rod_cutting(prices, n):\n    dp = [0] * (n + 1)\n    for i in range(1, n + 1):\n        for j in range(1, i + 1):\n            if j <= len(prices):\n                dp[i] = max(dp[i], prices[j-1] + dp[i-j])\n    return dp[n]\n\nprices = [1, 5, 8, 9, 10, 17, 17, 20]\nprint(rod_cutting(prices, 8))  # Output: 22",
-     "numbered": false
+     "numbered": false,
+     "out": "22"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -209,9 +237,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def num_distinct(s, t):\n    m, n = len(s), len(t)\n    dp = [[0]*(n+1) for _ in range(m+1)]\n    for i in range(m+1):\n        dp[i][0] = 1\n    for i in range(1, m+1):\n        for j in range(1, n+1):\n            dp[i][j] = dp[i-1][j]\n            if s[i-1] == t[j-1]:\n                dp[i][j] += dp[i-1][j-1]\n    return dp[m][n]\n\nprint(num_distinct(\"rabbbit\", \"rabbit\"))  # Output: 3",
-     "numbered": false
+     "numbered": false,
+     "out": "3"
     }
-   ]
+   ],
+   "level": "expert"
   },
   {
    "t": "drill",
@@ -222,9 +252,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def min_cut(s):\n    n = len(s)\n    dp = list(range(n))\n    is_pal = [[False]*n for _ in range(n)]\n    for j in range(n):\n        for i in range(j+1):\n            if s[i] == s[j] and (j-i < 2 or is_pal[i+1][j-1]):\n                is_pal[i][j] = True\n                dp[j] = 0 if i == 0 else min(dp[j], dp[i-1]+1)\n    return dp[n-1]\n\nprint(min_cut(\"aab\"))  # Output: 1",
-     "numbered": false
+     "numbered": false,
+     "out": "1"
     }
-   ]
+   ],
+   "level": "expert"
   },
   {
    "t": "drill",
@@ -235,9 +267,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def word_search(board, word):\n    rows, cols = len(board), len(board[0])\n    def dfs(r, c, idx):\n        if idx == len(word):\n            return True\n        if r < 0 or r >= rows or c < 0 or c >= cols or board[r][c] != word[idx]:\n            return False\n        temp = board[r][c]\n        board[r][c] = '#'\n        found = any(dfs(r+dr, c+dc, idx+1) for dr, dc in [(0,1),(0,-1),(1,0),(-1,0)])\n        board[r][c] = temp\n        return found\n    \n    for r in range(rows):\n        for c in range(cols):\n            if dfs(r, c, 0):\n                return True\n    return False\n\nboard = [[\"A\",\"B\",\"C\",\"E\"],[\"S\",\"F\",\"C\",\"S\"],[\"A\",\"D\",\"E\",\"E\"]]\nprint(word_search(board, \"ABCCED\"))  # Output: True",
-     "numbered": false
+     "numbered": false,
+     "out": "True"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -250,7 +284,8 @@ EC.receiveLesson({
      "code": "def solve(board):\n    if not board:\n        return\n    rows, cols = len(board), len(board[0])\n    \n    def dfs(r, c):\n        if r < 0 or r >= rows or c < 0 or c >= cols or board[r][c] != 'O':\n            return\n        board[r][c] = 'S'  # Safe\n        for dr, dc in [(0,1),(0,-1),(1,0),(-1,0)]:\n            dfs(r+dr, c+dc)\n    \n    # Mark border-connected O's as safe\n    for r in range(rows):\n        dfs(r, 0); dfs(r, cols-1)\n    for c in range(cols):\n        dfs(0, c); dfs(rows-1, c)\n    \n    # Flip: O→X, S→O\n    for r in range(rows):\n        for c in range(cols):\n            if board[r][c] == 'O': board[r][c] = 'X'\n            elif board[r][c] == 'S': board[r][c] = 'O'",
      "numbered": false
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -261,9 +296,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def maximal_square(matrix):\n    if not matrix:\n        return 0\n    rows, cols = len(matrix), len(matrix[0])\n    dp = [[0]*cols for _ in range(rows)]\n    max_side = 0\n    for i in range(rows):\n        for j in range(cols):\n            if matrix[i][j] == '1':\n                if i == 0 or j == 0:\n                    dp[i][j] = 1\n                else:\n                    dp[i][j] = min(dp[i-1][j], dp[i][j-1], dp[i-1][j-1]) + 1\n                max_side = max(max_side, dp[i][j])\n    return max_side ** 2\n\nm = [[\"1\",\"0\",\"1\",\"0\",\"0\"],[\"1\",\"0\",\"1\",\"1\",\"1\"],\n     [\"1\",\"1\",\"1\",\"1\",\"1\"],[\"1\",\"0\",\"0\",\"1\",\"0\"]]\nprint(maximal_square(m))  # Output: 4",
-     "numbered": false
+     "numbered": false,
+     "out": "4"
     }
-   ]
+   ],
+   "level": "expert"
   },
   {
    "t": "drill",
@@ -274,9 +311,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def unique_paths(m, n):\n    dp = [[1]*n for _ in range(m)]\n    for i in range(1, m):\n        for j in range(1, n):\n            dp[i][j] = dp[i-1][j] + dp[i][j-1]\n    return dp[m-1][n-1]\n\nprint(unique_paths(3, 7))  # Output: 28",
-     "numbered": false
+     "numbered": false,
+     "out": "28"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -287,9 +326,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def min_path_sum(grid):\n    m, n = len(grid), len(grid[0])\n    for i in range(1, m):\n        grid[i][0] += grid[i-1][0]\n    for j in range(1, n):\n        grid[0][j] += grid[0][j-1]\n    for i in range(1, m):\n        for j in range(1, n):\n            grid[i][j] += min(grid[i-1][j], grid[i][j-1])\n    return grid[m-1][n-1]\n\nprint(min_path_sum([[1,3,1],[1,5,1],[4,2,1]]))  # Output: 7",
-     "numbered": false
+     "numbered": false,
+     "out": "7"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -300,9 +341,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import random\n\nclass SkipListNode:\n    def __init__(self, val, level):\n        self.val = val\n        self.forward = [None] * (level + 1)\n\nclass SkipList:\n    def __init__(self, max_level=16):\n        self.max_level = max_level\n        self.header = SkipListNode(-1, max_level)\n        self.level = 0\n    \n    def random_level(self):\n        lvl = 0\n        while random.random() < 0.5 and lvl < self.max_level:\n            lvl += 1\n        return lvl\n    \n    def insert(self, val):\n        update = [None] * (self.max_level + 1)\n        current = self.header\n        for i in range(self.level, -1, -1):\n            while current.forward[i] and current.forward[i].val < val:\n                current = current.forward[i]\n            update[i] = current\n        \n        lvl = self.random_level()\n        if lvl > self.level:\n            for i in range(self.level + 1, lvl + 1):\n                update[i] = self.header\n            self.level = lvl\n        \n        new_node = SkipListNode(val, lvl)\n        for i in range(lvl + 1):\n            new_node.forward[i] = update[i].forward[i]\n            update[i].forward[i] = new_node\n    \n    def search(self, val):\n        current = self.header\n        for i in range(self.level, -1, -1):\n            while current.forward[i] and current.forward[i].val < val:\n                current = current.forward[i]\n        current = current.forward[0]\n        return current and current.val == val\n\nsl = SkipList()\nfor v in [3, 6, 7, 9, 12, 19, 17]:\n    sl.insert(v)\nprint(sl.search(7))   # Output: True\nprint(sl.search(10))  # Output: False",
-     "numbered": false
+     "numbered": false,
+     "out": "True\nFalse"
     }
-   ]
+   ],
+   "level": "expert"
   }
  ],
  "takeaways": [

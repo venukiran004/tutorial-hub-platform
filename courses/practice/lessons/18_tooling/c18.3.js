@@ -26,6 +26,8 @@ EC.receiveLesson({
      "items": [
       "**Answer before you reveal.** Even a wrong attempt makes the answer stick; reading first does not.",
       "**Say the complexity out loud** where the problem has one. Getting it wrong is the useful part.",
+      "**Outputs are real.** Every Output panel is what the program printed on CPython 3.14.6 (64-bit, Windows). A panel marked *one run* holds times, ids or orderings that change from run to run, and paths print with `\\` where macOS and Linux print `/`.",
+      "**Filter by level** in the bar. Levels are assigned by rule (the module, the length of the solution and the techniques it needs), so treat them as a guide to order, not a verdict.",
       "Use the bar above to open or close everything at once, and **Ctrl K** to jump to another set."
      ]
     }
@@ -45,9 +47,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import unittest\nfrom unittest.mock import patch, MagicMock\n\ndef get_user_name(client, user_id):\n    return client.fetch(user_id)[\"name\"].title()\n\nclient = MagicMock()\nclient.fetch.return_value = {\"name\": \"ada lovelace\"}\n\nprint(get_user_name(client, 7))            # Output: Ada Lovelace\nprint(client.fetch.call_count)             # Output: 1\nclient.fetch.assert_called_once_with(7)\nprint(\"assertion passed\")                  # Output: assertion passed\n\nimport random\nwith patch(\"random.randint\", return_value=4):\n    print(random.randint(1, 100))          # Output: 4\nprint(random.randint(1, 1) == 1)           # Output: True",
-     "numbered": false
+     "numbered": false,
+     "out": "Ada Lovelace\n1\nassertion passed\n4\nTrue"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -58,9 +62,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import doctest\n\ndef normalise(name):\n    \"\"\"Strip and title-case a name.\n\n    >>> normalise(\"  ada lovelace \")\n    'Ada Lovelace'\n    >>> normalise(\"ALAN TURING\")\n    'Alan Turing'\n    \"\"\"\n    return name.strip().title()\n\nresults = doctest.testmod(verbose=False)\nprint(\"attempted:\", results.attempted, \"failed:\", results.failed)\n# Output: attempted: 2 failed: 0",
-     "numbered": false
+     "numbered": false,
+     "out": "attempted: 2 failed: 0"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -71,9 +77,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import io\nimport logging\n\nstream = io.StringIO()\nhandler = logging.StreamHandler(stream)\nhandler.setFormatter(logging.Formatter(\"%(levelname)s|%(name)s|%(message)s\"))\n\nlog = logging.getLogger(\"orders\")\nlog.setLevel(logging.INFO)\nlog.handlers = [handler]\nlog.propagate = False\n\nlog.debug(\"not emitted - below the level\")\nlog.info(\"order received\")\nlog.warning(\"stock low\")\n\nprint(stream.getvalue().strip().split(\"\\n\"))\n# Output: ['INFO|orders|order received', 'WARNING|orders|stock low']\n\n# print() writes to stdout with no level, no logger name and no way to turn it\n# off in production. That is the whole argument for logging.",
-     "numbered": false
+     "numbered": false,
+     "out": "['INFO|orders|order received', 'WARNING|orders|stock low']"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -84,9 +92,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import io\nimport logging\n\nstream = io.StringIO()\nlog = logging.getLogger(\"job\")\nlog.setLevel(logging.ERROR)\nlog.handlers = [logging.StreamHandler(stream)]\nlog.propagate = False\n\ntry:\n    1 / 0\nexcept ZeroDivisionError:\n    log.exception(\"job failed\")      # == log.error(..., exc_info=True)\n\ntext = stream.getvalue()\nprint(\"job failed\" in text)                       # Output: True\nprint(\"ZeroDivisionError\" in text)                # Output: True\nprint(\"Traceback\" in text)                        # Output: True",
-     "numbered": false
+     "numbered": false,
+     "out": "True\nTrue\nTrue"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -97,9 +107,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import subprocess\nimport sys\n\nopen(\"wc.py\", \"w\", encoding=\"utf-8\").write(\n    \"import sys\\n\"\n    \"lines = sys.stdin.read().splitlines()\\n\"\n    \"print(len(lines), sum(len(l.split()) for l in lines))\\n\")\n\nr = subprocess.run([sys.executable, \"wc.py\"], input=\"one two\\nthree four five\\n\",\n                   capture_output=True, text=True)\nprint(r.stdout.strip())         # Output: 2 5\n\n# Reading stdin is what makes a tool composable in a pipeline.",
-     "numbered": false
+     "numbered": false,
+     "out": "2 5"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -110,9 +122,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import subprocess\nimport sys\n\nopen(\"check.py\", \"w\", encoding=\"utf-8\").write(\n    \"import sys\\n\"\n    \"value = int(sys.argv[1])\\n\"\n    \"if value < 0:\\n\"\n    \"    print('negative', file=sys.stderr)\\n\"\n    \"    sys.exit(2)\\n\"\n    \"print('ok')\\n\")\n\nok = subprocess.run([sys.executable, \"check.py\", \"5\"], capture_output=True, text=True)\nprint(ok.returncode, ok.stdout.strip())        # Output: 0 ok\n\nbad = subprocess.run([sys.executable, \"check.py\", \"-1\"], capture_output=True, text=True)\nprint(bad.returncode, bad.stderr.strip())      # Output: 2 negative\n\n# 0 means success; anything else is a failure a shell or CI job can branch on.",
-     "numbered": false
+     "numbered": false,
+     "out": "0 ok\n2 negative"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -123,9 +137,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import json\nimport os\n\nopen(\"config.json\", \"w\", encoding=\"utf-8\").write(json.dumps({\"port\": 8080, \"debug\": False}))\nos.environ[\"APP_PORT\"] = \"9000\"\n\nDEFAULTS = {\"port\": 80, \"debug\": False, \"host\": \"localhost\"}\n\ndef load(cli_args=None):\n    cfg = dict(DEFAULTS)                                     # 1. defaults\n    cfg.update(json.load(open(\"config.json\", encoding=\"utf-8\")))   # 2. file\n    for key in cfg:                                          # 3. environment\n        env = os.environ.get(\"APP_\" + key.upper())\n        if env is not None:\n            cfg[key] = type(cfg[key])(env) if not isinstance(cfg[key], bool) else env == \"1\"\n    cfg.update(cli_args or {})                               # 4. command line\n    return cfg\n\nprint(load())                       # Output: {'port': 9000, 'debug': False, 'host': 'localhost'}\nprint(load({\"port\": 1234}))         # Output: {'port': 1234, 'debug': False, 'host': 'localhost'}",
-     "numbered": false
+     "numbered": false,
+     "out": "{'port': 9000, 'debug': False, 'host': 'localhost'}\n{'port': 1234, 'debug': False, 'host': 'localhost'}"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -136,9 +152,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import pprint\n\ndata = {\"users\": [{\"id\": 1, \"roles\": [\"admin\", \"dev\"], \"active\": True},\n                  {\"id\": 2, \"roles\": [\"viewer\"], \"active\": False}],\n        \"total\": 2}\n\nout = pprint.pformat(data, width=50, sort_dicts=True)\nprint(out.count(\"\\n\") > 3)             # Output: True\nprint(pprint.pformat({\"b\": 1, \"a\": 2}, sort_dicts=True))   # Output: {'a': 2, 'b': 1}\nprint(pprint.pformat({\"b\": 1, \"a\": 2}, sort_dicts=False))  # Output: {'b': 1, 'a': 2}\n\ndeep = {\"a\": {\"b\": {\"c\": {\"d\": 1}}}}\nprint(pprint.pformat(deep, depth=2))    # Output: {'a': {'b': {...}}}\n\n# print() puts a 4,000-character dict on one line. pprint wraps it, sorts it,\n# and can truncate depth so you can actually see the shape.",
-     "numbered": false
+     "numbered": false,
+     "out": "True\n{'a': 2, 'b': 1}\n{'b': 1, 'a': 2}\n{'a': {'b': {...}}}"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -149,9 +167,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import uuid\n\na = uuid.uuid4()\nb = uuid.uuid4()\nprint(a != b)                       # Output: True\nprint(len(str(a)), str(a).count(\"-\"))    # Output: 36 4\nprint(a.version)                    # Output: 4\n\nfixed = uuid.UUID(\"12345678-1234-5678-1234-567812345678\")\nprint(fixed.hex)                    # Output: 12345678123456781234567812345678\nprint(len(fixed.bytes))             # Output: 16\n\nNS = uuid.NAMESPACE_DNS\nprint(uuid.uuid5(NS, \"example.com\") == uuid.uuid5(NS, \"example.com\"))\n# Output: True\n\n# uuid4 is random - use it for IDs. uuid5 is a hash of a namespace plus a name,\n# so the same input always gives the same UUID, which is what you want for\n# deterministic deduplication.",
-     "numbered": false
+     "numbered": false,
+     "out": "True\n36 4\n4\n12345678123456781234567812345678\n16\nTrue"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -162,9 +182,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import warnings\n\ndef old_api():\n    warnings.warn(\"old_api() is deprecated, use new_api()\",\n                  DeprecationWarning, stacklevel=2)\n    return \"result\"\n\nwith warnings.catch_warnings(record=True) as caught:\n    warnings.simplefilter(\"always\")\n    print(old_api())                              # Output: result\n    print(len(caught), caught[0].category.__name__)\n    # Output: 1 DeprecationWarning\n\nwith warnings.catch_warnings():\n    warnings.simplefilter(\"error\", DeprecationWarning)\n    try:\n        old_api()\n    except DeprecationWarning:\n        print(\"promoted to an exception\")         # Output: promoted to an exception\n\n# DeprecationWarning is hidden by default outside __main__, which is why library\n# users never see it. Run your tests with -W error::DeprecationWarning.",
-     "numbered": false
+     "numbered": false,
+     "out": "result\n1 DeprecationWarning\npromoted to an exception"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -175,9 +197,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import configparser\n\nopen(\"app.ini\", \"w\", encoding=\"utf-8\").write(\n    \"[DEFAULT]\\nretries = 3\\ndebug = no\\n\\n\"\n    \"[db]\\nhost = localhost\\nport = 5432\\ndebug = yes\\n\\n\"\n    \"[cache]\\nhost = redis\\n\")\n\ncfg = configparser.ConfigParser()\ncfg.read(\"app.ini\")\n\nprint(cfg[\"db\"][\"host\"], cfg[\"cache\"][\"host\"])     # Output: localhost redis\nprint(cfg.getint(\"db\", \"port\"))                    # Output: 5432\nprint(cfg.getboolean(\"db\", \"debug\"), cfg.getboolean(\"cache\", \"debug\"))\n# Output: True False\nprint(cfg.getint(\"cache\", \"retries\"))              # Output: 3\nprint(sorted(cfg.sections()))                      # Output: ['cache', 'db']\n\n# [DEFAULT] values are inherited by every section unless overridden, and every\n# value is a STRING until you ask for it with a typed getter.",
-     "numbered": false
+     "numbered": false,
+     "out": "localhost redis\n5432\nTrue False\n3\n['cache', 'db']"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -188,9 +212,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import tomllib\n\nopen(\"pyproject.toml\", \"wb\").write(b\"\"\"\n[project]\nname = \"demo\"\nversion = \"1.2.3\"\nrequires-python = \">=3.11\"\ndependencies = [\"requests>=2\", \"rich\"]\n\n[tool.pytest.ini_options]\naddopts = \"-q\"\ntestpaths = [\"tests\"]\n\"\"\")\n\nwith open(\"pyproject.toml\", \"rb\") as f:      # tomllib needs BINARY mode\n    cfg = tomllib.load(f)\n\nprint(cfg[\"project\"][\"name\"], cfg[\"project\"][\"version\"])   # Output: demo 1.2.3\nprint(cfg[\"project\"][\"dependencies\"])        # Output: ['requests>=2', 'rich']\nprint(cfg[\"tool\"][\"pytest\"][\"ini_options\"][\"testpaths\"])   # Output: ['tests']\nprint(type(cfg[\"project\"][\"version\"]).__name__)            # Output: str\n\n# tomllib is read-only and stdlib since 3.11; use tomli-w or tomlkit to write.",
-     "numbered": false
+     "numbered": false,
+     "out": "demo 1.2.3\n['requests>=2', 'rich']\n['tests']\nstr"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -201,9 +227,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import doctest\n\ndef make_user(name):\n    \"\"\"Build a user record.\n\n    >>> make_user(\"ada\")[\"name\"]\n    'ada'\n    >>> sorted(make_user(\"ada\"))\n    ['active', 'name']\n    >>> make_user(\"ada\")           # doctest: +ELLIPSIS\n    {'name': 'ada', ...}\n    \"\"\"\n    return {\"name\": name, \"active\": True}\n\nresult = doctest.testmod(verbose=False)\nprint(\"attempted:\", result.attempted, \"failed:\", result.failed)\n# Output: attempted: 3 failed: 0\n\n# A raw dict repr is fragile, so the examples either pick one field or use\n# +ELLIPSIS. Sorting is how you make a set or dict comparison deterministic.",
-     "numbered": false
+     "numbered": false,
+     "out": "attempted: 3 failed: 0"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -223,7 +251,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -243,7 +272,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -263,7 +293,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -283,7 +314,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -303,7 +335,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -323,7 +356,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -343,7 +377,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -363,7 +398,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -383,7 +419,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -403,7 +440,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -423,7 +461,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -443,7 +482,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -463,7 +503,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -483,7 +524,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -503,7 +545,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -523,7 +566,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "intermediate"
   }
  ],
  "takeaways": [

@@ -26,6 +26,8 @@ EC.receiveLesson({
      "items": [
       "**Answer before you reveal.** Even a wrong attempt makes the answer stick; reading first does not.",
       "**Say the complexity out loud** where the problem has one. Getting it wrong is the useful part.",
+      "**Outputs are real.** Every Output panel is what the program printed on CPython 3.14.6 (64-bit, Windows). A panel marked *one run* holds times, ids or orderings that change from run to run, and paths print with `\\` where macOS and Linux print `/`.",
+      "**Filter by level** in the bar. Levels are assigned by rule (the module, the length of the solution and the techniques it needs), so treat them as a guide to order, not a verdict.",
       "Use the bar above to open or close everything at once, and **Ctrl K** to jump to another set."
      ]
     }
@@ -49,7 +51,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -69,7 +72,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -89,7 +93,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -109,7 +114,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -129,7 +135,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -149,7 +156,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -169,7 +177,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -189,7 +198,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -209,7 +219,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -229,7 +240,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -249,7 +261,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -269,7 +282,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -289,7 +303,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -298,12 +313,12 @@ EC.receiveLesson({
    "body": [
     {
      "t": "p",
-     "text": "**Answer:** (Sizes are platform-dependent, typical 64-bit):"
+     "text": "**Answer:** (64-bit CPython 3.14. Strings shrank by 8 bytes in 3.12 and tuples grew by 8 in 3.14.)"
     },
     {
      "t": "code",
      "lang": "text",
-     "code": "int: 28 bytes\nfloat: 24 bytes\nstr_empty: 49 bytes\nstr_a: 50 bytes\nlist_empty: 56 bytes\ndict_empty: 64 bytes\ntuple_empty: 40 bytes\nset_empty: 216 bytes",
+     "code": "int: 28 bytes\nfloat: 24 bytes\nstr_empty: 41 bytes\nstr_a: 42 bytes\nlist_empty: 56 bytes\ndict_empty: 64 bytes\ntuple_empty: 48 bytes\nset_empty: 216 bytes",
      "numbered": false
     },
     {
@@ -319,7 +334,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -328,7 +344,7 @@ EC.receiveLesson({
    "body": [
     {
      "t": "p",
-     "text": "**Answer:** `Slotted: 48 bytes`, `Regular: 56 bytes` (on 3.11), `False`, `True` **Explanation:** `__slots__` eliminates `__dict__`, saving memory. No dynamic attributes allowed."
+     "text": "**Answer:** `Slotted: 48 bytes`, `Regular: 48 bytes` (56 on 3.11; 3.12 made instance dictionaries lazy), `False`, `True` **Explanation:** `__slots__` eliminates `__dict__`, saving memory. No dynamic attributes allowed."
     }
    ],
    "prompt": [
@@ -339,7 +355,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -359,7 +376,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -379,7 +397,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -399,7 +418,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -419,7 +439,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -428,7 +449,7 @@ EC.receiveLesson({
    "body": [
     {
      "t": "p",
-     "text": "**Answer:** `List: ~8856 bytes`, `Generator: ~200 bytes`, `Ratio: ~44.3x` **Explanation:** Generators are lazy — O(1) memory vs O(n) for lists."
+     "text": "**Answer:** `List: 8856 bytes`, `Generator: 208 bytes`, `Ratio: 42.6x` (64-bit CPython 3.14) **Explanation:** Generators are lazy — O(1) memory vs O(n) for lists."
     }
    ],
    "prompt": [
@@ -439,7 +460,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -459,7 +481,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -479,7 +502,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -499,7 +523,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -519,7 +544,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -549,7 +575,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -558,7 +585,7 @@ EC.receiveLesson({
    "body": [
     {
      "t": "p",
-     "text": "**Answer:** `Dict: 184 bytes` (on 3.11), `Tuple: 64 bytes`, `NamedTuple: 64 bytes` **Explanation:** NamedTuples have same memory as regular tuples — much less than dicts."
+     "text": "**Answer:** `Dict: 184 bytes` (on 3.11), `Tuple: 72 bytes`, `NamedTuple: 72 bytes` (64 before 3.14, which added a cached hash to tuples) **Explanation:** NamedTuples have same memory as regular tuples — much less than dicts."
     }
    ],
    "prompt": [
@@ -569,7 +596,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -589,7 +617,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -598,7 +627,7 @@ EC.receiveLesson({
    "body": [
     {
      "t": "p",
-     "text": "**Answer:** `[0, 1, 1, 2, 3, 5, 8, 13, 21, 34]`, `Generator size: ~200 bytes` **Explanation:** Generator maintains only current state — constant memory regardless of sequence length."
+     "text": "**Answer:** `[0, 1, 1, 2, 3, 5, 8, 13, 21, 34]`, `Generator size: 208 bytes` (64-bit CPython 3.14) **Explanation:** Generator maintains only current state — constant memory regardless of sequence length."
     }
    ],
    "prompt": [
@@ -609,7 +638,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -629,7 +659,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -649,7 +680,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "intermediate"
   }
  ],
  "takeaways": [

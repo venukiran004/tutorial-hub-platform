@@ -26,6 +26,8 @@ EC.receiveLesson({
      "items": [
       "**Answer before you reveal.** Even a wrong attempt makes the answer stick; reading first does not.",
       "**Say the complexity out loud** where the problem has one. Getting it wrong is the useful part.",
+      "**Outputs are real.** Every Output panel is what the program printed on CPython 3.14.6 (64-bit, Windows). A panel marked *one run* holds times, ids or orderings that change from run to run, and paths print with `\\` where macOS and Linux print `/`.",
+      "**Filter by level** in the bar. Levels are assigned by rule (the module, the length of the solution and the techniques it needs), so treat them as a guide to order, not a verdict.",
       "Use the bar above to open or close everything at once, and **Ctrl K** to jump to another set."
      ]
     }
@@ -39,10 +41,12 @@ EC.receiveLesson({
     {
      "t": "code",
      "lang": "python",
-     "code": "def wave_sort(lst):\n    \"\"\"Arrange so arr[0] >= arr[1] <= arr[2] >= arr[3]...\"\"\"\n    lst.sort()\n    for i in range(0, len(lst) - 1, 2):\n        lst[i], lst[i+1] = lst[i+1], lst[i]\n    return lst\n\nprint(wave_sort([10, 5, 6, 3, 2, 20, 100, 80]))\n# Output: [5, 2, 6, 3, 20, 10, 100, 80] (or similar valid wave)",
-     "numbered": false
+     "code": "def wave_sort(lst):\n    \"\"\"Arrange so arr[0] >= arr[1] <= arr[2] >= arr[3]...\"\"\"\n    lst.sort()\n    for i in range(0, len(lst) - 1, 2):\n        lst[i], lst[i+1] = lst[i+1], lst[i]\n    return lst\n\nprint(wave_sort([10, 5, 6, 3, 2, 20, 100, 80]))\n# Output: [3, 2, 6, 5, 20, 10, 100, 80]",
+     "numbered": false,
+     "out": "[3, 2, 6, 5, 20, 10, 100, 80]"
     }
-   ]
+   ],
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -53,9 +57,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def wiggle_sort(nums):\n    \"\"\"nums[0] < nums[1] > nums[2] < nums[3]...\"\"\"\n    for i in range(1, len(nums)):\n        if (i % 2 == 1 and nums[i] < nums[i-1]) or \\\n           (i % 2 == 0 and nums[i] > nums[i-1]):\n            nums[i], nums[i-1] = nums[i-1], nums[i]\n    return nums\n\nprint(wiggle_sort([3, 5, 2, 1, 6, 4]))\n# Output: [3, 5, 1, 6, 2, 4] (or similar valid wiggle)",
-     "numbered": false
+     "numbered": false,
+     "out": "[3, 5, 1, 6, 2, 4]"
     }
-   ]
+   ],
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -66,9 +72,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def pancake_sort(lst):\n    def flip(arr, k):\n        arr[:k+1] = arr[:k+1][::-1]\n    \n    for size in range(len(lst), 1, -1):\n        max_idx = lst.index(max(lst[:size]))\n        if max_idx != size - 1:\n            flip(lst, max_idx)\n            flip(lst, size - 1)\n    return lst\n\nprint(pancake_sort([3, 6, 2, 7, 4, 5, 1]))\n# Output: [1, 2, 3, 4, 5, 6, 7]",
-     "numbered": false
+     "numbered": false,
+     "out": "[1, 2, 3, 4, 5, 6, 7]"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -79,9 +87,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def transpose(matrix):\n    return list(map(list, zip(*matrix)))\n\nm = [[1,2,3],[4,5,6]]\nprint(transpose(m))  # [[1,4],[2,5],[3,6]]",
-     "numbered": false
+     "numbered": false,
+     "out": "[[1, 4], [2, 5], [3, 6]]"
     }
-   ]
+   ],
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -92,9 +102,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def diagonal_traversal(matrix):\n    if not matrix: return []\n    rows, cols = len(matrix), len(matrix[0])\n    result = []\n    for d in range(rows + cols - 1):\n        if d % 2 == 0:\n            r = min(d, rows - 1)\n            c = d - r\n            while r >= 0 and c < cols:\n                result.append(matrix[r][c])\n                r -= 1; c += 1\n        else:\n            c = min(d, cols - 1)\n            r = d - c\n            while c >= 0 and r < rows:\n                result.append(matrix[r][c])\n                r += 1; c -= 1\n    return result\n\nm = [[1,2,3],[4,5,6],[7,8,9]]\nprint(diagonal_traversal(m))  # [1, 2, 4, 7, 5, 3, 6, 8, 9]",
-     "numbered": false
+     "numbered": false,
+     "out": "[1, 2, 4, 7, 5, 3, 6, 8, 9]"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -105,9 +117,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def spiral_order(matrix):\n    result = []\n    while matrix:\n        result += matrix.pop(0)\n        if matrix and matrix[0]:\n            for row in matrix: result.append(row.pop())\n        if matrix:\n            result += matrix.pop()[::-1]\n        if matrix and matrix[0]:\n            for row in reversed(matrix): result.append(row.pop(0))\n    return result\n\nm = [[1,2,3,4],[5,6,7,8],[9,10,11,12]]\nprint(spiral_order(m))\n# [1, 2, 3, 4, 8, 12, 11, 10, 9, 5, 6, 7]",
-     "numbered": false
+     "numbered": false,
+     "out": "[1, 2, 3, 4, 8, 12, 11, 10, 9, 5, 6, 7]"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -118,9 +132,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def search_matrix(matrix, target):\n    \"\"\"Rows sorted, first elem of each row > last of previous.\"\"\"\n    if not matrix: return False\n    rows, cols = len(matrix), len(matrix[0])\n    lo, hi = 0, rows * cols - 1\n    while lo <= hi:\n        mid = (lo + hi) // 2\n        val = matrix[mid // cols][mid % cols]\n        if val == target: return True\n        elif val < target: lo = mid + 1\n        else: hi = mid - 1\n    return False\n\nm = [[1,3,5,7],[10,11,16,20],[23,30,34,60]]\nprint(search_matrix(m, 3))   # True\nprint(search_matrix(m, 13))  # False",
-     "numbered": false
+     "numbered": false,
+     "out": "True\nFalse"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -131,9 +147,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def search_sorted_matrix(matrix, target):\n    \"\"\"Each row and column sorted independently.\"\"\"\n    if not matrix: return False\n    row, col = 0, len(matrix[0]) - 1\n    while row < len(matrix) and col >= 0:\n        if matrix[row][col] == target: return True\n        elif matrix[row][col] > target: col -= 1\n        else: row += 1\n    return False\n\nm = [[1,4,7,11],[2,5,8,12],[3,6,9,16],[10,13,14,17]]\nprint(search_sorted_matrix(m, 5))   # True\nprint(search_sorted_matrix(m, 20))  # False",
-     "numbered": false
+     "numbered": false,
+     "out": "True\nFalse"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -144,9 +162,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def maximal_rectangle(matrix):\n    if not matrix: return 0\n    cols = len(matrix[0])\n    heights = [0] * cols\n    max_area = 0\n    for row in matrix:\n        for j in range(cols):\n            heights[j] = heights[j] + 1 if row[j] == 1 else 0\n        max_area = max(max_area, largest_rectangle(heights))\n    return max_area\n\ndef largest_rectangle(heights):\n    stack = [-1]\n    max_area = 0\n    for i, h in enumerate(heights):\n        while stack[-1] != -1 and heights[stack[-1]] >= h:\n            height = heights[stack.pop()]\n            width = i - stack[-1] - 1\n            max_area = max(max_area, height * width)\n        stack.append(i)\n    while stack[-1] != -1:\n        height = heights[stack.pop()]\n        width = len(heights) - stack[-1] - 1\n        max_area = max(max_area, height * width)\n    return max_area\n\nm = [[1,0,1,0,0],[1,0,1,1,1],[1,1,1,1,1],[1,0,0,1,0]]\nprint(maximal_rectangle(m))  # Output: 6",
-     "numbered": false
+     "numbered": false,
+     "out": "6"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -157,9 +177,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def game_of_life(board):\n    rows, cols = len(board), len(board[0])\n    copy = [row[:] for row in board]\n    for r in range(rows):\n        for c in range(cols):\n            neighbors = 0\n            for dr in [-1, 0, 1]:\n                for dc in [-1, 0, 1]:\n                    if dr == 0 and dc == 0: continue\n                    nr, nc = r + dr, c + dc\n                    if 0 <= nr < rows and 0 <= nc < cols:\n                        neighbors += copy[nr][nc]\n            if copy[r][c] == 1:\n                board[r][c] = 1 if neighbors in (2, 3) else 0\n            else:\n                board[r][c] = 1 if neighbors == 3 else 0\n    return board\n\nboard = [[0,1,0],[0,0,1],[1,1,1],[0,0,0]]\nprint(game_of_life(board))\n# [[0,0,0],[1,0,1],[0,1,1],[0,1,0]]",
-     "numbered": false
+     "numbered": false,
+     "out": "[[0, 0, 0], [1, 0, 1], [0, 1, 1], [0, 1, 0]]"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -170,9 +192,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def num_islands(grid):\n    if not grid: return 0\n    rows, cols = len(grid), len(grid[0])\n    count = 0\n    \n    def dfs(r, c):\n        if r < 0 or r >= rows or c < 0 or c >= cols or grid[r][c] != 1:\n            return\n        grid[r][c] = 0\n        dfs(r+1, c); dfs(r-1, c); dfs(r, c+1); dfs(r, c-1)\n    \n    for r in range(rows):\n        for c in range(cols):\n            if grid[r][c] == 1:\n                dfs(r, c)\n                count += 1\n    return count\n\ngrid = [[1,1,0,0],[1,0,0,1],[0,0,1,1],[0,0,0,0]]\nprint(num_islands(grid))  # Output: 2",
-     "numbered": false
+     "numbered": false,
+     "out": "2"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -183,9 +207,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "from collections import deque\n\ndef shortest_path(grid):\n    rows, cols = len(grid), len(grid[0])\n    if grid[0][0] == 1 or grid[rows-1][cols-1] == 1:\n        return -1\n    queue = deque([(0, 0, 1)])\n    visited = {(0, 0)}\n    while queue:\n        r, c, dist = queue.popleft()\n        if r == rows-1 and c == cols-1:\n            return dist\n        for dr, dc in [(0,1),(0,-1),(1,0),(-1,0)]:\n            nr, nc = r+dr, c+dc\n            if 0 <= nr < rows and 0 <= nc < cols and grid[nr][nc] == 0 and (nr,nc) not in visited:\n                visited.add((nr, nc))\n                queue.append((nr, nc, dist+1))\n    return -1\n\ngrid = [[0,0,0],[1,1,0],[0,0,0],[0,1,1],[0,0,0]]\nprint(shortest_path(grid))  # Output: 11",
-     "numbered": false
+     "numbered": false,
+     "out": "11"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -196,9 +222,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def flood_fill(image, sr, sc, new_color):\n    original = image[sr][sc]\n    if original == new_color:\n        return image\n    rows, cols = len(image), len(image[0])\n    \n    def dfs(r, c):\n        if r < 0 or r >= rows or c < 0 or c >= cols or image[r][c] != original:\n            return\n        image[r][c] = new_color\n        dfs(r+1,c); dfs(r-1,c); dfs(r,c+1); dfs(r,c-1)\n    \n    dfs(sr, sc)\n    return image\n\nimg = [[1,1,1],[1,1,0],[1,0,1]]\nprint(flood_fill(img, 1, 1, 2))\n# [[2,2,2],[2,2,0],[2,0,1]]",
-     "numbered": false
+     "numbered": false,
+     "out": "[[2, 2, 2], [2, 2, 0], [2, 0, 1]]"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -209,7 +237,8 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def pascals_triangle(n):\n    triangle = [[1]]\n    for i in range(1, n):\n        prev = triangle[-1]\n        row = [1] + [prev[j]+prev[j+1] for j in range(len(prev)-1)] + [1]\n        triangle.append(row)\n    return triangle\n\nfor row in pascals_triangle(6):\n    print(row)\n# [1], [1,1], [1,2,1], [1,3,3,1], [1,4,6,4,1], [1,5,10,10,5,1]",
-     "numbered": false
+     "numbered": false,
+     "out": "[1]\n[1, 1]\n[1, 2, 1]\n[1, 3, 3, 1]\n[1, 4, 6, 4, 1]\n[1, 5, 10, 10, 5, 1]"
     },
     {
      "t": "p",
@@ -220,16 +249,19 @@ EC.receiveLesson({
      "lang": "python",
      "title": "Alternative — recursive",
      "code": "def pascal(n):\n    triangle = [[1]]\n    for i in range(1, n):\n        row = [1]\n        for j in range(1, i):\n            row.append(triangle[i-1][j-1] + triangle[i-1][j])\n        row.append(1)\n        triangle.append(row)\n    return triangle\n\nfor row in pascal(5):\n    print(row)\n# [1]  [1,1]  [1,2,1]  [1,3,3,1]  [1,4,6,4,1]",
-     "numbered": false
+     "numbered": false,
+     "out": "[1]\n[1, 1]\n[1, 2, 1]\n[1, 3, 3, 1]\n[1, 4, 6, 4, 1]"
     },
     {
      "t": "code",
      "lang": "python",
      "title": "Alternative — recursive",
      "code": "def pascals_triangle(n):\n    triangle = []\n    for i in range(n):\n        row = [1]\n        if triangle:\n            for j in range(1, i):\n                row.append(triangle[-1][j-1] + triangle[-1][j])\n            row.append(1)\n        triangle.append(row)\n    return triangle\n\nfor row in pascals_triangle(6):\n    print(row)",
-     "numbered": false
+     "numbered": false,
+     "out": "[1]\n[1, 1]\n[1, 2, 1]\n[1, 3, 3, 1]\n[1, 4, 6, 4, 1]\n[1, 5, 10, 10, 5, 1]"
     }
-   ]
+   ],
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -240,9 +272,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def magic_square(n):\n    \"\"\"Generate odd-order magic square using Siamese method.\"\"\"\n    if n % 2 == 0:\n        return None\n    square = [[0]*n for _ in range(n)]\n    i, j = 0, n // 2\n    for num in range(1, n*n + 1):\n        square[i][j] = num\n        ni, nj = (i-1) % n, (j+1) % n\n        if square[ni][nj] != 0:\n            ni, nj = (i+1) % n, j\n        i, j = ni, nj\n    return square\n\nfor row in magic_square(3):\n    print(row)\n# [2, 7, 6], [9, 5, 1], [4, 3, 8]  (all rows/cols/diags sum to 15)",
-     "numbered": false
+     "numbered": false,
+     "out": "[8, 1, 6]\n[3, 5, 7]\n[4, 9, 2]"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -253,9 +287,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def josephus(n, k):\n    people = list(range(1, n + 1))\n    order = []\n    idx = 0\n    while people:\n        idx = (idx + k - 1) % len(people)\n        order.append(people.pop(idx))\n    return order\n\nresult = josephus(7, 3)\nprint(f\"Elimination order: {result}\")\nprint(f\"Survivor: {result[-1]}\")\n# Elimination order: [3, 6, 2, 7, 5, 1, 4]\n# Survivor: 4",
-     "numbered": false
+     "numbered": false,
+     "out": "Elimination order: [3, 6, 2, 7, 5, 1, 4]\nSurvivor: 4"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -266,9 +302,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "from collections import deque\n\nd = deque()\nd.append(1)        # Right: [1]\nd.append(2)        # Right: [1, 2]\nd.appendleft(0)    # Left:  [0, 1, 2]\nd.extend([3, 4])   # Right: [0, 1, 2, 3, 4]\nd.extendleft([-2, -1])  # Left: [-1, -2, 0, 1, 2, 3, 4]\n\nprint(d.pop())      # 4\nprint(d.popleft())  # -1\nd.rotate(2)         # Rotate right by 2\nprint(list(d))\nd.rotate(-1)        # Rotate left by 1\nprint(list(d))",
-     "numbered": false
+     "numbered": false,
+     "out": "4\n-1\n[2, 3, -2, 0, 1]\n[3, -2, 0, 1, 2]"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -279,9 +317,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def next_greater_circular(nums):\n    n = len(nums)\n    result = [-1] * n\n    stack = []\n    for i in range(2 * n):\n        idx = i % n\n        while stack and nums[stack[-1]] < nums[idx]:\n            result[stack.pop()] = nums[idx]\n        if i < n:\n            stack.append(idx)\n    return result\n\nprint(next_greater_circular([1, 2, 1]))\n# Output: [2, -1, 2]\nprint(next_greater_circular([3, 8, 4, 1, 2]))\n# Output: [8, -1, 8, 2, 3]",
-     "numbered": false
+     "numbered": false,
+     "out": "[2, -1, 2]\n[8, -1, 8, 2, 3]"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -292,9 +332,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def max_diff(lst):\n    if len(lst) < 2:\n        return 0\n    min_elem = lst[0]\n    max_diff = 0\n    for i in range(1, len(lst)):\n        max_diff = max(max_diff, lst[i] - min_elem)\n        min_elem = min(min_elem, lst[i])\n    return max_diff\n\nprint(max_diff([2, 3, 10, 6, 4, 8, 1]))  # Output: 8 (10-2)\nprint(max_diff([7, 9, 5, 6, 3, 2]))       # Output: 2 (9-7)",
-     "numbered": false
+     "numbered": false,
+     "out": "8\n2"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -305,9 +347,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def min_jumps(nums):\n    n = len(nums)\n    if n <= 1: return 0\n    jumps = current_end = farthest = 0\n    for i in range(n - 1):\n        farthest = max(farthest, i + nums[i])\n        if i == current_end:\n            jumps += 1\n            current_end = farthest\n            if current_end >= n - 1:\n                break\n    return jumps\n\nprint(min_jumps([2, 3, 1, 1, 4]))  # Output: 2\nprint(min_jumps([1, 1, 1, 1, 1]))  # Output: 4",
-     "numbered": false
+     "numbered": false,
+     "out": "2\n4"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -318,9 +362,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def max_min_form(lst):\n    \"\"\"Rearrange sorted list: max, min, 2nd max, 2nd min, ...\"\"\"\n    lst.sort()\n    result = []\n    left, right = 0, len(lst) - 1\n    while left <= right:\n        result.append(lst[right]); right -= 1\n        if left <= right:\n            result.append(lst[left]); left += 1\n    return result\n\nprint(max_min_form([1, 2, 3, 4, 5, 6, 7]))\n# Output: [7, 1, 6, 2, 5, 3, 4]",
-     "numbered": false
+     "numbered": false,
+     "out": "[7, 1, 6, 2, 5, 3, 4]"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -331,9 +377,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def closest_pair(lst, target):\n    lst.sort()\n    left, right = 0, len(lst) - 1\n    best_pair = None\n    best_diff = float('inf')\n    while left < right:\n        s = lst[left] + lst[right]\n        diff = abs(s - target)\n        if diff < best_diff:\n            best_diff = diff\n            best_pair = (lst[left], lst[right])\n        if s < target: left += 1\n        elif s > target: right -= 1\n        else: return best_pair\n    return best_pair\n\nprint(closest_pair([1, 3, 5, 7, 9], 8))  # (1, 7) sum=8\nprint(closest_pair([1, 3, 5, 7, 9], 11))  # (1, 9) sum=10",
-     "numbered": false
+     "numbered": false,
+     "out": "(1, 7)\n(1, 9)"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -344,9 +392,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def remove_consecutive_dups(lst):\n    if not lst: return []\n    result = [lst[0]]\n    for i in range(1, len(lst)):\n        if lst[i] != lst[i-1]:\n            result.append(lst[i])\n    return result\n\nprint(remove_consecutive_dups([1,1,2,2,2,3,3,1,1,4]))\n# Output: [1, 2, 3, 1, 4]",
-     "numbered": false
+     "numbered": false,
+     "out": "[1, 2, 3, 1, 4]"
     }
-   ]
+   ],
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -357,9 +407,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "from itertools import groupby\nfrom operator import itemgetter\n\ndef group_consecutive(lst):\n    lst = sorted(set(lst))\n    groups = []\n    for k, g in groupby(enumerate(lst), lambda x: x[1] - x[0]):\n        group = list(map(itemgetter(1), g))\n        groups.append(group)\n    return groups\n\nprint(group_consecutive([1, 2, 3, 7, 8, 10, 11, 12, 20]))\n# Output: [[1, 2, 3], [7, 8], [10, 11, 12], [20]]",
-     "numbered": false
+     "numbered": false,
+     "out": "[[1, 2, 3], [7, 8], [10, 11, 12], [20]]"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -370,9 +422,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def find_extrema(lst):\n    local_min = []\n    local_max = []\n    for i in range(1, len(lst) - 1):\n        if lst[i] < lst[i-1] and lst[i] < lst[i+1]:\n            local_min.append((i, lst[i]))\n        elif lst[i] > lst[i-1] and lst[i] > lst[i+1]:\n            local_max.append((i, lst[i]))\n    return local_min, local_max\n\nmins, maxs = find_extrema([5, 2, 8, 1, 9, 3, 7])\nprint(f\"Local minima: {mins}\")   # [(1, 2), (3, 1), (5, 3)]\nprint(f\"Local maxima: {maxs}\")   # [(2, 8), (4, 9)]",
-     "numbered": false
+     "numbered": false,
+     "out": "Local minima: [(1, 2), (3, 1), (5, 3)]\nLocal maxima: [(2, 8), (4, 9)]"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -383,9 +437,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def longest_equal_01(lst):\n    \"\"\"Convert 0→-1, find longest subarray with sum 0.\"\"\"\n    sum_map = {0: -1}\n    current = max_len = 0\n    for i, val in enumerate(lst):\n        current += 1 if val == 1 else -1\n        if current in sum_map:\n            max_len = max(max_len, i - sum_map[current])\n        else:\n            sum_map[current] = i\n    return max_len\n\nprint(longest_equal_01([0, 1, 0, 0, 1, 1, 0]))  # Output: 6\nprint(longest_equal_01([0, 0, 1, 0, 1, 0, 1]))   # Output: 6",
-     "numbered": false
+     "numbered": false,
+     "out": "6\n6"
     }
-   ]
+   ],
+   "level": "intermediate"
   }
  ],
  "takeaways": [

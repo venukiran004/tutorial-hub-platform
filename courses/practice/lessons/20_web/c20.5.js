@@ -26,6 +26,8 @@ EC.receiveLesson({
      "items": [
       "**Answer before you reveal.** Even a wrong attempt makes the answer stick; reading first does not.",
       "**Say the complexity out loud** where the problem has one. Getting it wrong is the useful part.",
+      "**Outputs are real.** Every Output panel is what the program printed on CPython 3.14.6 (64-bit, Windows). A panel marked *one run* holds times, ids or orderings that change from run to run, and paths print with `\\` where macOS and Linux print `/`.",
+      "**Filter by level** in the bar. Levels are assigned by rule (the module, the length of the solution and the techniques it needs), so treat them as a guide to order, not a verdict.",
       "Use the bar above to open or close everything at once, and **Ctrl K** to jump to another set."
      ]
     }
@@ -64,7 +66,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -94,7 +97,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -124,7 +128,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -154,7 +159,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -184,7 +190,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -214,7 +221,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -244,7 +252,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -274,7 +283,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -304,7 +314,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -334,7 +345,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -364,7 +376,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -394,7 +407,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -424,7 +438,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -447,10 +462,6 @@ EC.receiveLesson({
     },
     {
      "t": "hr"
-    },
-    {
-     "t": "p",
-     "text": "**From the runnable 650-program set.** These were the `file1`…`file13_questions_*.py` files; they now live here, grouped by topic. Every program below was executed and the **Output** shown under it is that run's real stdout — nothing is hand-written."
     }
    ],
    "prompt": [
@@ -461,7 +472,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -472,19 +484,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "print(\"REST API design\")\nprint(\"  Resources: nouns, not verbs (/users, not /getUsers)\")\nprint(\"  Methods: GET (read), POST (create), PUT (replace),\")\nprint(\"           PATCH (partial update), DELETE (remove)\")\nprint(\"  Status codes: 200 OK, 201 Created, 404 Not Found, 422 Validation\")\nprint(\"  Versioning: /api/v1/users\")\nprint(\"  HATEOAS: include links in responses\")\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "REST API design\n  Resources: nouns, not verbs (/users, not /getUsers)\n  Methods: GET (read), POST (create), PUT (replace),\n           PATCH (partial update), DELETE (remove)\n  Status codes: 200 OK, 201 Created, 404 Not Found, 422 Validation\n  Versioning: /api/v1/users\n  HATEOAS: include links in responses",
-     "numbered": false
+     "numbered": false,
+     "out": "REST API design\n  Resources: nouns, not verbs (/users, not /getUsers)\n  Methods: GET (read), POST (create), PUT (replace),\n           PATCH (partial update), DELETE (remove)\n  Status codes: 200 OK, 201 Created, 404 Not Found, 422 Validation\n  Versioning: /api/v1/users\n  HATEOAS: include links in responses"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -495,19 +499,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "print(\"API versioning\")\nprint(\"  URL path: /api/v1/users (most common)\")\nprint(\"  Header: Accept: application/vnd.api+json;version=1\")\nprint(\"  Query param: /users?version=1\")\nprint(\"  Best practice: URL path versioning for simplicity\")\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "API versioning\n  URL path: /api/v1/users (most common)\n  Header: Accept: application/vnd.api+json;version=1\n  Query param: /users?version=1\n  Best practice: URL path versioning for simplicity",
-     "numbered": false
+     "numbered": false,
+     "out": "API versioning\n  URL path: /api/v1/users (most common)\n  Header: Accept: application/vnd.api+json;version=1\n  Query param: /users?version=1\n  Best practice: URL path versioning for simplicity"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -518,19 +514,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "print(\"Pagination strategies\")\nprint(\"  Offset-based: ?page=2&limit=20 (simple, skip problem)\")\nprint(\"  Cursor-based: ?cursor=eyJpZCI6MTAwfQ (consistent, no skip)\")\nprint(\"  Keyset: ?after_id=100&limit=20 (efficient, needs sorting key)\")\nprint(\"  Best: cursor-based for large datasets, offset for small\")\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Pagination strategies\n  Offset-based: ?page=2&limit=20 (simple, skip problem)\n  Cursor-based: ?cursor=eyJpZCI6MTAwfQ (consistent, no skip)\n  Keyset: ?after_id=100&limit=20 (efficient, needs sorting key)\n  Best: cursor-based for large datasets, offset for small",
-     "numbered": false
+     "numbered": false,
+     "out": "Pagination strategies\n  Offset-based: ?page=2&limit=20 (simple, skip problem)\n  Cursor-based: ?cursor=eyJpZCI6MTAwfQ (consistent, no skip)\n  Keyset: ?after_id=100&limit=20 (efficient, needs sorting key)\n  Best: cursor-based for large datasets, offset for small"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -541,19 +529,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "print(\"Filtering and sorting APIs\")\nprint(\"  GET /users?status=active&role=admin  (filtering)\")\nprint(\"  GET /users?sort=created_at&order=desc  (sorting)\")\nprint(\"  GET /users?fields=id,name,email  (sparse fieldsets)\")\nprint(\"  Complex: GET /products?price[gte]=10&price[lte]=100\")\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Filtering and sorting APIs\n  GET /users?status=active&role=admin  (filtering)\n  GET /users?sort=created_at&order=desc  (sorting)\n  GET /users?fields=id,name,email  (sparse fieldsets)\n  Complex: GET /products?price[gte]=10&price[lte]=100",
-     "numbered": false
+     "numbered": false,
+     "out": "Filtering and sorting APIs\n  GET /users?status=active&role=admin  (filtering)\n  GET /users?sort=created_at&order=desc  (sorting)\n  GET /users?fields=id,name,email  (sparse fieldsets)\n  Complex: GET /products?price[gte]=10&price[lte]=100"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -564,19 +544,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "print(\"HATEOAS\")\nprint(\"  Hypermedia As The Engine Of Application State\")\nprint(\"  Responses include links to related actions/resources:\")\nprint('  {\"id\": 1, \"name\": \"Alice\", \"_links\": {')\nprint('    \"self\": \"/users/1\",')\nprint('    \"orders\": \"/users/1/orders\",')\nprint('    \"update\": {\"href\": \"/users/1\", \"method\": \"PUT\"}')\nprint(\"  }}\")\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "HATEOAS\n  Hypermedia As The Engine Of Application State\n  Responses include links to related actions/resources:\n  {\"id\": 1, \"name\": \"Alice\", \"_links\": {\n    \"self\": \"/users/1\",\n    \"orders\": \"/users/1/orders\",\n    \"update\": {\"href\": \"/users/1\", \"method\": \"PUT\"}\n  }}",
-     "numbered": false
+     "numbered": false,
+     "out": "HATEOAS\n  Hypermedia As The Engine Of Application State\n  Responses include links to related actions/resources:\n  {\"id\": 1, \"name\": \"Alice\", \"_links\": {\n    \"self\": \"/users/1\",\n    \"orders\": \"/users/1/orders\",\n    \"update\": {\"href\": \"/users/1\", \"method\": \"PUT\"}\n  }}"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -587,19 +559,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "print(\"OpenAPI specification\")\nprint(\"  Standard for describing REST APIs (formerly Swagger).\")\nprint(\"  YAML/JSON format defining endpoints, schemas, auth.\")\nprint(\"  Tools: FastAPI (auto-generates), Swagger UI, Redoc\")\nprint(\"  Benefits: auto-docs, code generation, validation\")\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "OpenAPI specification\n  Standard for describing REST APIs (formerly Swagger).\n  YAML/JSON format defining endpoints, schemas, auth.\n  Tools: FastAPI (auto-generates), Swagger UI, Redoc\n  Benefits: auto-docs, code generation, validation",
-     "numbered": false
+     "numbered": false,
+     "out": "OpenAPI specification\n  Standard for describing REST APIs (formerly Swagger).\n  YAML/JSON format defining endpoints, schemas, auth.\n  Tools: FastAPI (auto-generates), Swagger UI, Redoc\n  Benefits: auto-docs, code generation, validation"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -610,19 +574,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "print(\"FastAPI internals\")\nprint(\"  Built on Starlette (ASGI) + Pydantic (validation).\")\nprint(\"  Features: auto OpenAPI docs, dependency injection,\")\nprint(\"  async support, type-based validation, middleware.\")\nprint(\"  from fastapi import FastAPI, Depends\")\nprint(\"  app = FastAPI()\")\nprint(\"  @app.get('/users/{user_id}')\")\nprint(\"  async def get_user(user_id: int): ...\")\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "FastAPI internals\n  Built on Starlette (ASGI) + Pydantic (validation).\n  Features: auto OpenAPI docs, dependency injection,\n  async support, type-based validation, middleware.\n  from fastapi import FastAPI, Depends\n  app = FastAPI()\n  @app.get('/users/{user_id}')\n  async def get_user(user_id: int): ...",
-     "numbered": false
+     "numbered": false,
+     "out": "FastAPI internals\n  Built on Starlette (ASGI) + Pydantic (validation).\n  Features: auto OpenAPI docs, dependency injection,\n  async support, type-based validation, middleware.\n  from fastapi import FastAPI, Depends\n  app = FastAPI()\n  @app.get('/users/{user_id}')\n  async def get_user(user_id: int): ..."
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -633,19 +589,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "print(\"Dependency injection in FastAPI\")\nprint(\"  FastAPI Depends() injects dependencies into routes.\")\nprint(\"  async def get_db(): yield db_session\")\nprint(\"  @app.get('/users')\")\nprint(\"  async def list_users(db = Depends(get_db)):\")\nprint(\"      return db.query(User).all()\")\nprint(\"  Nested deps, overrides for testing, scoped deps.\")\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Dependency injection in FastAPI\n  FastAPI Depends() injects dependencies into routes.\n  async def get_db(): yield db_session\n  @app.get('/users')\n  async def list_users(db = Depends(get_db)):\n      return db.query(User).all()\n  Nested deps, overrides for testing, scoped deps.",
-     "numbered": false
+     "numbered": false,
+     "out": "Dependency injection in FastAPI\n  FastAPI Depends() injects dependencies into routes.\n  async def get_db(): yield db_session\n  @app.get('/users')\n  async def list_users(db = Depends(get_db)):\n      return db.query(User).all()\n  Nested deps, overrides for testing, scoped deps."
     }
-   ]
+   ],
+   "level": "intermediate"
   }
  ],
  "takeaways": [

@@ -26,6 +26,8 @@ EC.receiveLesson({
      "items": [
       "**Answer before you reveal.** Even a wrong attempt makes the answer stick; reading first does not.",
       "**Say the complexity out loud** where the problem has one. Getting it wrong is the useful part.",
+      "**Outputs are real.** Every Output panel is what the program printed on CPython 3.14.6 (64-bit, Windows). A panel marked *one run* holds times, ids or orderings that change from run to run, and paths print with `\\` where macOS and Linux print `/`.",
+      "**Filter by level** in the bar. Levels are assigned by rule (the module, the length of the solution and the techniques it needs), so treat them as a guide to order, not a verdict.",
       "Use the bar above to open or close everything at once, and **Ctrl K** to jump to another set."
      ]
     }
@@ -49,7 +51,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -69,7 +72,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -89,7 +93,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -119,7 +124,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -139,7 +145,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -159,7 +166,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -179,7 +187,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -199,7 +208,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -208,7 +218,7 @@ EC.receiveLesson({
    "body": [
     {
      "t": "p",
-     "text": "**Answer:** `{frozenset({1, 2}), frozenset({3, 4})}`, `True` **Explanation:** Frozensets are hashable and can be elements of sets or keys in dicts."
+     "text": "**Answer:** `{frozenset({3, 4}), frozenset({1, 2})}`: the set prints in hash order, not insertion order, and frozensets of small ints hash the same way every run, `True` **Explanation:** Frozensets are hashable and can be elements of sets or keys in dicts."
     }
    ],
    "prompt": [
@@ -219,7 +229,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -239,7 +250,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -259,7 +271,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -279,7 +292,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -299,7 +313,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -319,7 +334,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -339,7 +355,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -359,7 +376,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -379,7 +397,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -388,7 +407,7 @@ EC.receiveLesson({
    "body": [
     {
      "t": "p",
-     "text": "**Answer:** `TypeError: unhashable type: 'list'` **Explanation:** Sets require hashable elements. Lists are mutable and thus unhashable. Use tuples instead."
+     "text": "**Answer:** `TypeError: cannot use 'list' as a set element (unhashable type: 'list')` on Python 3.14 (earlier versions: `unhashable type: 'list'`) **Explanation:** Sets require hashable elements. Lists are mutable and thus unhashable. Use tuples instead."
     }
    ],
    "prompt": [
@@ -399,7 +418,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -419,7 +439,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -439,7 +460,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -448,7 +470,7 @@ EC.receiveLesson({
    "body": [
     {
      "t": "p",
-     "text": "**Answer:** List is larger (e.g., ~120 bytes) than tuple (e.g., ~64 bytes) **Explanation:** Tuples are more memory-efficient because they're fixed-size and don't need extra space for dynamic resizing."
+     "text": "**Answer:** `88` and `72` on 64-bit CPython 3.14 (`88` and `64` before 3.14): the list is the larger **Explanation:** A tuple stores its items inside the object. A list stores a pointer to a separate item array plus its allocated capacity, and a list display such as `[1, 2, 3]` may allocate a spare slot. Python 3.14 added a cached hash to every tuple, which is the extra 8 bytes."
     }
    ],
    "prompt": [
@@ -459,7 +481,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -479,7 +502,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -499,7 +523,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -519,7 +544,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -539,7 +565,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -559,7 +586,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -579,7 +607,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -599,7 +628,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -619,7 +649,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -639,7 +670,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "beginner"
   }
  ],
  "takeaways": [

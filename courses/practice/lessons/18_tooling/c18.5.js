@@ -26,6 +26,8 @@ EC.receiveLesson({
      "items": [
       "**Answer before you reveal.** Even a wrong attempt makes the answer stick; reading first does not.",
       "**Say the complexity out loud** where the problem has one. Getting it wrong is the useful part.",
+      "**Outputs are real.** Every Output panel is what the program printed on CPython 3.14.6 (64-bit, Windows). A panel marked *one run* holds times, ids or orderings that change from run to run, and paths print with `\\` where macOS and Linux print `/`.",
+      "**Filter by level** in the bar. Levels are assigned by rule (the module, the length of the solution and the techniques it needs), so treat them as a guide to order, not a verdict.",
       "Use the bar above to open or close everything at once, and **Ctrl K** to jump to another set."
      ]
     }
@@ -40,19 +42,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "\"\"\"\nPython packaging involves structuring and distributing Python code as\ninstallable packages.\n\nStructure:\nmypackage/\n├── pyproject.toml      # Modern config (PEP 517/518)\n├── setup.py            # Legacy config\n├── setup.cfg           # Declarative config\n├── src/\n│   └── mypackage/\n│       ├── __init__.py\n│       └── module.py\n├── tests/\n└── README.md\n\nBuild tools: setuptools, flit, hatch, poetry, pdm\nDistribution: PyPI (pip install), private repos\n\"\"\"\n\nprint(\"Python packaging\")\nprint(\"  Modern packaging workflow:\")\nprint(\"  1. Create pyproject.toml with metadata\")\nprint(\"  2. python -m build  (creates sdist and wheel)\")\nprint(\"  3. twine upload dist/*  (upload to PyPI)\")\nprint(\"  4. pip install mypackage  (users install)\")\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Python packaging\n  Modern packaging workflow:\n  1. Create pyproject.toml with metadata\n  2. python -m build  (creates sdist and wheel)\n  3. twine upload dist/*  (upload to PyPI)\n  4. pip install mypackage  (users install)",
-     "numbered": false
+     "numbered": false,
+     "out": "Python packaging\n  Modern packaging workflow:\n  1. Create pyproject.toml with metadata\n  2. python -m build  (creates sdist and wheel)\n  3. twine upload dist/*  (upload to PyPI)\n  4. pip install mypackage  (users install)"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -63,19 +57,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "\"\"\"\nsetup.py is the traditional way to configure Python packages using setuptools.\nWhile pyproject.toml is now preferred, setup.py is still widely used.\n\nKey arguments to setup():\n- name, version, description, author\n- packages: list of packages (find_packages())\n- install_requires: dependencies\n- entry_points: CLI commands\n- python_requires: Python version constraint\n- classifiers: PyPI categories\n\"\"\"\n\nprint(\"setup.py\")\nprint(\"  from setuptools import setup, find_packages\")\nprint(\"  setup(\")\nprint(\"      name='mypackage',\")\nprint(\"      version='1.0.0',\")\nprint(\"      packages=find_packages(where='src'),\")\nprint(\"      package_dir={'': 'src'},\")\nprint(\"      install_requires=['requests>=2.28', 'pydantic>=2.0'],\")\nprint(\"      entry_points={\")\nprint(\"          'console_scripts': ['mycli=mypackage.cli:main'],\")\nprint(\"      },\")\nprint(\"      python_requires='>=3.9',\")\nprint(\"  )\")\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "setup.py\n  from setuptools import setup, find_packages\n  setup(\n      name='mypackage',\n      version='1.0.0',\n      packages=find_packages(where='src'),\n      package_dir={'': 'src'},\n      install_requires=['requests>=2.28', 'pydantic>=2.0'],\n      entry_points={\n          'console_scripts': ['mycli=mypackage.cli:main'],\n      },\n      python_requires='>=3.9',\n  )",
-     "numbered": false
+     "numbered": false,
+     "out": "setup.py\n  from setuptools import setup, find_packages\n  setup(\n      name='mypackage',\n      version='1.0.0',\n      packages=find_packages(where='src'),\n      package_dir={'': 'src'},\n      install_requires=['requests>=2.28', 'pydantic>=2.0'],\n      entry_points={\n          'console_scripts': ['mycli=mypackage.cli:main'],\n      },\n      python_requires='>=3.9',\n  )"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -86,19 +72,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "\"\"\"\npyproject.toml is the modern, standardized configuration file for Python\nprojects (PEP 517, 518, 621). It replaces setup.py, setup.cfg, and tool\nconfigs in one file.\n\nSections:\n- [build-system]: build tool specification\n- [project]: package metadata (PEP 621)\n- [tool.*]: tool-specific configs (pytest, black, mypy, etc.)\n\"\"\"\n\nprint(\"pyproject.toml\")\nprint(\"  [build-system]\")\nprint(\"  requires = ['setuptools>=68.0']\")\nprint(\"  build-backend = 'setuptools.backends._legacy:_Backend'\")\nprint(\"\")\nprint(\"  [project]\")\nprint(\"  name = 'mypackage'\")\nprint(\"  version = '1.0.0'\")\nprint(\"  dependencies = ['requests>=2.28', 'pydantic>=2.0']\")\nprint(\"\")\nprint(\"  [tool.pytest.ini_options]\")\nprint(\"  testpaths = ['tests']\")\nprint(\"\")\nprint(\"  [tool.black]\")\nprint(\"  line-length = 88\")\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "pyproject.toml\n  [build-system]\n  requires = ['setuptools>=68.0']\n  build-backend = 'setuptools.backends._legacy:_Backend'\n\n  [project]\n  name = 'mypackage'\n  version = '1.0.0'\n  dependencies = ['requests>=2.28', 'pydantic>=2.0']\n\n  [tool.pytest.ini_options]\n  testpaths = ['tests']\n\n  [tool.black]\n  line-length = 88",
-     "numbered": false
+     "numbered": false,
+     "out": "pyproject.toml\n  [build-system]\n  requires = ['setuptools>=68.0']\n  build-backend = 'setuptools.backends._legacy:_Backend'\n\n  [project]\n  name = 'mypackage'\n  version = '1.0.0'\n  dependencies = ['requests>=2.28', 'pydantic>=2.0']\n\n  [tool.pytest.ini_options]\n  testpaths = ['tests']\n\n  [tool.black]\n  line-length = 88"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -109,19 +87,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "\"\"\"\nVirtual environments isolate project dependencies from the system Python\nand other projects. Each venv has its own site-packages directory.\n\nTools:\n- venv: built-in (python -m venv .venv)\n- virtualenv: third-party, faster, more features\n- conda: manages Python version + packages\n\nWorkflow:\n1. Create: python -m venv .venv\n2. Activate: .venv\\\\Scripts\\\\activate (Windows) or source .venv/bin/activate\n3. Install: pip install -r requirements.txt\n4. Deactivate: deactivate\n\"\"\"\nimport sys\n\nprint(\"Virtual environments\")\nprint(f\"  Current Python: {sys.executable}\")\nprint(f\"  In venv: {hasattr(sys, 'real_prefix') or sys.base_prefix != sys.prefix}\")\nprint(\"  Commands: python -m venv .venv\")\nprint(\"  Activate: .venv\\\\Scripts\\\\activate (Windows)\")\nprint(\"  Install: pip install -r requirements.txt\")\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Virtual environments\n  Current Python: C:\\Program Files\\Python311\\python.exe\n  In venv: False\n  Commands: python -m venv .venv\n  Activate: .venv\\Scripts\\activate (Windows)\n  Install: pip install -r requirements.txt",
-     "numbered": false
+     "numbered": false,
+     "out": "Virtual environments\n  Current Python: C:\\pyrun\\Python314\\python.exe\n  In venv: False\n  Commands: python -m venv .venv\n  Activate: .venv\\Scripts\\activate (Windows)\n  Install: pip install -r requirements.txt"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -132,19 +102,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "\"\"\"\npip (Package Installer for Python) resolves, downloads, and installs packages.\n\nResolution process:\n1. Parse requirements (version specifiers)\n2. Query PyPI for available versions\n3. Resolve dependency tree (backtracking resolver since pip 20.3)\n4. Download wheels or sdists\n5. Build if needed (sdist → wheel)\n6. Install to site-packages\n\nKey files: ~/.pip/pip.conf, requirements.txt\nCaching: pip cache dir, --no-cache-dir\n\"\"\"\n\nprint(\"Pip internals\")\nprint(\"  pip install package  →  Steps:\")\nprint(\"  1. Resolve dependencies (backtracking resolver)\")\nprint(\"  2. Download from PyPI (or cache)\")\nprint(\"  3. Build wheel if sdist\")\nprint(\"  4. Install to site-packages\")\nprint(\"  Key commands:\")\nprint(\"  pip install -e .  (editable/development install)\")\nprint(\"  pip freeze > requirements.txt\")\nprint(\"  pip install --upgrade package\")\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Pip internals\n  pip install package  →  Steps:\n  1. Resolve dependencies (backtracking resolver)\n  2. Download from PyPI (or cache)\n  3. Build wheel if sdist\n  4. Install to site-packages\n  Key commands:\n  pip install -e .  (editable/development install)\n  pip freeze > requirements.txt\n  pip install --upgrade package",
-     "numbered": false
+     "numbered": false,
+     "out": "Pip internals\n  pip install package  →  Steps:\n  1. Resolve dependencies (backtracking resolver)\n  2. Download from PyPI (or cache)\n  3. Build wheel if sdist\n  4. Install to site-packages\n  Key commands:\n  pip install -e .  (editable/development install)\n  pip freeze > requirements.txt\n  pip install --upgrade package"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -155,19 +117,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "\"\"\"\nPoetry is a modern Python dependency management and packaging tool.\n\nFeatures:\n- Dependency resolution with lock file (poetry.lock)\n- Virtual environment management\n- Building and publishing packages\n- pyproject.toml based configuration\n- Dependency groups (dev, test, docs)\n\nCommands: poetry init, poetry add, poetry install, poetry build, poetry publish\n\"\"\"\n\nprint(\"Poetry\")\nprint(\"  poetry new myproject       # Create project\")\nprint(\"  poetry add requests        # Add dependency\")\nprint(\"  poetry add --group dev pytest  # Dev dependency\")\nprint(\"  poetry install             # Install all deps\")\nprint(\"  poetry lock                # Update lock file\")\nprint(\"  poetry build               # Build package\")\nprint(\"  poetry publish             # Publish to PyPI\")\nprint(\"  poetry run pytest          # Run in venv\")\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Poetry\n  poetry new myproject       # Create project\n  poetry add requests        # Add dependency\n  poetry add --group dev pytest  # Dev dependency\n  poetry install             # Install all deps\n  poetry lock                # Update lock file\n  poetry build               # Build package\n  poetry publish             # Publish to PyPI\n  poetry run pytest          # Run in venv",
-     "numbered": false
+     "numbered": false,
+     "out": "Poetry\n  poetry new myproject       # Create project\n  poetry add requests        # Add dependency\n  poetry add --group dev pytest  # Dev dependency\n  poetry install             # Install all deps\n  poetry lock                # Update lock file\n  poetry build               # Build package\n  poetry publish             # Publish to PyPI\n  poetry run pytest          # Run in venv"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -178,19 +132,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "\"\"\"\nPipenv combines pip and virtualenv into a single tool. It uses Pipfile\nand Pipfile.lock for dependency management.\n\nFeatures:\n- Automatic virtualenv creation\n- Pipfile (human-readable) + Pipfile.lock (deterministic)\n- Security: checks for known vulnerabilities\n- .env file loading\n\nNote: Poetry has largely superseded Pipenv in popularity.\n\"\"\"\n\nprint(\"Pipenv\")\nprint(\"  pipenv install requests    # Add dependency\")\nprint(\"  pipenv install --dev pytest # Dev dependency\")\nprint(\"  pipenv shell               # Activate venv\")\nprint(\"  pipenv run python app.py   # Run in venv\")\nprint(\"  pipenv lock                # Generate lock file\")\nprint(\"  pipenv check               # Security audit\")\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Pipenv\n  pipenv install requests    # Add dependency\n  pipenv install --dev pytest # Dev dependency\n  pipenv shell               # Activate venv\n  pipenv run python app.py   # Run in venv\n  pipenv lock                # Generate lock file\n  pipenv check               # Security audit",
-     "numbered": false
+     "numbered": false,
+     "out": "Pipenv\n  pipenv install requests    # Add dependency\n  pipenv install --dev pytest # Dev dependency\n  pipenv shell               # Activate venv\n  pipenv run python app.py   # Run in venv\n  pipenv lock                # Generate lock file\n  pipenv check               # Security audit"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -201,19 +147,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "\"\"\"\nDependency management ensures reproducible builds and avoids conflicts.\n\nBest practices:\n1. Pin exact versions in lock files (poetry.lock, requirements.txt)\n2. Use version ranges in pyproject.toml (>=2.0,<3.0)\n3. Separate prod/dev/test dependencies\n4. Regularly update dependencies (dependabot, renovate)\n5. Audit for vulnerabilities (pip-audit, safety)\n6. Use hash verification for supply chain security\n\"\"\"\n\nprint(\"Dependency management\")\nprint(\"  Version specifiers:\")\nprint(\"    ==1.0.0  (exact)\")\nprint(\"    >=1.0,<2.0  (compatible range)\")\nprint(\"    ~=1.4  (>=1.4, <2.0)\")\nprint(\"    !=1.5  (exclude version)\")\nprint(\"  Tools: pip-compile, poetry lock, pipenv lock\")\nprint(\"  Audit: pip-audit, safety check\")\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Dependency management\n  Version specifiers:\n    ==1.0.0  (exact)\n    >=1.0,<2.0  (compatible range)\n    ~=1.4  (>=1.4, <2.0)\n    !=1.5  (exclude version)\n  Tools: pip-compile, poetry lock, pipenv lock\n  Audit: pip-audit, safety check",
-     "numbered": false
+     "numbered": false,
+     "out": "Dependency management\n  Version specifiers:\n    ==1.0.0  (exact)\n    >=1.0,<2.0  (compatible range)\n    ~=1.4  (>=1.4, <2.0)\n    !=1.5  (exclude version)\n  Tools: pip-compile, poetry lock, pipenv lock\n  Audit: pip-audit, safety check"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -224,19 +162,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "\"\"\"\nSemantic Versioning (SemVer) uses MAJOR.MINOR.PATCH format:\n\n- MAJOR: breaking/incompatible API changes (2.0.0)\n- MINOR: new features, backward compatible (1.1.0)\n- PATCH: bug fixes, backward compatible (1.0.1)\n\nPre-release: 1.0.0-alpha.1, 1.0.0-beta.2, 1.0.0-rc.1\nBuild metadata: 1.0.0+build.123\n\nIn Python: packaging.version.Version for parsing/comparing\n\"\"\"\n\nprint(\"Semantic versioning\")\nversions = [\"1.0.0\", \"1.1.0\", \"1.1.1\", \"2.0.0-alpha\", \"2.0.0\"]\nfor v in versions:\n    parts = v.split(\".\")\n    print(f\"  {v}: MAJOR={parts[0]}\", end=\"\")\n    if len(parts) > 1:\n        print(f\", MINOR={parts[1]}\", end=\"\")\n    if len(parts) > 2:\n        print(f\", PATCH={parts[2]}\", end=\"\")\n    print()\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Semantic versioning\n  1.0.0: MAJOR=1, MINOR=0, PATCH=0\n  1.1.0: MAJOR=1, MINOR=1, PATCH=0\n  1.1.1: MAJOR=1, MINOR=1, PATCH=1\n  2.0.0-alpha: MAJOR=2, MINOR=0, PATCH=0-alpha\n  2.0.0: MAJOR=2, MINOR=0, PATCH=0",
-     "numbered": false
+     "numbered": false,
+     "out": "Semantic versioning\n  1.0.0: MAJOR=1, MINOR=0, PATCH=0\n  1.1.0: MAJOR=1, MINOR=1, PATCH=0\n  1.1.1: MAJOR=1, MINOR=1, PATCH=1\n  2.0.0-alpha: MAJOR=2, MINOR=0, PATCH=0-alpha\n  2.0.0: MAJOR=2, MINOR=0, PATCH=0"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -247,19 +177,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "print(\"Wheel packages\")\nprint(\"  Wheels (.whl) are pre-built binary distributions.\")\nprint(\"  Faster install (no compilation), platform-specific or universal.\")\nprint(\"  Build: python -m build --wheel\")\nprint(\"  Types: pure Python (any platform), platform-specific (C extensions)\")\nprint(\"  Naming: {name}-{ver}-{python}-{abi}-{platform}.whl\")\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Wheel packages\n  Wheels (.whl) are pre-built binary distributions.\n  Faster install (no compilation), platform-specific or universal.\n  Build: python -m build --wheel\n  Types: pure Python (any platform), platform-specific (C extensions)\n  Naming: {name}-{ver}-{python}-{abi}-{platform}.whl",
-     "numbered": false
+     "numbered": false,
+     "out": "Wheel packages\n  Wheels (.whl) are pre-built binary distributions.\n  Faster install (no compilation), platform-specific or universal.\n  Build: python -m build --wheel\n  Types: pure Python (any platform), platform-specific (C extensions)\n  Naming: {name}-{ver}-{python}-{abi}-{platform}.whl"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -270,19 +192,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "print(\"Source distributions\")\nprint(\"  sdist (.tar.gz) contains source code + build instructions.\")\nprint(\"  Build: python -m build --sdist\")\nprint(\"  Requires build step on install (setup.py/pyproject.toml)\")\nprint(\"  Always publish both sdist and wheel to PyPI.\")\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Source distributions\n  sdist (.tar.gz) contains source code + build instructions.\n  Build: python -m build --sdist\n  Requires build step on install (setup.py/pyproject.toml)\n  Always publish both sdist and wheel to PyPI.",
-     "numbered": false
+     "numbered": false,
+     "out": "Source distributions\n  sdist (.tar.gz) contains source code + build instructions.\n  Build: python -m build --sdist\n  Requires build step on install (setup.py/pyproject.toml)\n  Always publish both sdist and wheel to PyPI."
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -293,19 +207,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "print(\"Publishing packages\")\nprint(\"  1. python -m build  (create sdist + wheel)\")\nprint(\"  2. twine check dist/*  (validate)\")\nprint(\"  3. twine upload --repository testpypi dist/*  (test)\")\nprint(\"  4. twine upload dist/*  (publish to PyPI)\")\nprint(\"  Use API tokens: twine upload -u __token__ -p pypi-xxx\")\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Publishing packages\n  1. python -m build  (create sdist + wheel)\n  2. twine check dist/*  (validate)\n  3. twine upload --repository testpypi dist/*  (test)\n  4. twine upload dist/*  (publish to PyPI)\n  Use API tokens: twine upload -u __token__ -p pypi-xxx",
-     "numbered": false
+     "numbered": false,
+     "out": "Publishing packages\n  1. python -m build  (create sdist + wheel)\n  2. twine check dist/*  (validate)\n  3. twine upload --repository testpypi dist/*  (test)\n  4. twine upload dist/*  (publish to PyPI)\n  Use API tokens: twine upload -u __token__ -p pypi-xxx"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -316,19 +222,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "print(\"Private package repositories\")\nprint(\"  Tools: devpi, Artifactory, AWS CodeArtifact, GCP Artifact Registry\")\nprint(\"  pip install --index-url https://private.repo/simple/ mypackage\")\nprint(\"  Configure in pip.conf or pyproject.toml\")\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Private package repositories\n  Tools: devpi, Artifactory, AWS CodeArtifact, GCP Artifact Registry\n  pip install --index-url https://private.repo/simple/ mypackage\n  Configure in pip.conf or pyproject.toml",
-     "numbered": false
+     "numbered": false,
+     "out": "Private package repositories\n  Tools: devpi, Artifactory, AWS CodeArtifact, GCP Artifact Registry\n  pip install --index-url https://private.repo/simple/ mypackage\n  Configure in pip.conf or pyproject.toml"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -339,19 +237,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "print(\"Entry points\")\nprint(\"  Entry points expose CLI commands from packages.\")\nprint(\"  [project.scripts]\")\nprint(\"  mycli = 'mypackage.cli:main'\")\nprint(\"  # After install: $ mycli --help\")\nprint(\"  Plugin entry points: [project.entry-points.'myapp.plugins']\")\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Entry points\n  Entry points expose CLI commands from packages.\n  [project.scripts]\n  mycli = 'mypackage.cli:main'\n  # After install: $ mycli --help\n  Plugin entry points: [project.entry-points.'myapp.plugins']",
-     "numbered": false
+     "numbered": false,
+     "out": "Entry points\n  Entry points expose CLI commands from packages.\n  [project.scripts]\n  mycli = 'mypackage.cli:main'\n  # After install: $ mycli --help\n  Plugin entry points: [project.entry-points.'myapp.plugins']"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -362,19 +252,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "print(\"Namespace packages\")\nprint(\"  Allow splitting a package across multiple distributions.\")\nprint(\"  PEP 420: implicit namespace packages (no __init__.py)\")\nprint(\"  Example: google.cloud.storage + google.cloud.bigquery\")\nprint(\"  Both install under 'google.cloud' namespace.\")\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Namespace packages\n  Allow splitting a package across multiple distributions.\n  PEP 420: implicit namespace packages (no __init__.py)\n  Example: google.cloud.storage + google.cloud.bigquery\n  Both install under 'google.cloud' namespace.",
-     "numbered": false
+     "numbered": false,
+     "out": "Namespace packages\n  Allow splitting a package across multiple distributions.\n  PEP 420: implicit namespace packages (no __init__.py)\n  Example: google.cloud.storage + google.cloud.bigquery\n  Both install under 'google.cloud' namespace."
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -385,19 +267,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "print(\"Requirements files\")\nprint(\"  requirements.txt: flat list of dependencies with versions\")\nprint(\"  pip freeze > requirements.txt  (generate)\")\nprint(\"  pip install -r requirements.txt  (install)\")\nprint(\"  Best: use pip-compile (pip-tools) for locked requirements\")\nprint(\"  Separate files: requirements.txt, requirements-dev.txt\")\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Requirements files\n  requirements.txt: flat list of dependencies with versions\n  pip freeze > requirements.txt  (generate)\n  pip install -r requirements.txt  (install)\n  Best: use pip-compile (pip-tools) for locked requirements\n  Separate files: requirements.txt, requirements-dev.txt",
-     "numbered": false
+     "numbered": false,
+     "out": "Requirements files\n  requirements.txt: flat list of dependencies with versions\n  pip freeze > requirements.txt  (generate)\n  pip install -r requirements.txt  (install)\n  Best: use pip-compile (pip-tools) for locked requirements\n  Separate files: requirements.txt, requirements-dev.txt"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -408,19 +282,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "print(\"Dependency conflicts\")\nprint(\"  Occurs when two packages require incompatible versions of a dep.\")\nprint(\"  pip check: detect broken dependencies\")\nprint(\"  Resolution: update packages, use compatible versions, or fork\")\nprint(\"  pip install --use-deprecated=legacy-resolver (old resolver)\")\nprint(\"  pipdeptree: visualize dependency tree\")\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Dependency conflicts\n  Occurs when two packages require incompatible versions of a dep.\n  pip check: detect broken dependencies\n  Resolution: update packages, use compatible versions, or fork\n  pip install --use-deprecated=legacy-resolver (old resolver)\n  pipdeptree: visualize dependency tree",
-     "numbered": false
+     "numbered": false,
+     "out": "Dependency conflicts\n  Occurs when two packages require incompatible versions of a dep.\n  pip check: detect broken dependencies\n  Resolution: update packages, use compatible versions, or fork\n  pip install --use-deprecated=legacy-resolver (old resolver)\n  pipdeptree: visualize dependency tree"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -431,19 +297,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "print(\"Package security\")\nprint(\"  Threats: typosquatting, supply chain attacks, malicious packages\")\nprint(\"  Tools: pip-audit, safety, snyk, bandit\")\nprint(\"  Best practices:\")\nprint(\"    - Pin dependencies with hashes\")\nprint(\"    - Use pip install --require-hashes\")\nprint(\"    - Audit regularly with pip-audit\")\nprint(\"    - Use private Covers for production\")\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Package security\n  Threats: typosquatting, supply chain attacks, malicious packages\n  Tools: pip-audit, safety, snyk, bandit\n  Best practices:\n    - Pin dependencies with hashes\n    - Use pip install --require-hashes\n    - Audit regularly with pip-audit\n    - Use private Covers for production",
-     "numbered": false
+     "numbered": false,
+     "out": "Package security\n  Threats: typosquatting, supply chain attacks, malicious packages\n  Tools: pip-audit, safety, snyk, bandit\n  Best practices:\n    - Pin dependencies with hashes\n    - Use pip install --require-hashes\n    - Audit regularly with pip-audit\n    - Use private Covers for production"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -454,19 +312,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "print(\"License management\")\nprint(\"  Common licenses: MIT, Apache 2.0, GPL, BSD\")\nprint(\"  Check deps: pip-licenses, liccheck\")\nprint(\"  Configure in pyproject.toml: license = {text = 'MIT'}\")\nprint(\"  Ensure compatibility between your license and dependencies.\")\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "License management\n  Common licenses: MIT, Apache 2.0, GPL, BSD\n  Check deps: pip-licenses, liccheck\n  Configure in pyproject.toml: license = {text = 'MIT'}\n  Ensure compatibility between your license and dependencies.",
-     "numbered": false
+     "numbered": false,
+     "out": "License management\n  Common licenses: MIT, Apache 2.0, GPL, BSD\n  Check deps: pip-licenses, liccheck\n  Configure in pyproject.toml: license = {text = 'MIT'}\n  Ensure compatibility between your license and dependencies."
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -477,19 +327,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "print(\"Import organization\")\nprint(\"  PEP 8 order: stdlib → third-party → local\")\nprint(\"  Tools: isort (auto-sorts imports)\")\nprint(\"  Config: [tool.isort] in pyproject.toml\")\nprint(\"  profile = 'black'  (compatible with black formatter)\")\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Import organization\n  PEP 8 order: stdlib → third-party → local\n  Tools: isort (auto-sorts imports)\n  Config: [tool.isort] in pyproject.toml\n  profile = 'black'  (compatible with black formatter)",
-     "numbered": false
+     "numbered": false,
+     "out": "Import organization\n  PEP 8 order: stdlib → third-party → local\n  Tools: isort (auto-sorts imports)\n  Config: [tool.isort] in pyproject.toml\n  profile = 'black'  (compatible with black formatter)"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -500,19 +342,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "print(\"Code formatting\")\nprint(\"  Automated formatting ensures consistent code style.\")\nprint(\"  Tools: black, autopep8, yapf\")\nprint(\"  Pre-commit hooks for automatic formatting\")\nprint(\"  CI checks to enforce formatting\")\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Code formatting\n  Automated formatting ensures consistent code style.\n  Tools: black, autopep8, yapf\n  Pre-commit hooks for automatic formatting\n  CI checks to enforce formatting",
-     "numbered": false
+     "numbered": false,
+     "out": "Code formatting\n  Automated formatting ensures consistent code style.\n  Tools: black, autopep8, yapf\n  Pre-commit hooks for automatic formatting\n  CI checks to enforce formatting"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -523,19 +357,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "print(\"Black\")\nprint(\"  'The uncompromising code formatter' - minimal configuration.\")\nprint(\"  black .  (format all files)\")\nprint(\"  black --check .  (check without modifying)\")\nprint(\"  Config: [tool.black] line-length = 88\")\nprint(\"  Integrates with pre-commit, CI, and editors\")\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Black\n  'The uncompromising code formatter' - minimal configuration.\n  black .  (format all files)\n  black --check .  (check without modifying)\n  Config: [tool.black] line-length = 88\n  Integrates with pre-commit, CI, and editors",
-     "numbered": false
+     "numbered": false,
+     "out": "Black\n  'The uncompromising code formatter' - minimal configuration.\n  black .  (format all files)\n  black --check .  (check without modifying)\n  Config: [tool.black] line-length = 88\n  Integrates with pre-commit, CI, and editors"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -546,19 +372,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "print(\"Ruff\")\nprint(\"  Extremely fast Python linter + formatter written in Rust.\")\nprint(\"  Replaces: flake8, isort, pyupgrade, and more\")\nprint(\"  ruff check .  (lint)\")\nprint(\"  ruff format .  (format, like black)\")\nprint(\"  10-100x faster than alternatives\")\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Ruff\n  Extremely fast Python linter + formatter written in Rust.\n  Replaces: flake8, isort, pyupgrade, and more\n  ruff check .  (lint)\n  ruff format .  (format, like black)\n  10-100x faster than alternatives",
-     "numbered": false
+     "numbered": false,
+     "out": "Ruff\n  Extremely fast Python linter + formatter written in Rust.\n  Replaces: flake8, isort, pyupgrade, and more\n  ruff check .  (lint)\n  ruff format .  (format, like black)\n  10-100x faster than alternatives"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -568,20 +386,12 @@ EC.receiveLesson({
     {
      "t": "code",
      "lang": "python",
-     "code": "print(\"Flake8\")\nprint(\"  Python linting tool combining pycodestyle + pyflakes + mccabe.\")\nprint(\"  flake8 src/  (check for style issues)\")\nprint(\"  Config: .flake8 or setup.cfg\")\nprint(\"  Plugins: flake8-bugbear, flake8-comprehensions, flake8-import-order\")\nprint(\"  Being superseded by Ruff in many projects.\")\nprint()\n\nprint(\"=\" * 70)\nprint(\"FILE 7 COMPLETE: Questions 351-400 (Testing, Logging & Packaging)\")\nprint(\"=\" * 70)",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Flake8\n  Python linting tool combining pycodestyle + pyflakes + mccabe.\n  flake8 src/  (check for style issues)\n  Config: .flake8 or setup.cfg\n  Plugins: flake8-bugbear, flake8-comprehensions, flake8-import-order\n  Being superseded by Ruff in many projects.\n\n======================================================================\nFILE 7 COMPLETE: Questions 351-400 (Testing, Logging & Packaging)\n======================================================================",
-     "numbered": false
+     "code": "print(\"Flake8\")\nprint(\"  Python linting tool combining pycodestyle + pyflakes + mccabe.\")\nprint(\"  flake8 src/  (check for style issues)\")\nprint(\"  Config: .flake8 or setup.cfg\")\nprint(\"  Plugins: flake8-bugbear, flake8-comprehensions, flake8-import-order\")\nprint(\"  Being superseded by Ruff in many projects.\")\nprint()",
+     "numbered": false,
+     "out": "Flake8\n  Python linting tool combining pycodestyle + pyflakes + mccabe.\n  flake8 src/  (check for style issues)\n  Config: .flake8 or setup.cfg\n  Plugins: flake8-bugbear, flake8-comprehensions, flake8-import-order\n  Being superseded by Ruff in many projects."
     }
-   ]
+   ],
+   "level": "intermediate"
   }
  ],
  "takeaways": [

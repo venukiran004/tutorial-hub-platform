@@ -26,6 +26,8 @@ EC.receiveLesson({
      "items": [
       "**Answer before you reveal.** Even a wrong attempt makes the answer stick; reading first does not.",
       "**Say the complexity out loud** where the problem has one. Getting it wrong is the useful part.",
+      "**Outputs are real.** Every Output panel is what the program printed on CPython 3.14.6 (64-bit, Windows). A panel marked *one run* holds times, ids or orderings that change from run to run, and paths print with `\\` where macOS and Linux print `/`.",
+      "**Filter by level** in the bar. Levels are assigned by rule (the module, the length of the solution and the techniques it needs), so treat them as a guide to order, not a verdict.",
       "Use the bar above to open or close everything at once, and **Ctrl K** to jump to another set."
      ]
     }
@@ -40,9 +42,12 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "from contextlib import contextmanager\n\n@contextmanager\ndef timer_context(label):\n    import time\n    start = time.perf_counter()\n    yield\n    elapsed = time.perf_counter() - start\n    print(f\"{label}: {elapsed:.4f}s\")\n\nwith timer_context(\"sorting\"):\n    sorted([5, 2, 8, 1, 9] * 100000)\n# Output: sorting: 0.0523s",
-     "numbered": false
+     "numbered": false,
+     "out": "sorting: 0.0673s",
+     "outLabel": "Output · one run (times, ids or order differ between runs)"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -53,9 +58,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "from dataclasses import dataclass, field\n\n@dataclass\nclass Student:\n    name: str\n    age: int\n    grades: list = field(default_factory=list)\n    \n    @property\n    def average(self):\n        return sum(self.grades) / len(self.grades) if self.grades else 0\n\ns = Student(\"Alice\", 20, [90, 85, 92])\nprint(f\"{s.name}: avg = {s.average:.1f}\")  # Output: Alice: avg = 89.0",
-     "numbered": false
+     "numbered": false,
+     "out": "Alice: avg = 89.0"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -66,9 +73,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "from collections import namedtuple\n\nPoint = namedtuple('Point', ['x', 'y'])\np1 = Point(3, 4)\np2 = Point(6, 8)\n\ndistance = ((p2.x - p1.x)**2 + (p2.y - p1.y)**2)**0.5\nprint(f\"Distance: {distance}\")  # Output: Distance: 5.0",
-     "numbered": false
+     "numbered": false,
+     "out": "Distance: 5.0"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -79,9 +88,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import re\n\ndef validate_email(email):\n    pattern = r'^[a-zA-Z0-9_.+-]+@[a-zA-Z0-9-]+\\.[a-zA-Z0-9-.]+$'\n    return bool(re.match(pattern, email))\n\nprint(validate_email(\"user@example.com\"))    # Output: True\nprint(validate_email(\"invalid@.com\"))         # Output: False",
-     "numbered": false
+     "numbered": false,
+     "out": "True\nFalse"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -92,9 +103,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import re\n\ntext = \"There are 3 cats and 5 dogs in 2 houses\"\nnumbers = re.findall(r'\\d+', text)\nprint(numbers)  # Output: ['3', '5', '2']\nprint(sum(int(n) for n in numbers))  # Output: 10",
-     "numbered": false
+     "numbered": false,
+     "out": "['3', '5', '2']\n10"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -105,9 +118,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "class InsufficientFundsError(Exception):\n    def __init__(self, balance, amount):\n        self.balance = balance\n        self.amount = amount\n        super().__init__(f\"Cannot withdraw ${amount}. Balance: ${balance}\")\n\nclass BankAccount:\n    def __init__(self, balance=0):\n        self.balance = balance\n    \n    def withdraw(self, amount):\n        if amount > self.balance:\n            raise InsufficientFundsError(self.balance, amount)\n        self.balance -= amount\n        return self.balance\n\naccount = BankAccount(100)\ntry:\n    account.withdraw(150)\nexcept InsufficientFundsError as e:\n    print(e)  # Output: Cannot withdraw $150. Balance: $100",
-     "numbered": false
+     "numbered": false,
+     "out": "Cannot withdraw $150. Balance: $100"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -118,9 +133,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def is_valid_parentheses(s):\n    stack = []\n    pairs = {')': '(', ']': '[', '}': '{'}\n    for char in s:\n        if char in '([{':\n            stack.append(char)\n        elif char in ')]}':\n            if not stack or stack[-1] != pairs[char]:\n                return False\n            stack.pop()\n    return len(stack) == 0\n\nprint(is_valid_parentheses(\"({[]})\"))   # Output: True\nprint(is_valid_parentheses(\"([)]\"))     # Output: False",
-     "numbered": false
+     "numbered": false,
+     "out": "True\nFalse"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -131,9 +148,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def deep_flatten(lst):\n    result = []\n    for item in lst:\n        if isinstance(item, list):\n            result.extend(deep_flatten(item))\n        else:\n            result.append(item)\n    return result\n\nnested = [1, [2, [3, [4, 5]], 6], 7]\nprint(deep_flatten(nested))  # Output: [1, 2, 3, 4, 5, 6, 7]",
-     "numbered": false
+     "numbered": false,
+     "out": "[1, 2, 3, 4, 5, 6, 7]"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -144,9 +163,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def roman_to_int(s):\n    values = {'I': 1, 'V': 5, 'X': 10, 'L': 50, \n              'C': 100, 'D': 500, 'M': 1000}\n    result = 0\n    for i in range(len(s)):\n        if i + 1 < len(s) and values[s[i]] < values[s[i + 1]]:\n            result -= values[s[i]]\n        else:\n            result += values[s[i]]\n    return result\n\nprint(roman_to_int(\"XIV\"))     # Output: 14\nprint(roman_to_int(\"MCMXCIV\")) # Output: 1994",
-     "numbered": false
+     "numbered": false,
+     "out": "14\n1994"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -157,7 +178,8 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def int_to_roman(num):\n    val = [1000, 900, 500, 400, 100, 90, 50, 40, 10, 9, 5, 4, 1]\n    syms = [\"M\", \"CM\", \"D\", \"CD\", \"C\", \"XC\", \"L\", \"XL\", \"X\", \"IX\", \"V\", \"IV\", \"I\"]\n    result = \"\"\n    for i in range(len(val)):\n        while num >= val[i]:\n            result += syms[i]\n            num -= val[i]\n    return result\n\nprint(int_to_roman(1994))  # Output: MCMXCIV",
-     "numbered": false
+     "numbered": false,
+     "out": "MCMXCIV"
     },
     {
      "t": "p",
@@ -168,9 +190,11 @@ EC.receiveLesson({
      "lang": "python",
      "title": "Alternative — an explicit loop",
      "code": "def int_to_roman(num):\n    vals = [(1000,'M'), (900,'CM'), (500,'D'), (400,'CD'), (100,'C'),\n            (90,'XC'), (50,'L'), (40,'XL'), (10,'X'), (9,'IX'), (5,'V'), (4,'IV'), (1,'I')]\n    result = ''\n    for val, symbol in vals:\n        while num >= val:\n            result += symbol\n            num -= val\n    return result\n\nprint(int_to_roman(1994))  # MCMXCIV",
-     "numbered": false
+     "numbered": false,
+     "out": "MCMXCIV"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -181,9 +205,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def rle_encode(s):\n    if not s:\n        return \"\"\n    result = []\n    count = 1\n    for i in range(1, len(s)):\n        if s[i] == s[i-1]:\n            count += 1\n        else:\n            result.append(f\"{s[i-1]}{count}\")\n            count = 1\n    result.append(f\"{s[-1]}{count}\")\n    return \"\".join(result)\n\nprint(rle_encode(\"aaabbbccdd\"))  # Output: a3b3c2d2",
-     "numbered": false
+     "numbered": false,
+     "out": "a3b3c2d2"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -194,9 +220,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def longest_common_prefix(strs):\n    if not strs:\n        return \"\"\n    prefix = strs[0]\n    for s in strs[1:]:\n        while not s.startswith(prefix):\n            prefix = prefix[:-1]\n            if not prefix:\n                return \"\"\n    return prefix\n\nprint(longest_common_prefix([\"flower\", \"flow\", \"flight\"]))  # Output: \"fl\"",
-     "numbered": false
+     "numbered": false,
+     "out": "fl"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -207,9 +235,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "from collections import defaultdict\n\ndef group_anagrams(words):\n    groups = defaultdict(list)\n    for word in words:\n        key = \"\".join(sorted(word))\n        groups[key].append(word)\n    return list(groups.values())\n\nprint(group_anagrams([\"eat\", \"tea\", \"tan\", \"ate\", \"nat\", \"bat\"]))\n# Output: [['eat', 'tea', 'ate'], ['tan', 'nat'], ['bat']]",
-     "numbered": false
+     "numbered": false,
+     "out": "[['eat', 'tea', 'ate'], ['tan', 'nat'], ['bat']]"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -220,9 +250,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def spiral_order(matrix):\n    result = []\n    while matrix:\n        result += matrix.pop(0)         # Top row\n        if matrix and matrix[0]:\n            for row in matrix:\n                result.append(row.pop()) # Right column\n        if matrix:\n            result += matrix.pop()[::-1] # Bottom row (reversed)\n        if matrix and matrix[0]:\n            for row in matrix[::-1]:\n                result.append(row.pop(0)) # Left column (bottom-up)\n    return result\n\nm = [[1,2,3],[4,5,6],[7,8,9]]\nprint(spiral_order(m))  # Output: [1, 2, 3, 6, 9, 8, 7, 4, 5]",
-     "numbered": false
+     "numbered": false,
+     "out": "[1, 2, 3, 6, 9, 8, 7, 4, 5]"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -233,9 +265,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "from collections import OrderedDict\n\nclass LRUCache:\n    def __init__(self, capacity):\n        self.cache = OrderedDict()\n        self.capacity = capacity\n    \n    def get(self, key):\n        if key in self.cache:\n            self.cache.move_to_end(key)\n            return self.cache[key]\n        return -1\n    \n    def put(self, key, value):\n        if key in self.cache:\n            self.cache.move_to_end(key)\n        self.cache[key] = value\n        if len(self.cache) > self.capacity:\n            self.cache.popitem(last=False)\n\nlru = LRUCache(2)\nlru.put(1, 1); lru.put(2, 2)\nprint(lru.get(1))  # Output: 1\nlru.put(3, 3)      # Evicts key 2\nprint(lru.get(2))  # Output: -1",
-     "numbered": false
+     "numbered": false,
+     "out": "1\n-1"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -246,9 +280,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "class TrieNode:\n    def __init__(self):\n        self.children = {}\n        self.is_end = False\n\nclass Trie:\n    def __init__(self):\n        self.root = TrieNode()\n    \n    def insert(self, word):\n        node = self.root\n        for char in word:\n            if char not in node.children:\n                node.children[char] = TrieNode()\n            node = node.children[char]\n        node.is_end = True\n    \n    def search(self, word):\n        node = self.root\n        for char in word:\n            if char not in node.children:\n                return False\n            node = node.children[char]\n        return node.is_end\n    \n    def starts_with(self, prefix):\n        node = self.root\n        for char in prefix:\n            if char not in node.children:\n                return False\n            node = node.children[char]\n        return True\n\nt = Trie()\nt.insert(\"apple\")\nprint(t.search(\"apple\"))      # Output: True\nprint(t.search(\"app\"))        # Output: False\nprint(t.starts_with(\"app\"))   # Output: True",
-     "numbered": false
+     "numbered": false,
+     "out": "True\nFalse\nTrue"
     }
-   ]
+   ],
+   "level": "expert"
   },
   {
    "t": "drill",
@@ -259,9 +295,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import heapq\n\n# Min heap operations\nheap = []\nheapq.heappush(heap, 5)\nheapq.heappush(heap, 1)\nheapq.heappush(heap, 3)\n\nprint(heapq.heappop(heap))  # Output: 1\nprint(heapq.heappop(heap))  # Output: 3\n\n# K largest elements\nnums = [3, 1, 4, 1, 5, 9, 2, 6]\nprint(heapq.nlargest(3, nums))   # Output: [9, 6, 5]\nprint(heapq.nsmallest(3, nums))  # Output: [1, 1, 2]",
-     "numbered": false
+     "numbered": false,
+     "out": "1\n3\n[9, 6, 5]\n[1, 1, 2]"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -272,9 +310,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import heapq\n\ndef dijkstra(graph, start):\n    distances = {node: float('inf') for node in graph}\n    distances[start] = 0\n    pq = [(0, start)]\n    \n    while pq:\n        dist, node = heapq.heappop(pq)\n        if dist > distances[node]:\n            continue\n        for neighbor, weight in graph[node]:\n            new_dist = dist + weight\n            if new_dist < distances[neighbor]:\n                distances[neighbor] = new_dist\n                heapq.heappush(pq, (new_dist, neighbor))\n    return distances\n\ngraph = {\n    'A': [('B', 1), ('C', 4)],\n    'B': [('C', 2), ('D', 5)],\n    'C': [('D', 1)],\n    'D': []\n}\nprint(dijkstra(graph, 'A'))  # Output: {'A': 0, 'B': 1, 'C': 3, 'D': 4}",
-     "numbered": false
+     "numbered": false,
+     "out": "{'A': 0, 'B': 1, 'C': 3, 'D': 4}"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -285,9 +325,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "from collections import deque\n\ndef topological_sort(graph, n):\n    in_degree = [0] * n\n    for u in graph:\n        for v in graph[u]:\n            in_degree[v] += 1\n    \n    queue = deque([i for i in range(n) if in_degree[i] == 0])\n    order = []\n    \n    while queue:\n        node = queue.popleft()\n        order.append(node)\n        for neighbor in graph.get(node, []):\n            in_degree[neighbor] -= 1\n            if in_degree[neighbor] == 0:\n                queue.append(neighbor)\n    \n    return order if len(order) == n else []  # Empty if cycle\n\ngraph = {0: [1, 2], 1: [3], 2: [3], 3: []}\nprint(topological_sort(graph, 4))  # Output: [0, 1, 2, 3] or [0, 2, 1, 3]",
-     "numbered": false
+     "numbered": false,
+     "out": "[0, 1, 2, 3]"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -298,9 +340,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def knapsack(weights, values, capacity):\n    n = len(weights)\n    dp = [[0] * (capacity + 1) for _ in range(n + 1)]\n    \n    for i in range(1, n + 1):\n        for w in range(capacity + 1):\n            if weights[i-1] <= w:\n                dp[i][w] = max(dp[i-1][w], values[i-1] + dp[i-1][w - weights[i-1]])\n            else:\n                dp[i][w] = dp[i-1][w]\n    \n    return dp[n][capacity]\n\nweights = [1, 3, 4, 5]\nvalues = [1, 4, 5, 7]\nprint(knapsack(weights, values, 7))  # Output: 9",
-     "numbered": false
+     "numbered": false,
+     "out": "9"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -311,9 +355,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def edit_distance(s1, s2):\n    m, n = len(s1), len(s2)\n    dp = [[0] * (n + 1) for _ in range(m + 1)]\n    \n    for i in range(m + 1):\n        dp[i][0] = i\n    for j in range(n + 1):\n        dp[0][j] = j\n    \n    for i in range(1, m + 1):\n        for j in range(1, n + 1):\n            if s1[i-1] == s2[j-1]:\n                dp[i][j] = dp[i-1][j-1]\n            else:\n                dp[i][j] = 1 + min(dp[i-1][j], dp[i][j-1], dp[i-1][j-1])\n    \n    return dp[m][n]\n\nprint(edit_distance(\"kitten\", \"sitting\"))  # Output: 3",
-     "numbered": false
+     "numbered": false,
+     "out": "3"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -324,9 +370,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def coin_change(coins, amount):\n    dp = [float('inf')] * (amount + 1)\n    dp[0] = 0\n    for coin in coins:\n        for a in range(coin, amount + 1):\n            dp[a] = min(dp[a], dp[a - coin] + 1)\n    return dp[amount] if dp[amount] != float('inf') else -1\n\nprint(coin_change([1, 5, 10, 25], 30))  # Output: 2 (25+5)",
-     "numbered": false
+     "numbered": false,
+     "out": "2"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -337,9 +385,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def climb_stairs(n):\n    if n <= 2:\n        return n\n    a, b = 1, 2\n    for _ in range(3, n + 1):\n        a, b = b, a + b\n    return b\n\nprint(climb_stairs(5))  # Output: 8",
-     "numbered": false
+     "numbered": false,
+     "out": "8"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -350,9 +400,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def max_subarray(nums):\n    max_sum = current_sum = nums[0]\n    for num in nums[1:]:\n        current_sum = max(num, current_sum + num)\n        max_sum = max(max_sum, current_sum)\n    return max_sum\n\nprint(max_subarray([-2, 1, -3, 4, -1, 2, 1, -5, 4]))  # Output: 6",
-     "numbered": false
+     "numbered": false,
+     "out": "6"
     }
-   ]
+   ],
+   "level": "intermediate"
   }
  ],
  "takeaways": [

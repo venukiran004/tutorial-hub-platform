@@ -26,6 +26,8 @@ EC.receiveLesson({
      "items": [
       "**Answer before you reveal.** Even a wrong attempt makes the answer stick; reading first does not.",
       "**Say the complexity out loud** where the problem has one. Getting it wrong is the useful part.",
+      "**Outputs are real.** Every Output panel is what the program printed on CPython 3.14.6 (64-bit, Windows). A panel marked *one run* holds times, ids or orderings that change from run to run, and paths print with `\\` where macOS and Linux print `/`.",
+      "**Filter by level** in the bar. Levels are assigned by rule (the module, the length of the solution and the techniques it needs), so treat them as a guide to order, not a verdict.",
       "Use the bar above to open or close everything at once, and **Ctrl K** to jump to another set."
      ]
     }
@@ -59,7 +61,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -79,7 +82,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -99,7 +103,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -119,7 +124,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -139,7 +145,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -159,7 +166,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -179,7 +187,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -199,7 +208,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -212,10 +222,6 @@ EC.receiveLesson({
     },
     {
      "t": "hr"
-    },
-    {
-     "t": "p",
-     "text": "**From the runnable 650-program set.** These were the `file1`…`file13_questions_*.py` files; they now live here, grouped by topic. Every program below was executed and the **Output** shown under it is that run's real stdout — nothing is hand-written."
     }
    ],
    "prompt": [
@@ -226,7 +232,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -237,19 +244,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "\"\"\"\nenumerate() returns tuples of (index, element) from an iterable.\nOur version should support a start parameter.\n\"\"\"\n\n\ndef my_enumerate(iterable, start=0):\n    \"\"\"Custom enumerate implementation.\"\"\"\n    index = start\n    for item in iterable:\n        yield (index, item)\n        index += 1\n\n\n# Examples\nprint(\"Custom enumerate()\")\nfor i, char in my_enumerate(\"abc\"):\n    print(f\"{i}: {char}\", end=\"  \")  # 0: a  1: b  2: c\nprint()\nfor i, val in my_enumerate([10, 20, 30], start=1):\n    print(f\"{i}: {val}\", end=\"  \")  # 1: 10  2: 20  3: 30\nprint(\"\\n\")",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Custom enumerate()\n0: a  1: b  2: c  \n1: 10  2: 20  3: 30",
-     "numbered": false
+     "numbered": false,
+     "out": "Custom enumerate()\n0: a  1: b  2: c  \n1: 10  2: 20  3: 30"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -260,19 +259,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "\"\"\"\nzip() combines multiple iterables element-wise, stopping at the shortest.\n\"\"\"\n\n\ndef my_zip(*iterables):\n    \"\"\"Custom zip implementation.\"\"\"\n    iterators = [iter(it) for it in iterables]\n    while True:\n        result = []\n        for it in iterators:\n            try:\n                result.append(next(it))\n            except StopIteration:\n                return\n        yield tuple(result)\n\n\ndef my_zip_longest(*iterables, fillvalue=None):\n    \"\"\"Custom zip_longest - continues until longest iterable is exhausted.\"\"\"\n    iterators = [iter(it) for it in iterables]\n    active = len(iterators)\n    while active:\n        result = []\n        active_check = active\n        for i, it in enumerate(iterators):\n            try:\n                result.append(next(it))\n            except StopIteration:\n                active_check -= 1\n                result.append(fillvalue)\n        if active_check == 0:\n            return\n        yield tuple(result)\n        active = active_check\n\n\n# Examples\nprint(\"Custom zip()\")\nprint(list(my_zip([1, 2, 3], ['a', 'b', 'c'])))  # [(1, 'a'), (2, 'b'), (3, 'c')]\nprint(list(my_zip([1, 2], ['a', 'b', 'c'])))  # [(1, 'a'), (2, 'b')]\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Custom zip()\n[(1, 'a'), (2, 'b'), (3, 'c')]\n[(1, 'a'), (2, 'b')]",
-     "numbered": false
+     "numbered": false,
+     "out": "Custom zip()\n[(1, 'a'), (2, 'b'), (3, 'c')]\n[(1, 'a'), (2, 'b')]"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -283,19 +274,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "\"\"\"\nmap() applies a function to each element of an iterable.\n\"\"\"\n\n\ndef my_map(func, *iterables):\n    \"\"\"Custom map implementation supporting multiple iterables.\"\"\"\n    iterators = [iter(it) for it in iterables]\n    while True:\n        try:\n            args = [next(it) for it in iterators]\n            yield func(*args)\n        except StopIteration:\n            return\n\n\n# Examples\nprint(\"Custom map()\")\nprint(list(my_map(lambda x: x ** 2, [1, 2, 3, 4])))  # [1, 4, 9, 16]\nprint(list(my_map(lambda x, y: x + y, [1, 2, 3], [10, 20, 30])))  # [11, 22, 33]\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Custom map()\n[1, 4, 9, 16]\n[11, 22, 33]",
-     "numbered": false
+     "numbered": false,
+     "out": "Custom map()\n[1, 4, 9, 16]\n[11, 22, 33]"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -306,19 +289,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "\"\"\"\nfilter() returns elements for which a function returns True.\n\"\"\"\n\n\ndef my_filter(func, iterable):\n    \"\"\"Custom filter implementation.\"\"\"\n    for item in iterable:\n        if func is None:\n            if item:  # filter(None, ...) filters falsy values\n                yield item\n        elif func(item):\n            yield item\n\n\n# Examples\nprint(\"Custom filter()\")\nprint(list(my_filter(lambda x: x > 3, [1, 2, 3, 4, 5, 6])))  # [4, 5, 6]\nprint(list(my_filter(lambda x: x % 2 == 0, range(10))))  # [0, 2, 4, 6, 8]\nprint(list(my_filter(None, [0, 1, '', 'hello', None, 42])))  # [1, 'hello', 42]\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Custom filter()\n[4, 5, 6]\n[0, 2, 4, 6, 8]\n[1, 'hello', 42]",
-     "numbered": false
+     "numbered": false,
+     "out": "Custom filter()\n[4, 5, 6]\n[0, 2, 4, 6, 8]\n[1, 'hello', 42]"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -329,19 +304,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "\"\"\"\nA partial function is created using functools.partial(). It allows you to\n\"freeze\" some portion of a function's arguments and/or keywords, producing a\nnew callable with a simplified signature. This is extremely useful when you\nhave a general-purpose function but frequently call it with certain arguments\nfixed.\n\nfunctools.partial(func, *args, **kwargs) returns a new partial object that,\nwhen called, behaves like func called with the positional arguments args and\nkeyword arguments kwargs. Any additional arguments supplied to the partial\nobject are appended to args, and any additional keyword arguments merge into\nkwargs (overriding if duplicated).\n\nPartial functions improve code readability by giving meaningful names to\nspecialized versions of generic functions. They are widely used in callback\nregistrations, GUI programming, and functional pipelines where you need to\nadapt function signatures.\n\"\"\"\nfrom functools import partial\n\ndef power(base, exponent):\n    \"\"\"Raise base to the given exponent.\"\"\"\n    return base ** exponent\n\n# Create specialized versions using partial\nsquare = partial(power, exponent=2)\ncube = partial(power, exponent=3)\n\ndef multiply(a, b, c):\n    return a * b * c\n\ndouble = partial(multiply, 2)       # a=2 frozen\ntriple_and_double = partial(multiply, 2, 3)  # a=2, b=3 frozen\n\nprint(\"Partial functions\")\nprint(f\"  square(5)            = {square(5)}\")\nprint(f\"  cube(3)              = {cube(3)}\")\nprint(f\"  double(3, 4)         = {double(3, 4)}\")       # 2*3*4\nprint(f\"  triple_and_double(5) = {triple_and_double(5)}\")  # 2*3*5\nprint(f\"  square.func          = {square.func.__name__}\")\nprint(f\"  square.keywords      = {square.keywords}\")\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Partial functions\n  square(5)            = 25\n  cube(3)              = 27\n  double(3, 4)         = 24\n  triple_and_double(5) = 30\n  square.func          = power\n  square.keywords      = {'exponent': 2}",
-     "numbered": false
+     "numbered": false,
+     "out": "Partial functions\n  square(5)            = 25\n  cube(3)              = 27\n  double(3, 4)         = 24\n  triple_and_double(5) = 30\n  square.func          = power\n  square.keywords      = {'exponent': 2}"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -352,19 +319,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "\"\"\"\nA higher-order function is a function that does at least one of the following:\n  1. Takes one or more functions as arguments.\n  2. Returns a function as its result.\n\nPython supports higher-order functions natively because functions are first-\nclass objects — they can be assigned to variables, stored in data structures,\npassed as arguments, and returned from other functions.\n\nBuilt-in higher-order functions include map(), filter(), sorted() (with key),\nand functools.reduce(). Writing your own higher-order functions is a powerful\ntechnique for abstraction. It allows you to parameterize behavior, implement\nstrategy patterns, and build flexible APIs.\n\nHigher-order functions are a cornerstone of functional programming, enabling\ncomposition, currying, and declarative coding styles.\n\"\"\"\n\ndef apply_operation(func, x, y):\n    \"\"\"Higher-order function: takes a function and applies it.\"\"\"\n    return func(x, y)\n\ndef add(a, b):\n    return a + b\n\ndef subtract(a, b):\n    return a - b\n\ndef make_multiplier(factor):\n    \"\"\"Higher-order function: returns a function.\"\"\"\n    def multiplier(x):\n        return x * factor\n    return multiplier\n\ntimes_five = make_multiplier(5)\n\n# Using built-in higher-order functions\nnumbers = [1, 2, 3, 4, 5, 6]\nevens = list(filter(lambda x: x % 2 == 0, numbers))\nsquared = list(map(lambda x: x ** 2, numbers))\n\nprint(\"Higher-order functions\")\nprint(f\"  apply_operation(add, 10, 3)      = {apply_operation(add, 10, 3)}\")\nprint(f\"  apply_operation(subtract, 10, 3) = {apply_operation(subtract, 10, 3)}\")\nprint(f\"  times_five(7)                    = {times_five(7)}\")\nprint(f\"  filter evens from {numbers}      = {evens}\")\nprint(f\"  map square on {numbers}          = {squared}\")\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Higher-order functions\n  apply_operation(add, 10, 3)      = 13\n  apply_operation(subtract, 10, 3) = 7\n  times_five(7)                    = 35\n  filter evens from [1, 2, 3, 4, 5, 6]      = [2, 4, 6]\n  map square on [1, 2, 3, 4, 5, 6]          = [1, 4, 9, 16, 25, 36]",
-     "numbered": false
+     "numbered": false,
+     "out": "Higher-order functions\n  apply_operation(add, 10, 3)      = 13\n  apply_operation(subtract, 10, 3) = 7\n  times_five(7)                    = 35\n  filter evens from [1, 2, 3, 4, 5, 6]      = [2, 4, 6]\n  map square on [1, 2, 3, 4, 5, 6]          = [1, 4, 9, 16, 25, 36]"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -375,19 +334,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "\"\"\"\nfunctools.reduce(function, iterable[, initializer]) applies a two-argument\nfunction cumulatively to the items of an iterable, from left to right, to\nreduce the sequence to a single value.\n\nFor example, reduce(f, [a, b, c, d]) computes f(f(f(a, b), c), d). If an\ninitializer is provided, it is placed before the items of the iterable in\nthe reduction, serving as a default when the iterable is empty.\n\nreduce() was a built-in in Python 2 but was moved to functools in Python 3\nbecause Guido van Rossum argued that explicit loops are often clearer. Still,\nreduce() is invaluable for aggregation tasks like computing products,\nflattening lists, or composing functions.\n\nCommon pitfall: reduce on an empty iterable without an initializer raises a\nTypeError. Always provide an initializer for safety when the iterable might\nbe empty.\n\"\"\"\nfrom functools import reduce\n\nnumbers = [1, 2, 3, 4, 5]\n\n# Sum using reduce\ntotal = reduce(lambda acc, x: acc + x, numbers)\n\n# Product using reduce\nproduct = reduce(lambda acc, x: acc * x, numbers)\n\n# Flatten nested lists\nnested = [[1, 2], [3, 4], [5, 6]]\nflat = reduce(lambda acc, lst: acc + lst, nested, [])\n\n# Find maximum using reduce\nmaximum = reduce(lambda a, b: a if a > b else b, numbers)\n\n# String concatenation\nwords = [\"Hello\", \" \", \"World\", \"!\"]\nsentence = reduce(lambda acc, w: acc + w, words)\n\nprint(\"Reduce\")\nprint(f\"  Sum of {numbers}     = {total}\")\nprint(f\"  Product of {numbers} = {product}\")\nprint(f\"  Flatten {nested}     = {flat}\")\nprint(f\"  Max of {numbers}     = {maximum}\")\nprint(f\"  Concatenate {words}  = '{sentence}'\")\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Reduce\n  Sum of [1, 2, 3, 4, 5]     = 15\n  Product of [1, 2, 3, 4, 5] = 120\n  Flatten [[1, 2], [3, 4], [5, 6]]     = [1, 2, 3, 4, 5, 6]\n  Max of [1, 2, 3, 4, 5]     = 5\n  Concatenate ['Hello', ' ', 'World', '!']  = 'Hello World!'",
-     "numbered": false
+     "numbered": false,
+     "out": "Reduce\n  Sum of [1, 2, 3, 4, 5]     = 15\n  Product of [1, 2, 3, 4, 5] = 120\n  Flatten [[1, 2], [3, 4], [5, 6]]     = [1, 2, 3, 4, 5, 6]\n  Max of [1, 2, 3, 4, 5]     = 5\n  Concatenate ['Hello', ' ', 'World', '!']  = 'Hello World!'"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -398,19 +349,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "\"\"\"\nFunctional programming (FP) is a paradigm that treats computation as the\nevaluation of mathematical functions and avoids changing state and mutable\ndata. Python is multi-paradigm but supports many FP concepts:\n\nKey FP principles in Python:\n  1. Pure functions — same input always gives same output, no side effects.\n  2. Immutability — prefer tuples and frozensets over lists and sets.\n  3. First-class functions — functions as values.\n  4. Higher-order functions — map, filter, reduce, sorted with key.\n  5. Closures and lambdas — anonymous and nested functions.\n  6. Comprehensions — declarative transformations.\n  7. itertools and functools — FP utility libraries.\n\nWhile Python doesn't enforce FP, adopting its principles leads to code that\nis easier to test, debug, and reason about. The key is to minimize side\neffects and prefer expressions over statements where practical.\n\"\"\"\n\nfrom functools import reduce\nfrom itertools import chain, starmap\n\n# Pure function — no side effects\ndef pure_add(a, b):\n    return a + b\n\n# Function composition\ndef compose(*funcs):\n    \"\"\"Compose functions right to left: compose(f, g)(x) == f(g(x)).\"\"\"\n    return reduce(lambda f, g: lambda *a, **kw: f(g(*a, **kw)), funcs)\n\ndouble_fn = lambda x: x * 2\nincrement = lambda x: x + 1\n\ndouble_then_increment = compose(increment, double_fn)\nincrement_then_double = compose(double_fn, increment)\n\n# Pipeline using map and filter (declarative style)\ndata = range(1, 11)\nresult = list(map(lambda x: x ** 2, filter(lambda x: x % 2 == 0, data)))\n\nprint(\"Functional programming\")\nprint(f\"  pure_add(3, 4)               = {pure_add(3, 4)}\")\nprint(f\"  double_then_increment(5)     = {double_then_increment(5)}\")  # (5*2)+1=11\nprint(f\"  increment_then_double(5)     = {increment_then_double(5)}\")  # (5+1)*2=12\nprint(f\"  Squares of evens in 1..10    = {result}\")\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Functional programming\n  pure_add(3, 4)               = 7\n  double_then_increment(5)     = 11\n  increment_then_double(5)     = 12\n  Squares of evens in 1..10    = [4, 16, 36, 64, 100]",
-     "numbered": false
+     "numbered": false,
+     "out": "Functional programming\n  pure_add(3, 4)               = 7\n  double_then_increment(5)     = 11\n  increment_then_double(5)     = 12\n  Squares of evens in 1..10    = [4, 16, 36, 64, 100]"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -421,17 +364,8 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "\"\"\"\nA lambda function is a small anonymous function defined with the 'lambda'\nkeyword. Its syntax is: lambda arguments: expression. The expression is\nevaluated and returned automatically — no 'return' statement is needed.\n\nLambda functions can take any number of arguments but can only contain a\nsingle expression. They cannot include statements (assignments, loops, etc.)\nor annotations. They are most useful as short throwaway functions passed to\nhigher-order functions like sorted(), map(), filter(), and reduce().\n\nLimitations:\n  - No multi-line logic or statements.\n  - No docstrings.\n  - Harder to debug (show as <lambda> in tracebacks).\n  - Overuse reduces readability.\n\nBest practice: use lambdas only for simple, single-expression callbacks.\nFor anything more complex, define a named function with def.\n\"\"\"\n\n# Basic lambda\nadd_lambda = lambda a, b: a + b\n\n# Lambda with default arguments\ngreet = lambda name, greeting=\"Hello\": f\"{greeting}, {name}!\"\n\n# Sorting with lambda key\nstudents = [(\"Alice\", 85), (\"Bob\", 92), (\"Charlie\", 78)]\nby_grade = sorted(students, key=lambda s: s[1], reverse=True)\n\n# Lambda in data transformation\npairs = [(1, 'one'), (2, 'two'), (3, 'three')]\nnumbers_only = list(map(lambda p: p[0], pairs))\n\n# Conditional lambda\nclassify = lambda x: \"even\" if x % 2 == 0 else \"odd\"\n\nprint(\"Lambda functions\")\nprint(f\"  add_lambda(3, 7)     = {add_lambda(3, 7)}\")\nprint(f\"  greet('Alice')       = {greet('Alice')}\")\nprint(f\"  greet('Bob', 'Hi')   = {greet('Bob', 'Hi')}\")\nprint(f\"  Sorted by grade desc = {by_grade}\")\nprint(f\"  Numbers only         = {numbers_only}\")\nprint(f\"  classify(4)          = {classify(4)}\")\nprint(f\"  classify(7)          = {classify(7)}\")\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Lambda functions\n  add_lambda(3, 7)     = 10\n  greet('Alice')       = Hello, Alice!\n  greet('Bob', 'Hi')   = Hi, Bob!\n  Sorted by grade desc = [('Bob', 92), ('Alice', 85), ('Charlie', 78)]\n  Numbers only         = [1, 2, 3]\n  classify(4)          = even\n  classify(7)          = odd",
-     "numbered": false
+     "numbered": false,
+     "out": "Lambda functions\n  add_lambda(3, 7)     = 10\n  greet('Alice')       = Hello, Alice!\n  greet('Bob', 'Hi')   = Hi, Bob!\n  Sorted by grade desc = [('Bob', 92), ('Alice', 85), ('Charlie', 78)]\n  Numbers only         = [1, 2, 3]\n  classify(4)          = even\n  classify(7)          = odd"
     },
     {
      "t": "p",
@@ -442,9 +376,11 @@ EC.receiveLesson({
      "lang": "python",
      "title": "Alternative — sorting first",
      "code": "# Sort by second element\npairs = [(1, 3), (2, 1), (3, 2)]\npairs.sort(key=lambda x: x[1])\nprint(pairs)  # Output: [(2, 1), (3, 2), (1, 3)]\n\n# Multiple conditions sort\nstudents = [(\"Alice\", 90), (\"Bob\", 85), (\"Charlie\", 90)]\nstudents.sort(key=lambda x: (-x[1], x[0]))\nprint(students)  # [('Alice', 90), ('Charlie', 90), ('Bob', 85)]",
-     "numbered": false
+     "numbered": false,
+     "out": "[(2, 1), (3, 2), (1, 3)]\n[('Alice', 90), ('Charlie', 90), ('Bob', 85)]"
     }
-   ]
+   ],
+   "level": "intermediate"
   }
  ],
  "takeaways": [

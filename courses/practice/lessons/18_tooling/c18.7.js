@@ -26,6 +26,8 @@ EC.receiveLesson({
      "items": [
       "**Answer before you reveal.** Even a wrong attempt makes the answer stick; reading first does not.",
       "**Say the complexity out loud** where the problem has one. Getting it wrong is the useful part.",
+      "**Outputs are real.** Every Output panel is what the program printed on CPython 3.14.6 (64-bit, Windows). A panel marked *one run* holds times, ids or orderings that change from run to run, and paths print with `\\` where macOS and Linux print `/`.",
+      "**Filter by level** in the bar. Levels are assigned by rule (the module, the length of the solution and the techniques it needs), so treat them as a guide to order, not a verdict.",
       "Use the bar above to open or close everything at once, and **Ctrl K** to jump to another set."
      ]
     }
@@ -40,19 +42,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "print(\"Contract testing\")\nprint(\"  Verify API contracts between services.\")\nprint(\"  Tool: Pact (consumer-driven contract testing)\")\nprint(\"  Consumer defines expectations, provider verifies.\")\nprint(\"  Prevents breaking changes in microservices.\")\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Contract testing\n  Verify API contracts between services.\n  Tool: Pact (consumer-driven contract testing)\n  Consumer defines expectations, provider verifies.\n  Prevents breaking changes in microservices.",
-     "numbered": false
+     "numbered": false,
+     "out": "Contract testing\n  Verify API contracts between services.\n  Tool: Pact (consumer-driven contract testing)\n  Consumer defines expectations, provider verifies.\n  Prevents breaking changes in microservices."
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -63,19 +57,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "print(\"API testing\")\nprint(\"  Test REST APIs with requests/httpx + pytest.\")\nprint(\"  from fastapi.testclient import TestClient\")\nprint(\"  client = TestClient(app)\")\nprint(\"  resp = client.get('/users/1')\")\nprint(\"  assert resp.status_code == 200\")\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "API testing\n  Test REST APIs with requests/httpx + pytest.\n  from fastapi.testclient import TestClient\n  client = TestClient(app)\n  resp = client.get('/users/1')\n  assert resp.status_code == 200",
-     "numbered": false
+     "numbered": false,
+     "out": "API testing\n  Test REST APIs with requests/httpx + pytest.\n  from fastapi.testclient import TestClient\n  client = TestClient(app)\n  resp = client.get('/users/1')\n  assert resp.status_code == 200"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -86,19 +72,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "print(\"Database testing\")\nprint(\"  Use test databases (SQLite in-memory, testcontainers).\")\nprint(\"  Fixtures: create/teardown test DB per test/session.\")\nprint(\"  Transactions: rollback after each test for isolation.\")\nprint(\"  Factory Boy: generate test data.\")\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Database testing\n  Use test databases (SQLite in-memory, testcontainers).\n  Fixtures: create/teardown test DB per test/session.\n  Transactions: rollback after each test for isolation.\n  Factory Boy: generate test data.",
-     "numbered": false
+     "numbered": false,
+     "out": "Database testing\n  Use test databases (SQLite in-memory, testcontainers).\n  Fixtures: create/teardown test DB per test/session.\n  Transactions: rollback after each test for isolation.\n  Factory Boy: generate test data."
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -109,19 +87,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "print(\"Performance testing\")\nprint(\"  Measure response times, throughput, resource usage.\")\nprint(\"  Tools: locust, k6, Apache JMeter, pytest-benchmark\")\nprint(\"  Metrics: p50, p95, p99 latency, RPS, error rate\")\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Performance testing\n  Measure response times, throughput, resource usage.\n  Tools: locust, k6, Apache JMeter, pytest-benchmark\n  Metrics: p50, p95, p99 latency, RPS, error rate",
-     "numbered": false
+     "numbered": false,
+     "out": "Performance testing\n  Measure response times, throughput, resource usage.\n  Tools: locust, k6, Apache JMeter, pytest-benchmark\n  Metrics: p50, p95, p99 latency, RPS, error rate"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -132,19 +102,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "print(\"Load testing\")\nprint(\"  Simulate expected production traffic.\")\nprint(\"  Locust: Python-based load testing\")\nprint(\"  from locust import HttpUser, task\")\nprint(\"  class MyUser(HttpUser):\")\nprint(\"      @task\")\nprint(\"      def index(self): self.client.get('/')\")\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Load testing\n  Simulate expected production traffic.\n  Locust: Python-based load testing\n  from locust import HttpUser, task\n  class MyUser(HttpUser):\n      @task\n      def index(self): self.client.get('/')",
-     "numbered": false
+     "numbered": false,
+     "out": "Load testing\n  Simulate expected production traffic.\n  Locust: Python-based load testing\n  from locust import HttpUser, task\n  class MyUser(HttpUser):\n      @task\n      def index(self): self.client.get('/')"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -155,19 +117,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "print(\"Stress testing\")\nprint(\"  Push system beyond normal capacity to find breaking points.\")\nprint(\"  Increase load until failures occur.\")\nprint(\"  Identify: max capacity, failure modes, recovery behavior.\")\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Stress testing\n  Push system beyond normal capacity to find breaking points.\n  Increase load until failures occur.\n  Identify: max capacity, failure modes, recovery behavior.",
-     "numbered": false
+     "numbered": false,
+     "out": "Stress testing\n  Push system beyond normal capacity to find breaking points.\n  Increase load until failures occur.\n  Identify: max capacity, failure modes, recovery behavior."
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -178,19 +132,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "print(\"Security testing\")\nprint(\"  bandit: find common security issues in Python code\")\nprint(\"  safety/pip-audit: check dependency vulnerabilities\")\nprint(\"  SAST (Static Application Security Testing)\")\nprint(\"  DAST (Dynamic Application Security Testing)\")\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Security testing\n  bandit: find common security issues in Python code\n  safety/pip-audit: check dependency vulnerabilities\n  SAST (Static Application Security Testing)\n  DAST (Dynamic Application Security Testing)",
-     "numbered": false
+     "numbered": false,
+     "out": "Security testing\n  bandit: find common security issues in Python code\n  safety/pip-audit: check dependency vulnerabilities\n  SAST (Static Application Security Testing)\n  DAST (Dynamic Application Security Testing)"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -201,19 +147,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "print(\"Mutation testing\")\nprint(\"  Modify (mutate) code and check if tests catch changes.\")\nprint(\"  Tool: mutmut, cosmic-ray\")\nprint(\"  mutmut run --paths-to-mutate=src/\")\nprint(\"  Measures test quality (not just coverage).\")\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Mutation testing\n  Modify (mutate) code and check if tests catch changes.\n  Tool: mutmut, cosmic-ray\n  mutmut run --paths-to-mutate=src/\n  Measures test quality (not just coverage).",
-     "numbered": false
+     "numbered": false,
+     "out": "Mutation testing\n  Modify (mutate) code and check if tests catch changes.\n  Tool: mutmut, cosmic-ray\n  mutmut run --paths-to-mutate=src/\n  Measures test quality (not just coverage)."
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -224,19 +162,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "print(\"Test reporting\")\nprint(\"  pytest --junitxml=report.xml  (CI integration)\")\nprint(\"  pytest --html=report.html  (pytest-html)\")\nprint(\"  Allure: rich test reports with history\")\nprint(\"  Coverage: pytest --cov-report=html\")\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Test reporting\n  pytest --junitxml=report.xml  (CI integration)\n  pytest --html=report.html  (pytest-html)\n  Allure: rich test reports with history\n  Coverage: pytest --cov-report=html",
-     "numbered": false
+     "numbered": false,
+     "out": "Test reporting\n  pytest --junitxml=report.xml  (CI integration)\n  pytest --html=report.html  (pytest-html)\n  Allure: rich test reports with history\n  Coverage: pytest --cov-report=html"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -247,19 +177,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "print(\"Pytest plugins\")\nprint(\"  pytest-cov: coverage\")\nprint(\"  pytest-xdist: parallel execution (-n auto)\")\nprint(\"  pytest-mock: mocker fixture\")\nprint(\"  pytest-asyncio: async test support\")\nprint(\"  pytest-timeout: test timeouts\")\nprint(\"  pytest-randomly: randomize test order\")\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Pytest plugins\n  pytest-cov: coverage\n  pytest-xdist: parallel execution (-n auto)\n  pytest-mock: mocker fixture\n  pytest-asyncio: async test support\n  pytest-timeout: test timeouts\n  pytest-randomly: randomize test order",
-     "numbered": false
+     "numbered": false,
+     "out": "Pytest plugins\n  pytest-cov: coverage\n  pytest-xdist: parallel execution (-n auto)\n  pytest-mock: mocker fixture\n  pytest-asyncio: async test support\n  pytest-timeout: test timeouts\n  pytest-randomly: randomize test order"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -270,19 +192,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "print(\"Tox\")\nprint(\"  Test across multiple Python versions.\")\nprint(\"  tox.ini or [tool.tox] in pyproject.toml\")\nprint(\"  [testenv]\")\nprint(\"  deps = pytest\")\nprint(\"  commands = pytest\")\nprint(\"  Run: tox -e py39,py310,py311,py312\")\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Tox\n  Test across multiple Python versions.\n  tox.ini or [tool.tox] in pyproject.toml\n  [testenv]\n  deps = pytest\n  commands = pytest\n  Run: tox -e py39,py310,py311,py312",
-     "numbered": false
+     "numbered": false,
+     "out": "Tox\n  Test across multiple Python versions.\n  tox.ini or [tool.tox] in pyproject.toml\n  [testenv]\n  deps = pytest\n  commands = pytest\n  Run: tox -e py39,py310,py311,py312"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -293,19 +207,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "print(\"Environment isolation\")\nprint(\"  venv: per-project virtual environments\")\nprint(\"  Docker: container-based isolation\")\nprint(\"  Tox: automated multi-env testing\")\nprint(\"  Nox: flexible session-based testing\")\nprint(\"  conda: environment + package management\")\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Environment isolation\n  venv: per-project virtual environments\n  Docker: container-based isolation\n  Tox: automated multi-env testing\n  Nox: flexible session-based testing\n  conda: environment + package management",
-     "numbered": false
+     "numbered": false,
+     "out": "Environment isolation\n  venv: per-project virtual environments\n  Docker: container-based isolation\n  Tox: automated multi-env testing\n  Nox: flexible session-based testing\n  conda: environment + package management"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -316,19 +222,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "print(\"Build pipelines\")\nprint(\"  Stages: Lint → Type check → Test → Build → Publish\")\nprint(\"  Parallelize independent stages\")\nprint(\"  Cache dependencies for speed\")\nprint(\"  Fail fast: run fast checks first\")\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Build pipelines\n  Stages: Lint → Type check → Test → Build → Publish\n  Parallelize independent stages\n  Cache dependencies for speed\n  Fail fast: run fast checks first",
-     "numbered": false
+     "numbered": false,
+     "out": "Build pipelines\n  Stages: Lint → Type check → Test → Build → Publish\n  Parallelize independent stages\n  Cache dependencies for speed\n  Fail fast: run fast checks first"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -339,19 +237,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "print(\"Dependency scanning\")\nprint(\"  pip-audit: scan for known vulnerabilities\")\nprint(\"  safety check: check installed packages\")\nprint(\"  Dependabot/Renovate: auto-update PRs\")\nprint(\"  Snyk: comprehensive vulnerability scanning\")\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Dependency scanning\n  pip-audit: scan for known vulnerabilities\n  safety check: check installed packages\n  Dependabot/Renovate: auto-update PRs\n  Snyk: comprehensive vulnerability scanning",
-     "numbered": false
+     "numbered": false,
+     "out": "Dependency scanning\n  pip-audit: scan for known vulnerabilities\n  safety check: check installed packages\n  Dependabot/Renovate: auto-update PRs\n  Snyk: comprehensive vulnerability scanning"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -362,19 +252,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "print(\"Secret scanning\")\nprint(\"  detect-secrets: find secrets in code\")\nprint(\"  truffleHog: scan git history for secrets\")\nprint(\"  GitHub secret scanning: automatic\")\nprint(\"  Pre-commit hooks: prevent committing secrets\")\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Secret scanning\n  detect-secrets: find secrets in code\n  truffleHog: scan git history for secrets\n  GitHub secret scanning: automatic\n  Pre-commit hooks: prevent committing secrets",
-     "numbered": false
+     "numbered": false,
+     "out": "Secret scanning\n  detect-secrets: find secrets in code\n  truffleHog: scan git history for secrets\n  GitHub secret scanning: automatic\n  Pre-commit hooks: prevent committing secrets"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -385,19 +267,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "print(\"Artifact management\")\nprint(\"  Store build outputs: wheels, docker images, docs\")\nprint(\"  Tools: Artifactory, Nexus, GitHub Packages\")\nprint(\"  Version artifacts with git tags/commits\")\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Artifact management\n  Store build outputs: wheels, docker images, docs\n  Tools: Artifactory, Nexus, GitHub Packages\n  Version artifacts with git tags/commits",
-     "numbered": false
+     "numbered": false,
+     "out": "Artifact management\n  Store build outputs: wheels, docker images, docs\n  Tools: Artifactory, Nexus, GitHub Packages\n  Version artifacts with git tags/commits"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -408,19 +282,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "print(\"Version pinning\")\nprint(\"  Lock files: poetry.lock, requirements.txt (pip freeze)\")\nprint(\"  pip-compile: generate pinned requirements\")\nprint(\"  Hash verification: pip install --require-hashes\")\nprint(\"  Pin in CI, use ranges in library pyproject.toml\")\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Version pinning\n  Lock files: poetry.lock, requirements.txt (pip freeze)\n  pip-compile: generate pinned requirements\n  Hash verification: pip install --require-hashes\n  Pin in CI, use ranges in library pyproject.toml",
-     "numbered": false
+     "numbered": false,
+     "out": "Version pinning\n  Lock files: poetry.lock, requirements.txt (pip freeze)\n  pip-compile: generate pinned requirements\n  Hash verification: pip install --require-hashes\n  Pin in CI, use ranges in library pyproject.toml"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -431,19 +297,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "print(\"Release strategies\")\nprint(\"  Trunk-based: release from main branch\")\nprint(\"  Git flow: develop → release → main\")\nprint(\"  Feature flags: deploy but don't activate\")\nprint(\"  Semantic versioning: MAJOR.MINOR.PATCH\")\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Release strategies\n  Trunk-based: release from main branch\n  Git flow: develop → release → main\n  Feature flags: deploy but don't activate\n  Semantic versioning: MAJOR.MINOR.PATCH",
-     "numbered": false
+     "numbered": false,
+     "out": "Release strategies\n  Trunk-based: release from main branch\n  Git flow: develop → release → main\n  Feature flags: deploy but don't activate\n  Semantic versioning: MAJOR.MINOR.PATCH"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -454,19 +312,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "print(\"Production testing strategies\")\nprint(\"  Canary: deploy to small % of traffic first\")\nprint(\"  Blue-green: switch between two environments\")\nprint(\"  Shadow: mirror production traffic to test env\")\nprint(\"  Chaos engineering: inject failures deliberately\")\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Production testing strategies\n  Canary: deploy to small % of traffic first\n  Blue-green: switch between two environments\n  Shadow: mirror production traffic to test env\n  Chaos engineering: inject failures deliberately",
-     "numbered": false
+     "numbered": false,
+     "out": "Production testing strategies\n  Canary: deploy to small % of traffic first\n  Blue-green: switch between two environments\n  Shadow: mirror production traffic to test env\n  Chaos engineering: inject failures deliberately"
     }
-   ]
+   ],
+   "level": "intermediate"
   }
  ],
  "takeaways": [

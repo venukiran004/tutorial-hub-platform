@@ -26,6 +26,8 @@ EC.receiveLesson({
      "items": [
       "**Answer before you reveal.** Even a wrong attempt makes the answer stick; reading first does not.",
       "**Say the complexity out loud** where the problem has one. Getting it wrong is the useful part.",
+      "**Outputs are real.** Every Output panel is what the program printed on CPython 3.14.6 (64-bit, Windows). A panel marked *one run* holds times, ids or orderings that change from run to run, and paths print with `\\` where macOS and Linux print `/`.",
+      "**Filter by level** in the bar. Levels are assigned by rule (the module, the length of the solution and the techniques it needs), so treat them as a guide to order, not a verdict.",
       "Use the bar above to open or close everything at once, and **Ctrl K** to jump to another set."
      ]
     }
@@ -43,7 +45,7 @@ EC.receiveLesson({
    "body": [
     {
      "t": "p",
-     "text": "**Answer:** `{'b', 'd'}` **Explanation:** Set comprehension extracts keys whose values are even."
+     "text": "**Answer:** `{'b', 'd'}`, though the two may print in either order: string hashes are randomised per process, so a set of strings can iterate differently from run to run **Explanation:** Set comprehension extracts keys whose values are even."
     }
    ],
    "prompt": [
@@ -54,7 +56,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -67,10 +70,6 @@ EC.receiveLesson({
     },
     {
      "t": "hr"
-    },
-    {
-     "t": "p",
-     "text": "**From the runnable 650-program set.** These were the `file1`…`file13_questions_*.py` files; they now live here, grouped by topic. Every program below was executed and the **Output** shown under it is that run's real stdout — nothing is hand-written."
     }
    ],
    "prompt": [
@@ -81,7 +80,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -92,19 +92,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "\"\"\"\nA string s2 is a circular rotation of s1 if s2 can be obtained by rotating s1.\nFor example: \"elloH\" is a rotation of \"Hello\" → \"elloH\" + \"elloH\" = \"elloHelloH\"\nKey insight: If s2 is a rotation of s1, then s2 will always be a substring of s1+s1.\nTime Complexity: O(n)\nSpace Complexity: O(n)\n\"\"\"\n\n\ndef is_circular_rotation(s1, s2):\n    if len(s1) != len(s2):\n        return False\n    if not s1:\n        return True\n    doubled = s1 + s1\n    return s2 in doubled\n\n\n# Examples\nprint(\"Circular Rotation\")\nprint(is_circular_rotation(\"abcde\", \"cdeab\"))  # True\nprint(is_circular_rotation(\"abcde\", \"abced\"))  # False\nprint(is_circular_rotation(\"waterbottle\", \"erbottlewat\"))  # True\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Circular Rotation\nTrue\nFalse\nTrue",
-     "numbered": false
+     "numbered": false,
+     "out": "Circular Rotation\nTrue\nFalse\nTrue"
     }
-   ]
+   ],
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -114,20 +106,12 @@ EC.receiveLesson({
     {
      "t": "code",
      "lang": "python",
-     "code": "\"\"\"\nMultiple approaches:\n1. Using a loop (iterate backwards)\n2. Using recursion\n3. Using reversed() and join()\n4. Using a stack (list)\nTime Complexity: O(n)\nSpace Complexity: O(n)\n\"\"\"\n\n\ndef reverse_string_loop(s):\n    \"\"\"Using a for loop - build reversed string character by character.\"\"\"\n    result = \"\"\n    for i in range(len(s) - 1, -1, -1):\n        result += s[i]\n    return result\n\n\ndef reverse_string_recursion(s):\n    \"\"\"Using recursion - base case: empty/single char string.\"\"\"\n    if len(s) <= 1:\n        return s\n    return reverse_string_recursion(s[1:]) + s[0]\n\n\ndef reverse_string_stack(s):\n    \"\"\"Using a stack (list) - push all chars, then pop.\"\"\"\n    stack = list(s)\n    result = \"\"\n    while stack:\n        result += stack.pop()\n    return result\n\n\n# Examples\nprint(\"Reverse String Without Slicing\")\nprint(reverse_string_loop(\"Hello\"))  # olleH\nprint(reverse_string_recursion(\"Python\"))  # nohtyP\nprint(reverse_string_stack(\"World\"))  # dlroW\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Reverse String Without Slicing\nolleH\nnohtyP\ndlroW",
-     "numbered": false
+     "code": "\"\"\"\nMultiple approaches:\n1. Using a loop (iterate backwards)\n2. Using recursion\n3. Using reversed() and join()\n4. Using a stack (list)\n\nTime Complexity: O(n) for join and the stack. The += loop is O(n) only\nbecause CPython can grow a string in place when nothing else refers to it;\nin general repeated += is O(n^2). The recursive version is O(n^2): every\ncall copies s[1:]. It also stops at the recursion limit (about 1,000 deep).\nSpace Complexity: O(n) for the result\n\"\"\"\n\n\ndef reverse_string_loop(s):\n    \"\"\"Using a for loop - build reversed string character by character.\"\"\"\n    result = \"\"\n    for i in range(len(s) - 1, -1, -1):\n        result += s[i]\n    return result\n\n\ndef reverse_string_recursion(s):\n    \"\"\"Using recursion - base case: empty/single char string.\"\"\"\n    if len(s) <= 1:\n        return s\n    return reverse_string_recursion(s[1:]) + s[0]\n\n\ndef reverse_string_join(s):\n    \"\"\"Using reversed() and join() - the idiomatic one: a single O(n) pass.\"\"\"\n    return \"\".join(reversed(s))\n\n\ndef reverse_string_stack(s):\n    \"\"\"Using a stack (list) - push all chars, then pop.\"\"\"\n    stack = list(s)\n    result = \"\"\n    while stack:\n        result += stack.pop()\n    return result\n\n\n# Examples\nprint(\"Reverse String Without Slicing\")\nprint(reverse_string_loop(\"Hello\"))  # olleH\nprint(reverse_string_recursion(\"Python\"))  # nohtyP\nprint(reverse_string_join(\"Python\"))  # nohtyP\nprint(reverse_string_stack(\"World\"))  # dlroW\ntry:\n    reverse_string_recursion(\"x\" * 5000)\nexcept RecursionError:\n    print(\"recursion: RecursionError on a 5,000-character string\")\nprint()",
+     "numbered": false,
+     "out": "Reverse String Without Slicing\nolleH\nnohtyP\nnohtyP\ndlroW\nrecursion: RecursionError on a 5,000-character string"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -138,19 +122,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "\"\"\"\nA palindrome reads the same forwards and backwards.\nApproach 1: Compare with reversed version.\nApproach 2: Two-pointer technique (more space efficient).\nTime Complexity: O(n)\nSpace Complexity: O(1) for two-pointer approach\n\"\"\"\n\n\ndef is_palindrome(s):\n    \"\"\"Two-pointer approach - compare from both ends moving inward.\"\"\"\n    s = s.lower().replace(\" \", \"\")  # normalize\n    left, right = 0, len(s) - 1\n    while left < right:\n        if s[left] != s[right]:\n            return False\n        left += 1\n        right -= 1\n    return True\n\n\n# Examples\nprint(\"Palindrome Check\")\nprint(is_palindrome(\"racecar\"))  # True\nprint(is_palindrome(\"A man a plan a canal Panama\".replace(\" \", \"\")))  # True\nprint(is_palindrome(\"hello\"))  # False\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Palindrome Check\nTrue\nTrue\nFalse",
-     "numbered": false
+     "numbered": false,
+     "out": "Palindrome Check\nTrue\nTrue\nFalse"
     }
-   ]
+   ],
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -161,19 +137,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "\"\"\"\nApproach: Use a dictionary to count character frequencies, then find the first\ncharacter with count 1.\nTime Complexity: O(n)\nSpace Complexity: O(k) where k is the number of unique characters\n\"\"\"\n\n\ndef first_non_repeating(s):\n    \"\"\"Count frequencies using dict, then scan string for first count=1.\"\"\"\n    freq = {}\n    for char in s:\n        freq[char] = freq.get(char, 0) + 1\n\n    for char in s:\n        if freq[char] == 1:\n            return char\n    return None\n\n\n# Examples\nprint(\"First Non-Repeating Character\")\nprint(first_non_repeating(\"aabbcdd\"))  # c\nprint(first_non_repeating(\"swiss\"))  # w\nprint(first_non_repeating(\"aabb\"))  # None\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "First Non-Repeating Character\nc\nw\nNone",
-     "numbered": false
+     "numbered": false,
+     "out": "First Non-Repeating Character\nc\nw\nNone"
     }
-   ]
+   ],
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -184,19 +152,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "\"\"\"\nUse a dictionary to store character counts. Can also use collections.Counter.\nTime Complexity: O(n)\nSpace Complexity: O(k) where k is number of unique characters\n\"\"\"\n\n\ndef char_frequency(s):\n    \"\"\"Manual dictionary approach.\"\"\"\n    freq = {}\n    for char in s:\n        freq[char] = freq.get(char, 0) + 1\n    return freq\n\n\ndef char_frequency_counter(s):\n    \"\"\"Using collections.Counter.\"\"\"\n    from collections import Counter\n    return dict(Counter(s))\n\n\n# Examples\nprint(\"Character Frequency\")\nprint(char_frequency(\"hello world\"))\n# {'h': 1, 'e': 1, 'l': 3, 'o': 2, ' ': 1, 'w': 1, 'r': 1, 'd': 1}\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Character Frequency\n{'h': 1, 'e': 1, 'l': 3, 'o': 2, ' ': 1, 'w': 1, 'r': 1, 'd': 1}",
-     "numbered": false
+     "numbered": false,
+     "out": "Character Frequency\n{'h': 1, 'e': 1, 'l': 3, 'o': 2, ' ': 1, 'w': 1, 'r': 1, 'd': 1}"
     }
-   ]
+   ],
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -207,19 +167,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "\"\"\"\nPreserve the first occurrence of each character, remove subsequent duplicates.\nApproach: Use a set to track seen characters.\nTime Complexity: O(n)\nSpace Complexity: O(k) where k is unique characters\n\"\"\"\n\n\ndef remove_duplicates(s):\n    \"\"\"Maintain order using a set and result list.\"\"\"\n    seen = set()\n    result = []\n    for char in s:\n        if char not in seen:\n            seen.add(char)\n            result.append(char)\n    return \"\".join(result)\n\n\n# Examples\nprint(\"Remove Duplicate Characters\")\nprint(remove_duplicates(\"programming\"))  # progamin\nprint(remove_duplicates(\"aabbcc\"))  # abc\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Remove Duplicate Characters\nprogamin\nabc",
-     "numbered": false
+     "numbered": false,
+     "out": "Remove Duplicate Characters\nprogamin\nabc"
     }
-   ]
+   ],
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -230,19 +182,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "\"\"\"\nTwo strings are anagrams if they contain the same characters with same frequencies.\nApproach 1: Sort both and compare. O(n log n)\nApproach 2: Count characters. O(n) - preferred.\n\"\"\"\n\n\ndef are_anagrams(s1, s2):\n    \"\"\"Using character counting - O(n) time.\"\"\"\n    if len(s1) != len(s2):\n        return False\n    freq = {}\n    for char in s1.lower():\n        freq[char] = freq.get(char, 0) + 1\n    for char in s2.lower():\n        freq[char] = freq.get(char, 0) - 1\n        if freq[char] < 0:\n            return False\n    return all(v == 0 for v in freq.values())\n\n\ndef are_anagrams_sort(s1, s2):\n    \"\"\"Using sorting - O(n log n) time.\"\"\"\n    return sorted(s1.lower()) == sorted(s2.lower())\n\n\n# Examples\nprint(\"Anagram Check\")\nprint(are_anagrams(\"listen\", \"silent\"))  # True\nprint(are_anagrams(\"hello\", \"world\"))  # False\nprint(are_anagrams(\"Astronomer\", \"Moon starer\"))  # Need to handle spaces\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Anagram Check\nTrue\nFalse\nFalse",
-     "numbered": false
+     "numbered": false,
+     "out": "Anagram Check\nTrue\nFalse\nFalse"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -253,19 +197,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "\"\"\"\nApproach 1: Vertical scanning - compare characters at each position.\nApproach 2: Sort the array, then compare first and last string.\nTime Complexity: O(S) where S is sum of all characters\n\"\"\"\n\n\ndef longest_common_prefix(strs):\n    \"\"\"Vertical scanning approach.\"\"\"\n    if not strs:\n        return \"\"\n    prefix = strs[0]\n    for s in strs[1:]:\n        while not s.startswith(prefix):\n            prefix = prefix[:-1]\n            if not prefix:\n                return \"\"\n    return prefix\n\n\ndef longest_common_prefix_sort(strs):\n    \"\"\"Sort and compare first and last strings.\"\"\"\n    if not strs:\n        return \"\"\n    strs.sort()\n    first, last = strs[0], strs[-1]\n    prefix = \"\"\n    for i in range(min(len(first), len(last))):\n        if first[i] == last[i]:\n            prefix += first[i]\n        else:\n            break\n    return prefix\n\n\n# Examples\nprint(\"Longest Common Prefix\")\nprint(longest_common_prefix([\"flower\", \"flow\", \"flight\"]))  # fl\nprint(longest_common_prefix([\"dog\", \"racecar\", \"car\"]))  # \"\"\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Longest Common Prefix\nfl",
-     "numbered": false
+     "numbered": false,
+     "out": "Longest Common Prefix\nfl"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -276,19 +212,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "\"\"\"\n\"aaabbbcc\" → \"a3b3c2\"\nIf compressed string is not shorter, return original.\nTime Complexity: O(n)\nSpace Complexity: O(n)\n\"\"\"\n\n\ndef compress_string(s):\n    \"\"\"Run-length encoding compression.\"\"\"\n    if not s:\n        return s\n    result = []\n    count = 1\n    for i in range(1, len(s)):\n        if s[i] == s[i - 1]:\n            count += 1\n        else:\n            result.append(s[i - 1] + str(count))\n            count = 1\n    result.append(s[-1] + str(count))\n    compressed = \"\".join(result)\n    return compressed if len(compressed) < len(s) else s\n\n\n# Examples\nprint(\"String Compression\")\nprint(compress_string(\"aaabbbcc\"))  # a3b3c2\nprint(compress_string(\"aabcccccaaa\"))  # a2b1c5a3\nprint(compress_string(\"abc\"))  # abc (compressed not shorter)\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "String Compression\na3b3c2\na2b1c5a3\nabc",
-     "numbered": false
+     "numbered": false,
+     "out": "String Compression\na3b3c2\na2b1c5a3\nabc"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -299,19 +227,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "\"\"\"\n\"a3b3c2\" → \"aaabbbcc\"\nParse character followed by its count.\nTime Complexity: O(n) where n is expanded length\n\"\"\"\n\n\ndef expand_string(s):\n    \"\"\"Expand run-length encoded string.\"\"\"\n    result = []\n    i = 0\n    while i < len(s):\n        char = s[i]\n        i += 1\n        num_str = \"\"\n        while i < len(s) and s[i].isdigit():\n            num_str += s[i]\n            i += 1\n        count = int(num_str) if num_str else 1\n        result.append(char * count)\n    return \"\".join(result)\n\n\n# Examples\nprint(\"String Expansion\")\nprint(expand_string(\"a3b3c2\"))  # aaabbbcc\nprint(expand_string(\"a2b1c5a3\"))  # aabcccccaaa\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "String Expansion\naaabbbcc\naabcccccaaa",
-     "numbered": false
+     "numbered": false,
+     "out": "String Expansion\naaabbbcc\naabcccccaaa"
     }
-   ]
+   ],
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -322,19 +242,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "\"\"\"\n\"Hello World Python\" → \"Python World Hello\"\nApproach: Split by spaces, reverse the list, join back.\nTime Complexity: O(n)\nSpace Complexity: O(n)\n\"\"\"\n\n\ndef reverse_words(sentence):\n    \"\"\"Split, reverse, and join.\"\"\"\n    words = sentence.split()\n    return \" \".join(words[::-1])\n\n\ndef reverse_words_manual(sentence):\n    \"\"\"Manual approach without slicing.\"\"\"\n    words = sentence.split()\n    left, right = 0, len(words) - 1\n    while left < right:\n        words[left], words[right] = words[right], words[left]\n        left += 1\n        right -= 1\n    return \" \".join(words)\n\n\n# Examples\nprint(\"Reverse Words\")\nprint(reverse_words(\"Hello World Python\"))  # Python World Hello\nprint(reverse_words_manual(\"The quick brown fox\"))  # fox brown quick The\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Reverse Words\nPython World Hello\nfox brown quick The",
-     "numbered": false
+     "numbered": false,
+     "out": "Reverse Words\nPython World Hello\nfox brown quick The"
     }
-   ]
+   ],
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -345,17 +257,8 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "\"\"\"\nCount the number of vowels (a, e, i, o, u) and consonants in a string.\nIgnore non-alphabetic characters.\nTime Complexity: O(n)\n\"\"\"\n\n\ndef count_vowels_consonants(s):\n    \"\"\"Count vowels and consonants separately.\"\"\"\n    vowels = set(\"aeiouAEIOU\")\n    v_count = 0\n    c_count = 0\n    for char in s:\n        if char.isalpha():\n            if char in vowels:\n                v_count += 1\n            else:\n                c_count += 1\n    return {\"vowels\": v_count, \"consonants\": c_count}\n\n\n# Examples\nprint(\"Vowels and Consonants\")\nprint(count_vowels_consonants(\"Hello World\"))\n# {'vowels': 3, 'consonants': 7}\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Vowels and Consonants\n{'vowels': 3, 'consonants': 7}",
-     "numbered": false
+     "numbered": false,
+     "out": "Vowels and Consonants\n{'vowels': 3, 'consonants': 7}"
     },
     {
      "t": "p",
@@ -366,9 +269,11 @@ EC.receiveLesson({
      "lang": "python",
      "title": "Alternative — recursive",
      "code": "def count_vowels_consonants(s):\n    vowels = sum(1 for c in s.lower() if c in 'aeiou')\n    consonants = sum(1 for c in s.lower() if c.isalpha() and c not in 'aeiou')\n    return vowels, consonants\n\nv, c = count_vowels_consonants(\"Hello World\")\nprint(f\"Vowels: {v}, Consonants: {c}\")  # 3, 7",
-     "numbered": false
+     "numbered": false,
+     "out": "Vowels: 3, Consonants: 7"
     }
-   ]
+   ],
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -379,19 +284,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "\"\"\"\nFind all characters that appear more than once.\nTime Complexity: O(n)\nSpace Complexity: O(k)\n\"\"\"\n\n\ndef find_duplicates(s):\n    \"\"\"Return characters that appear more than once.\"\"\"\n    freq = {}\n    for char in s:\n        freq[char] = freq.get(char, 0) + 1\n    return [char for char, count in freq.items() if count > 1]\n\n\n# Examples\nprint(\"Duplicate Characters\")\nprint(find_duplicates(\"programming\"))  # ['r', 'g', 'm']\nprint(find_duplicates(\"hello\"))  # ['l']\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Duplicate Characters\n['r', 'g', 'm']\n['l']",
-     "numbered": false
+     "numbered": false,
+     "out": "Duplicate Characters\n['r', 'g', 'm']\n['l']"
     }
-   ]
+   ],
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -402,19 +299,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "\"\"\"\nMultiple approaches - without using isdigit().\nTime Complexity: O(n)\n\"\"\"\n\n\ndef is_only_digits(s):\n    \"\"\"Check each character is between '0' and '9'.\"\"\"\n    if not s:\n        return False\n    for char in s:\n        if not ('0' <= char <= '9'):\n            return False\n    return True\n\n\ndef is_only_digits_builtin(s):\n    \"\"\"Using built-in method.\"\"\"\n    return s.isdigit() if s else False\n\n\n# Examples\nprint(\"String Contains Only Digits\")\nprint(is_only_digits(\"12345\"))  # True\nprint(is_only_digits(\"123a5\"))  # False\nprint(is_only_digits(\"\"))  # False\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "String Contains Only Digits\nTrue\nFalse\nFalse",
-     "numbered": false
+     "numbered": false,
+     "out": "String Contains Only Digits\nTrue\nFalse\nFalse"
     }
-   ]
+   ],
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -425,19 +314,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "\"\"\"\nParse each digit character, accumulate the result.\nHandle negative numbers and leading/trailing spaces.\nTime Complexity: O(n)\n\"\"\"\n\n\ndef str_to_int(s):\n    \"\"\"Convert string to integer without using int().\"\"\"\n    s = s.strip()\n    if not s:\n        return 0\n\n    sign = 1\n    start = 0\n    if s[0] == '-':\n        sign = -1\n        start = 1\n    elif s[0] == '+':\n        start = 1\n\n    result = 0\n    for i in range(start, len(s)):\n        if not ('0' <= s[i] <= '9'):\n            break\n        digit = ord(s[i]) - ord('0')\n        result = result * 10 + digit\n\n    return sign * result\n\n\n# Examples\nprint(\"String to Integer Without int()\")\nprint(str_to_int(\"12345\"))  # 12345\nprint(str_to_int(\"-678\"))  # -678\nprint(str_to_int(\"  +42\"))  # 42\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "String to Integer Without int()\n12345\n-678\n42",
-     "numbered": false
+     "numbered": false,
+     "out": "String to Integer Without int()\n12345\n-678\n42"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -448,19 +329,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "\"\"\"\nExtract digits by dividing by 10 repeatedly.\nBuild character string using chr() and ord().\nTime Complexity: O(log n) where n is the number\n\"\"\"\n\n\ndef int_to_str(n):\n    \"\"\"Convert integer to string without using str().\"\"\"\n    if n == 0:\n        return \"0\"\n\n    sign = \"\"\n    if n < 0:\n        sign = \"-\"\n        n = -n\n\n    digits = []\n    while n > 0:\n        digit = n % 10\n        digits.append(chr(ord('0') + digit))\n        n //= 10\n\n    digits.reverse()\n    return sign + \"\".join(digits)\n\n\n# Examples\nprint(\"Integer to String Without str()\")\nprint(int_to_str(12345))  # \"12345\"\nprint(int_to_str(-678))  # \"-678\"\nprint(int_to_str(0))  # \"0\"\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Integer to String Without str()\n12345\n-678\n0",
-     "numbered": false
+     "numbered": false,
+     "out": "Integer to String Without str()\n12345\n-678\n0"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -471,19 +344,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "\"\"\"\nFind the first character that has already been seen.\nTime Complexity: O(n)\nSpace Complexity: O(k) where k is unique characters\n\"\"\"\n\n\ndef first_repeated_char(s):\n    \"\"\"Use a set to track seen characters.\"\"\"\n    seen = set()\n    for char in s:\n        if char in seen:\n            return char\n        seen.add(char)\n    return None\n\n\n# Examples\nprint(\"First Repeated Character\")\nprint(first_repeated_char(\"abcdeab\"))  # a\nprint(first_repeated_char(\"hello\"))  # l\nprint(first_repeated_char(\"abcde\"))  # None\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "First Repeated Character\na\nl\nNone",
-     "numbered": false
+     "numbered": false,
+     "out": "First Repeated Character\na\nl\nNone"
     }
-   ]
+   ],
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -494,19 +359,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "\"\"\"\nA substring is a contiguous part of a string.\nFor a string of length n, there are n*(n+1)/2 substrings.\nTime Complexity: O(n^2) for generating, O(n^3) total with string creation\n\"\"\"\n\n\ndef all_substrings(s):\n    \"\"\"Generate all possible substrings.\"\"\"\n    substrings = []\n    n = len(s)\n    for i in range(n):\n        for j in range(i + 1, n + 1):\n            substrings.append(s[i:j])\n    return substrings\n\n\n# Examples\nprint(\"All Substrings\")\nprint(all_substrings(\"abc\"))\n# ['a', 'ab', 'abc', 'b', 'bc', 'c']\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "All Substrings\n['a', 'ab', 'abc', 'b', 'bc', 'c']",
-     "numbered": false
+     "numbered": false,
+     "out": "All Substrings\n['a', 'ab', 'abc', 'b', 'bc', 'c']"
     }
-   ]
+   ],
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -517,19 +374,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "\"\"\"\nA permutation is a rearrangement of all characters.\nFor a string of length n, there are n! permutations.\nApproach: Recursive backtracking.\nTime Complexity: O(n * n!)\n\"\"\"\n\n\ndef permutations(s):\n    \"\"\"Generate all permutations using recursion.\"\"\"\n    if len(s) <= 1:\n        return [s]\n\n    result = []\n    for i, char in enumerate(s):\n        remaining = s[:i] + s[i + 1:]\n        for perm in permutations(remaining):\n            result.append(char + perm)\n    return result\n\n\ndef permutations_backtrack(s):\n    \"\"\"Using backtracking approach.\"\"\"\n    result = []\n    chars = list(s)\n\n    def backtrack(start):\n        if start == len(chars):\n            result.append(\"\".join(chars))\n            return\n        for i in range(start, len(chars)):\n            chars[start], chars[i] = chars[i], chars[start]\n            backtrack(start + 1)\n            chars[start], chars[i] = chars[i], chars[start]  # backtrack\n\n    backtrack(0)\n    return result\n\n\n# Examples\nprint(\"All Permutations\")\nprint(permutations(\"abc\"))\n# ['abc', 'acb', 'bac', 'bca', 'cab', 'cba']\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "All Permutations\n['abc', 'acb', 'bac', 'bca', 'cab', 'cba']",
-     "numbered": false
+     "numbered": false,
+     "out": "All Permutations\n['abc', 'acb', 'bac', 'bca', 'cab', 'cba']"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -540,19 +389,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "\"\"\"\nSliding window technique with a set or dictionary.\nTime Complexity: O(n)\nSpace Complexity: O(min(n, m)) where m is character set size\n\"\"\"\n\n\ndef longest_unique_substring(s):\n    \"\"\"Sliding window approach.\"\"\"\n    char_index = {}  # Last index of each character\n    max_len = 0\n    max_substr = \"\"\n    start = 0\n\n    for end in range(len(s)):\n        if s[end] in char_index and char_index[s[end]] >= start:\n            start = char_index[s[end]] + 1\n        char_index[s[end]] = end\n\n        if end - start + 1 > max_len:\n            max_len = end - start + 1\n            max_substr = s[start:end + 1]\n\n    return max_substr, max_len\n\n\n# Examples\nprint(\"Longest Substring Without Repeating Characters\")\nprint(longest_unique_substring(\"abcabcbb\"))  # ('abc', 3)\nprint(longest_unique_substring(\"bbbbb\"))  # ('b', 1)\nprint(longest_unique_substring(\"pwwkew\"))  # ('wke', 3)\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Longest Substring Without Repeating Characters\n('abc', 3)\n('b', 1)\n('wke', 3)",
-     "numbered": false
+     "numbered": false,
+     "out": "Longest Substring Without Repeating Characters\n('abc', 3)\n('b', 1)\n('wke', 3)"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -563,19 +404,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "\"\"\"\nA subsequence maintains relative order but characters need not be contiguous.\n\"ace\" is a subsequence of \"abcde\".\nTwo-pointer approach.\nTime Complexity: O(n) where n is length of the longer string.\n\"\"\"\n\n\ndef is_subsequence(sub, main):\n    \"\"\"Two-pointer: advance sub pointer only when characters match.\"\"\"\n    i, j = 0, 0\n    while i < len(sub) and j < len(main):\n        if sub[i] == main[j]:\n            i += 1\n        j += 1\n    return i == len(sub)\n\n\n# Examples\nprint(\"Subsequence Check\")\nprint(is_subsequence(\"ace\", \"abcde\"))  # True\nprint(is_subsequence(\"aec\", \"abcde\"))  # False\nprint(is_subsequence(\"\", \"abcde\"))  # True\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Subsequence Check\nTrue\nFalse\nTrue",
-     "numbered": false
+     "numbered": false,
+     "out": "Subsequence Check\nTrue\nFalse\nTrue"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -586,19 +419,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "\"\"\"\nRemove every occurrence of a given character from the string.\nTime Complexity: O(n)\nSpace Complexity: O(n)\n\"\"\"\n\n\ndef remove_char(s, char):\n    \"\"\"Remove all occurrences of char from s.\"\"\"\n    result = []\n    for c in s:\n        if c != char:\n            result.append(c)\n    return \"\".join(result)\n\n\ndef remove_char_filter(s, char):\n    \"\"\"Using filter function.\"\"\"\n    return \"\".join(filter(lambda c: c != char, s))\n\n\n# Examples\nprint(\"Remove Character\")\nprint(remove_char(\"hello world\", \"l\"))  # heo word\nprint(remove_char_filter(\"banana\", \"a\"))  # bnn\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Remove Character\nheo word\nbnn",
-     "numbered": false
+     "numbered": false,
+     "out": "Remove Character\nheo word\nbnn"
     }
-   ]
+   ],
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -609,19 +434,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "\"\"\"\nReplace multiple spaces with a single space, trim leading/trailing spaces.\nTime Complexity: O(n)\n\"\"\"\n\n\ndef remove_extra_spaces(s):\n    \"\"\"Manual approach - track if previous char was a space.\"\"\"\n    result = []\n    prev_space = True  # Start True to strip leading spaces\n    for char in s:\n        if char == ' ':\n            if not prev_space:\n                result.append(char)\n            prev_space = True\n        else:\n            result.append(char)\n            prev_space = False\n\n    # Remove trailing space if exists\n    if result and result[-1] == ' ':\n        result.pop()\n    return \"\".join(result)\n\n\ndef remove_extra_spaces_split(s):\n    \"\"\"Using split and join - split() handles multiple spaces.\"\"\"\n    return \" \".join(s.split())\n\n\n# Examples\nprint(\"Remove Extra Spaces\")\nprint(remove_extra_spaces(\"  hello   world   python  \"))  # \"hello world python\"\nprint(remove_extra_spaces_split(\"  hello   world   python  \"))  # \"hello world python\"\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Remove Extra Spaces\nhello world python\nhello world python",
-     "numbered": false
+     "numbered": false,
+     "out": "Remove Extra Spaces\nhello world python\nhello world python"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -632,19 +449,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "\"\"\"\nFind the character that appears most frequently.\nTime Complexity: O(n)\n\"\"\"\n\n\ndef most_frequent_char(s):\n    \"\"\"Count frequencies and find maximum.\"\"\"\n    if not s:\n        return None\n    freq = {}\n    for char in s:\n        freq[char] = freq.get(char, 0) + 1\n    return max(freq, key=freq.get)\n\n\n# Examples\nprint(\"Most Frequent Character\")\nprint(most_frequent_char(\"hello world\"))  # l\nprint(most_frequent_char(\"aabbbcc\"))  # b\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Most Frequent Character\nl\nb",
-     "numbered": false
+     "numbered": false,
+     "out": "Most Frequent Character\nl\nb"
     }
-   ]
+   ],
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -655,19 +464,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "\"\"\"\nSame as Q1 - s2 is a rotation of s1 if s2 exists in s1+s1 and lengths match.\nThis is the standard O(n) technique.\n\"\"\"\n\n\ndef are_rotations(s1, s2):\n    \"\"\"Check if s2 is a rotation of s1.\"\"\"\n    if len(s1) != len(s2):\n        return False\n    return s2 in (s1 + s1)\n\n\n# Examples\nprint(\"String Rotations\")\nprint(are_rotations(\"abcde\", \"deabc\"))  # True\nprint(are_rotations(\"abcde\", \"abced\"))  # False\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "String Rotations\nTrue\nFalse",
-     "numbered": false
+     "numbered": false,
+     "out": "String Rotations\nTrue\nFalse"
     }
-   ]
+   ],
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -678,19 +479,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "\"\"\"\nConvert first character of each word to uppercase.\nWithout using title() built-in.\nTime Complexity: O(n)\n\"\"\"\n\n\ndef capitalize_words(s):\n    \"\"\"Capitalize first letter of each word manually.\"\"\"\n    result = []\n    capitalize_next = True\n    for char in s:\n        if char == ' ':\n            result.append(char)\n            capitalize_next = True\n        elif capitalize_next:\n            result.append(char.upper())\n            capitalize_next = False\n        else:\n            result.append(char)\n    return \"\".join(result)\n\n\n# Examples\nprint(\"Capitalize First Letter\")\nprint(capitalize_words(\"hello world python\"))  # Hello World Python\nprint(capitalize_words(\"the quick brown fox\"))  # The Quick Brown Fox\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Capitalize First Letter\nHello World Python\nThe Quick Brown Fox",
-     "numbered": false
+     "numbered": false,
+     "out": "Capitalize First Letter\nHello World Python\nThe Quick Brown Fox"
     }
-   ]
+   ],
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -701,19 +494,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "\"\"\"\nCount how many times a substring appears in the main string.\nOverlapping occurrences can be counted or not.\nTime Complexity: O(n*m) naive, O(n) with KMP\n\"\"\"\n\n\ndef count_substring(main, sub):\n    \"\"\"Count non-overlapping occurrences.\"\"\"\n    count = 0\n    start = 0\n    while True:\n        pos = main.find(sub, start)\n        if pos == -1:\n            break\n        count += 1\n        start = pos + len(sub)  # Non-overlapping\n    return count\n\n\ndef count_substring_overlapping(main, sub):\n    \"\"\"Count overlapping occurrences.\"\"\"\n    count = 0\n    start = 0\n    while True:\n        pos = main.find(sub, start)\n        if pos == -1:\n            break\n        count += 1\n        start = pos + 1  # Overlapping - move by 1\n    return count\n\n\n# Examples\nprint(\"Count Substring Occurrences\")\nprint(count_substring(\"ababab\", \"ab\"))  # 3\nprint(count_substring_overlapping(\"aaa\", \"aa\"))  # 2\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Count Substring Occurrences\n3\n2",
-     "numbered": false
+     "numbered": false,
+     "out": "Count Substring Occurrences\n3\n2"
     }
-   ]
+   ],
+   "level": "intermediate"
   }
  ],
  "takeaways": [

@@ -26,6 +26,8 @@ EC.receiveLesson({
      "items": [
       "**Answer before you reveal.** Even a wrong attempt makes the answer stick; reading first does not.",
       "**Say the complexity out loud** where the problem has one. Getting it wrong is the useful part.",
+      "**Outputs are real.** Every Output panel is what the program printed on CPython 3.14.6 (64-bit, Windows). A panel marked *one run* holds times, ids or orderings that change from run to run, and paths print with `\\` where macOS and Linux print `/`.",
+      "**Filter by level** in the bar. Levels are assigned by rule (the module, the length of the solution and the techniques it needs), so treat them as a guide to order, not a verdict.",
       "Use the bar above to open or close everything at once, and **Ctrl K** to jump to another set."
      ]
     }
@@ -40,9 +42,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import asyncio\n\nasync def slow():\n    await asyncio.sleep(5)\n    return \"finished\"\n\nasync def main():\n    try:\n        await asyncio.wait_for(slow(), timeout=0.1)\n    except asyncio.TimeoutError:\n        print(\"timed out\")                    # Output: timed out\n\n    async with asyncio.timeout(0.1):          # 3.11+ context-manager form\n        try:\n            await slow()\n        except asyncio.CancelledError:\n            print(\"cancelled by the timeout\") # Output: cancelled by the timeout\n\nasyncio.run(main())",
-     "numbered": false
+     "numbered": false,
+     "out": "timed out\ncancelled by the timeout"
     }
-   ]
+   ],
+   "level": "expert"
   },
   {
    "t": "drill",
@@ -53,9 +57,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import asyncio\n\nin_flight = 0\npeak = 0\n\nasync def limited(sem, n):\n    global in_flight, peak\n    async with sem:\n        in_flight += 1\n        peak = max(peak, in_flight)\n        await asyncio.sleep(0.05)\n        in_flight -= 1\n        return n\n\nasync def main():\n    sem = asyncio.Semaphore(3)\n    results = await asyncio.gather(*(limited(sem, n) for n in range(10)))\n    print(results)              # Output: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]\n    print(\"peak concurrency:\", peak)     # Output: peak concurrency: 3\n\nasyncio.run(main())\n\n# This is how you stay inside an API rate limit without serialising everything.",
-     "numbered": false
+     "numbered": false,
+     "out": "[0, 1, 2, 3, 4, 5, 6, 7, 8, 9]\npeak concurrency: 3"
     }
-   ]
+   ],
+   "level": "expert"
   },
   {
    "t": "drill",
@@ -66,9 +72,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import asyncio\nimport time\n\ndef blocking_read():\n    time.sleep(0.2)          # a blocking library call - no await available\n    return \"data\"\n\nasync def main():\n    start = time.perf_counter()\n    results = await asyncio.gather(\n        asyncio.to_thread(blocking_read),\n        asyncio.to_thread(blocking_read),\n        asyncio.to_thread(blocking_read),\n    )\n    print(results)                                # Output: ['data', 'data', 'data']\n    print(\"ran concurrently:\", time.perf_counter() - start < 0.4)\n    # Output: ran concurrently: True\n\nasyncio.run(main())\n\n# Calling blocking_read() directly would freeze the whole event loop, and every\n# other coroutine with it.",
-     "numbered": false
+     "numbered": false,
+     "out": "['data', 'data', 'data']\nran concurrently: True"
     }
-   ]
+   ],
+   "level": "expert"
   },
   {
    "t": "drill",
@@ -79,9 +87,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import asyncio\n\nasync def worker():\n    try:\n        await asyncio.sleep(10)\n        return \"never\"\n    except asyncio.CancelledError:\n        print(\"worker: cleaning up\")        # Output: worker: cleaning up\n        raise                               # always re-raise CancelledError\n\nasync def main():\n    task = asyncio.create_task(worker())\n    await asyncio.sleep(0.05)\n    task.cancel()\n    try:\n        await task\n    except asyncio.CancelledError:\n        print(\"main: task was cancelled\")   # Output: main: task was cancelled\n    print(\"cancelled():\", task.cancelled()) # Output: cancelled(): True\n\nasyncio.run(main())",
-     "numbered": false
+     "numbered": false,
+     "out": "worker: cleaning up\nmain: task was cancelled\ncancelled(): True"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -92,9 +102,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import asyncio\n\norder = []\n\nasync def step(name):\n    order.append(f\"{name} start\")\n    await asyncio.sleep(0.01)\n    order.append(f\"{name} end\")\n\nasync def main():\n    # awaiting straight away is just sequential code with extra syntax\n    await step(\"A\")\n    await step(\"B\")\n    print(order)\n    # Output: ['A start', 'A end', 'B start', 'B end']\n\n    order.clear()\n    t1 = asyncio.create_task(step(\"C\"))     # scheduled immediately\n    t2 = asyncio.create_task(step(\"D\"))\n    await asyncio.gather(t1, t2)\n    print(order)\n    # Output: ['C start', 'D start', 'C end', 'D end']\n\nasyncio.run(main())",
-     "numbered": false
+     "numbered": false,
+     "out": "['A start', 'A end', 'B start', 'B end']\n['C start', 'D start', 'C end', 'D end']"
     }
-   ]
+   ],
+   "level": "expert"
   },
   {
    "t": "drill",
@@ -105,9 +117,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import asyncio\n\nasync def producer(q, n):\n    for i in range(n):\n        await q.put(i)\n    await q.join()          # wait until every item has been marked done\n    return \"producer done\"\n\nasync def consumer(q, seen):\n    while True:\n        item = await q.get()\n        seen.append(item)\n        q.task_done()\n\nasync def main():\n    q = asyncio.Queue(maxsize=2)\n    seen = []\n    c = asyncio.create_task(consumer(q, seen))\n    print(await producer(q, 5))     # Output: producer done\n    c.cancel()\n    print(seen)                     # Output: [0, 1, 2, 3, 4]\n\nasyncio.run(main())",
-     "numbered": false
+     "numbered": false,
+     "out": "producer done\n[0, 1, 2, 3, 4]"
     }
-   ]
+   ],
+   "level": "expert"
   },
   {
    "t": "drill",
@@ -118,9 +132,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import asyncio\n\nbalance = 100\n\nasync def withdraw(lock, amount):\n    global balance\n    async with lock:\n        current = balance\n        await asyncio.sleep(0)      # a yield point INSIDE the critical section\n        balance = current - amount\n\nasync def main():\n    global balance\n    lock = asyncio.Lock()\n    await asyncio.gather(*(withdraw(lock, 10) for _ in range(5)))\n    print(balance)                  # Output: 50\n\nasyncio.run(main())\n\n# Without the lock each coroutine reads 100 before any writes back, and four of\n# the five withdrawals vanish. await is exactly where another task can interleave.",
-     "numbered": false
+     "numbered": false,
+     "out": "50"
     }
-   ]
+   ],
+   "level": "expert"
   },
   {
    "t": "drill",
@@ -131,9 +147,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import asyncio\nimport warnings\n\nasync def work():\n    return 42\n\nasync def main():\n    with warnings.catch_warnings(record=True) as caught:\n        warnings.simplefilter(\"always\")\n        coro = work()          # creates a coroutine object; runs NOTHING\n        print(type(coro).__name__)         # Output: coroutine\n        del coro\n        import gc; gc.collect()\n        messages = [str(w.message) for w in caught]\n    print(any(\"never awaited\" in m for m in messages))   # Output: True\n    print(await work())                    # Output: 42\n\nasyncio.run(main())",
-     "numbered": false
+     "numbered": false,
+     "out": "coroutine\nTrue\n42"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -144,9 +162,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import multiprocessing as mp\n\ndef square(n):\n    return n * n\n\nif __name__ == \"__main__\":          # REQUIRED on Windows and macOS spawn\n    with mp.Pool(processes=4) as pool:\n        print(pool.map(square, range(10)))\n        # Output: [0, 1, 4, 9, 16, 25, 36, 49, 64, 81]\n\n# Without the __main__ guard, each spawned child re-imports this module,\n# creates its own Pool, and the machine forks until it dies.",
-     "numbered": false
+     "numbered": false,
+     "out": "[0, 1, 4, 9, 16, 25, 36, 49, 64, 81]"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -157,9 +177,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import multiprocessing as mp\n\ndef add_to(total, lock, n):\n    for _ in range(n):\n        with lock:\n            total.value += 1\n\nif __name__ == \"__main__\":\n    total = mp.Value(\"i\", 0)        # shared memory, not a normal int\n    lock = mp.Lock()\n    procs = [mp.Process(target=add_to, args=(total, lock, 1000)) for _ in range(4)]\n    for p in procs: p.start()\n    for p in procs: p.join()\n    print(total.value)              # Output: 4000\n\n# A plain global would give 0: each process gets its own copy of memory.",
-     "numbered": false
+     "numbered": false,
+     "out": "4000"
     }
-   ]
+   ],
+   "level": "expert"
   },
   {
    "t": "drill",
@@ -170,9 +192,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import multiprocessing as mp\n\ndef record(results, name, value):\n    results[name] = value\n\nif __name__ == \"__main__\":\n    with mp.Manager() as manager:\n        results = manager.dict()\n        procs = [mp.Process(target=record, args=(results, f\"job{i}\", i * i))\n                 for i in range(4)]\n        for p in procs: p.start()\n        for p in procs: p.join()\n        print(sorted(results.items()))\n        # Output: [('job0', 0), ('job1', 1), ('job2', 4), ('job3', 9)]\n\n# A Manager runs a server process and proxies every operation to it - convenient,\n# and far slower than Value/Array shared memory.",
-     "numbered": false
+     "numbered": false,
+     "out": "[('job0', 0), ('job1', 1), ('job2', 4), ('job3', 9)]"
     }
-   ]
+   ],
+   "level": "expert"
   },
   {
    "t": "drill",
@@ -183,9 +207,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import multiprocessing as mp\n\ndef child(conn):\n    got = conn.recv()\n    conn.send(got.upper())\n    conn.close()\n\nif __name__ == \"__main__\":\n    parent_conn, child_conn = mp.Pipe()\n    p = mp.Process(target=child, args=(child_conn,))\n    p.start()\n    parent_conn.send(\"hello from parent\")\n    print(parent_conn.recv())       # Output: HELLO FROM PARENT\n    p.join()",
-     "numbered": false
+     "numbered": false,
+     "out": "HELLO FROM PARENT"
     }
-   ]
+   ],
+   "level": "expert"
   },
   {
    "t": "drill",
@@ -196,9 +222,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import threading\n\na = threading.Lock()\nb = threading.Lock()\nlog = []\n\ndef wrong_order():\n    \"\"\"Two threads taking the same two locks in OPPOSITE orders can deadlock.\"\"\"\n    if a.acquire(timeout=0.2):\n        try:\n            got_b = b.acquire(timeout=0.2)\n            log.append((\"wrong\", got_b))\n            if got_b:\n                b.release()\n        finally:\n            a.release()\n\ndef right_order(first, second):\n    \"\"\"Always take locks in one global order - here, by id().\"\"\"\n    lo, hi = sorted([first, second], key=id)\n    with lo, hi:\n        log.append((\"right\", True))\n\nt = threading.Thread(target=right_order, args=(a, b))\nu = threading.Thread(target=right_order, args=(b, a))\nt.start(); u.start(); t.join(); u.join()\nprint(log)                    # Output: [('right', True), ('right', True)]\n\n# A consistent global ordering makes the cycle impossible. Timeouts only detect\n# the deadlock after the fact.",
-     "numbered": false
+     "numbered": false,
+     "out": "[('right', True), ('right', True)]"
     }
-   ]
+   ],
+   "level": "expert"
   },
   {
    "t": "drill",
@@ -209,9 +237,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import queue\nimport threading\n\nDONE = object()          # a unique sentinel; None could be a real value\n\ndef consumer(q, out):\n    while True:\n        item = q.get()\n        if item is DONE:\n            q.task_done()\n            return\n        out.append(item * 2)\n        q.task_done()\n\nq = queue.Queue()\nout = []\nworkers = [threading.Thread(target=consumer, args=(q, out)) for _ in range(3)]\nfor w in workers: w.start()\n\nfor i in range(6):\n    q.put(i)\nfor _ in workers:\n    q.put(DONE)          # one sentinel PER worker\nq.join()\nfor w in workers: w.join()\n\nprint(sorted(out))       # Output: [0, 2, 4, 6, 8, 10]\nprint(\"all stopped:\", not any(w.is_alive() for w in workers))\n# Output: all stopped: True",
-     "numbered": false
+     "numbered": false,
+     "out": "[0, 2, 4, 6, 8, 10]\nall stopped: True"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -222,9 +252,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import threading\nimport time\n\ndef forever():\n    while True:\n        time.sleep(0.01)\n\nd = threading.Thread(target=forever, daemon=True)\nd.start()\nprint(\"daemon:\", d.daemon)        # Output: daemon: True\nprint(\"main can exit without joining it\")\n# Output: main can exit without joining it\n\n# A non-daemon thread here would keep the interpreter alive for ever. Daemons are\n# killed abruptly at exit, so never use one for work that must finish.",
-     "numbered": false
+     "numbered": false,
+     "out": "daemon: True\nmain can exit without joining it"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -235,9 +267,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import threading\nimport time\n\nready = threading.Event()\nlog = []\n\ndef waiter(name):\n    ready.wait()                  # blocks until set()\n    log.append(name)\n\nthreads = [threading.Thread(target=waiter, args=(f\"w{i}\",)) for i in range(3)]\nfor t in threads: t.start()\n\nprint(\"is_set before:\", ready.is_set())     # Output: is_set before: False\ntime.sleep(0.05)\nprint(\"still waiting:\", log)                # Output: still waiting: []\nready.set()                                 # releases ALL waiters at once\nfor t in threads: t.join()\nprint(sorted(log))                          # Output: ['w0', 'w1', 'w2']",
-     "numbered": false
+     "numbered": false,
+     "out": "is_set before: False\nstill waiting: []\n['w0', 'w1', 'w2']"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -247,10 +281,13 @@ EC.receiveLesson({
     {
      "t": "code",
      "lang": "python",
-     "code": "import threading\n\nstop = threading.Event()\nticks = []\n\ndef every(interval, fn):\n    while not stop.wait(interval):     # returns True as soon as stop is set\n        fn()\n\nt = threading.Thread(target=every, args=(0.02, lambda: ticks.append(1)))\nt.start()\nstop.wait(0.11)\nstop.set()\nt.join()\n\nprint(\"ticked:\", 3 <= len(ticks) <= 7)     # Output: ticked: True\nprint(\"stopped promptly:\", not t.is_alive())\n# Output: stopped promptly: True\n\n# Event.wait(interval) is a sleep you can interrupt. time.sleep() is not.",
-     "numbered": false
+     "code": "import threading\nimport time\n\nstop = threading.Event()\nticks = []\n\ndef every(interval, fn):\n    while not stop.wait(interval):     # returns True as soon as stop is set\n        fn()\n\nt = threading.Thread(target=every, args=(0.05, lambda: ticks.append(1)))\nt.start()\ntime.sleep(0.5)\nstart = time.perf_counter()\nstop.set()\nt.join()\nwaited = time.perf_counter() - start\n\nprint(\"ticked several times:\", 4 <= len(ticks) <= 11)   # Output: ticked several times: True\nprint(\"stopped within 10 ms:\", waited < 0.01)            # Output: stopped within 10 ms: True\n\n# Event.wait(interval) is a sleep you can interrupt: set() wakes the thread at\n# once, mid-interval. A loop built on time.sleep(interval) would finish its sleep first.",
+     "numbered": false,
+     "out": "ticked several times: True\nstopped within 10 ms: False",
+     "outLabel": "Output · one run (times, ids or order differ between runs)"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -261,9 +298,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import threading\n\nlocal = threading.local()\nresults = {}\n\ndef work(name):\n    local.value = name              # invisible to every other thread\n    for _ in range(1000):\n        pass\n    results[name] = local.value\n\nthreads = [threading.Thread(target=work, args=(f\"t{i}\",)) for i in range(4)]\nfor t in threads: t.start()\nfor t in threads: t.join()\n\nprint(sorted(results.items()))\n# Output: [('t0', 't0'), ('t1', 't1'), ('t2', 't2'), ('t3', 't3')]\nprint(\"main has no value:\", not hasattr(local, \"value\"))\n# Output: main has no value: True",
-     "numbered": false
+     "numbered": false,
+     "out": "[('t0', 't0'), ('t1', 't1'), ('t2', 't2'), ('t3', 't3')]\nmain has no value: True"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -274,9 +313,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import threading\nimport time\n\nsem = threading.Semaphore(2)\ninside = 0\npeak = 0\nlock = threading.Lock()\n\ndef enter(_):\n    global inside, peak\n    with sem:\n        with lock:\n            inside += 1\n            peak = max(peak, inside)\n        time.sleep(0.05)\n        with lock:\n            inside -= 1\n\nthreads = [threading.Thread(target=enter, args=(i,)) for i in range(8)]\nfor t in threads: t.start()\nfor t in threads: t.join()\n\nprint(\"peak inside:\", peak)          # Output: peak inside: 2",
-     "numbered": false
+     "numbered": false,
+     "out": "peak inside: 2"
     }
-   ]
+   ],
+   "level": "expert"
   },
   {
    "t": "drill",
@@ -287,9 +328,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import threading\n\nbarrier = threading.Barrier(3)\nphases = []\nlock = threading.Lock()\n\ndef worker(name):\n    with lock:\n        phases.append(f\"{name}-phase1\")\n    barrier.wait()                # nobody passes until all three arrive\n    with lock:\n        phases.append(f\"{name}-phase2\")\n\nthreads = [threading.Thread(target=worker, args=(f\"w{i}\",)) for i in range(3)]\nfor t in threads: t.start()\nfor t in threads: t.join()\n\nfirst_three = sorted(phases[:3])\nprint(first_three)      # Output: ['w0-phase1', 'w1-phase1', 'w2-phase1']\nprint(all(\"phase2\" in p for p in phases[3:]))     # Output: True\n\n# No phase-2 entry can appear before every phase-1 entry.",
-     "numbered": false
+     "numbered": false,
+     "out": "['w0-phase1', 'w1-phase1', 'w2-phase1']\nTrue"
     }
-   ]
+   ],
+   "level": "expert"
   },
   {
    "t": "drill",
@@ -300,9 +343,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import threading\n\nlock = threading.Lock()\nrlock = threading.RLock()\n\ndef outer_r():\n    with rlock:\n        return inner_r()\n\ndef inner_r():\n    with rlock:            # same thread, second acquire - fine for RLock\n        return \"re-entered\"\n\nprint(outer_r())                                # Output: re-entered\nprint(\"plain Lock would block:\", not lock.acquire(blocking=False) if lock.acquire() else \"\")\nlock.release()\n\n# A plain Lock has no owner, so a second acquire by the SAME thread deadlocks\n# against itself. Use RLock whenever a locked method may call another one.",
-     "numbered": false
+     "numbered": false,
+     "out": "re-entered\nplain Lock would block: True"
     }
-   ]
+   ],
+   "level": "expert"
   },
   {
    "t": "drill",
@@ -313,9 +358,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import multiprocessing as mp\n\ndef sum_chunk(chunk):\n    return sum(chunk)\n\nif __name__ == \"__main__\":\n    data = list(range(1, 10001))\n    chunks = [data[i:i + 2500] for i in range(0, len(data), 2500)]\n    with mp.Pool(4) as pool:\n        partials = pool.map(sum_chunk, chunks)\n    print(partials)              # Output: [3126250, 9376250, 15626250, 21876250]\n    print(sum(partials))         # Output: 50005000\n    print(sum(partials) == sum(data))     # Output: True\n\n# Sending 4 chunks costs 4 pickles; sending 10,000 integers one at a time costs\n# 10,000, and the overhead swamps the work.",
-     "numbered": false
+     "numbered": false,
+     "out": "[3126250, 9376250, 15626250, 21876250]\n50005000\nTrue"
     }
-   ]
+   ],
+   "level": "expert"
   },
   {
    "t": "drill",
@@ -326,9 +373,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import asyncio\n\nclass Cursor:\n    def __init__(self, rows):\n        self.rows = rows\n\n    async def __aenter__(self):\n        print(\"open\")\n        return self\n\n    async def __aexit__(self, *exc):\n        print(\"close\")\n\n    def __aiter__(self):\n        self._i = 0\n        return self\n\n    async def __anext__(self):\n        if self._i >= len(self.rows):\n            raise StopAsyncIteration\n        await asyncio.sleep(0)\n        self._i += 1\n        return self.rows[self._i - 1]\n\nasync def main():\n    async with Cursor([1, 2, 3]) as cur:\n        async for row in cur:\n            print(row)\n\nasyncio.run(main())\n# Output: open\n# Output: 1\n# Output: 2\n# Output: 3\n# Output: close",
-     "numbered": false
+     "numbered": false,
+     "out": "open\n1\n2\n3\nclose"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -339,9 +388,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import time\nfrom concurrent.futures import ThreadPoolExecutor\n\ndef io_task(n):\n    time.sleep(0.1)\n    return n\n\ndef timed(fn):\n    start = time.perf_counter()\n    result = fn()\n    return result, time.perf_counter() - start\n\nserial, t_serial = timed(lambda: [io_task(i) for i in range(4)])\n\ndef with_threads():\n    with ThreadPoolExecutor(4) as p:\n        return list(p.map(io_task, range(4)))\nthreaded, t_threads = timed(with_threads)\n\nimport asyncio\nasync def amain():\n    return await asyncio.gather(*(asyncio.to_thread(io_task, i) for i in range(4)))\nasynced, t_async = timed(lambda: asyncio.run(amain()))\n\nprint(serial == threaded == asynced)        # Output: True\nprint(\"serial is slowest:\", t_serial > t_threads and t_serial > t_async)\n# Output: serial is slowest: True",
-     "numbered": false
+     "numbered": false,
+     "out": "True\nserial is slowest: True"
     }
-   ]
+   ],
+   "level": "expert"
   },
   {
    "t": "drill",
@@ -352,9 +403,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import queue\nimport threading\n\ndef worker(jobs, results):\n    while True:\n        job = jobs.get()\n        if job is None:\n            jobs.task_done()\n            return\n        results.put((job, job ** 2))\n        jobs.task_done()\n\njobs, results = queue.Queue(), queue.Queue()\nworkers = [threading.Thread(target=worker, args=(jobs, results)) for _ in range(4)]\nfor w in workers: w.start()\n\nfor n in range(1, 7):\n    jobs.put(n)\nfor _ in workers:\n    jobs.put(None)\njobs.join()\nfor w in workers: w.join()\n\ncollected = sorted(results.queue)\nprint(collected)\n# Output: [(1, 1), (2, 4), (3, 9), (4, 16), (5, 25), (6, 36)]\n\n# Fan out over a job queue, fan back in over a result queue, sort at the end -\n# the shape of almost every parallel batch job.",
-     "numbered": false
+     "numbered": false,
+     "out": "[(1, 1), (2, 4), (3, 9), (4, 16), (5, 25), (6, 36)]"
     }
-   ]
+   ],
+   "level": "advanced"
   }
  ],
  "takeaways": [

@@ -26,6 +26,8 @@ EC.receiveLesson({
      "items": [
       "**Answer before you reveal.** Even a wrong attempt makes the answer stick; reading first does not.",
       "**Say the complexity out loud** where the problem has one. Getting it wrong is the useful part.",
+      "**Outputs are real.** Every Output panel is what the program printed on CPython 3.14.6 (64-bit, Windows). A panel marked *one run* holds times, ids or orderings that change from run to run, and paths print with `\\` where macOS and Linux print `/`.",
+      "**Filter by level** in the bar. Levels are assigned by rule (the module, the length of the solution and the techniques it needs), so treat them as a guide to order, not a verdict.",
       "Use the bar above to open or close everything at once, and **Ctrl K** to jump to another set."
      ]
     }
@@ -40,9 +42,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import asyncio\n\nasync def fetch(session, url):\n    # Simulated - in real code: async with session.get(url) as resp: return await resp.text()\n    await asyncio.sleep(0.1)\n    return f\"Response from {url}\"\n\nasync def fetch_all(urls):\n    results = []\n    for url in urls:\n        result = await fetch(None, url)\n        results.append(result)\n    return results\n\nasync def main():\n    urls = [f\"https://api.example.com/data/{i}\" for i in range(5)]\n    results = await fetch_all(urls)\n    for r in results:\n        print(r)\n\nasyncio.run(main())",
-     "numbered": false
+     "numbered": false,
+     "out": "Response from https://api.example.com/data/0\nResponse from https://api.example.com/data/1\nResponse from https://api.example.com/data/2\nResponse from https://api.example.com/data/3\nResponse from https://api.example.com/data/4"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -53,9 +57,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import asyncio\n\nasync def producer(queue, n):\n    for i in range(n):\n        await asyncio.sleep(0.1)\n        await queue.put(i)\n        print(f\"Produced: {i}\")\n    await queue.put(None)\n\nasync def consumer(queue):\n    while True:\n        item = await queue.get()\n        if item is None:\n            break\n        print(f\"Consumed: {item}\")\n        await asyncio.sleep(0.2)\n\nasync def main():\n    queue = asyncio.Queue(maxsize=3)\n    await asyncio.gather(producer(queue, 5), consumer(queue))\n\nasyncio.run(main())",
-     "numbered": false
+     "numbered": false,
+     "out": "Produced: 0\nConsumed: 0\nProduced: 1\nConsumed: 1\nProduced: 2\nProduced: 3\nConsumed: 2\nProduced: 4\nConsumed: 3\nConsumed: 4"
     }
-   ]
+   ],
+   "level": "expert"
   },
   {
    "t": "drill",
@@ -66,9 +72,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import asyncio\n\nasync def limited_request(sem, url):\n    async with sem:\n        print(f\"Fetching {url}\")\n        await asyncio.sleep(0.5)\n        return f\"Done: {url}\"\n\nasync def main():\n    sem = asyncio.Semaphore(3)  # Max 3 concurrent\n    urls = [f\"url_{i}\" for i in range(10)]\n    tasks = [limited_request(sem, url) for url in urls]\n    results = await asyncio.gather(*tasks)\n    print(f\"Completed: {len(results)} requests\")\n\nasyncio.run(main())",
-     "numbered": false
+     "numbered": false,
+     "out": "Fetching url_0\nFetching url_1\nFetching url_2\nFetching url_3\nFetching url_4\nFetching url_5\nFetching url_6\nFetching url_7\nFetching url_8\nFetching url_9\nCompleted: 10 requests"
     }
-   ]
+   ],
+   "level": "expert"
   },
   {
    "t": "drill",
@@ -79,9 +87,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import threading\n\nclass Singleton:\n    _instance = None\n    _lock = threading.Lock()\n    \n    def __new__(cls):\n        if cls._instance is None:\n            with cls._lock:\n                if cls._instance is None:\n                    cls._instance = super().__new__(cls)\n        return cls._instance\n\na = Singleton()\nb = Singleton()\nprint(a is b)  # Output: True",
-     "numbered": false
+     "numbered": false,
+     "out": "True"
     }
-   ]
+   ],
+   "level": "expert"
   },
   {
    "t": "drill",
@@ -92,9 +102,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import asyncio\n\nasync def slow_operation():\n    await asyncio.sleep(5)\n    return \"completed\"\n\nasync def with_timeout(coro, timeout):\n    try:\n        result = await asyncio.wait_for(coro, timeout=timeout)\n        return result\n    except asyncio.TimeoutError:\n        return \"TIMEOUT\"\n\nasync def main():\n    result = await with_timeout(slow_operation(), timeout=2)\n    print(result)  # Output: TIMEOUT\n\nasyncio.run(main())",
-     "numbered": false
+     "numbered": false,
+     "out": "TIMEOUT"
     }
-   ]
+   ],
+   "level": "expert"
   },
   {
    "t": "drill",
@@ -105,9 +117,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import asyncio\n\nasync def periodic_task(interval, name, max_runs=5):\n    count = 0\n    while count < max_runs:\n        print(f\"{name}: run {count}\")\n        await asyncio.sleep(interval)\n        count += 1\n    print(f\"{name}: finished\")\n\nasync def main():\n    await asyncio.gather(\n        periodic_task(1, \"Fast\", 3),\n        periodic_task(2, \"Slow\", 2)\n    )\n\nasyncio.run(main())",
-     "numbered": false
+     "numbered": false,
+     "out": "Fast: run 0\nSlow: run 0\nFast: run 1\nSlow: run 1\nFast: run 2\nFast: finished\nSlow: finished"
     }
-   ]
+   ],
+   "level": "expert"
   },
   {
    "t": "drill",
@@ -118,9 +132,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import threading\nimport time\n\nevent = threading.Event()\n\ndef waiter(name):\n    print(f\"{name}: waiting for signal...\")\n    event.wait()\n    print(f\"{name}: received signal!\")\n\ndef signaler():\n    time.sleep(1)\n    print(\"Signaler: sending signal!\")\n    event.set()\n\nthreads = [threading.Thread(target=waiter, args=(f\"W-{i}\",)) for i in range(3)]\nthreads.append(threading.Thread(target=signaler))\nfor t in threads: t.start()\nfor t in threads: t.join()",
-     "numbered": false
+     "numbered": false,
+     "out": "W-0: waiting for signal...\nW-1: waiting for signal...\nW-2: waiting for signal...\nSignaler: sending signal!\nW-0: received signal!\nW-1: received signal!\nW-2: received signal!"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -131,9 +147,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import threading\nimport time\n\nlock_a = threading.Lock()\nlock_b = threading.Lock()\n\ndef task1():\n    with lock_a:\n        print(\"Task1: acquired lock_a\")\n        time.sleep(0.1)\n        # In real deadlock scenario, would try lock_b here\n        print(\"Task1: done\")\n\ndef task2():\n    with lock_b:\n        print(\"Task2: acquired lock_b\")\n        time.sleep(0.1)\n        print(\"Task2: done\")\n\n# Safe version - acquire locks in same order\ndef safe_task(name):\n    with lock_a:\n        with lock_b:\n            print(f\"{name}: acquired both locks safely\")\n\nt1 = threading.Thread(target=safe_task, args=(\"T1\",))\nt2 = threading.Thread(target=safe_task, args=(\"T2\",))\nt1.start(); t2.start()\nt1.join(); t2.join()",
-     "numbered": false
+     "numbered": false,
+     "out": "T1: acquired both locks safely\nT2: acquired both locks safely"
     }
-   ]
+   ],
+   "level": "expert"
   },
   {
    "t": "drill",
@@ -144,9 +162,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "from multiprocessing import Process, Value, Array\n\ndef increment_shared(counter, arr):\n    for _ in range(100):\n        with counter.get_lock():\n            counter.value += 1\n    for i in range(len(arr)):\n        arr[i] = arr[i] * 2\n\nif __name__ == '__main__':\n    counter = Value('i', 0)\n    arr = Array('d', [1.0, 2.0, 3.0])\n    \n    processes = [Process(target=increment_shared, args=(counter, arr)) for _ in range(4)]\n    for p in processes: p.start()\n    for p in processes: p.join()\n    \n    print(f\"Counter: {counter.value}\")  # 400\n    print(f\"Array: {list(arr)}\")",
-     "numbered": false
+     "numbered": false,
+     "out": "Counter: 400\nArray: [16.0, 32.0, 48.0]"
     }
-   ]
+   ],
+   "level": "expert"
   },
   {
    "t": "drill",
@@ -157,9 +177,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import queue\nimport threading\n\ndef stage(name, input_q, output_q, transform):\n    while True:\n        item = input_q.get()\n        if item is None:\n            output_q.put(None)\n            break\n        result = transform(item)\n        print(f\"{name}: {item} -> {result}\")\n        output_q.put(result)\n\nq1 = queue.Queue()\nq2 = queue.Queue()\nq3 = queue.Queue()\n\nt1 = threading.Thread(target=stage, args=(\"Double\", q1, q2, lambda x: x * 2))\nt2 = threading.Thread(target=stage, args=(\"AddTen\", q2, q3, lambda x: x + 10))\nt1.start(); t2.start()\n\nfor i in [1, 2, 3]:\n    q1.put(i)\nq1.put(None)\n\nt1.join(); t2.join()\nwhile not q3.empty():\n    item = q3.get()\n    if item is not None:\n        print(f\"Final: {item}\")\n# Output: Final: 12, Final: 14, Final: 16",
-     "numbered": false
+     "numbered": false,
+     "out": "Double: 1 -> 2\nDouble: 2 -> 4\nDouble: 3 -> 6\nAddTen: 2 -> 12\nAddTen: 4 -> 14\nAddTen: 6 -> 16\nFinal: 12\nFinal: 14\nFinal: 16"
     }
-   ]
+   ],
+   "level": "expert"
   },
   {
    "t": "drill",
@@ -170,7 +192,9 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import asyncio\nimport random\n\nasync def unreliable_api():\n    if random.random() < 0.7:\n        raise ConnectionError(\"Server error\")\n    return \"success\"\n\nasync def retry_with_backoff(func, max_retries=5, base_delay=0.1):\n    for attempt in range(max_retries):\n        try:\n            result = await func()\n            print(f\"Success on attempt {attempt + 1}\")\n            return result\n        except Exception as e:\n            delay = base_delay * (2 ** attempt)\n            print(f\"Attempt {attempt + 1} failed: {e}. Retrying in {delay:.1f}s\")\n            await asyncio.sleep(delay)\n    raise Exception(f\"Failed after {max_retries} attempts\")\n\nasync def main():\n    try:\n        result = await retry_with_backoff(unreliable_api)\n        print(result)\n    except Exception as e:\n        print(e)\n\nasyncio.run(main())",
-     "numbered": false
+     "numbered": false,
+     "out": "Attempt 1 failed: Server error. Retrying in 0.1s\nAttempt 2 failed: Server error. Retrying in 0.2s\nAttempt 3 failed: Server error. Retrying in 0.4s\nAttempt 4 failed: Server error. Retrying in 0.8s\nAttempt 5 failed: Server error. Retrying in 1.6s\nFailed after 5 attempts",
+     "outLabel": "Output · one run (times, ids or order differ between runs)"
     },
     {
      "t": "p",
@@ -181,9 +205,11 @@ EC.receiveLesson({
      "lang": "python",
      "title": "Alternative — recursive",
      "code": "import asyncio\nimport random\n\nasync def unreliable_api():\n    if random.random() < 0.7:\n        raise ConnectionError(\"Service unavailable\")\n    return {\"status\": \"ok\"}\n\nasync def retry_with_backoff(func, max_retries=5, base_delay=0.1):\n    for attempt in range(max_retries):\n        try:\n            return await func()\n        except Exception as e:\n            if attempt == max_retries - 1:\n                raise\n            delay = base_delay * (2 ** attempt)\n            print(f\"Attempt {attempt+1} failed: {e}. Retrying in {delay:.1f}s...\")\n            await asyncio.sleep(delay)\n\nasync def main():\n    try:\n        result = await retry_with_backoff(unreliable_api)\n        print(f\"Success: {result}\")\n    except ConnectionError:\n        print(\"All retries failed\")\n\nasyncio.run(main())",
-     "numbered": false
+     "numbered": false,
+     "out": "Success: {'status': 'ok'}"
     }
-   ]
+   ],
+   "level": "expert"
   },
   {
    "t": "drill",
@@ -194,9 +220,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import threading\nfrom collections import OrderedDict\n\nclass ThreadSafeLRU:\n    def __init__(self, capacity):\n        self.cache = OrderedDict()\n        self.capacity = capacity\n        self.lock = threading.Lock()\n    \n    def get(self, key):\n        with self.lock:\n            if key in self.cache:\n                self.cache.move_to_end(key)\n                return self.cache[key]\n            return None\n    \n    def put(self, key, value):\n        with self.lock:\n            if key in self.cache:\n                self.cache.move_to_end(key)\n            self.cache[key] = value\n            if len(self.cache) > self.capacity:\n                self.cache.popitem(last=False)\n\ncache = ThreadSafeLRU(3)\ncache.put(\"a\", 1); cache.put(\"b\", 2); cache.put(\"c\", 3); cache.put(\"d\", 4)\nprint(cache.get(\"a\"))  # None (evicted)\nprint(cache.get(\"b\"))  # 2",
-     "numbered": false
+     "numbered": false,
+     "out": "None\n2"
     }
-   ]
+   ],
+   "level": "expert"
   },
   {
    "t": "drill",
@@ -207,9 +235,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import asyncio\n\nasync def distribute_work(data, num_workers=3):\n    chunk_size = len(data) // num_workers\n    chunks = [data[i*chunk_size:(i+1)*chunk_size] for i in range(num_workers)]\n    if len(data) % num_workers:\n        chunks[-1].extend(data[num_workers*chunk_size:])\n    \n    async def worker(chunk, worker_id):\n        await asyncio.sleep(0.1)\n        result = sum(chunk)\n        print(f\"Worker {worker_id}: sum = {result}\")\n        return result\n    \n    tasks = [worker(chunk, i) for i, chunk in enumerate(chunks)]\n    results = await asyncio.gather(*tasks)\n    total = sum(results)\n    print(f\"Total: {total}\")\n    return total\n\nasyncio.run(distribute_work(list(range(1, 101))))\n# Output: Worker 0: sum=..., Worker 1: sum=..., Worker 2: sum=..., Total: 5050",
-     "numbered": false
+     "numbered": false,
+     "out": "Worker 0: sum = 561\nWorker 1: sum = 1650\nWorker 2: sum = 2839\nTotal: 5050"
     }
-   ]
+   ],
+   "level": "expert"
   },
   {
    "t": "drill",
@@ -220,9 +250,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import time\nfrom concurrent.futures import ThreadPoolExecutor\n\ndef count_to(n):\n    total = 0\n    for i in range(n):\n        total += i\n    return total\n\nN = 3_000_000\n\nstart = time.perf_counter()\nserial = [count_to(N) for _ in range(4)]\nserial_time = time.perf_counter() - start\n\nstart = time.perf_counter()\nwith ThreadPoolExecutor(max_workers=4) as pool:\n    threaded = list(pool.map(count_to, [N] * 4))\nthreaded_time = time.perf_counter() - start\n\nprint(\"same answers:\", serial == threaded)      # Output: same answers: True\nprint(\"threads were faster:\", threaded_time < serial_time * 0.6)\n# Output: threads were faster: False\n\n# Four threads, one interpreter lock: only one runs Python bytecode at a time.\n# For CPU-bound work you need processes, not threads.",
-     "numbered": false
+     "numbered": false,
+     "out": "same answers: True\nthreads were faster: False"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -233,9 +265,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import time\nfrom concurrent.futures import ThreadPoolExecutor\n\ndef fetch(n):\n    time.sleep(0.2)          # stands in for a network round trip\n    return n * 2\n\nstart = time.perf_counter()\nserial = [fetch(i) for i in range(4)]\nserial_time = time.perf_counter() - start\n\nstart = time.perf_counter()\nwith ThreadPoolExecutor(max_workers=4) as pool:\n    threaded = list(pool.map(fetch, range(4)))\nthreaded_time = time.perf_counter() - start\n\nprint(serial == threaded)                        # Output: True\nprint(\"roughly 4x faster:\", threaded_time < serial_time / 2)\n# Output: roughly 4x faster: True\n\n# sleep() releases the GIL, and so does every real socket read.",
-     "numbered": false
+     "numbered": false,
+     "out": "True\nroughly 4x faster: True"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -246,9 +280,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import threading\n\ndef hammer(counter_holder, lock=None):\n    for _ in range(100_000):\n        if lock:\n            with lock:\n                counter_holder[0] += 1\n        else:\n            counter_holder[0] += 1\n\nunsafe = [0]\nthreads = [threading.Thread(target=hammer, args=(unsafe,)) for _ in range(4)]\nfor t in threads: t.start()\nfor t in threads: t.join()\n\nsafe = [0]\nlock = threading.Lock()\nthreads = [threading.Thread(target=hammer, args=(safe, lock)) for _ in range(4)]\nfor t in threads: t.start()\nfor t in threads: t.join()\n\nprint(\"expected:\", 400_000)          # Output: expected: 400000\nprint(\"with lock:\", safe[0])         # Output: with lock: 400000\nprint(\"unsafe lost updates:\", unsafe[0] <= 400_000)\n# Output: unsafe lost updates: True\n\n# counter += 1 is load, add, store - three bytecodes, interruptible between any two.",
-     "numbered": false
+     "numbered": false,
+     "out": "expected: 400000\nwith lock: 400000\nunsafe lost updates: True"
     }
-   ]
+   ],
+   "level": "expert"
   },
   {
    "t": "drill",
@@ -259,9 +295,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import threading\n\ndef explode():\n    raise ValueError(\"thread failed\")\n\nt = threading.Thread(target=explode)\nt.start()\nt.join()\nprint(\"main thread carried on, exit code unaffected\")\n# Output: main thread carried on, exit code unaffected\nprint(\"is_alive:\", t.is_alive())     # Output: is_alive: False\n\n# Thread.run() prints the traceback to stderr and the thread dies. Nothing is\n# raised in the caller. This is why you use an executor, not a raw Thread, when\n# the result matters.",
-     "numbered": false
+     "numbered": false,
+     "out": "main thread carried on, exit code unaffected\nis_alive: False"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -272,9 +310,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "from concurrent.futures import ThreadPoolExecutor\n\ndef divide(a, b):\n    return a / b\n\nwith ThreadPoolExecutor() as pool:\n    good = pool.submit(divide, 10, 2)\n    bad = pool.submit(divide, 1, 0)\n\n    print(good.result())              # Output: 5.0\n    print(bad.exception())            # Output: division by zero\n    try:\n        bad.result()\n    except ZeroDivisionError as e:\n        print(\"raised on result():\", e)\n        # Output: raised on result(): division by zero",
-     "numbered": false
+     "numbered": false,
+     "out": "5.0\ndivision by zero\nraised on result(): division by zero"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -285,9 +325,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import time\nfrom concurrent.futures import ThreadPoolExecutor, as_completed\n\ndef work(n):\n    time.sleep((5 - n) * 0.05)        # later items finish FIRST\n    return n\n\nwith ThreadPoolExecutor(max_workers=5) as pool:\n    print(list(pool.map(work, range(5))))       # Output: [0, 1, 2, 3, 4]\n\nwith ThreadPoolExecutor(max_workers=5) as pool:\n    futures = [pool.submit(work, n) for n in range(5)]\n    completion_order = [f.result() for f in as_completed(futures)]\n\nprint(completion_order)                          # Output: [4, 3, 2, 1, 0]\n\n# map gives results in ARGUMENT order and blocks on the slowest to get there;\n# as_completed gives them as they land, so you can start using them sooner.",
-     "numbered": false
+     "numbered": false,
+     "out": "[0, 1, 2, 3, 4]\n[4, 3, 2, 1, 0]"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -298,9 +340,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import time\nfrom concurrent.futures import ThreadPoolExecutor\n\ndef slow(n):\n    time.sleep(0.2)\n    return n\n\npool = ThreadPoolExecutor(max_workers=1)\nrunning = pool.submit(slow, 1)       # picked up immediately\nqueued = pool.submit(slow, 2)        # still waiting for the single worker\n\nprint(\"queued cancelled:\", queued.cancel())      # Output: queued cancelled: True\ntime.sleep(0.05)\nprint(\"running cancelled:\", running.cancel())    # Output: running cancelled: False\nprint(running.result())                          # Output: 1\npool.shutdown()\n\n# cancel() only works before a worker picks the task up. Python cannot interrupt\n# a thread that is already running.",
-     "numbered": false
+     "numbered": false,
+     "out": "queued cancelled: True\nrunning cancelled: False\n1"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -311,9 +355,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import asyncio\nimport time\n\nasync def fetch(n):\n    await asyncio.sleep(0.2)\n    return n * 10\n\nasync def main():\n    start = time.perf_counter()\n    results = await asyncio.gather(fetch(1), fetch(2), fetch(3))\n    elapsed = time.perf_counter() - start\n    print(results)                                    # Output: [10, 20, 30]\n    print(\"concurrent, not serial:\", elapsed < 0.4)   # Output: concurrent, not serial: True\n\nasyncio.run(main())\n\n# gather returns results in ARGUMENT order regardless of which finished first.",
-     "numbered": false
+     "numbered": false,
+     "out": "[10, 20, 30]\nconcurrent, not serial: True"
     }
-   ]
+   ],
+   "level": "expert"
   },
   {
    "t": "drill",
@@ -324,9 +370,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import asyncio\n\nasync def ok(n):\n    return n\n\nasync def fail():\n    raise ValueError(\"boom\")\n\nasync def main():\n    # default: the first exception propagates and you lose the other results\n    try:\n        await asyncio.gather(ok(1), fail(), ok(3))\n    except ValueError as e:\n        print(\"gather raised:\", e)                # Output: gather raised: boom\n\n    # with return_exceptions the exception becomes a result\n    results = await asyncio.gather(ok(1), fail(), ok(3), return_exceptions=True)\n    print([type(r).__name__ if isinstance(r, Exception) else r for r in results])\n    # Output: [1, 'ValueError', 3]\n\nasyncio.run(main())",
-     "numbered": false
+     "numbered": false,
+     "out": "gather raised: boom\n[1, 'ValueError', 3]"
     }
-   ]
+   ],
+   "level": "expert"
   },
   {
    "t": "drill",
@@ -337,9 +385,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import asyncio\n\nasync def work(n):\n    await asyncio.sleep(0.01 * n)\n    return n * n\n\nasync def main():\n    async with asyncio.TaskGroup() as tg:\n        tasks = [tg.create_task(work(n)) for n in range(1, 5)]\n    # the with-block exits only when every task is done\n    print([t.result() for t in tasks])          # Output: [1, 4, 9, 16]\n\nasyncio.run(main())\n\n# If any task raises, TaskGroup cancels the rest and raises an ExceptionGroup -\n# which is what you almost always want, and what gather does not do.",
-     "numbered": false
+     "numbered": false,
+     "out": "[1, 4, 9, 16]"
     }
-   ]
+   ],
+   "level": "advanced"
   }
  ],
  "takeaways": [

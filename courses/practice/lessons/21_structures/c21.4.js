@@ -26,6 +26,8 @@ EC.receiveLesson({
      "items": [
       "**Answer before you reveal.** Even a wrong attempt makes the answer stick; reading first does not.",
       "**Say the complexity out loud** where the problem has one. Getting it wrong is the useful part.",
+      "**Outputs are real.** Every Output panel is what the program printed on CPython 3.14.6 (64-bit, Windows). A panel marked *one run* holds times, ids or orderings that change from run to run, and paths print with `\\` where macOS and Linux print `/`.",
+      "**Filter by level** in the bar. Levels are assigned by rule (the module, the length of the solution and the techniques it needs), so treat them as a guide to order, not a verdict.",
       "Use the bar above to open or close everything at once, and **Ctrl K** to jump to another set."
      ]
     }
@@ -45,9 +47,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def rotate_90(matrix):\n    n = len(matrix)\n    for i in range(n):                       # transpose\n        for j in range(i + 1, n):\n            matrix[i][j], matrix[j][i] = matrix[j][i], matrix[i][j]\n    for row in matrix:                       # then reverse each row\n        row.reverse()\n    return matrix\n\nm = [[1, 2, 3],\n     [4, 5, 6],\n     [7, 8, 9]]\nfor row in rotate_90(m):\n    print(row)\n# Output: [7, 4, 1]\n# Output: [8, 5, 2]\n# Output: [9, 6, 3]\n\n# Transpose + reverse rows = rotate clockwise, with no second matrix allocated.",
-     "numbered": false
+     "numbered": false,
+     "out": "[7, 4, 1]\n[8, 5, 2]\n[9, 6, 3]"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -58,9 +62,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import random\n\ndef reservoir(stream, k, seed=0):\n    rnd = random.Random(seed)\n    sample = []\n    for i, item in enumerate(stream):\n        if i < k:\n            sample.append(item)\n        else:\n            j = rnd.randint(0, i)          # replace with probability k/(i+1)\n            if j < k:\n                sample[j] = item\n    return sample\n\nprint(reservoir(range(1000), 5))          # Output: [819, 785, 2, 930, 506]\nprint(len(reservoir(range(10), 3)))       # Output: 3\nprint(sorted(reservoir(range(3), 5)))     # Output: [0, 1, 2]\n\n# One pass, O(k) memory, and you never need to know the stream's length.",
-     "numbered": false
+     "numbered": false,
+     "out": "[819, 785, 2, 930, 506]\n3\n[0, 1, 2]"
     }
-   ]
+   ],
+   "level": "expert"
   },
   {
    "t": "drill",
@@ -71,9 +77,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "class Node:\n    def __init__(self, value):\n        self.value = value\n        self.next = None\n\ndef has_cycle(head):\n    slow = fast = head\n    while fast and fast.next:\n        slow = slow.next            # one step\n        fast = fast.next.next       # two steps\n        if slow is fast:            # they can only meet inside a loop\n            return True\n    return False\n\na, b, c = Node(1), Node(2), Node(3)\na.next, b.next = b, c\nprint(has_cycle(a))         # Output: False\nc.next = a                  # close the loop\nprint(has_cycle(a))         # Output: True\n\n# Floyd's tortoise and hare: O(n) time, O(1) memory - no set of seen nodes.",
-     "numbered": false
+     "numbered": false,
+     "out": "False\nTrue"
     }
-   ]
+   ],
+   "level": "expert"
   },
   {
    "t": "drill",
@@ -84,19 +92,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "\"\"\"Aho-Corasick builds a trie of all the patterns, then adds a \"failure link\" from\neach node to the longest proper suffix that is also a prefix of some pattern - the\nsame idea as the KMP failure function, generalised to many patterns at once.\n\nOne scan of the text finds every occurrence of every pattern:\n    naive multi-pattern : O(len(text) * sum(len(p)))\n    Aho-Corasick        : O(sum(len(p)) + len(text) + matches)\n\nThis is the algorithm behind keyword filters, PII redaction and blocklists, where\nyou need hundreds of terms checked against every document.\n\"\"\"\nfrom collections import deque\n\n\nclass AhoCorasick:\n    def __init__(self, patterns):\n        # goto[state][char] -> state ; out[state] -> patterns ending here\n        self.goto = [{}]\n        self.out = [[]]\n        self.fail = [0]\n        for p in patterns:\n            self._add(p)\n        self._build_failure_links()\n\n    def _add(self, pattern):\n        state = 0\n        for ch in pattern:\n            if ch not in self.goto[state]:\n                self.goto.append({})\n                self.out.append([])\n                self.fail.append(0)\n                self.goto[state][ch] = len(self.goto) - 1\n            state = self.goto[state][ch]\n        self.out[state].append(pattern)\n\n    def _build_failure_links(self):\n        q = deque()\n        for ch, nxt in self.goto[0].items():\n            self.fail[nxt] = 0              # depth-1 nodes fail back to the root\n            q.append(nxt)\n        while q:\n            state = q.popleft()\n            for ch, nxt in self.goto[state].items():\n                q.append(nxt)\n                f = self.fail[state]\n                while f and ch not in self.goto[f]:\n                    f = self.fail[f]\n                self.fail[nxt] = self.goto[f].get(ch, 0)\n                # inherit the matches of the node we fail to - \"he\" inside \"she\"\n                self.out[nxt] += self.out[self.fail[nxt]]\n\n    def search(self, text):\n        state, hits = 0, []\n        for i, ch in enumerate(text):\n            while state and ch not in self.goto[state]:\n                state = self.fail[state]\n            state = self.goto[state].get(ch, 0)\n            for pattern in self.out[state]:\n                hits.append((i - len(pattern) + 1, pattern))\n        return hits\n\n\npatterns = [\"he\", \"she\", \"his\", \"hers\"]\ntext = \"ushers hit his shed\"\n\nac = AhoCorasick(patterns)\nfound = ac.search(text)\nprint(\"text     :\", text)\nprint(\"patterns :\", patterns)\nfor pos, pat in found:\n    print(\"   at %2d  %-5s %s\" % (pos, pat, \" \" * pos + pat))\n\n# The overlapping matches are the point: \"she\", \"he\" and \"hers\" all sit inside \"ushers\".\nprint(\"total matches:\", len(found))\n\n# Same answers as the naive scan, but the naive one restarts at every position\nnaive = sorted((i, p) for p in patterns\n               for i in range(len(text)) if text.startswith(p, i))\nprint(\"agrees with naive scan:\", sorted(found) == naive)\nprint(\"trie states built:\", len(ac.goto))",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "text     : ushers hit his shed\npatterns : ['he', 'she', 'his', 'hers']\n   at  1  she    she\n   at  2  he      he\n   at  2  hers    hers\n   at 11  his              his\n   at 15  she                  she\n   at 16  he                    he\ntotal matches: 6\nagrees with naive scan: True\ntrie states built: 10",
-     "numbered": false
+     "numbered": false,
+     "out": "text     : ushers hit his shed\npatterns : ['he', 'she', 'his', 'hers']\n   at  1  she    she\n   at  2  he      he\n   at  2  hers    hers\n   at 11  his              his\n   at 15  she                  she\n   at 16  he                    he\ntotal matches: 6\nagrees with naive scan: True\ntrie states built: 10"
     }
-   ]
+   ],
+   "level": "expert"
   },
   {
    "t": "drill",
@@ -126,7 +126,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -156,7 +157,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -186,7 +188,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -216,7 +219,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -246,7 +250,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -270,7 +275,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -294,7 +300,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -324,7 +331,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -354,7 +362,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -384,7 +393,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -414,7 +424,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -444,7 +455,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -474,7 +486,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -488,7 +501,7 @@ EC.receiveLesson({
     {
      "t": "code",
      "lang": "text",
-     "code": "0\n10\nValueError: max() arg is an empty sequence\nempty",
+     "code": "0\n10\nValueError: max() iterable argument is empty\nempty",
      "numbered": false
     },
     {
@@ -504,7 +517,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -534,7 +548,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -564,7 +579,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -594,7 +610,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -624,7 +641,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -654,7 +672,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -684,7 +703,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -714,7 +734,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -744,7 +765,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -774,7 +796,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -804,7 +827,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -834,7 +858,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "intermediate"
   }
  ],
  "takeaways": [

@@ -26,6 +26,8 @@ EC.receiveLesson({
      "items": [
       "**Answer before you reveal.** Even a wrong attempt makes the answer stick; reading first does not.",
       "**Say the complexity out loud** where the problem has one. Getting it wrong is the useful part.",
+      "**Outputs are real.** Every Output panel is what the program printed on CPython 3.14.6 (64-bit, Windows). A panel marked *one run* holds times, ids or orderings that change from run to run, and paths print with `\\` where macOS and Linux print `/`.",
+      "**Filter by level** in the bar. Levels are assigned by rule (the module, the length of the solution and the techniques it needs), so treat them as a guide to order, not a verdict.",
       "Use the bar above to open or close everything at once, and **Ctrl K** to jump to another set."
      ]
     }
@@ -40,9 +42,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import asyncio\nimport hashlib\nimport base64\nimport struct\n\nclass SimpleWebSocket:\n    MAGIC = \"258EAFA5-E914-47DA-95CA-C5AB0DC85B11\"\n    \n    @staticmethod\n    def create_accept_key(key):\n        sha1 = hashlib.sha1((key + SimpleWebSocket.MAGIC).encode()).digest()\n        return base64.b64encode(sha1).decode()\n    \n    @staticmethod\n    def encode_frame(data, opcode=0x1):\n        payload = data.encode() if isinstance(data, str) else data\n        header = bytes([0x80 | opcode])\n        length = len(payload)\n        if length < 126:\n            header += bytes([length])\n        elif length < 65536:\n            header += bytes([126]) + struct.pack('>H', length)\n        else:\n            header += bytes([127]) + struct.pack('>Q', length)\n        return header + payload\n    \n    @staticmethod\n    def decode_frame(data):\n        if len(data) < 2:\n            return None\n        payload_len = data[1] & 0x7F\n        mask_start = 2\n        if payload_len == 126:\n            payload_len = struct.unpack('>H', data[2:4])[0]\n            mask_start = 4\n        mask = data[mask_start:mask_start+4]\n        payload_start = mask_start + 4\n        payload = bytes([data[payload_start+i] ^ mask[i%4] for i in range(payload_len)])\n        return payload.decode()\n\nprint(f\"Encoded frame length: {len(SimpleWebSocket.encode_frame('Hello'))}\")\nprint(\"WebSocket implementation ready\")",
-     "numbered": false
+     "numbered": false,
+     "out": "Encoded frame length: 7\nWebSocket implementation ready"
     }
-   ]
+   ],
+   "level": "expert"
   },
   {
    "t": "drill",
@@ -53,9 +57,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "class HttpParser:\n    @staticmethod\n    def parse_request(raw):\n        lines = raw.strip().split('\\r\\n')\n        method, path, version = lines[0].split(' ')\n        headers = {}\n        body = \"\"\n        body_start = False\n        for line in lines[1:]:\n            if not line:\n                body_start = True\n                continue\n            if body_start:\n                body += line\n            else:\n                key, value = line.split(': ', 1)\n                headers[key] = value\n        return {\"method\": method, \"path\": path, \"version\": version,\n                \"headers\": headers, \"body\": body}\n    \n    @staticmethod\n    def build_response(status_code, headers=None, body=\"\"):\n        status_messages = {200: \"OK\", 201: \"Created\", 400: \"Bad Request\",\n                          404: \"Not Found\", 500: \"Internal Server Error\"}\n        response = f\"HTTP/1.1 {status_code} {status_messages.get(status_code, 'Unknown')}\\r\\n\"\n        headers = headers or {}\n        headers[\"Content-Length\"] = len(body)\n        for key, value in headers.items():\n            response += f\"{key}: {value}\\r\\n\"\n        response += f\"\\r\\n{body}\"\n        return response\n\nraw_request = \"GET /api/users?page=1 HTTP/1.1\\r\\nHost: example.com\\r\\nAccept: application/json\\r\\n\\r\\n\"\nparsed = HttpParser.parse_request(raw_request)\nprint(f\"Method: {parsed['method']}, Path: {parsed['path']}\")\n\nresponse = HttpParser.build_response(200, {\"Content-Type\": \"application/json\"}, '{\"users\": []}')\nprint(f\"\\nResponse:\\n{response}\")",
-     "numbered": false
+     "numbered": false,
+     "out": "Method: GET, Path: /api/users?page=1\n\nResponse:\nHTTP/1.1 200 OK\n\nContent-Type: application/json\n\nContent-Length: 13\n\n\n\n{\"users\": []}"
     }
-   ]
+   ],
+   "level": "expert"
   },
   {
    "t": "drill",
@@ -66,9 +72,12 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import socket\n\ndef resolve_hostname(hostname):\n    try:\n        results = {\n            \"hostname\": hostname,\n            \"ip_addresses\": [],\n            \"aliases\": [],\n            \"canonical\": \"\"\n        }\n        \n        # Get address info\n        addr_info = socket.getaddrinfo(hostname, None)\n        ips = set()\n        for info in addr_info:\n            family, _, _, canonical, sockaddr = info\n            ip = sockaddr[0]\n            ips.add((ip, \"IPv4\" if family == socket.AF_INET else \"IPv6\"))\n            if canonical:\n                results[\"canonical\"] = canonical\n        \n        results[\"ip_addresses\"] = list(ips)\n        \n        # Reverse lookup\n        try:\n            rev_host, aliases, _ = socket.gethostbyaddr(list(ips)[0][0])\n            results[\"reverse\"] = rev_host\n            results[\"aliases\"] = aliases\n        except socket.herror:\n            pass\n        \n        return results\n    except socket.gaierror as e:\n        return {\"error\": str(e)}\n\nresult = resolve_hostname(\"google.com\")\nprint(f\"DNS lookup for: {result.get('hostname')}\")\nfor ip, version in result.get(\"ip_addresses\", [])[:3]:\n    print(f\"  {version}: {ip}\")",
-     "numbered": false
+     "numbered": false,
+     "out": "DNS lookup for: google.com\n  IPv4: 142.250.66.14\n  IPv6: 2404:6800:4007:808::200e",
+     "outLabel": "Output · one run (times, ids or order differ between runs)"
     }
-   ]
+   ],
+   "level": "expert"
   },
   {
    "t": "drill",
@@ -79,7 +88,8 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import socket\nimport threading\nfrom collections import defaultdict\n\ndef scan_port(host, port, results, timeout=1):\n    sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)\n    sock.settimeout(timeout)\n    try:\n        sock.connect((host, port))\n        results[port] = \"open\"\n    except (socket.timeout, ConnectionRefusedError):\n        results[port] = \"closed\"\n    except OSError:\n        results[port] = \"filtered\"\n    finally:\n        sock.close()\n\ndef port_scan(host, ports=None, max_threads=50):\n    ports = ports or range(1, 1025)\n    results = {}\n    threads = []\n    \n    for port in ports:\n        t = threading.Thread(target=scan_port, args=(host, port, results))\n        threads.append(t)\n        t.start()\n        if len(threads) >= max_threads:\n            for t in threads:\n                t.join()\n            threads = []\n    \n    for t in threads:\n        t.join()\n    \n    SERVICES = {22: \"SSH\", 80: \"HTTP\", 443: \"HTTPS\", 3306: \"MySQL\",\n                5432: \"PostgreSQL\", 6379: \"Redis\", 8080: \"HTTP-Alt\"}\n    \n    open_ports = {p: SERVICES.get(p, \"unknown\") for p, s in results.items() if s == \"open\"}\n    return open_ports\n\n# Usage: open_ports = port_scan(\"127.0.0.1\", [22, 80, 443, 3306, 5432, 8080])\nprint(\"Port scanner implemented\")",
-     "numbered": false
+     "numbered": false,
+     "out": "Port scanner implemented"
     },
     {
      "t": "p",
@@ -90,9 +100,11 @@ EC.receiveLesson({
      "lang": "python",
      "title": "Alternative — a comprehension",
      "code": "import socket\nfrom concurrent.futures import ThreadPoolExecutor\n\ndef scan_port(host, port, timeout=1):\n    try:\n        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:\n            s.settimeout(timeout)\n            result = s.connect_ex((host, port))\n            if result == 0:\n                try:\n                    service = socket.getservbyport(port)\n                except:\n                    service = \"unknown\"\n                return (port, True, service)\n    except:\n        pass\n    return (port, False, \"\")\n\ndef scan_ports(host, ports, max_workers=50):\n    open_ports = []\n    with ThreadPoolExecutor(max_workers=max_workers) as executor:\n        futures = [executor.submit(scan_port, host, p) for p in ports]\n        for future in futures:\n            port, is_open, service = future.result()\n            if is_open:\n                open_ports.append((port, service))\n                print(f\"  Port {port}: OPEN ({service})\")\n    return open_ports\n\nprint(\"Scanning localhost common ports...\")\ncommon_ports = [22, 80, 443, 3000, 3306, 5432, 8080, 8443]\nresults = scan_ports(\"127.0.0.1\", common_ports)\nprint(f\"\\nFound {len(results)} open ports\")",
-     "numbered": false
+     "numbered": false,
+     "out": "Scanning localhost common ports...\n  Port 8080: OPEN (unknown)\n\nFound 1 open ports"
     }
-   ]
+   ],
+   "level": "expert"
   },
   {
    "t": "drill",
@@ -103,7 +115,8 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import ipaddress\n\ndef analyze_ip(ip_str):\n    try:\n        ip = ipaddress.ip_address(ip_str)\n        return {\n            \"address\": str(ip),\n            \"version\": ip.version,\n            \"is_private\": ip.is_private,\n            \"is_loopback\": ip.is_loopback,\n            \"is_multicast\": ip.is_multicast,\n            \"packed\": ip.packed.hex()\n        }\n    except ValueError as e:\n        return {\"error\": str(e)}\n\ndef analyze_network(cidr):\n    network = ipaddress.ip_network(cidr, strict=False)\n    return {\n        \"network\": str(network.network_address),\n        \"broadcast\": str(network.broadcast_address),\n        \"netmask\": str(network.netmask),\n        \"num_hosts\": network.num_addresses - 2,\n        \"first_host\": str(list(network.hosts())[0]) if network.num_addresses > 2 else None,\n        \"last_host\": str(list(network.hosts())[-1]) if network.num_addresses > 2 else None\n    }\n\nfor ip in [\"192.168.1.1\", \"10.0.0.1\", \"127.0.0.1\", \"8.8.8.8\"]:\n    info = analyze_ip(ip)\n    print(f\"{ip}: v{info['version']}, private={info['is_private']}\")\n\nprint(\"\\nNetwork 192.168.1.0/24:\")\nfor k, v in analyze_network(\"192.168.1.0/24\").items():\n    print(f\"  {k}: {v}\")",
-     "numbered": false
+     "numbered": false,
+     "out": "192.168.1.1: v4, private=True\n10.0.0.1: v4, private=True\n127.0.0.1: v4, private=True\n8.8.8.8: v4, private=False\n\nNetwork 192.168.1.0/24:\n  network: 192.168.1.0\n  broadcast: 192.168.1.255\n  netmask: 255.255.255.0\n  num_hosts: 254\n  first_host: 192.168.1.1\n  last_host: 192.168.1.254"
     },
     {
      "t": "p",
@@ -114,9 +127,11 @@ EC.receiveLesson({
      "lang": "python",
      "title": "Alternative — a comprehension",
      "code": "import ipaddress\n\ndef analyze_ip(ip_str):\n    try:\n        ip = ipaddress.ip_address(ip_str)\n        return {\n            \"address\": str(ip),\n            \"version\": ip.version,\n            \"is_private\": ip.is_private,\n            \"is_loopback\": ip.is_loopback,\n            \"is_global\": ip.is_global,\n            \"packed\": ip.packed.hex()\n        }\n    except ValueError as e:\n        return {\"error\": str(e)}\n\ndef analyze_network(cidr):\n    net = ipaddress.ip_network(cidr, strict=False)\n    return {\n        \"network\": str(net.network_address),\n        \"broadcast\": str(net.broadcast_address),\n        \"netmask\": str(net.netmask),\n        \"num_hosts\": net.num_addresses - 2,\n        \"first_5\": [str(ip) for ip in list(net.hosts())[:5]]\n    }\n\nprint(\"=== IP Analysis ===\")\nfor ip in [\"192.168.1.1\", \"10.0.0.1\", \"8.8.8.8\", \"127.0.0.1\"]:\n    info = analyze_ip(ip)\n    print(f\"{ip}: private={info['is_private']}, loopback={info['is_loopback']}\")\n\nprint(\"\\n=== Network Analysis ===\")\nnet_info = analyze_network(\"192.168.1.0/24\")\nfor k, v in net_info.items():\n    print(f\"  {k}: {v}\")",
-     "numbered": false
+     "numbered": false,
+     "out": "=== IP Analysis ===\n192.168.1.1: private=True, loopback=False\n10.0.0.1: private=True, loopback=False\n8.8.8.8: private=False, loopback=False\n127.0.0.1: private=True, loopback=True\n\n=== Network Analysis ===\n  network: 192.168.1.0\n  broadcast: 192.168.1.255\n  netmask: 255.255.255.0\n  num_hosts: 254\n  first_5: ['192.168.1.1', '192.168.1.2', '192.168.1.3', '192.168.1.4', '192.168.1.5']"
     }
-   ]
+   ],
+   "level": "expert"
   },
   {
    "t": "drill",
@@ -127,9 +142,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import re\n\ndef validate_email(email):\n    errors = []\n    \n    if not email or len(email) > 254:\n        return {\"valid\": False, \"errors\": [\"Invalid length\"]}\n    \n    parts = email.split(\"@\")\n    if len(parts) != 2:\n        return {\"valid\": False, \"errors\": [\"Must contain exactly one @\"]}\n    \n    local, domain = parts\n    \n    # Local part validation\n    if not local or len(local) > 64:\n        errors.append(\"Local part too long or empty\")\n    if local.startswith('.') or local.endswith('.'):\n        errors.append(\"Local part cannot start/end with dot\")\n    if '..' in local:\n        errors.append(\"Local part cannot have consecutive dots\")\n    \n    # Domain validation\n    if not domain:\n        errors.append(\"Missing domain\")\n    elif not re.match(r'^[a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?(\\.[a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?)*\\.[a-zA-Z]{2,}$', domain):\n        errors.append(\"Invalid domain format\")\n    \n    # MX-like check\n    if domain:\n        tld = domain.split(\".\")[-1]\n        if len(tld) < 2:\n            errors.append(\"Invalid TLD\")\n    \n    return {\"valid\": len(errors) == 0, \"local\": local, \"domain\": domain, \"errors\": errors}\n\nfor email in [\"user@example.com\", \"bad@\", \"user@.com\", \"a..b@example.com\", \"valid+tag@sub.domain.org\"]:\n    result = validate_email(email)\n    status = \"✓\" if result[\"valid\"] else \"✗\"\n    print(f\"  {status} {email}: {result.get('errors', [])}\")",
-     "numbered": false
+     "numbered": false,
+     "out": "  ✓ user@example.com: []\n  ✗ bad@: ['Missing domain']\n  ✗ user@.com: ['Invalid domain format']\n  ✗ a..b@example.com: ['Local part cannot have consecutive dots']\n  ✓ valid+tag@sub.domain.org: []"
     }
-   ]
+   ],
+   "level": "expert"
   },
   {
    "t": "drill",
@@ -140,9 +157,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import time\nimport hashlib\nfrom collections import OrderedDict\n\nclass HttpCache:\n    def __init__(self, max_size=100, default_ttl=300):\n        self.cache = OrderedDict()\n        self.max_size = max_size\n        self.default_ttl = default_ttl\n        self.stats = {\"hits\": 0, \"misses\": 0}\n    \n    def _cache_key(self, url, method=\"GET\", params=None):\n        key = f\"{method}:{url}\"\n        if params:\n            key += f\":{hashlib.md5(str(sorted(params.items())).encode()).hexdigest()}\"\n        return key\n    \n    def get(self, url, method=\"GET\", params=None):\n        key = self._cache_key(url, method, params)\n        if key in self.cache:\n            entry = self.cache[key]\n            if time.time() < entry[\"expires\"]:\n                self.stats[\"hits\"] += 1\n                self.cache.move_to_end(key)\n                return entry[\"data\"]\n            else:\n                del self.cache[key]\n        self.stats[\"misses\"] += 1\n        return None\n    \n    def set(self, url, data, ttl=None, method=\"GET\", params=None):\n        key = self._cache_key(url, method, params)\n        self.cache[key] = {\n            \"data\": data,\n            \"expires\": time.time() + (ttl or self.default_ttl),\n            \"created\": time.time()\n        }\n        if len(self.cache) > self.max_size:\n            self.cache.popitem(last=False)\n    \n    def invalidate(self, url):\n        keys_to_delete = [k for k in self.cache if url in k]\n        for k in keys_to_delete:\n            del self.cache[k]\n\ncache = HttpCache(max_size=50, default_ttl=60)\ncache.set(\"/api/users\", [{\"name\": \"Alice\"}], ttl=30)\nprint(cache.get(\"/api/users\"))   # [{'name': 'Alice'}]\nprint(cache.get(\"/api/missing\")) # None\nprint(f\"Stats: {cache.stats}\")   # hits: 1, misses: 1",
-     "numbered": false
+     "numbered": false,
+     "out": "[{'name': 'Alice'}]\nNone\nStats: {'hits': 1, 'misses': 1}"
     }
-   ]
+   ],
+   "level": "expert"
   },
   {
    "t": "drill",
@@ -153,9 +172,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "class CORSMiddleware:\n    def __init__(self, allowed_origins=None, allowed_methods=None,\n                 allowed_headers=None, max_age=86400):\n        self.allowed_origins = allowed_origins or [\"*\"]\n        self.allowed_methods = allowed_methods or [\"GET\", \"POST\", \"PUT\", \"DELETE\", \"OPTIONS\"]\n        self.allowed_headers = allowed_headers or [\"Content-Type\", \"Authorization\"]\n        self.max_age = max_age\n    \n    def get_headers(self, origin=None):\n        headers = {}\n        \n        if \"*\" in self.allowed_origins:\n            headers[\"Access-Control-Allow-Origin\"] = \"*\"\n        elif origin in self.allowed_origins:\n            headers[\"Access-Control-Allow-Origin\"] = origin\n            headers[\"Vary\"] = \"Origin\"\n        else:\n            return {}\n        \n        headers[\"Access-Control-Allow-Methods\"] = \", \".join(self.allowed_methods)\n        headers[\"Access-Control-Allow-Headers\"] = \", \".join(self.allowed_headers)\n        headers[\"Access-Control-Max-Age\"] = str(self.max_age)\n        return headers\n    \n    def is_preflight(self, method):\n        return method == \"OPTIONS\"\n\ncors = CORSMiddleware(\n    allowed_origins=[\"https://example.com\", \"https://app.example.com\"],\n    allowed_methods=[\"GET\", \"POST\"]\n)\nheaders = cors.get_headers(\"https://example.com\")\nfor k, v in headers.items():\n    print(f\"  {k}: {v}\")",
-     "numbered": false
+     "numbered": false,
+     "out": "  Access-Control-Allow-Origin: https://example.com\n  Vary: Origin\n  Access-Control-Allow-Methods: GET, POST\n  Access-Control-Allow-Headers: Content-Type, Authorization\n  Access-Control-Max-Age: 86400"
     }
-   ]
+   ],
+   "level": "expert"
   },
   {
    "t": "drill",
@@ -166,9 +187,12 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import secrets\nimport time\n\nclass SessionManager:\n    def __init__(self, ttl=3600):\n        self.sessions = {}\n        self.ttl = ttl\n    \n    def create(self, user_data):\n        session_id = secrets.token_hex(32)\n        self.sessions[session_id] = {\n            \"data\": user_data,\n            \"created_at\": time.time(),\n            \"last_accessed\": time.time(),\n            \"expires_at\": time.time() + self.ttl\n        }\n        return session_id\n    \n    def get(self, session_id):\n        session = self.sessions.get(session_id)\n        if not session:\n            return None\n        if time.time() > session[\"expires_at\"]:\n            self.destroy(session_id)\n            return None\n        session[\"last_accessed\"] = time.time()\n        return session[\"data\"]\n    \n    def destroy(self, session_id):\n        self.sessions.pop(session_id, None)\n    \n    def cleanup(self):\n        now = time.time()\n        expired = [sid for sid, s in self.sessions.items() if now > s[\"expires_at\"]]\n        for sid in expired:\n            del self.sessions[sid]\n        return len(expired)\n    \n    @property\n    def active_count(self):\n        return len(self.sessions)\n\nsm = SessionManager(ttl=1800)\nsid = sm.create({\"user_id\": 1, \"role\": \"admin\"})\nprint(f\"Session: {sid[:16]}...\")\nprint(f\"Data: {sm.get(sid)}\")\nprint(f\"Active: {sm.active_count}\")",
-     "numbered": false
+     "numbered": false,
+     "out": "Session: 2ed115ead5c200d7...\nData: {'user_id': 1, 'role': 'admin'}\nActive: 1",
+     "outLabel": "Output · one run (times, ids or order differ between runs)"
     }
-   ]
+   ],
+   "level": "expert"
   },
   {
    "t": "drill",
@@ -179,9 +203,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import time\nfrom collections import defaultdict\n\nclass RateTracker:\n    def __init__(self, window_seconds=60):\n        self.window = window_seconds\n        self.requests = defaultdict(list)\n    \n    def record(self, client_id, endpoint=\"/\"):\n        now = time.time()\n        key = f\"{client_id}:{endpoint}\"\n        self.requests[key].append(now)\n        self._cleanup(key, now)\n    \n    def _cleanup(self, key, now):\n        self.requests[key] = [t for t in self.requests[key] if now - t < self.window]\n    \n    def get_rate(self, client_id, endpoint=\"/\"):\n        key = f\"{client_id}:{endpoint}\"\n        self._cleanup(key, time.time())\n        return len(self.requests[key])\n    \n    def get_stats(self):\n        now = time.time()\n        stats = {}\n        for key, times in self.requests.items():\n            valid = [t for t in times if now - t < self.window]\n            if valid:\n                stats[key] = {\n                    \"count\": len(valid),\n                    \"rpm\": len(valid) * 60 / self.window\n                }\n        return stats\n\ntracker = RateTracker(window_seconds=10)\nfor _ in range(15):\n    tracker.record(\"user_1\", \"/api/data\")\nfor _ in range(5):\n    tracker.record(\"user_2\", \"/api/data\")\n\nprint(f\"User 1 rate: {tracker.get_rate('user_1', '/api/data')}\")\nprint(f\"User 2 rate: {tracker.get_rate('user_2', '/api/data')}\")",
-     "numbered": false
+     "numbered": false,
+     "out": "User 1 rate: 15\nUser 2 rate: 5"
     }
-   ]
+   ],
+   "level": "expert"
   },
   {
    "t": "drill",
@@ -192,9 +218,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import hashlib\nimport string\n\nclass URLShortener:\n    BASE62 = string.digits + string.ascii_letters\n    \n    def __init__(self):\n        self.url_map = {}\n        self.reverse_map = {}\n        self.counter = 0\n    \n    def _encode(self, num):\n        if num == 0:\n            return self.BASE62[0]\n        result = []\n        while num:\n            result.append(self.BASE62[num % 62])\n            num //= 62\n        return ''.join(reversed(result))\n    \n    def shorten(self, long_url):\n        if long_url in self.reverse_map:\n            return self.reverse_map[long_url]\n        \n        self.counter += 1\n        short_code = self._encode(self.counter)\n        short_url = f\"https://sho.rt/{short_code}\"\n        \n        self.url_map[short_code] = long_url\n        self.reverse_map[long_url] = short_url\n        return short_url\n    \n    def resolve(self, short_url):\n        code = short_url.split(\"/\")[-1]\n        return self.url_map.get(code)\n\nshortener = URLShortener()\nshort = shortener.shorten(\"https://www.example.com/very/long/path/to/resource?param=value\")\nprint(f\"Short URL: {short}\")\nprint(f\"Resolved: {shortener.resolve(short)}\")",
-     "numbered": false
+     "numbered": false,
+     "out": "Short URL: https://sho.rt/1\nResolved: https://www.example.com/very/long/path/to/resource?param=value"
     }
-   ]
+   ],
+   "level": "expert"
   },
   {
    "t": "drill",
@@ -205,9 +233,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import time\nimport json\n\nclass MiddlewareChain:\n    def __init__(self):\n        self.middlewares = []\n    \n    def use(self, middleware):\n        self.middlewares.append(middleware)\n        return self\n    \n    def execute(self, request):\n        def next_middleware(index, req):\n            if index >= len(self.middlewares):\n                return {\"status\": 200, \"body\": \"OK\"}\n            return self.middlewares[index](req, lambda r: next_middleware(index + 1, r))\n        return next_middleware(0, request)\n\ndef logging_middleware(req, next_fn):\n    print(f\"[LOG] {req.get('method', 'GET')} {req.get('path', '/')}\")\n    start = time.perf_counter()\n    response = next_fn(req)\n    elapsed = time.perf_counter() - start\n    print(f\"[LOG] Response: {response['status']} in {elapsed*1000:.1f}ms\")\n    return response\n\ndef auth_middleware(req, next_fn):\n    token = req.get(\"headers\", {}).get(\"Authorization\")\n    if not token:\n        return {\"status\": 401, \"body\": \"Unauthorized\"}\n    req[\"user\"] = {\"id\": 1, \"role\": \"admin\"}\n    return next_fn(req)\n\ndef handler_middleware(req, next_fn):\n    return {\"status\": 200, \"body\": json.dumps({\"user\": req.get(\"user\"), \"path\": req[\"path\"]})}\n\nchain = MiddlewareChain()\nchain.use(logging_middleware).use(auth_middleware).use(handler_middleware)\n\nprint(\"--- With auth ---\")\nresponse = chain.execute({\"method\": \"GET\", \"path\": \"/api/me\", \"headers\": {\"Authorization\": \"Bearer xyz\"}})\nprint(f\"Body: {response['body']}\\n\")\n\nprint(\"--- Without auth ---\")\nresponse = chain.execute({\"method\": \"GET\", \"path\": \"/api/me\", \"headers\": {}})\nprint(f\"Status: {response['status']}\")",
-     "numbered": false
+     "numbered": false,
+     "out": "--- With auth ---\n[LOG] GET /api/me\n[LOG] Response: 200 in 0.0ms\nBody: {\"user\": {\"id\": 1, \"role\": \"admin\"}, \"path\": \"/api/me\"}\n\n--- Without auth ---\n[LOG] GET /api/me\n[LOG] Response: 401 in 0.0ms\nStatus: 401"
     }
-   ]
+   ],
+   "level": "expert"
   },
   {
    "t": "drill",
@@ -218,9 +248,12 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import json\nfrom datetime import datetime, timezone\n\nclass ApiResponse:\n    @staticmethod\n    def success(data, message=\"Success\", status=200, meta=None):\n        response = {\n            \"status\": \"success\",\n            \"code\": status,\n            \"message\": message,\n            \"data\": data,\n            \"timestamp\": datetime.now(timezone.utc).isoformat()\n        }\n        if meta:\n            response[\"meta\"] = meta\n        return response\n    \n    @staticmethod\n    def error(message, status=400, errors=None):\n        return {\n            \"status\": \"error\",\n            \"code\": status,\n            \"message\": message,\n            \"errors\": errors or [],\n            \"timestamp\": datetime.now(timezone.utc).isoformat()\n        }\n    \n    @staticmethod\n    def paginated(data, page, page_size, total):\n        import math\n        return ApiResponse.success(data, meta={\n            \"page\": page,\n            \"page_size\": page_size,\n            \"total_items\": total,\n            \"total_pages\": math.ceil(total / page_size),\n            \"has_next\": page * page_size < total,\n            \"has_prev\": page > 1\n        })\n\nprint(json.dumps(ApiResponse.success({\"name\": \"Alice\"}, \"User found\"), indent=2))\nprint(json.dumps(ApiResponse.error(\"Validation failed\", 422, [{\"field\": \"email\", \"message\": \"Invalid\"}]), indent=2))\nprint(json.dumps(ApiResponse.paginated([{\"id\": 1}], page=2, page_size=10, total=45), indent=2))",
-     "numbered": false
+     "numbered": false,
+     "out": "{\n  \"status\": \"success\",\n  \"code\": 200,\n  \"message\": \"User found\",\n  \"data\": {\n    \"name\": \"Alice\"\n  },\n  \"timestamp\": \"2026-12-14T04:40:50.745294+00:00\"\n}\n{\n  \"status\": \"error\",\n  \"code\": 422,\n  \"message\": \"Validation failed\",\n  \"errors\": [\n    {\n      \"field\": \"email\",\n      \"message\": \"Invalid\"\n    }\n  ],\n  \"timestamp\": \"2026-12-14T04:40:50.745374+00:00\"\n}\n{\n  \"status\": \"success\",\n  \"code\": 200,\n  \"message\": \"Success\",\n  \"data\": [\n    {\n      \"id\": 1\n    }\n  ],\n  \"timestamp\": \"2026-12-14T04:40:50.745624+00:00\",\n  \"meta\": {\n    \"page\": 2,\n    \"page_size\": 10,\n    \"total_items\": 45,\n    \"total_pages\": 5,\n    \"has_next\": true,\n    \"has_prev\": true\n  }\n}",
+     "outLabel": "Output · one run (times, ids or order differ between runs)"
     }
-   ]
+   ],
+   "level": "expert"
   },
   {
    "t": "drill",
@@ -231,9 +264,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import re\n\nclass Router:\n    def __init__(self):\n        self.routes = []\n    \n    def route(self, method, path):\n        def decorator(func):\n            pattern = re.sub(r'{(\\w+)}', r'(?P<\\1>[^/]+)', path)\n            self.routes.append((method, re.compile(f\"^{pattern}$\"), func))\n            return func\n        return decorator\n    \n    def get(self, path): return self.route(\"GET\", path)\n    def post(self, path): return self.route(\"POST\", path)\n    def put(self, path): return self.route(\"PUT\", path)\n    def delete(self, path): return self.route(\"DELETE\", path)\n    \n    def dispatch(self, method, path):\n        for route_method, pattern, handler in self.routes:\n            if route_method == method:\n                match = pattern.match(path)\n                if match:\n                    return handler(**match.groupdict())\n        return {\"status\": 404, \"message\": \"Not Found\"}\n\nrouter = Router()\n\n@router.get(\"/users\")\ndef list_users():\n    return {\"users\": [\"Alice\", \"Bob\"]}\n\n@router.get(\"/users/{user_id}\")\ndef get_user(user_id):\n    return {\"user_id\": user_id, \"name\": f\"User_{user_id}\"}\n\n@router.post(\"/users\")\ndef create_user():\n    return {\"status\": \"created\"}\n\nprint(router.dispatch(\"GET\", \"/users\"))\nprint(router.dispatch(\"GET\", \"/users/42\"))\nprint(router.dispatch(\"POST\", \"/users\"))\nprint(router.dispatch(\"GET\", \"/unknown\"))",
-     "numbered": false
+     "numbered": false,
+     "out": "{'users': ['Alice', 'Bob']}\n{'user_id': '42', 'name': 'User_42'}\n{'status': 'created'}\n{'status': 404, 'message': 'Not Found'}"
     }
-   ]
+   ],
+   "level": "expert"
   },
   {
    "t": "drill",
@@ -244,9 +279,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import re\n\ndef parse_graphql(query):\n    query = query.strip()\n    \n    # Extract operation type\n    op_match = re.match(r'(query|mutation|subscription)\\s*(\\w+)?\\s*{', query)\n    operation = op_match.group(1) if op_match else \"query\"\n    name = op_match.group(2) if op_match and op_match.group(2) else None\n    \n    # Extract fields\n    def parse_fields(text):\n        fields = []\n        depth = 0\n        current = \"\"\n        for char in text:\n            if char == '{':\n                depth += 1\n                current += char\n            elif char == '}':\n                depth -= 1\n                if depth >= 0:\n                    current += char\n            elif char in ' \\n\\r\\t' and depth == 0:\n                if current.strip():\n                    fields.append(current.strip())\n                current = \"\"\n            else:\n                current += char\n        if current.strip():\n            fields.append(current.strip())\n        return fields\n    \n    # Get body\n    brace_start = query.index('{')\n    body = query[brace_start+1:query.rindex('}')]\n    \n    return {\n        \"operation\": operation,\n        \"name\": name,\n        \"fields\": parse_fields(body)\n    }\n\nquery = \"\"\"\nquery GetUser {\n    user(id: 1) {\n        name\n        email\n    }\n    posts {\n        title\n    }\n}\n\"\"\"\n\nresult = parse_graphql(query)\nprint(f\"Operation: {result['operation']}\")\nprint(f\"Name: {result['name']}\")\nprint(f\"Fields: {result['fields']}\")",
-     "numbered": false
+     "numbered": false,
+     "out": "Operation: query\nName: GetUser\nFields: ['user(id:', '1)', '{\\n        name\\n        email\\n    }', 'posts', '{\\n        title\\n    }']"
     }
-   ]
+   ],
+   "level": "expert"
   },
   {
    "t": "drill",
@@ -257,7 +294,9 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import time\nimport secrets\n\nclass OAuth2TokenManager:\n    def __init__(self):\n        self.tokens = {}\n        self.refresh_tokens = {}\n    \n    def generate_tokens(self, user_id, scopes=None):\n        access_token = secrets.token_urlsafe(32)\n        refresh_token = secrets.token_urlsafe(48)\n        \n        self.tokens[access_token] = {\n            \"user_id\": user_id,\n            \"scopes\": scopes or [\"read\"],\n            \"issued_at\": time.time(),\n            \"expires_at\": time.time() + 3600,\n            \"token_type\": \"Bearer\"\n        }\n        \n        self.refresh_tokens[refresh_token] = {\n            \"user_id\": user_id,\n            \"access_token\": access_token,\n            \"expires_at\": time.time() + 86400 * 30\n        }\n        \n        return {\n            \"access_token\": access_token,\n            \"refresh_token\": refresh_token,\n            \"token_type\": \"Bearer\",\n            \"expires_in\": 3600,\n            \"scope\": \" \".join(scopes or [\"read\"])\n        }\n    \n    def validate(self, access_token):\n        token_data = self.tokens.get(access_token)\n        if not token_data:\n            return {\"valid\": False, \"error\": \"Invalid token\"}\n        if time.time() > token_data[\"expires_at\"]:\n            return {\"valid\": False, \"error\": \"Token expired\"}\n        return {\"valid\": True, \"user_id\": token_data[\"user_id\"], \"scopes\": token_data[\"scopes\"]}\n    \n    def refresh(self, refresh_token):\n        rt_data = self.refresh_tokens.get(refresh_token)\n        if not rt_data or time.time() > rt_data[\"expires_at\"]:\n            return None\n        old_access = rt_data[\"access_token\"]\n        self.tokens.pop(old_access, None)\n        del self.refresh_tokens[refresh_token]\n        return self.generate_tokens(rt_data[\"user_id\"])\n\noauth = OAuth2TokenManager()\ntokens = oauth.generate_tokens(user_id=42, scopes=[\"read\", \"write\"])\nprint(f\"Access: {tokens['access_token'][:20]}...\")\nprint(f\"Valid: {oauth.validate(tokens['access_token'])}\")",
-     "numbered": false
+     "numbered": false,
+     "out": "Access: Gi1EWMP42ux9ziPkb9A7...\nValid: {'valid': True, 'user_id': 42, 'scopes': ['read', 'write']}",
+     "outLabel": "Output · one run (times, ids or order differ between runs)"
     },
     {
      "t": "p",
@@ -268,9 +307,12 @@ EC.receiveLesson({
      "lang": "python",
      "title": "Alternative — recursive",
      "code": "import time\nimport hashlib\nimport secrets\n\nclass OAuth2Manager:\n    def __init__(self):\n        self.tokens = {}\n        self.auth_codes = {}\n        self.clients = {}\n    \n    def register_client(self, client_id, client_secret, redirect_uri):\n        self.clients[client_id] = {\n            \"secret\": client_secret,\n            \"redirect_uri\": redirect_uri\n        }\n    \n    def generate_auth_code(self, client_id, user_id):\n        code = secrets.token_urlsafe(32)\n        self.auth_codes[code] = {\n            \"client_id\": client_id,\n            \"user_id\": user_id,\n            \"expires\": time.time() + 600\n        }\n        return code\n    \n    def exchange_code(self, code, client_id, client_secret):\n        if code not in self.auth_codes:\n            return {\"error\": \"invalid_grant\"}\n        \n        auth = self.auth_codes.pop(code)\n        if auth[\"expires\"] < time.time():\n            return {\"error\": \"expired_code\"}\n        if auth[\"client_id\"] != client_id:\n            return {\"error\": \"invalid_client\"}\n        \n        access_token = secrets.token_urlsafe(32)\n        refresh_token = secrets.token_urlsafe(32)\n        \n        self.tokens[access_token] = {\n            \"user_id\": auth[\"user_id\"],\n            \"expires\": time.time() + 3600,\n            \"refresh_token\": refresh_token\n        }\n        \n        return {\n            \"access_token\": access_token,\n            \"token_type\": \"Bearer\",\n            \"expires_in\": 3600,\n            \"refresh_token\": refresh_token\n        }\n\noauth = OAuth2Manager()\noauth.register_client(\"app1\", \"secret123\", \"http://localhost/callback\")\ncode = oauth.generate_auth_code(\"app1\", \"user_42\")\ntokens = oauth.exchange_code(code, \"app1\", \"secret123\")\nprint(f\"Access Token: {tokens['access_token'][:20]}...\")\nprint(f\"Token Type: {tokens['token_type']}\")",
-     "numbered": false
+     "numbered": false,
+     "out": "Access Token: jAZxlGbNydZQZL6erHFP...\nToken Type: Bearer",
+     "outLabel": "Output · one run (times, ids or order differ between runs)"
     }
-   ]
+   ],
+   "level": "expert"
   },
   {
    "t": "drill",
@@ -281,9 +323,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import json\nimport csv\nimport io\nimport xml.etree.ElementTree as ET\n\nclass ContentNegotiator:\n    def __init__(self):\n        self.serializers = {\n            \"application/json\": self._to_json,\n            \"text/csv\": self._to_csv,\n            \"application/xml\": self._to_xml,\n            \"text/plain\": self._to_text\n        }\n    \n    def negotiate(self, accept_header, data):\n        types = [t.strip().split(';')[0] for t in accept_header.split(',')]\n        for content_type in types:\n            if content_type in self.serializers:\n                return content_type, self.serializers[content_type](data)\n        return \"application/json\", self._to_json(data)\n    \n    def _to_json(self, data):\n        return json.dumps(data, indent=2)\n    \n    def _to_csv(self, data):\n        if isinstance(data, list) and data:\n            output = io.StringIO()\n            writer = csv.DictWriter(output, fieldnames=data[0].keys())\n            writer.writeheader()\n            writer.writerows(data)\n            return output.getvalue()\n        return str(data)\n    \n    def _to_xml(self, data):\n        def dict_to_xml(d, root_tag=\"item\"):\n            root = ET.Element(root_tag)\n            for key, val in d.items():\n                child = ET.SubElement(root, key)\n                child.text = str(val)\n            return ET.tostring(root, encoding=\"unicode\")\n        \n        if isinstance(data, list):\n            items = \"\".join(dict_to_xml(d) for d in data)\n            return f\"<items>{items}</items>\"\n        return dict_to_xml(data)\n    \n    def _to_text(self, data):\n        if isinstance(data, list):\n            return \"\\n\".join(str(d) for d in data)\n        return str(data)\n\ncn = ContentNegotiator()\ndata = [{\"name\": \"Alice\", \"age\": 30}, {\"name\": \"Bob\", \"age\": 25}]\n\nfor accept in [\"application/json\", \"text/csv\", \"application/xml\"]:\n    content_type, body = cn.negotiate(accept, data)\n    print(f\"\\n--- {content_type} ---\")\n    print(body[:150])",
-     "numbered": false
+     "numbered": false,
+     "out": "\n--- application/json ---\n[\n  {\n    \"name\": \"Alice\",\n    \"age\": 30\n  },\n  {\n    \"name\": \"Bob\",\n    \"age\": 25\n  }\n]\n\n--- text/csv ---\nname,age\n\nAlice,30\n\nBob,25\n\n\n\n--- application/xml ---\n<items><item><name>Alice</name><age>30</age></item><item><name>Bob</name><age>25</age></item></items>"
     }
-   ]
+   ],
+   "level": "expert"
   },
   {
    "t": "drill",
@@ -296,7 +340,8 @@ EC.receiveLesson({
      "code": "from fastapi import FastAPI, HTTPException\nfrom pydantic import BaseModel\nfrom typing import Optional\nimport uvicorn\n\napp = FastAPI()\ndb = {}\n\nclass Item(BaseModel):\n    name: str\n    price: float\n    description: Optional[str] = None\n\n@app.post(\"/items/{item_id}\")\ndef create_item(item_id: int, item: Item):\n    if item_id in db:\n        raise HTTPException(400, \"Item exists\")\n    db[item_id] = item.model_dump()\n    return {\"id\": item_id, **db[item_id]}\n\n@app.get(\"/items/{item_id}\")\ndef read_item(item_id: int):\n    if item_id not in db:\n        raise HTTPException(404, \"Not found\")\n    return db[item_id]\n\n@app.put(\"/items/{item_id}\")\ndef update_item(item_id: int, item: Item):\n    if item_id not in db:\n        raise HTTPException(404, \"Not found\")\n    db[item_id] = item.model_dump()\n    return db[item_id]\n\n@app.delete(\"/items/{item_id}\")\ndef delete_item(item_id: int):\n    if item_id not in db:\n        raise HTTPException(404, \"Not found\")\n    return db.pop(item_id)\n\n# uvicorn.run(app, host=\"0.0.0.0\", port=8000)",
      "numbered": false
     }
-   ]
+   ],
+   "level": "expert"
   },
   {
    "t": "drill",
@@ -309,7 +354,8 @@ EC.receiveLesson({
      "code": "from fastapi import FastAPI, Depends, HTTPException, status\nfrom fastapi.security import HTTPBearer, HTTPAuthorizationCredentials\nimport hashlib, secrets\n\napp = FastAPI()\nsecurity = HTTPBearer()\nAPI_TOKENS = {}\n\ndef generate_token(username):\n    token = secrets.token_hex(32)\n    API_TOKENS[token] = username\n    return token\n\ndef verify_token(creds: HTTPAuthorizationCredentials = Depends(security)):\n    if creds.credentials not in API_TOKENS:\n        raise HTTPException(status_code=401, detail=\"Invalid token\")\n    return API_TOKENS[creds.credentials]\n\n@app.post(\"/auth/login\")\ndef login(username: str, password: str):\n    token = generate_token(username)\n    return {\"token\": token}\n\n@app.get(\"/protected\")\ndef protected_route(user: str = Depends(verify_token)):\n    return {\"message\": f\"Hello {user}!\"}",
      "numbered": false
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -319,10 +365,11 @@ EC.receiveLesson({
     {
      "t": "code",
      "lang": "python",
-     "code": "from fastapi import FastAPI, UploadFile, File\nimport shutil, os\n\napp = FastAPI()\n\n@app.post(\"/upload\")\nasync def upload_file(file: UploadFile = File(...)):\n    upload_dir = \"uploads\"\n    os.makedirs(upload_dir, exist_ok=True)\n    path = os.path.join(upload_dir, file.filename)\n    with open(path, \"wb\") as f:\n        shutil.copyfileobj(file.file, f)\n    return {\"filename\": file.filename, \"size\": os.path.getsize(path)}\n\n@app.post(\"/upload-multiple\")\nasync def upload_multiple(files: list[UploadFile] = File(...)):\n    results = []\n    for file in files:\n        content = await file.read()\n        results.append({\"name\": file.filename, \"size\": len(content)})\n    return results",
+     "code": "from fastapi import FastAPI, UploadFile, File, HTTPException\nimport shutil, os\n\napp = FastAPI()\n\n@app.post(\"/upload\")\nasync def upload_file(file: UploadFile = File(...)):\n    upload_dir = \"uploads\"\n    os.makedirs(upload_dir, exist_ok=True)\n    # Never use the client's filename as a path: \"../../app.py\" would write\n    # outside uploads/. Keep only the final component, and refuse an empty one.\n    name = os.path.basename(file.filename or \"\")\n    if not name or name in (\".\", \"..\"):\n        raise HTTPException(status_code=400, detail=\"invalid filename\")\n    path = os.path.join(upload_dir, name)\n    with open(path, \"wb\") as f:\n        shutil.copyfileobj(file.file, f)\n    return {\"filename\": name, \"size\": os.path.getsize(path)}\n\n@app.post(\"/upload-multiple\")\nasync def upload_multiple(files: list[UploadFile] = File(...)):\n    results = []\n    for file in files:\n        content = await file.read()\n        results.append({\"name\": file.filename, \"size\": len(content)})\n    return results",
      "numbered": false
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -335,7 +382,8 @@ EC.receiveLesson({
      "code": "from fastapi import FastAPI, WebSocket, WebSocketDisconnect\nfrom typing import List\n\napp = FastAPI()\n\nclass ConnectionManager:\n    def __init__(self):\n        self.connections: List[WebSocket] = []\n    \n    async def connect(self, ws: WebSocket):\n        await ws.accept()\n        self.connections.append(ws)\n    \n    def disconnect(self, ws: WebSocket):\n        self.connections.remove(ws)\n    \n    async def broadcast(self, message: str):\n        for conn in self.connections:\n            await conn.send_text(message)\n\nmanager = ConnectionManager()\n\n@app.websocket(\"/ws\")\nasync def websocket_endpoint(ws: WebSocket):\n    await manager.connect(ws)\n    try:\n        while True:\n            data = await ws.receive_text()\n            await manager.broadcast(f\"Message: {data}\")\n    except WebSocketDisconnect:\n        manager.disconnect(ws)",
      "numbered": false
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -346,9 +394,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import time\nfrom collections import defaultdict\n\nclass RateLimiter:\n    def __init__(self, max_requests, window_seconds):\n        self.max_requests = max_requests\n        self.window = window_seconds\n        self.requests = defaultdict(list)\n    \n    def is_allowed(self, client_id):\n        now = time.time()\n        # Remove old requests\n        self.requests[client_id] = [\n            t for t in self.requests[client_id] if now - t < self.window\n        ]\n        if len(self.requests[client_id]) >= self.max_requests:\n            return False\n        self.requests[client_id].append(now)\n        return True\n\nlimiter = RateLimiter(max_requests=3, window_seconds=10)\nfor i in range(5):\n    allowed = limiter.is_allowed(\"user1\")\n    print(f\"Request {i+1}: {'✓ Allowed' if allowed else '✗ Rate limited'}\")",
-     "numbered": false
+     "numbered": false,
+     "out": "Request 1: ✓ Allowed\nRequest 2: ✓ Allowed\nRequest 3: ✓ Allowed\nRequest 4: ✗ Rate limited\nRequest 5: ✗ Rate limited"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -359,9 +409,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import time\nfrom functools import wraps\n\ndef cache_with_ttl(ttl_seconds=60):\n    def decorator(func):\n        cache = {}\n        @wraps(func)\n        def wrapper(*args, **kwargs):\n            key = (args, tuple(sorted(kwargs.items())))\n            if key in cache:\n                result, timestamp = cache[key]\n                if time.time() - timestamp < ttl_seconds:\n                    print(\"  [Cache HIT]\")\n                    return result\n            result = func(*args, **kwargs)\n            cache[key] = (result, time.time())\n            print(\"  [Cache MISS]\")\n            return result\n        wrapper.cache_clear = lambda: cache.clear()\n        return wrapper\n    return decorator\n\n@cache_with_ttl(ttl_seconds=5)\ndef expensive_computation(n):\n    time.sleep(0.1)\n    return n ** 2\n\nprint(expensive_computation(5))  # Miss\nprint(expensive_computation(5))  # Hit",
-     "numbered": false
+     "numbered": false,
+     "out": "  [Cache MISS]\n25\n  [Cache HIT]\n25"
     }
-   ]
+   ],
+   "level": "expert"
   },
   {
    "t": "drill",
@@ -372,9 +424,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import asyncio\nfrom urllib.request import urlopen\nimport json\n\nasync def fetch_url(url):\n    \"\"\"Simulate async fetch\"\"\"\n    loop = asyncio.get_running_loop()\n    try:\n        response = await loop.run_in_executor(None, urlopen, url)\n        data = json.loads(response.read())\n        return {\"url\": url, \"status\": \"ok\", \"keys\": list(data.keys()) if isinstance(data, dict) else len(data)}\n    except Exception as e:\n        return {\"url\": url, \"status\": \"error\", \"error\": str(e)}\n\nasync def fetch_all(urls):\n    tasks = [fetch_url(url) for url in urls]\n    return await asyncio.gather(*tasks)\n\n# Usage:\n# results = asyncio.run(fetch_all([\"https://jsonplaceholder.typicode.com/posts/1\"]))\nprint(\"Async HTTP client ready\")",
-     "numbered": false
+     "numbered": false,
+     "out": "Async HTTP client ready"
     }
-   ]
+   ],
+   "level": "expert"
   },
   {
    "t": "drill",
@@ -385,9 +439,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import queue\nimport threading\nimport time\n\nclass TaskQueue:\n    def __init__(self, num_workers=3):\n        self.queue = queue.Queue()\n        self.results = {}\n        self.workers = []\n        for _ in range(num_workers):\n            t = threading.Thread(target=self._worker, daemon=True)\n            t.start()\n            self.workers.append(t)\n    \n    def _worker(self):\n        while True:\n            task_id, func, args = self.queue.get()\n            try:\n                self.results[task_id] = {\"status\": \"done\", \"result\": func(*args)}\n            except Exception as e:\n                self.results[task_id] = {\"status\": \"error\", \"error\": str(e)}\n            self.queue.task_done()\n    \n    def submit(self, task_id, func, *args):\n        self.queue.put((task_id, func, args))\n    \n    def get_result(self, task_id, timeout=10):\n        start = time.time()\n        while time.time() - start < timeout:\n            if task_id in self.results:\n                return self.results[task_id]\n            time.sleep(0.01)\n        return {\"status\": \"timeout\"}\n\ntq = TaskQueue(2)\ntq.submit(\"job1\", lambda x: x**2, 5)\ntq.submit(\"job2\", lambda x: x*3, 7)\ntime.sleep(0.1)\nprint(tq.get_result(\"job1\"))\nprint(tq.get_result(\"job2\"))",
-     "numbered": false
+     "numbered": false,
+     "out": "{'status': 'done', 'result': 25}\n{'status': 'done', 'result': 21}"
     }
-   ]
+   ],
+   "level": "expert"
   }
  ],
  "takeaways": [

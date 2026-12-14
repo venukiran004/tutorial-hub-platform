@@ -32,6 +32,8 @@ EC.receiveLesson({
      "items": [
       "**Answer before you reveal.** Even a wrong attempt makes the answer stick; reading first does not.",
       "**Say the complexity out loud** where the problem has one. Getting it wrong is the useful part.",
+      "**Outputs are real.** Every Output panel is what the program printed on CPython 3.14.6 (64-bit, Windows). A panel marked *one run* holds times, ids or orderings that change from run to run, and paths print with `\\` where macOS and Linux print `/`.",
+      "**Filter by level** in the bar. Levels are assigned by rule (the module, the length of the solution and the techniques it needs), so treat them as a guide to order, not a verdict.",
       "Use the bar above to open or close everything at once, and **Ctrl K** to jump to another set."
      ]
     }
@@ -55,7 +57,8 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "# What will this print?\ndef append_to(element, target=[]):\n    target.append(element)\n    return target\n\nprint(append_to(1))\nprint(append_to(2))\nprint(append_to(3))",
-     "numbered": false
+     "numbered": false,
+     "out": "[1]\n[1, 2]\n[1, 2, 3]"
     },
     {
      "t": "disclose",
@@ -99,7 +102,8 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "# What will b be after modifying a?\nimport copy\n\na = [[1, 2], [3, 4]]\nb = copy.copy(a)       # shallow copy\na[0].append(99)\n\nprint(b)  # What prints?\n\nc = [[1, 2], [3, 4]]\nd = copy.deepcopy(c)   # deep copy\nc[0].append(99)\n\nprint(d)  # What prints?",
-     "numbered": false
+     "numbered": false,
+     "out": "[[1, 2, 99], [3, 4]]\n[[1, 2], [3, 4]]"
     },
     {
      "t": "disclose",
@@ -121,7 +125,9 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "# What's the difference between == and 'is'?\na = [1, 2, 3]\nb = [1, 2, 3]\nc = a\n\nprint(a == b)   # ?\nprint(a is b)   # ?\nprint(a is c)   # ?\nprint(id(a), id(b), id(c))",
-     "numbered": false
+     "numbered": false,
+     "out": "True\nFalse\nTrue\n1859894505856 1859894619520 1859894505856",
+     "outLabel": "Output · one run (times, ids or order differ between runs)"
     },
     {
      "t": "disclose",
@@ -135,7 +141,8 @@ EC.receiveLesson({
       }
      ]
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -182,7 +189,8 @@ EC.receiveLesson({
        "t": "code",
        "lang": "python",
        "code": "def is_palindrome(s: str) -> bool:\n    cleaned = ''.join(c.lower() for c in s if c.isalnum())\n    return cleaned == cleaned[::-1]\n\n# Two-pointer approach (more efficient):\ndef is_palindrome_v2(s: str) -> bool:\n    cleaned = ''.join(c.lower() for c in s if c.isalnum())\n    left, right = 0, len(cleaned) - 1\n    while left < right:\n        if cleaned[left] != cleaned[right]:\n            return False\n        left += 1\n        right -= 1\n    return True\n\nprint(is_palindrome(\"A man, a plan, a canal: Panama\"))  # True\nprint(is_palindrome(\"race a car\"))                       # False",
-       "numbered": false
+       "numbered": false,
+       "out": "True\nFalse"
       }
      ]
     },
@@ -204,7 +212,8 @@ EC.receiveLesson({
        "t": "code",
        "lang": "python",
        "code": "# Method 1: Manual\ndef char_frequency(s: str) -> dict:\n    freq = {}\n    for c in s.lower():\n        freq[c] = freq.get(c, 0) + 1\n    return freq\n\n# Method 2: collections.Counter\nfrom collections import Counter\ndef char_frequency(s: str) -> dict:\n    return dict(Counter(s.lower()))\n\nprint(char_frequency(\"Hello\"))  # {'h': 1, 'e': 1, 'l': 2, 'o': 1}",
-       "numbered": false
+       "numbered": false,
+       "out": "{'h': 1, 'e': 1, 'l': 2, 'o': 1}"
       }
      ]
     },
@@ -226,7 +235,8 @@ EC.receiveLesson({
        "t": "code",
        "lang": "python",
        "code": "from collections import Counter\n\ndef first_unique_char(s: str):\n    counts = Counter(s)\n    for char in s:\n        if counts[char] == 1:\n            return char\n    return None\n\nprint(first_unique_char(\"aabbcdd\"))  # \"c\"\nprint(first_unique_char(\"aabb\"))     # None",
-       "numbered": false
+       "numbered": false,
+       "out": "c\nNone"
       }
      ]
     },
@@ -248,11 +258,13 @@ EC.receiveLesson({
        "t": "code",
        "lang": "python",
        "code": "# Method 1: Sorting\ndef are_anagrams(s1: str, s2: str) -> bool:\n    return sorted(s1.lower()) == sorted(s2.lower())\n\n# Method 2: Counter (O(n) vs O(n log n))\nfrom collections import Counter\ndef are_anagrams(s1: str, s2: str) -> bool:\n    return Counter(s1.lower()) == Counter(s2.lower())\n\nprint(are_anagrams(\"listen\", \"silent\"))  # True\nprint(are_anagrams(\"hello\", \"world\"))    # False",
-       "numbered": false
+       "numbered": false,
+       "out": "True\nFalse"
       }
      ]
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -277,7 +289,8 @@ EC.receiveLesson({
        "t": "code",
        "lang": "python",
        "code": "# Recursive\ndef flatten(lst):\n    result = []\n    for item in lst:\n        if isinstance(item, list):\n            result.extend(flatten(item))\n        else:\n            result.append(item)\n    return result\n\n# Using generator (memory efficient)\ndef flatten_gen(lst):\n    for item in lst:\n        if isinstance(item, list):\n            yield from flatten_gen(item)\n        else:\n            yield item\n\nprint(flatten([1, [2, [3, 4], 5], 6, [7, 8]]))\n# [1, 2, 3, 4, 5, 6, 7, 8]",
-       "numbered": false
+       "numbered": false,
+       "out": "[1, 2, 3, 4, 5, 6, 7, 8]"
       }
      ]
     },
@@ -299,7 +312,8 @@ EC.receiveLesson({
        "t": "code",
        "lang": "python",
        "code": "# Method 1: Using dict.fromkeys() (Python 3.7+ preserves order)\ndef remove_duplicates(lst):\n    return list(dict.fromkeys(lst))\n\n# Method 2: Using a set to track seen items\ndef remove_duplicates_v2(lst):\n    seen = set()\n    result = []\n    for item in lst:\n        if item not in seen:\n            seen.add(item)\n            result.append(item)\n    return result\n\nprint(remove_duplicates([1, 3, 2, 3, 1, 5, 2]))  # [1, 3, 2, 5]",
-       "numbered": false
+       "numbered": false,
+       "out": "[1, 3, 2, 5]"
       }
      ]
     },
@@ -321,7 +335,8 @@ EC.receiveLesson({
        "t": "code",
        "lang": "python",
        "code": "a = [1, 2, 3, 4, 5]\nb = [4, 5, 6, 7, 8]\n\n# Method 1: Set intersection\nresult = list(set(a) & set(b))\n\n# Method 2: List comprehension\nresult = [x for x in a if x in set(b)]\n\n# Method 3: filter + lambda\nresult = list(filter(lambda x: x in set(b), a))\n\nprint(result)  # [4, 5]",
-       "numbered": false
+       "numbered": false,
+       "out": "[4, 5]"
       }
      ]
     },
@@ -343,7 +358,8 @@ EC.receiveLesson({
        "t": "code",
        "lang": "python",
        "code": "from collections import defaultdict\n\ndef group_by_key(pairs):\n    groups = defaultdict(list)\n    for key, val in pairs:\n        groups[key].append(val)\n    return dict(groups)\n\ndata = [(\"a\", 1), (\"b\", 2), (\"a\", 3), (\"b\", 4), (\"c\", 5)]\nprint(group_by_key(data))  # {'a': [1, 3], 'b': [2, 4], 'c': [5]}",
-       "numbered": false
+       "numbered": false,
+       "out": "{'a': [1, 3], 'b': [2, 4], 'c': [5]}"
       }
      ]
     },
@@ -365,7 +381,8 @@ EC.receiveLesson({
        "t": "code",
        "lang": "python",
        "code": "d1 = {\"a\": 1, \"b\": 2, \"c\": 3}\nd2 = {\"b\": 20, \"d\": 40}\n\n# Method 1: | operator (Python 3.9+)\nmerged = d1 | d2\n\n# Method 2: ** unpacking (Python 3.5+)\nmerged = {**d1, **d2}\n\n# Method 3: update (mutates d1)\nd1_copy = d1.copy()\nd1_copy.update(d2)\n\nprint(merged)  # {'a': 1, 'b': 20, 'c': 3, 'd': 40}",
-       "numbered": false
+       "numbered": false,
+       "out": "{'a': 1, 'b': 20, 'c': 3, 'd': 40}"
       }
      ]
     },
@@ -391,7 +408,8 @@ EC.receiveLesson({
       }
      ]
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -438,7 +456,8 @@ EC.receiveLesson({
        "t": "code",
        "lang": "python",
        "code": "def sieve_primes(n):\n    is_prime = [True] * (n + 1)\n    is_prime[0] = is_prime[1] = False\n    for i in range(2, int(n**0.5) + 1):\n        if is_prime[i]:\n            for j in range(i*i, n + 1, i):\n                is_prime[j] = False\n    return [i for i, prime in enumerate(is_prime) if prime]\n\nprint(sieve_primes(30))  # [2, 3, 5, 7, 11, 13, 17, 19, 23, 29]",
-       "numbered": false
+       "numbered": false,
+       "out": "[2, 3, 5, 7, 11, 13, 17, 19, 23, 29]"
       }
      ]
     },
@@ -460,11 +479,13 @@ EC.receiveLesson({
        "t": "code",
        "lang": "python",
        "code": "def fibonacci():\n    a, b = 0, 1\n    while True:\n        yield a\n        a, b = b, a + b\n\n# Take first 10\nfrom itertools import islice\nfib_10 = list(islice(fibonacci(), 10))\nprint(fib_10)  # [0, 1, 1, 2, 3, 5, 8, 13, 21, 34]\n\n# Memory efficient — no list stored! Generates one value at a time.",
-       "numbered": false
+       "numbered": false,
+       "out": "[0, 1, 1, 2, 3, 5, 8, 13, 21, 34]"
       }
      ]
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -489,7 +510,8 @@ EC.receiveLesson({
        "t": "code",
        "lang": "python",
        "code": "def flexible_sum(*args, **kwargs):\n    return sum(args) + sum(kwargs.values())\n\nprint(flexible_sum(1, 2, 3, x=4, y=5))  # 15\nprint(flexible_sum(10, 20))              # 30\nprint(flexible_sum(a=1, b=2, c=3))       # 6",
-       "numbered": false
+       "numbered": false,
+       "out": "15\n30\n6"
       }
      ]
     },
@@ -511,7 +533,8 @@ EC.receiveLesson({
        "t": "code",
        "lang": "python",
        "code": "def make_multiplier(factor):\n    def multiplier(x):\n        return x * factor  # 'factor' is captured from enclosing scope (closure)\n    return multiplier\n\ndouble = make_multiplier(2)\ntriple = make_multiplier(3)\n\nprint(double(5))   # 10\nprint(triple(5))   # 15\nprint(double(10))  # 20\n\n# The inner function 'remembers' factor even after make_multiplier returns.\n# This is a closure — a function + its captured environment.",
-       "numbered": false
+       "numbered": false,
+       "out": "10\n15\n20"
       }
      ]
     },
@@ -533,7 +556,8 @@ EC.receiveLesson({
        "t": "code",
        "lang": "python",
        "code": "words = [\"apple\", \"banana\", \"cherry\", \"date\", \"elderberry\"]\nsorted_words = sorted(words, key=lambda w: w[-1])\nprint(sorted_words)  # ['banana', 'apple', 'date', 'cherry', 'elderberry']\n\n# lambda w: w[-1] extracts the last character for comparison\n#   banana → 'a', apple → 'e', date → 'e', cherry → 'y', elderberry → 'y'",
-       "numbered": false
+       "numbered": false,
+       "out": "['banana', 'apple', 'date', 'cherry', 'elderberry']"
       }
      ]
     },
@@ -555,11 +579,13 @@ EC.receiveLesson({
        "t": "code",
        "lang": "python",
        "code": "def cached(func):\n    cache = {}  # closure variable\n    def wrapper(*args):\n        if args not in cache:\n            cache[args] = func(*args)\n        return cache[args]\n    return wrapper\n\n@cached\ndef slow_square(n):\n    import time\n    time.sleep(1)  # Simulate expensive computation\n    return n ** 2\n\nprint(slow_square(4))  # Takes 1 second → 16\nprint(slow_square(4))  # Instant (cached) → 16\nprint(slow_square(5))  # Takes 1 second → 25\n\n# This is essentially what @functools.lru_cache does!",
-       "numbered": false
+       "numbered": false,
+       "out": "16\n16\n25"
       }
      ]
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -584,7 +610,9 @@ EC.receiveLesson({
        "t": "code",
        "lang": "python",
        "code": "import time\nimport functools\n\ndef timer(func):\n    @functools.wraps(func)  # Preserves function name and docstring\n    def wrapper(*args, **kwargs):\n        start = time.perf_counter()\n        result = func(*args, **kwargs)\n        elapsed = time.perf_counter() - start\n        print(f\"{func.__name__} took {elapsed:.4f}s\")\n        return result\n    return wrapper\n\n@timer\ndef slow_function():\n    time.sleep(2)\n\nslow_function()  # \"slow_function took 2.0012s\"",
-       "numbered": false
+       "numbered": false,
+       "out": "slow_function took 2.0204s",
+       "outLabel": "Output · one run (times, ids or order differ between runs)"
       }
      ]
     },
@@ -628,11 +656,13 @@ EC.receiveLesson({
        "t": "code",
        "lang": "python",
        "code": "import functools\n\ndef count_calls(func):\n    @functools.wraps(func)\n    def wrapper(*args, **kwargs):\n        wrapper.call_count += 1\n        print(f\"{func.__name__} called {wrapper.call_count} time(s)\")\n        return func(*args, **kwargs)\n    wrapper.call_count = 0\n    return wrapper\n\n@count_calls\ndef greet(name):\n    return f\"Hello {name}\"\n\ngreet(\"Alice\")   # \"greet called 1 time(s)\"\ngreet(\"Bob\")     # \"greet called 2 time(s)\"\nprint(greet.call_count)  # 2",
-       "numbered": false
+       "numbered": false,
+       "out": "greet called 1 time(s)\ngreet called 2 time(s)\n2"
       }
      ]
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -657,7 +687,8 @@ EC.receiveLesson({
        "t": "code",
        "lang": "python",
        "code": "class Stack:\n    def __init__(self):\n        self._items = []\n\n    def push(self, item):\n        self._items.append(item)\n\n    def pop(self):\n        if self.is_empty():\n            raise IndexError(\"pop from empty stack\")\n        return self._items.pop()\n\n    def peek(self):\n        if self.is_empty():\n            raise IndexError(\"peek from empty stack\")\n        return self._items[-1]\n\n    def is_empty(self):\n        return len(self._items) == 0\n\n    def size(self):\n        return len(self._items)\n\n    def __repr__(self):\n        return f\"Stack({self._items})\"\n\n    def __len__(self):\n        return len(self._items)\n\n    def __contains__(self, item):\n        return item in self._items\n\ns = Stack()\ns.push(1); s.push(2); s.push(3)\nprint(s)        # Stack([1, 2, 3])\nprint(s.pop())  # 3\nprint(s.peek()) # 2\nprint(len(s))   # 2",
-       "numbered": false
+       "numbered": false,
+       "out": "Stack([1, 2, 3])\n3\n2\n2"
       }
      ]
     },
@@ -679,7 +710,8 @@ EC.receiveLesson({
        "t": "code",
        "lang": "python",
        "code": "class BankAccount:\n    def __init__(self, owner: str, initial_balance: float = 0):\n        self.owner = owner\n        self.__balance = initial_balance  # Name-mangled (private)\n\n    @property\n    def balance(self):\n        return self.__balance\n\n    def deposit(self, amount: float):\n        if amount <= 0:\n            raise ValueError(\"Deposit amount must be positive\")\n        self.__balance += amount\n        return self.__balance\n\n    def withdraw(self, amount: float):\n        if amount <= 0:\n            raise ValueError(\"Withdrawal amount must be positive\")\n        if amount > self.__balance:\n            raise ValueError(f\"Insufficient funds. Balance: {self.__balance}\")\n        self.__balance -= amount\n        return self.__balance\n\n    def __repr__(self):\n        return f\"BankAccount(owner='{self.owner}', balance={self.__balance:.2f})\"\n\n    def __str__(self):\n        return f\"{self.owner}'s account: ₹{self.__balance:.2f}\"\n\nacc = BankAccount(\"Venukiran\", 1000)\nacc.deposit(500)\nprint(acc)            # Venukiran's account: ₹1500.00\nacc.withdraw(200)\nprint(acc.balance)    # 1300.0\n# acc.__balance       # AttributeError! (name mangled)\n# acc._BankAccount__balance  # Works but don't do this!",
-       "numbered": false
+       "numbered": false,
+       "out": "Venukiran's account: ₹1500.00\n1300"
       }
      ]
     },
@@ -701,7 +733,8 @@ EC.receiveLesson({
        "t": "code",
        "lang": "python",
        "code": "class Temperature:\n    def __init__(self, value: float, unit: str = \"C\"):\n        self.value = value\n        self.unit = unit.upper()\n\n    def to_celsius(self):\n        if self.unit == \"C\":\n            return self.value\n        return (self.value - 32) * 5 / 9\n\n    def to_fahrenheit(self):\n        if self.unit == \"F\":\n            return self.value\n        return self.value * 9 / 5 + 32\n\n    def __eq__(self, other):\n        return round(self.to_celsius(), 2) == round(other.to_celsius(), 2)\n\n    def __lt__(self, other):\n        return self.to_celsius() < other.to_celsius()\n\n    def __add__(self, other):\n        total = self.to_celsius() + other.to_celsius()\n        return Temperature(total, \"C\")\n\n    def __repr__(self):\n        return f\"Temperature({self.value}°{self.unit})\"\n\nt1 = Temperature(100, \"C\")\nt2 = Temperature(212, \"F\")\nprint(t1 == t2)  # True (both 100°C)\nprint(t1 + Temperature(50, \"C\"))  # Temperature(150°C)\nprint(t1 < Temperature(200, \"C\"))  # True",
-       "numbered": false
+       "numbered": false,
+       "out": "True\nTemperature(150°C)\nTrue"
       }
      ]
     },
@@ -723,11 +756,13 @@ EC.receiveLesson({
        "t": "code",
        "lang": "python",
        "code": "class ReverseRange:\n    def __init__(self, n):\n        self.n = n\n        self.current = n\n\n    def __iter__(self):\n        return self\n\n    def __next__(self):\n        if self.current <= 0:\n            raise StopIteration\n        value = self.current\n        self.current -= 1\n        return value\n\nfor num in ReverseRange(5):\n    print(num, end=\" \")  # 5 4 3 2 1\n\n# This implements the iterator protocol:\n# __iter__ returns the iterator (self)\n# __next__ returns the next value or raises StopIteration",
-       "numbered": false
+       "numbered": false,
+       "out": "5 4 3 2 1"
       }
      ]
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -752,7 +787,8 @@ EC.receiveLesson({
        "t": "code",
        "lang": "python",
        "code": "def safe_divide(a, b):\n    try:\n        result = a / b\n    except ZeroDivisionError:\n        return \"Error: Division by zero\"\n    except TypeError:\n        return \"Error: Invalid types\"\n    else:\n        return round(result, 2)\n    finally:\n        print(\"Division attempted\")  # Always executes\n\nprint(safe_divide(10, 3))    # Division attempted → 3.33\nprint(safe_divide(10, 0))    # Division attempted → \"Error: Division by zero\"\nprint(safe_divide(\"a\", 2))   # Division attempted → \"Error: Invalid types\"",
-       "numbered": false
+       "numbered": false,
+       "out": "Division attempted\n3.33\nDivision attempted\nError: Division by zero\nDivision attempted\nError: Invalid types"
       }
      ]
     },
@@ -774,11 +810,13 @@ EC.receiveLesson({
        "t": "code",
        "lang": "python",
        "code": "class ValidationError(Exception):\n    \"\"\"Base exception for validation errors.\"\"\"\n    pass\n\nclass AgeError(ValidationError):\n    def __init__(self, age, message=None):\n        self.age = age\n        self.message = message or f\"Invalid age: {age}. Must be between 0 and 150.\"\n        super().__init__(self.message)\n\nclass EmailError(ValidationError):\n    def __init__(self, email, message=None):\n        self.email = email\n        self.message = message or f\"Invalid email format: {email}\"\n        super().__init__(self.message)\n\ndef validate_user(name, age, email):\n    if not 0 <= age <= 150:\n        raise AgeError(age)\n    if \"@\" not in email or \".\" not in email:\n        raise EmailError(email)\n    return {\"name\": name, \"age\": age, \"email\": email}\n\ntry:\n    validate_user(\"Alice\", 200, \"alice@example.com\")\nexcept AgeError as e:\n    print(f\"Age validation failed: {e}\")\nexcept EmailError as e:\n    print(f\"Email validation failed: {e}\")\nexcept ValidationError as e:\n    print(f\"Validation failed: {e}\")",
-       "numbered": false
+       "numbered": false,
+       "out": "Age validation failed: Invalid age: 200. Must be between 0 and 150."
       }
      ]
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -803,7 +841,8 @@ EC.receiveLesson({
        "t": "code",
        "lang": "python",
        "code": "def file_stats(filepath):\n    try:\n        with open(filepath, 'r', encoding='utf-8') as f:\n            content = f.read()\n        lines = content.split('\\n')\n        words = content.split()\n        return {\n            \"lines\": len(lines),\n            \"words\": len(words),\n            \"characters\": len(content),\n            \"characters_no_spaces\": len(content.replace(' ', '')),\n        }\n    except FileNotFoundError:\n        return {\"error\": f\"File not found: {filepath}\"}\n\nprint(file_stats(\"sample.txt\"))",
-       "numbered": false
+       "numbered": false,
+       "out": "{'error': 'File not found: sample.txt'}"
       }
      ]
     },
@@ -825,11 +864,14 @@ EC.receiveLesson({
        "t": "code",
        "lang": "python",
        "code": "import time\n\n# Method 1: Class-based\nclass Timer:\n    def __init__(self, label=\"Block\"):\n        self.label = label\n\n    def __enter__(self):\n        self.start = time.perf_counter()\n        return self\n\n    def __exit__(self, exc_type, exc_val, exc_tb):\n        self.elapsed = time.perf_counter() - self.start\n        print(f\"{self.label} took {self.elapsed:.4f}s\")\n        return False  # Don't suppress exceptions\n\n# Method 2: Generator-based using contextlib\nfrom contextlib import contextmanager\n\n@contextmanager\ndef timer(label=\"Block\"):\n    start = time.perf_counter()\n    try:\n        yield\n    finally:\n        elapsed = time.perf_counter() - start\n        print(f\"{label} took {elapsed:.4f}s\")\n\nwith Timer(\"sorting\"):\n    sorted(range(1000000), reverse=True)\n# \"sorting took 0.1234s\"",
-       "numbered": false
+       "numbered": false,
+       "out": "sorting took 0.0668s",
+       "outLabel": "Output · one run (times, ids or order differ between runs)"
       }
      ]
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -876,11 +918,13 @@ EC.receiveLesson({
        "t": "code",
        "lang": "python",
        "code": "from itertools import permutations, combinations, chain, groupby\n\n# 1. Permutations\nprint(list(permutations([1, 2, 3])))\n# [(1,2,3), (1,3,2), (2,1,3), (2,3,1), (3,1,2), (3,2,1)]\n\n# 2. Combinations\nprint(list(combinations([1, 2, 3, 4], 2)))\n# [(1,2), (1,3), (1,4), (2,3), (2,4), (3,4)]\n\n# 3. Chain\nprint(list(chain([1, 2], [3, 4], [5])))\n# [1, 2, 3, 4, 5]\n\n# 4. Groupby (data must be sorted by key first!)\ndata = [(\"A\", 1), (\"A\", 2), (\"B\", 3), (\"B\", 4), (\"A\", 5)]\ndata.sort(key=lambda x: x[0])\nfor key, group in groupby(data, key=lambda x: x[0]):\n    print(key, list(group))\n# A [('A', 1), ('A', 2), ('A', 5)]\n# B [('B', 3), ('B', 4)]",
-       "numbered": false
+       "numbered": false,
+       "out": "[(1, 2, 3), (1, 3, 2), (2, 1, 3), (2, 3, 1), (3, 1, 2), (3, 2, 1)]\n[(1, 2), (1, 3), (1, 4), (2, 3), (2, 4), (3, 4)]\n[1, 2, 3, 4, 5]\nA [('A', 1), ('A', 2), ('A', 5)]\nB [('B', 3), ('B', 4)]"
       }
      ]
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -905,7 +949,8 @@ EC.receiveLesson({
        "t": "code",
        "lang": "python",
        "code": "from collections import Counter\n\ntext = \"the cat sat on the mat the cat ate the rat the cat\"\nwords = text.split()\ncounter = Counter(words)\n\nprint(counter.most_common(3))\n# [('the', 5), ('cat', 3), ('the', ... )]\n\n# Other useful Counter operations:\nprint(counter['cat'])           # 3\ncounter.update(['cat', 'dog'])  # Add more counts\nprint(counter['cat'])           # 4\nprint(counter['dog'])           # 1",
-       "numbered": false
+       "numbered": false,
+       "out": "[('the', 5), ('cat', 3), ('sat', 1)]\n3\n4\n1"
       }
      ]
     },
@@ -927,11 +972,13 @@ EC.receiveLesson({
        "t": "code",
        "lang": "python",
        "code": "from collections import OrderedDict\n\nclass LRUCache:\n    def __init__(self, capacity: int):\n        self.cache = OrderedDict()\n        self.capacity = capacity\n\n    def get(self, key):\n        if key not in self.cache:\n            return -1\n        self.cache.move_to_end(key)  # Mark as recently used\n        return self.cache[key]\n\n    def put(self, key, value):\n        if key in self.cache:\n            self.cache.move_to_end(key)\n        self.cache[key] = value\n        if len(self.cache) > self.capacity:\n            self.cache.popitem(last=False)  # Remove oldest (least recently used)\n\ncache = LRUCache(2)\ncache.put(\"a\", 1)\ncache.put(\"b\", 2)\nprint(cache.get(\"a\"))  # 1 (marks \"a\" as recently used)\ncache.put(\"c\", 3)      # Evicts \"b\" (least recently used)\nprint(cache.get(\"b\"))  # -1 (evicted)",
-       "numbered": false
+       "numbered": false,
+       "out": "1\n-1"
       }
      ]
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -978,11 +1025,14 @@ EC.receiveLesson({
        "t": "code",
        "lang": "python",
        "code": "import time\nfrom concurrent.futures import ProcessPoolExecutor\nimport multiprocessing\n\ndef sum_of_squares(chunk):\n    return sum(x**2 for x in chunk)\n\ndef sequential(n):\n    return sum(x**2 for x in range(n))\n\ndef parallel(n, num_workers=None):\n    if num_workers is None:\n        num_workers = multiprocessing.cpu_count()\n    chunk_size = n // num_workers\n    chunks = [range(i * chunk_size, (i + 1) * chunk_size) for i in range(num_workers)]\n\n    with ProcessPoolExecutor(max_workers=num_workers) as executor:\n        results = list(executor.map(sum_of_squares, chunks))\n    return sum(results)\n\nif __name__ == \"__main__\":\n    n = 10_000_000\n\n    start = time.perf_counter()\n    result1 = sequential(n)\n    print(f\"Sequential: {time.perf_counter() - start:.2f}s\")\n\n    start = time.perf_counter()\n    result2 = parallel(n)\n    print(f\"Parallel:   {time.perf_counter() - start:.2f}s\")",
-       "numbered": false
+       "numbered": false,
+       "out": "Sequential: 2.91s\nParallel:   2.08s",
+       "outLabel": "Output · one run (times, ids or order differ between runs)"
       }
      ]
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -1007,11 +1057,13 @@ EC.receiveLesson({
        "t": "code",
        "lang": "python",
        "code": "from dataclasses import dataclass, field\nfrom typing import List, Optional\n\n@dataclass(frozen=True)  # Immutable — can't change fields after creation\nclass ModelConfig:\n    model_name: str\n    learning_rate: float = 1e-3\n    batch_size: int = 32\n    epochs: int = 10\n    hidden_layers: tuple = (256, 128, 64)  # Use tuple (immutable) not list\n    dropout: float = 0.1\n    device: str = \"cuda\"\n\n    def __post_init__(self):\n        # Validation runs after __init__\n        if not 0 < self.learning_rate < 1:\n            raise ValueError(f\"Learning rate must be between 0 and 1, got {self.learning_rate}\")\n        if self.batch_size <= 0:\n            raise ValueError(\"Batch size must be positive\")\n\nconfig = ModelConfig(\"bert-base\", learning_rate=5e-5, epochs=3)\nprint(config)\n# config.epochs = 20  # FrozenInstanceError! Can't modify frozen dataclass",
-       "numbered": false
+       "numbered": false,
+       "out": "ModelConfig(model_name='bert-base', learning_rate=5e-05, batch_size=32, epochs=3, hidden_layers=(256, 128, 64), dropout=0.1, device='cuda')"
       }
      ]
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -1058,11 +1110,13 @@ EC.receiveLesson({
        "t": "code",
        "lang": "python",
        "code": "import re\n\ndef parse_date(date_str):\n    pattern = r'^(?P<day>\\d{2})[/-](?P<month>\\d{2})[/-](?P<year>\\d{4})$'\n    match = re.match(pattern, date_str)\n    if match:\n        return match.groupdict()\n    return None\n\nprint(parse_date(\"25/12/2024\"))  # {'day': '25', 'month': '12', 'year': '2024'}\nprint(parse_date(\"31-02-2024\"))  # {'day': '31', 'month': '02', 'year': '2024'}\nprint(parse_date(\"2024/12/25\"))  # None (doesn't match DD/MM/YYYY)",
-       "numbered": false
+       "numbered": false,
+       "out": "{'day': '25', 'month': '12', 'year': '2024'}\n{'day': '31', 'month': '02', 'year': '2024'}\nNone"
       }
      ]
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -1087,7 +1141,8 @@ EC.receiveLesson({
        "t": "code",
        "lang": "python",
        "code": "import time\nfrom collections import deque\nimport functools\n\ndef rate_limiter(max_calls=5, window_seconds=60):\n    def decorator(func):\n        call_times = deque()\n\n        @functools.wraps(func)\n        def wrapper(*args, **kwargs):\n            now = time.time()\n            # Remove calls outside the window\n            while call_times and call_times[0] < now - window_seconds:\n                call_times.popleft()\n\n            if len(call_times) >= max_calls:\n                wait = call_times[0] + window_seconds - now\n                raise Exception(f\"Rate limit exceeded. Retry in {wait:.1f}s\")\n\n            call_times.append(now)\n            return func(*args, **kwargs)\n        return wrapper\n    return decorator\n\n@rate_limiter(max_calls=3, window_seconds=10)\ndef api_call(endpoint):\n    return f\"Response from {endpoint}\"\n\nfor i in range(4):\n    try:\n        print(api_call(f\"/api/{i}\"))\n    except Exception as e:\n        print(e)",
-       "numbered": false
+       "numbered": false,
+       "out": "Response from /api/0\nResponse from /api/1\nResponse from /api/2\nRate limit exceeded. Retry in 10.0s"
       }
      ]
     },
@@ -1109,7 +1164,8 @@ EC.receiveLesson({
        "t": "code",
        "lang": "python",
        "code": "class Pipeline:\n    def __init__(self):\n        self._steps = []\n\n    def pipe(self, func):\n        self._steps.append(func)\n        return self  # Enable chaining\n\n    def execute(self, data):\n        result = data\n        for step in self._steps:\n            result = step(result)\n        return result\n\n# Usage:\npipeline = Pipeline()\nresult = (pipeline\n    .pipe(str.strip)\n    .pipe(str.lower)\n    .pipe(str.title)\n    .execute(\"  hello world  \"))\nprint(result)  # \"Hello World\"\n\n# With lambdas:\nresult = (Pipeline()\n    .pipe(lambda x: x * 2)\n    .pipe(lambda x: x + 10)\n    .pipe(lambda x: x / 3)\n    .execute(5))\nprint(result)  # (5 * 2 + 10) / 3 = 6.666...",
-       "numbered": false
+       "numbered": false,
+       "out": "Hello World\n6.666666666666667"
       }
      ]
     },
@@ -1143,7 +1199,8 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "# What does each of these print?\n\n# 1) Tuple or not?\na = (1)\nb = (1,)\nprint(type(a), type(b))\n\n# 2) List multiplication trap\nc = [[0]] * 3\nc[0].append(1)\nprint(c)\n\n# 3) Default mutable in class\nclass Bag:\n    def __init__(self, items=[]):\n        self.items = items\n\nb1 = Bag()\nb1.items.append(\"apple\")\nb2 = Bag()\nprint(b2.items)\n\n# 4) Chained comparison\nprint(1 < 2 < 3)\nprint(1 < 2 > 0)",
-     "numbered": false
+     "numbered": false,
+     "out": "<class 'int'> <class 'tuple'>\n[[0, 1], [0, 1], [0, 1]]\n['apple']\nTrue\nTrue"
     },
     {
      "t": "disclose",
@@ -1164,7 +1221,8 @@ EC.receiveLesson({
      "t": "p",
      "text": "*Practice these questions by trying to solve them WITHOUT looking at the solution first. Time yourself — aim for 10-15 minutes per problem in an interview setting. Build the habit of writing clean, Pythonic code with proper error handling.*"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -1189,7 +1247,9 @@ EC.receiveLesson({
        "t": "code",
        "lang": "python",
        "code": "class Singleton:\n    _instance = None\n\n    def __new__(cls, *args, **kwargs):\n        if cls._instance is None:\n            cls._instance = super().__new__(cls)\n        return cls._instance\n\n    def __init__(self, value=None):\n        # Only set value on first init\n        if not hasattr(self, '_initialized'):\n            self.value = value\n            self._initialized = True\n\n# Test\ns1 = Singleton(\"first\")\ns2 = Singleton(\"second\")  # This won't overwrite\nassert s1 is s2                # True — same instance\nassert s1.value == \"first\"     # True — __init__ guard prevents overwrite\nprint(f\"s1 id: {id(s1)}, s2 id: {id(s2)}\")  # Same id\n\n# Alternative: using a metaclass (more robust)\nclass SingletonMeta(type):\n    _instances = {}\n    def __call__(cls, *args, **kwargs):\n        if cls not in cls._instances:\n            cls._instances[cls] = super().__call__(*args, **kwargs)\n        return cls._instances[cls]\n\nclass Database(metaclass=SingletonMeta):\n    def __init__(self, url=\"localhost\"):\n        self.url = url\n\ndb1, db2 = Database(\"prod\"), Database(\"staging\")\nassert db1 is db2  # True",
-       "numbered": false
+       "numbered": false,
+       "out": "s1 id: 1697474757696, s2 id: 1697474757696",
+       "outLabel": "Output · one run (times, ids or order differ between runs)"
       }
      ]
     },
@@ -1211,7 +1271,8 @@ EC.receiveLesson({
        "t": "code",
        "lang": "python",
        "code": "from collections import defaultdict\nfrom typing import Callable, Any\n\nclass EventSystem:\n    def __init__(self):\n        self._listeners: dict[str, list[Callable]] = defaultdict(list)\n\n    def subscribe(self, event: str, callback: Callable) -> None:\n        if callback not in self._listeners[event]:\n            self._listeners[event].append(callback)\n\n    def unsubscribe(self, event: str, callback: Callable) -> None:\n        self._listeners[event] = [\n            cb for cb in self._listeners[event] if cb is not callback\n        ]\n\n    def emit(self, event: str, *args: Any, **kwargs: Any) -> None:\n        for callback in self._listeners[event]:\n            callback(*args, **kwargs)\n\n# Test\nevents = EventSystem()\n\nlog = []\nevents.subscribe(\"data_loaded\", lambda path: log.append(f\"Loaded: {path}\"))\nevents.subscribe(\"data_loaded\", lambda path: log.append(f\"Validated: {path}\"))\nevents.subscribe(\"error\", lambda msg: log.append(f\"ERROR: {msg}\"))\n\nevents.emit(\"data_loaded\", \"train.csv\")\nevents.emit(\"error\", \"File not found\")\n\nassert log == [\"Loaded: train.csv\", \"Validated: train.csv\", \"ERROR: File not found\"]\nprint(log)",
-       "numbered": false
+       "numbered": false,
+       "out": "['Loaded: train.csv', 'Validated: train.csv', 'ERROR: File not found']"
       }
      ]
     },
@@ -1233,7 +1294,8 @@ EC.receiveLesson({
        "t": "code",
        "lang": "python",
        "code": "import math\nfrom abc import ABC, abstractmethod\n\nclass Shape(ABC):\n    @abstractmethod\n    def area(self) -> float:\n        ...\n\nclass Circle(Shape):\n    def __init__(self, radius: float):\n        self.radius = radius\n    def area(self) -> float:\n        return math.pi * self.radius ** 2\n\nclass Rectangle(Shape):\n    def __init__(self, width: float, height: float):\n        self.width, self.height = width, height\n    def area(self) -> float:\n        return self.width * self.height\n\nclass Triangle(Shape):\n    def __init__(self, base: float, height: float):\n        self.base, self.height = base, height\n    def area(self) -> float:\n        return 0.5 * self.base * self.height\n\nclass ShapeFactory:\n    _registry: dict[str, type[Shape]] = {\n        \"circle\": Circle,\n        \"rectangle\": Rectangle,\n        \"triangle\": Triangle,\n    }\n\n    @classmethod\n    def create(cls, shape_type: str, **kwargs) -> Shape:\n        shape_type = shape_type.lower()\n        if shape_type not in cls._registry:\n            raise ValueError(f\"Unknown shape: {shape_type}. Available: {list(cls._registry.keys())}\")\n        return cls._registry[shape_type](**kwargs)\n\n    @classmethod\n    def register(cls, name: str, shape_class: type[Shape]):\n        \"\"\"Extend factory with new shapes at runtime.\"\"\"\n        cls._registry[name.lower()] = shape_class\n\n# Test\ncircle = ShapeFactory.create(\"circle\", radius=5)\nassert abs(circle.area() - 78.5398) < 0.001\n\nrect = ShapeFactory.create(\"rectangle\", width=4, height=6)\nassert rect.area() == 24\n\ntry:\n    ShapeFactory.create(\"hexagon\")\nexcept ValueError as e:\n    print(e)  # Unknown shape: hexagon...\n\n# Register new shape at runtime\nclass Square(Shape):\n    def __init__(self, side: float):\n        self.side = side\n    def area(self) -> float:\n        return self.side ** 2\n\nShapeFactory.register(\"square\", Square)\nsq = ShapeFactory.create(\"square\", side=5)\nassert sq.area() == 25",
-       "numbered": false
+       "numbered": false,
+       "out": "Unknown shape: hexagon. Available: ['circle', 'rectangle', 'triangle']"
       }
      ]
     },
@@ -1259,7 +1321,8 @@ EC.receiveLesson({
       }
      ]
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -1278,7 +1341,8 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "a = 256\nb = 256\nprint(a is b)\n\nx = 257\ny = 257\nprint(x is y)",
-     "numbered": false
+     "numbered": false,
+     "out": "True\nTrue"
     },
     {
      "t": "disclose",
@@ -1336,7 +1400,8 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "config = (1, 2, [3, 4])\nconfig[2].append(5)\nprint(config)",
-     "numbered": false
+     "numbered": false,
+     "out": "(1, 2, [3, 4, 5])"
     },
     {
      "t": "disclose",
@@ -1394,7 +1459,8 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import copy\n\noriginal = [[1, 2], [3, 4]]\nshallow = original.copy()\ndeep = copy.deepcopy(original)\n\nshallow[0].append(99)\ndeep[1].append(88)\n\nprint(\"Original:\", original)\nprint(\"Shallow:\", shallow)\nprint(\"Deep:\", deep)",
-     "numbered": false
+     "numbered": false,
+     "out": "Original: [[1, 2, 99], [3, 4]]\nShallow: [[1, 2, 99], [3, 4]]\nDeep: [[1, 2], [3, 4, 88]]"
     },
     {
      "t": "disclose",
@@ -1423,7 +1489,8 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "x = None\n\n# Bad\nif x == None:\n    print(\"Is None (==)\")\n\n# Good\nif x is None:\n    print(\"Is None (is)\")",
-     "numbered": false
+     "numbered": false,
+     "out": "Is None (==)\nIs None (is)"
     },
     {
      "t": "disclose",
@@ -1433,7 +1500,8 @@ EC.receiveLesson({
        "t": "code",
        "lang": "python",
        "code": "# Both print, but 'is' is correct for None checks.\n\n# WHY? 'is' checks identity. None is a singleton — there's only one None object.\n# '==' calls __eq__, which can be overridden:\n\nclass Tricky:\n    def __eq__(self, other):\n        return True\n\nt = Tricky()\nprint(t == None)   # True — MISLEADING!\nprint(t is None)   # False — CORRECT!\n\n# PEP 8: \"Comparisons to singletons like None should always be done with is or is not\"",
-       "numbered": false
+       "numbered": false,
+       "out": "True\nFalse"
       }
      ]
     },
@@ -1452,7 +1520,8 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "score = 75\n\n# Verbose\nif score >= 0 and score <= 100:\n    print(\"Valid\")\n\n# Pythonic\nif 0 <= score <= 100:\n    print(\"Valid\")",
-     "numbered": false
+     "numbered": false,
+     "out": "Valid\nValid"
     },
     {
      "t": "disclose",
@@ -1462,7 +1531,8 @@ EC.receiveLesson({
        "t": "code",
        "lang": "python",
        "code": "# Both work, but chained comparison is Pythonic and more readable.\n# Python evaluates: 0 <= score and score <= 100\n# This works for any number of comparisons:\n\nx = 5\nprint(1 < x < 10 < 100)  # True — all comparisons must be True",
-       "numbered": false
+       "numbered": false,
+       "out": "True"
       }
      ]
     },
@@ -1481,7 +1551,8 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "grid = [[0] * 3] * 3\ngrid[0][0] = 1\nprint(grid)",
-     "numbered": false
+     "numbered": false,
+     "out": "[[1, 0, 0], [1, 0, 0], [1, 0, 0]]"
     },
     {
      "t": "disclose",
@@ -1491,7 +1562,8 @@ EC.receiveLesson({
        "t": "code",
        "lang": "python",
        "code": "# Output: [[1, 0, 0], [1, 0, 0], [1, 0, 0]]\n\n# WHY? [[0]*3] * 3 creates 3 references to the SAME inner list.\n# Modifying one row modifies all.\n\n# FIX: Use list comprehension to create independent rows:\ngrid = [[0] * 3 for _ in range(3)]\ngrid[0][0] = 1\nprint(grid)  # [[1, 0, 0], [0, 0, 0], [0, 0, 0]] ✓",
-       "numbered": false
+       "numbered": false,
+       "out": "[[1, 0, 0], [0, 0, 0], [0, 0, 0]]"
       }
      ]
     },
@@ -1520,7 +1592,8 @@ EC.receiveLesson({
        "t": "code",
        "lang": "python",
        "code": "# Tuple: t += (4, 5) creates a NEW tuple (1, 2, 3, 4, 5)\n# id(t) changes — it's a new object\nt = (1, 2, 3)\nold_id = id(t)\nt += (4, 5)\nprint(t)  # (1, 2, 3, 4, 5)\nprint(id(t) == old_id)  # False — new object\n\n# List: lst += [4, 5] modifies IN PLACE (calls __iadd__ → extend)\nlst = [1, 2, 3]\nold_id = id(lst)\nlst += [4, 5]\nprint(lst)  # [1, 2, 3, 4, 5]\nprint(id(lst) == old_id)  # True — same object",
-       "numbered": false
+       "numbered": false,
+       "out": "(1, 2, 3, 4, 5)\nFalse\n[1, 2, 3, 4, 5]\nTrue"
       }
      ]
     },
@@ -1539,7 +1612,8 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "value = 42.5\n\n# Approach 1\nif type(value) == int or type(value) == float:\n    print(\"Numeric\")\n\n# Approach 2\nif isinstance(value, (int, float)):\n    print(\"Numeric\")",
-     "numbered": false
+     "numbered": false,
+     "out": "Numeric\nNumeric"
     },
     {
      "t": "disclose",
@@ -1549,7 +1623,8 @@ EC.receiveLesson({
        "t": "code",
        "lang": "python",
        "code": "# Both work here, but isinstance() is preferred because:\n# 1. It supports inheritance — bool is subclass of int\n# 2. It accepts a tuple of types\n# 3. It's Pythonic (PEP 8 recommended)\n\nprint(type(True) == int)       # False\nprint(isinstance(True, int))   # True — bool inherits from int",
-       "numbered": false
+       "numbered": false,
+       "out": "False\nTrue"
       }
      ]
     },
@@ -1626,7 +1701,8 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def make_counter():\n    count = 0\n    def increment():\n        nonlocal count\n        count += 1\n        return count\n    return increment\n\ncounter = make_counter()\nprint(counter())  # 1\nprint(counter())  # 2\nprint(counter())  # 3",
-     "numbered": false
+     "numbered": false,
+     "out": "1\n2\n3"
     },
     {
      "t": "disclose",
@@ -1655,7 +1731,8 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "items = [(\"Widget A\", 1234.5), (\"Widget B\", 99.9), (\"Widget C\", 15000)]\n\nfor name, price in items:\n    print(f\"{name:<15} ${price:>10,.2f}\")",
-     "numbered": false
+     "numbered": false,
+     "out": "Widget A        $  1,234.50\nWidget B        $     99.90\nWidget C        $ 15,000.00"
     },
     {
      "t": "disclose",
@@ -1665,7 +1742,8 @@ EC.receiveLesson({
        "t": "code",
        "lang": "python",
        "code": "# Output:\n# Widget A        $ 1,234.50\n# Widget B        $    99.90\n# Widget C        $15,000.00\n\n# Format spec: {value:fill_align_width,.precision_type}\n# < left align, > right align, ^ center\n# , = thousands separator\n# .2f = 2 decimal places, float\n\n# Debug with f-string (Python 3.8+):\nx = 42\nprint(f\"{x = }\")       # x = 42\nprint(f\"{x * 2 = }\")   # x * 2 = 84",
-       "numbered": false
+       "numbered": false,
+       "out": "x = 42\nx * 2 = 84"
       }
      ]
     },
@@ -1684,7 +1762,8 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "scores = [95, 88, 76, 65, 92, 85, 70]\n\nfirst, *middle, last = scores\nprint(f\"First: {first}, Last: {last}, Middle: {middle}\")",
-     "numbered": false
+     "numbered": false,
+     "out": "First: 95, Last: 70, Middle: [88, 76, 65, 92, 85]"
     },
     {
      "t": "disclose",
@@ -1713,7 +1792,8 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "numbers = [3, -1, 4, -5, 2, -8, 7]\npositive_count = sum(1 for n in numbers if n > 0)\n# OR using bool-as-int:\npositive_count2 = sum(n > 0 for n in numbers)\nprint(positive_count, positive_count2)  # 4 4",
-     "numbered": false
+     "numbered": false,
+     "out": "4 4"
     },
     {
      "t": "disclose",
@@ -1723,7 +1803,8 @@ EC.receiveLesson({
        "t": "code",
        "lang": "python",
        "code": "# True is 1, False is 0 in Python (bool is subclass of int).\n# sum(condition for item in iterable) counts truthy items.\n\nprint(True + True)   # 2\nprint(True * 10)     # 10\nprint(False + 5)     # 5\n\n# This is idiomatic Python for counting conditions.",
-       "numbered": false
+       "numbered": false,
+       "out": "2\n10\n5"
       }
      ]
     },
@@ -1742,7 +1823,8 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "defaults = {\"theme\": \"light\", \"lang\": \"en\", \"font_size\": 14}\nuser_prefs = {\"theme\": \"dark\", \"font_size\": 18}\n\n# Python 3.9+\nmerged = defaults | user_prefs\nprint(merged)",
-     "numbered": false
+     "numbered": false,
+     "out": "{'theme': 'dark', 'lang': 'en', 'font_size': 18}"
     },
     {
      "t": "disclose",
@@ -1771,7 +1853,8 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "score = 85\ngrade = \"Pass\" if score >= 60 else \"Fail\"\nprint(grade)  # Pass\n\n# Nested ternary (use sparingly):\nlabel = \"A\" if score >= 90 else \"B\" if score >= 80 else \"C\" if score >= 70 else \"F\"\nprint(label)  # B",
-     "numbered": false
+     "numbered": false,
+     "out": "Pass\nB"
     },
     {
      "t": "disclose",
@@ -1781,7 +1864,8 @@ EC.receiveLesson({
        "t": "code",
        "lang": "python",
        "code": "# Python's ternary: value_if_true if condition else value_if_false\n\n# Can be used anywhere an expression is expected:\nprint(f\"Status: {'Active' if True else 'Inactive'}\")\nitems = [x if x > 0 else 0 for x in [-1, 2, -3, 4]]  # [0, 2, 0, 4]\n\n# For complex conditions, prefer if/elif/else blocks for readability.",
-       "numbered": false
+       "numbered": false,
+       "out": "Status: Active"
       }
      ]
     },
@@ -1800,7 +1884,8 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "fruits = [\"apple\", \"banana\", \"cherry\"]\n\nfor i, fruit in enumerate(fruits, start=1):\n    print(f\"{i}. {fruit}\")",
-     "numbered": false
+     "numbered": false,
+     "out": "1. apple\n2. banana\n3. cherry"
     },
     {
      "t": "disclose",
@@ -1829,7 +1914,8 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "words = [\"apple\", \"banana\", \"avocado\", \"blueberry\", \"apricot\"]\n\n# Using setdefault\ngroups = {}\nfor word in words:\n    groups.setdefault(word[0], []).append(word)\n\nprint(groups)",
-     "numbered": false
+     "numbered": false,
+     "out": "{'a': ['apple', 'avocado', 'apricot'], 'b': ['banana', 'blueberry']}"
     },
     {
      "t": "disclose",
@@ -1858,7 +1944,8 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "users = [\n    {\"name\": \"Alice\", \"role\": \"admin\"},\n    {\"name\": \"Bob\", \"role\": \"user\"},\n    {\"name\": \"Charlie\", \"role\": \"user\"},\n]\n\nhas_admin = any(u[\"role\"] == \"admin\" for u in users)\nprint(has_admin)  # True\n\npasswords = [\"Str0ng!\", \"G00dP@ss\", \"Secur3#1\"]\nall_valid = all(len(p) >= 6 for p in passwords)\nprint(all_valid)  # True",
-     "numbered": false
+     "numbered": false,
+     "out": "True\nTrue"
     },
     {
      "t": "disclose",
@@ -1868,7 +1955,8 @@ EC.receiveLesson({
        "t": "code",
        "lang": "python",
        "code": "# any() returns True if ANY element is truthy — short-circuits on first True.\n# all() returns True if ALL elements are truthy — short-circuits on first False.\n\n# Edge cases:\nprint(any([]))  # False — no elements to be true\nprint(all([]))  # True  — no elements to be false (vacuous truth)\n\n# Performance: Use generator expressions (not lists) for lazy evaluation with short-circuit.",
-       "numbered": false
+       "numbered": false,
+       "out": "False\nTrue"
       }
      ]
     },
@@ -1887,7 +1975,8 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "budget = 1_000_000_000  # 1 billion\npi = 3.14_15_93\nhex_val = 0xFF_FF\nbinary = 0b1010_0101\n\nprint(budget)    # 1000000000\nprint(pi)        # 3.141593\nprint(hex_val)   # 65535\nprint(binary)    # 165",
-     "numbered": false
+     "numbered": false,
+     "out": "1000000000\n3.141593\n65535\n165"
     },
     {
      "t": "disclose",
@@ -1916,7 +2005,9 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "jan_customers = {\"Alice\", \"Bob\", \"Charlie\", \"Diana\"}\nfeb_customers = {\"Bob\", \"Charlie\", \"Eve\", \"Frank\"}\n\nretained = jan_customers & feb_customers        # Intersection\nchurned = jan_customers - feb_customers          # Difference\nnew = feb_customers - jan_customers              # Difference\nall_customers = jan_customers | feb_customers    # Union\nexclusive = jan_customers ^ feb_customers        # Symmetric difference\n\nprint(f\"Retained: {retained}\")\nprint(f\"Churned: {churned}\")\nprint(f\"New: {new}\")\nprint(f\"Exclusive: {exclusive}\")",
-     "numbered": false
+     "numbered": false,
+     "out": "Retained: {'Charlie', 'Bob'}\nChurned: {'Alice', 'Diana'}\nNew: {'Frank', 'Eve'}\nExclusive: {'Alice', 'Eve', 'Frank', 'Diana'}",
+     "outLabel": "Output · one run (times, ids or order differ between runs)"
     },
     {
      "t": "disclose",
@@ -1945,7 +2036,8 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "# utils.py\ndef add(a, b):\n    return a + b\n\nif __name__ == \"__main__\":\n    # Only runs when executed directly, not when imported\n    print(add(2, 3))  # 5",
-     "numbered": false
+     "numbered": false,
+     "out": "5"
     },
     {
      "t": "disclose",
@@ -1974,7 +2066,8 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def log_call(func):\n    def wrapper(*args, **kwargs):\n        print(f\"Calling {func.__name__} with args={args}, kwargs={kwargs}\")\n        result = func(*args, **kwargs)\n        print(f\"Result: {result}\")\n        return result\n    return wrapper\n\n@log_call\ndef add(a, b, verbose=False):\n    if verbose:\n        print(f\"Adding {a} + {b}\")\n    return a + b\n\nadd(3, 5, verbose=True)",
-     "numbered": false
+     "numbered": false,
+     "out": "Calling add with args=(3, 5), kwargs={'verbose': True}\nAdding 3 + 5\nResult: 8"
     },
     {
      "t": "disclose",
@@ -1988,7 +2081,8 @@ EC.receiveLesson({
       }
      ]
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -2104,7 +2198,8 @@ EC.receiveLesson({
        "t": "code",
        "lang": "python",
        "code": "from collections import Counter\n\ndef are_anagrams(s1, s2):\n    # Ignore case and spaces\n    s1 = s1.lower().replace(\" \", \"\")\n    s2 = s2.lower().replace(\" \", \"\")\n    return Counter(s1) == Counter(s2)\n\nprint(are_anagrams(\"listen\", \"silent\"))       # True\nprint(are_anagrams(\"Astronomer\", \"Moon starer\"))  # True\nprint(are_anagrams(\"hello\", \"world\"))         # False\n\n# Alternative (less efficient): sorted(s1) == sorted(s2)\n# Counter comparison is O(n), sorting is O(n log n)",
-       "numbered": false
+       "numbered": false,
+       "out": "True\nTrue\nFalse"
       }
      ]
     },
@@ -2152,7 +2247,8 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def smart_title(text):\n    small_words = {\"a\", \"an\", \"the\", \"of\", \"in\", \"on\", \"at\", \"to\", \"for\", \"and\", \"but\", \"or\"}\n    words = text.lower().split()\n    result = [words[0].capitalize()]\n    for word in words[1:]:\n        if word in small_words:\n            result.append(word)\n        else:\n            result.append(word.capitalize())\n    return \" \".join(result)\n\nprint(smart_title(\"the lord of the rings\"))",
-     "numbered": false
+     "numbered": false,
+     "out": "The Lord of the Rings"
     },
     {
      "t": "disclose",
@@ -2191,7 +2287,8 @@ EC.receiveLesson({
        "t": "code",
        "lang": "python",
        "code": "def compress(s):\n    if not s:\n        return s\n\n    result = []\n    count = 1\n\n    for i in range(1, len(s)):\n        if s[i] == s[i-1]:\n            count += 1\n        else:\n            result.append(s[i-1])\n            if count > 1:\n                result.append(str(count))\n            count = 1\n\n    result.append(s[-1])\n    if count > 1:\n        result.append(str(count))\n\n    compressed = \"\".join(result)\n    return compressed if len(compressed) < len(s) else s\n\nprint(compress(\"aaabbbccdd\"))  # \"a3b3c2d2\"\nprint(compress(\"abcd\"))        # \"abcd\"\n\n# Using itertools.groupby:\nfrom itertools import groupby\ndef compress_v2(s):\n    return \"\".join(f\"{k}{sum(1 for _ in g)}\" if sum(1 for _ in g) > 1 else k\n                   for k, g in groupby(s))",
-       "numbered": false
+       "numbered": false,
+       "out": "a3b3c2d2\nabcd"
       }
      ]
     },
@@ -2210,7 +2307,8 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import textwrap\n\ndef get_query():\n    query = textwrap.dedent(\"\"\"\\\n        SELECT name, age\n        FROM users\n        WHERE age > 18\n        ORDER BY name\n    \"\"\").strip()\n    return query\n\nprint(get_query())",
-     "numbered": false
+     "numbered": false,
+     "out": "SELECT name, age\nFROM users\nWHERE age > 18\nORDER BY name"
     },
     {
      "t": "disclose",
@@ -2268,7 +2366,8 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "items = [(\"Coffee\", 4.50), (\"Croissant\", 3.25), (\"Orange Juice\", 5.00)]\n\nprint(\"=\" * 30)\nfor name, price in items:\n    print(f\"{name:.<20}${price:>6.2f}\")\nprint(\"=\" * 30)\ntotal = sum(p for _, p in items)\nprint(f\"{'Total':.<20}${total:>6.2f}\")",
-     "numbered": false
+     "numbered": false,
+     "out": "==============================\nCoffee..............$  4.50\nCroissant...........$  3.25\nOrange Juice........$  5.00\n==============================\nTotal...............$ 12.75"
     },
     {
      "t": "disclose",
@@ -2307,7 +2406,8 @@ EC.receiveLesson({
        "t": "code",
        "lang": "python",
        "code": "def remove_dup_chars(s):\n    seen = set()\n    result = []\n    for c in s:\n        if c not in seen:\n            seen.add(c)\n            result.append(c)\n    return \"\".join(result)\n\nprint(remove_dup_chars(\"abracadabra\"))  # \"abrcd\"\n\n# One-liner using dict.fromkeys (preserves insertion order in Python 3.7+):\ndef remove_dup_chars_v2(s):\n    return \"\".join(dict.fromkeys(s))\n\nprint(remove_dup_chars_v2(\"abracadabra\"))  # \"abrcd\"",
-       "numbered": false
+       "numbered": false,
+       "out": "abrcd\nabrcd"
       }
      ]
     },
@@ -2336,7 +2436,8 @@ EC.receiveLesson({
        "t": "code",
        "lang": "python",
        "code": "def is_balanced(expr):\n    stack = []\n    matching = {')': '(', '}': '{', ']': '['}\n\n    for char in expr:\n        if char in '({[':\n            stack.append(char)\n        elif char in ')}]':\n            if not stack or stack[-1] != matching[char]:\n                return False\n            stack.pop()\n\n    return len(stack) == 0\n\nprint(is_balanced(\"(())\"))      # True\nprint(is_balanced(\"({[]})\"))    # True\nprint(is_balanced(\"([)]\"))      # False\nprint(is_balanced(\"(\"))          # False\n\n# This is a classic stack problem — O(n) time, O(n) space.",
-       "numbered": false
+       "numbered": false,
+       "out": "True\nTrue\nFalse\nFalse"
       }
      ]
     },
@@ -2365,7 +2466,8 @@ EC.receiveLesson({
        "t": "code",
        "lang": "python",
        "code": "def caesar_cipher(text, shift, decrypt=False):\n    if decrypt:\n        shift = -shift\n\n    result = []\n    for char in text:\n        if char.isalpha():\n            base = ord('A') if char.isupper() else ord('a')\n            shifted = (ord(char) - base + shift) % 26 + base\n            result.append(chr(shifted))\n        else:\n            result.append(char)\n    return \"\".join(result)\n\nencrypted = caesar_cipher(\"Hello, World!\", 3)\nprint(encrypted)  # \"Khoor, Zruog!\"\n\ndecrypted = caesar_cipher(encrypted, 3, decrypt=True)\nprint(decrypted)  # \"Hello, World!\"",
-       "numbered": false
+       "numbered": false,
+       "out": "Khoor, Zruog!\nHello, World!"
       }
      ]
     },
@@ -2394,7 +2496,8 @@ EC.receiveLesson({
        "t": "code",
        "lang": "python",
        "code": "def longest_common_prefix(strs):\n    if not strs:\n        return \"\"\n\n    # Zip characters from all strings\n    prefix = []\n    for chars in zip(*strs):\n        if len(set(chars)) == 1:\n            prefix.append(chars[0])\n        else:\n            break\n    return \"\".join(prefix)\n\npaths = [\"/home/user/docs/file1.txt\", \"/home/user/docs/file2.txt\", \"/home/user/images/pic.jpg\"]\nprint(longest_common_prefix(paths))  # \"/home/user/\"\n\n# Alternative using os.path.commonprefix:\nimport os\nprint(os.path.commonprefix(paths))  # \"/home/user/\"\n# Warning: commonprefix works character-by-character, not path-component-wise.\n# Use os.path.commonpath() for proper path handling.",
-       "numbered": false
+       "numbered": false,
+       "out": "/home/user/\n/home/user/"
       }
      ]
     },
@@ -2452,7 +2555,8 @@ EC.receiveLesson({
        "t": "code",
        "lang": "python",
        "code": "from itertools import zip_longest\n\ndef interleave(s1, s2):\n    return \"\".join(a + b for a, b in zip_longest(s1, s2, fillvalue=\"\"))\n\nprint(interleave(\"abc\", \"123\"))   # \"a1b2c3\"\nprint(interleave(\"ab\", \"1234\"))   # \"a1b234\"\n\n# Using zip (truncates to shorter):\ndef interleave_short(s1, s2):\n    return \"\".join(a + b for a, b in zip(s1, s2))\n\nprint(interleave_short(\"abc\", \"12\"))  # \"a1b2\"",
-       "numbered": false
+       "numbered": false,
+       "out": "a1b2c3\na1b234\na1b2"
       }
      ]
     },
@@ -2481,7 +2585,8 @@ EC.receiveLesson({
        "t": "code",
        "lang": "python",
        "code": "def snake_to_camel(name):\n    return \"\".join(word.capitalize() for word in name.split(\"_\"))\n\ndef snake_to_lower_camel(name):\n    words = name.split(\"_\")\n    return words[0] + \"\".join(w.capitalize() for w in words[1:])\n\nprint(snake_to_camel(\"hello_world\"))          # \"HelloWorld\" (PascalCase)\nprint(snake_to_lower_camel(\"hello_world\"))    # \"helloWorld\" (camelCase)\n\n# Reverse — CamelCase to snake_case:\nimport re\ndef camel_to_snake(name):\n    return re.sub(r'(?<!^)(?=[A-Z])', '_', name).lower()\n\nprint(camel_to_snake(\"HelloWorld\"))    # \"hello_world\"",
-       "numbered": false
+       "numbered": false,
+       "out": "HelloWorld\nhelloWorld\nhello_world"
       }
      ]
     },
@@ -2510,7 +2615,8 @@ EC.receiveLesson({
        "t": "code",
        "lang": "python",
        "code": "def is_valid_ipv4(ip):\n    parts = ip.split(\".\")\n    if len(parts) != 4:\n        return False\n    for part in parts:\n        if not part.isdigit():\n            return False\n        num = int(part)\n        if num < 0 or num > 255:\n            return False\n        if part != str(num):  # No leading zeros: \"01\" is invalid\n            return False\n    return True\n\nprint(is_valid_ipv4(\"192.168.1.1\"))    # True\nprint(is_valid_ipv4(\"256.1.1.1\"))      # False\nprint(is_valid_ipv4(\"192.168.01.1\"))   # False (leading zero)\nprint(is_valid_ipv4(\"192.168.1\"))      # False\n\n# Using stdlib:\nimport ipaddress\ndef is_valid_ipv4_stdlib(ip):\n    try:\n        ipaddress.IPv4Address(ip)\n        return True\n    except ipaddress.AddressValueError:\n        return False",
-       "numbered": false
+       "numbered": false,
+       "out": "True\nFalse\nFalse\nFalse"
       }
      ]
     },
@@ -2539,7 +2645,8 @@ EC.receiveLesson({
        "t": "code",
        "lang": "python",
        "code": "def mask_card(number):\n    digits = number.replace(\"-\", \"\").replace(\" \", \"\")\n    if len(digits) != 16 or not digits.isdigit():\n        raise ValueError(\"Invalid card number\")\n    return f\"****-****-****-{digits[-4:]}\"\n\nprint(mask_card(\"1234567890123456\"))    # ****-****-****-3456\nprint(mask_card(\"1234-5678-9012-3456\")) # ****-****-****-3456\n\n# Generic masker:\ndef mask_string(s, visible=4, mask_char=\"*\"):\n    return mask_char * (len(s) - visible) + s[-visible:]\n\nprint(mask_string(\"user@email.com\", visible=5))  # *********l.com",
-       "numbered": false
+       "numbered": false,
+       "out": "****-****-****-3456\n****-****-****-3456\n*********l.com"
       }
      ]
     },
@@ -2568,7 +2675,8 @@ EC.receiveLesson({
        "t": "code",
        "lang": "python",
        "code": "def my_atoi(s):\n    s = s.strip()\n    if not s:\n        return 0\n\n    sign = 1\n    start = 0\n\n    if s[0] in '+-':\n        sign = -1 if s[0] == '-' else 1\n        start = 1\n\n    result = 0\n    for i in range(start, len(s)):\n        if not s[i].isdigit():\n            break\n        result = result * 10 + (ord(s[i]) - ord('0'))\n\n    result *= sign\n\n    # Clamp to 32-bit integer range\n    INT_MIN, INT_MAX = -2**31, 2**31 - 1\n    return max(INT_MIN, min(result, INT_MAX))\n\nprint(my_atoi(\"42\"))        # 42\nprint(my_atoi(\"   -42\"))    # -42\nprint(my_atoi(\"4193 word\")) # 4193\nprint(my_atoi(\"\"))          # 0",
-       "numbered": false
+       "numbered": false,
+       "out": "42\n-42\n4193\n0"
       }
      ]
     },
@@ -2597,7 +2705,8 @@ EC.receiveLesson({
        "t": "code",
        "lang": "python",
        "code": "from collections import Counter\n\ndef first_unique(s):\n    freq = Counter(s)\n    for char in s:\n        if freq[char] == 1:\n            return char\n    return None\n\nprint(first_unique(\"aabccbdee\"))       # \"d\"\nprint(first_unique(\"aabbcc\"))          # None\nprint(first_unique(\"leetcode\"))        # \"l\"\n\n# Using OrderedDict for streaming:\nfrom collections import OrderedDict\ndef first_unique_stream(stream):\n    counts = OrderedDict()\n    for c in stream:\n        counts[c] = counts.get(c, 0) + 1\n    for c, count in counts.items():\n        if count == 1:\n            return c\n    return None",
-       "numbered": false
+       "numbered": false,
+       "out": "d\nNone\nl"
       }
      ]
     },
@@ -2626,7 +2735,8 @@ EC.receiveLesson({
        "t": "code",
        "lang": "python",
        "code": "def longest_palindrome(s):\n    if len(s) < 2:\n        return s\n\n    start, max_len = 0, 1\n\n    def expand(left, right):\n        nonlocal start, max_len\n        while left >= 0 and right < len(s) and s[left] == s[right]:\n            if right - left + 1 > max_len:\n                start = left\n                max_len = right - left + 1\n            left -= 1\n            right += 1\n\n    for i in range(len(s)):\n        expand(i, i)      # Odd length palindromes\n        expand(i, i + 1)  # Even length palindromes\n\n    return s[start:start + max_len]\n\nprint(longest_palindrome(\"babad\"))  # \"bab\"\nprint(longest_palindrome(\"cbbd\"))   # \"bb\"\n\n# Expand-around-center: O(n²) time, O(1) space.",
-       "numbered": false
+       "numbered": false,
+       "out": "bab\nbb"
       }
      ]
     },
@@ -2655,7 +2765,8 @@ EC.receiveLesson({
        "t": "code",
        "lang": "python",
        "code": "import re\nimport unicodedata\n\ndef slugify(title):\n    # Normalize unicode characters\n    title = unicodedata.normalize('NFKD', title)\n    title = title.encode('ascii', 'ignore').decode('ascii')\n    # Convert to lowercase\n    title = title.lower()\n    # Replace non-alphanumeric with hyphens\n    title = re.sub(r'[^a-z0-9]+', '-', title)\n    # Strip leading/trailing hyphens\n    title = title.strip('-')\n    return title\n\nprint(slugify(\"Hello World! This is Python 3.9\"))  # \"hello-world-this-is-python-3-9\"\nprint(slugify(\"  Café & Résumé  \"))                 # \"cafe-resume\"\nprint(slugify(\"---Multiple---Dashes---\"))           # \"multiple-dashes\"",
-       "numbered": false
+       "numbered": false,
+       "out": "hello-world-this-is-python-3-9\ncafe-resume\nmultiple-dashes"
       }
      ]
     },
@@ -2684,7 +2795,8 @@ EC.receiveLesson({
        "t": "code",
        "lang": "python",
        "code": "def rot13(text):\n    result = []\n    for c in text:\n        if 'a' <= c <= 'z':\n            result.append(chr((ord(c) - ord('a') + 13) % 26 + ord('a')))\n        elif 'A' <= c <= 'Z':\n            result.append(chr((ord(c) - ord('A') + 13) % 26 + ord('A')))\n        else:\n            result.append(c)\n    return \"\".join(result)\n\nprint(rot13(\"Hello, World!\"))  # \"Uryyb, Jbeyq!\"\nprint(rot13(\"Uryyb, Jbeyq!\"))  # \"Hello, World!\" — ROT13 is its own inverse!\n\n# Using codecs:\nimport codecs\nprint(codecs.encode(\"Hello, World!\", \"rot_13\"))  # \"Uryyb, Jbeyq!\"\n\n# Using str.translate:\nimport string\nrot13_table = str.maketrans(\n    string.ascii_lowercase + string.ascii_uppercase,\n    string.ascii_lowercase[13:] + string.ascii_lowercase[:13] +\n    string.ascii_uppercase[13:] + string.ascii_uppercase[:13]\n)\nprint(\"Hello\".translate(rot13_table))  # \"Uryyb\"",
-       "numbered": false
+       "numbered": false,
+       "out": "Uryyb, Jbeyq!\nHello, World!\nUryyb, Jbeyq!\nUryyb"
       }
      ]
     },
@@ -2713,11 +2825,13 @@ EC.receiveLesson({
        "t": "code",
        "lang": "python",
        "code": "def edit_distance(s1, s2):\n    m, n = len(s1), len(s2)\n\n    # dp[i][j] = min edits to convert s1[:i] to s2[:j]\n    dp = [[0] * (n + 1) for _ in range(m + 1)]\n\n    for i in range(m + 1):\n        dp[i][0] = i\n    for j in range(n + 1):\n        dp[0][j] = j\n\n    for i in range(1, m + 1):\n        for j in range(1, n + 1):\n            if s1[i-1] == s2[j-1]:\n                dp[i][j] = dp[i-1][j-1]\n            else:\n                dp[i][j] = 1 + min(\n                    dp[i-1][j],      # Delete\n                    dp[i][j-1],      # Insert\n                    dp[i-1][j-1]     # Replace\n                )\n\n    return dp[m][n]\n\nprint(edit_distance(\"kitten\", \"sitting\"))  # 3\nprint(edit_distance(\"python\", \"pithon\"))   # 1\n\n# Spell-check suggestion:\nwords = [\"python\", \"pycharm\", \"pytorch\", \"piton\", \"photon\"]\nquery = \"pythn\"\nsuggestions = sorted(words, key=lambda w: edit_distance(query, w))\nprint(suggestions[:3])  # ['python', 'piton', 'photon']",
-       "numbered": false
+       "numbered": false,
+       "out": "3\n1\n['python', 'piton', 'photon']"
       }
      ]
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -2746,7 +2860,8 @@ EC.receiveLesson({
        "t": "code",
        "lang": "python",
        "code": "def fizzbuzz(n, rules=None):\n    if rules is None:\n        rules = [(3, \"Fizz\"), (5, \"Buzz\")]\n\n    results = []\n    for i in range(1, n + 1):\n        output = \"\"\n        for divisor, word in rules:\n            if i % divisor == 0:\n                output += word\n        results.append(output or str(i))\n    return results\n\n# Standard:\nfor item in fizzbuzz(20):\n    print(item)\n\n# Extended with custom rules:\ncustom_rules = [(3, \"Fizz\"), (5, \"Buzz\"), (7, \"Bazz\")]\nfor item in fizzbuzz(21, custom_rules):\n    print(item)\n# 21 → \"FizzBazz\" (divisible by 3 and 7)",
-       "numbered": false
+       "numbered": false,
+       "out": "1\n2\nFizz\n4\nBuzz\nFizz\n7\n8\nFizz\nBuzz\n11\nFizz\n13\n14\nFizzBuzz\n16\n17\nFizz\n19\nBuzz\n1\n2\nFizz\n4\nBuzz\nFizz\nBazz\n8\nFizz\nBuzz\n11\nFizz\n13\nBazz\nFizzBuzz\n16\n17\nFizz\n19\nBuzz\nFizzBazz"
       }
      ]
     },
@@ -2775,7 +2890,8 @@ EC.receiveLesson({
        "t": "code",
        "lang": "python",
        "code": "# Recursive approach\ndef flatten(lst):\n    result = []\n    for item in lst:\n        if isinstance(item, list):\n            result.extend(flatten(item))\n        else:\n            result.append(item)\n    return result\n\nprint(flatten([1, [2, [3, 4], 5], [6, 7]]))  # [1, 2, 3, 4, 5, 6, 7]\n\n# Generator version (memory efficient):\ndef flatten_gen(lst):\n    for item in lst:\n        if isinstance(item, list):\n            yield from flatten_gen(item)\n        else:\n            yield item\n\nprint(list(flatten_gen([1, [2, [3, 4], 5], [6, 7]])))\n\n# Iterative with stack:\ndef flatten_iter(lst):\n    stack = list(reversed(lst))\n    result = []\n    while stack:\n        item = stack.pop()\n        if isinstance(item, list):\n            stack.extend(reversed(item))\n        else:\n            result.append(item)\n    return result",
-       "numbered": false
+       "numbered": false,
+       "out": "[1, 2, 3, 4, 5, 6, 7]\n[1, 2, 3, 4, 5, 6, 7]"
       }
      ]
     },
@@ -2804,7 +2920,8 @@ EC.receiveLesson({
        "t": "code",
        "lang": "python",
        "code": "def spiral_order(matrix):\n    if not matrix:\n        return []\n\n    result = []\n    top, bottom = 0, len(matrix) - 1\n    left, right = 0, len(matrix[0]) - 1\n\n    while top <= bottom and left <= right:\n        # Right\n        for col in range(left, right + 1):\n            result.append(matrix[top][col])\n        top += 1\n\n        # Down\n        for row in range(top, bottom + 1):\n            result.append(matrix[row][right])\n        right -= 1\n\n        # Left\n        if top <= bottom:\n            for col in range(right, left - 1, -1):\n                result.append(matrix[bottom][col])\n            bottom -= 1\n\n        # Up\n        if left <= right:\n            for row in range(bottom, top - 1, -1):\n                result.append(matrix[row][left])\n            left += 1\n\n    return result\n\nmatrix = [\n    [1, 2, 3],\n    [4, 5, 6],\n    [7, 8, 9]\n]\nprint(spiral_order(matrix))  # [1, 2, 3, 6, 9, 8, 7, 4, 5]",
-       "numbered": false
+       "numbered": false,
+       "out": "[1, 2, 3, 6, 9, 8, 7, 4, 5]"
       }
      ]
     },
@@ -2833,7 +2950,8 @@ EC.receiveLesson({
        "t": "code",
        "lang": "python",
        "code": "from itertools import groupby\n\ndef group_consecutive(nums):\n    if not nums:\n        return []\n\n    ranges = []\n    start = nums[0]\n    end = nums[0]\n\n    for n in nums[1:]:\n        if n == end + 1:\n            end = n\n        else:\n            ranges.append(f\"{start}-{end}\" if start != end else str(start))\n            start = end = n\n\n    ranges.append(f\"{start}-{end}\" if start != end else str(start))\n    return ranges\n\nprint(group_consecutive([1, 2, 3, 5, 6, 8, 10, 11, 12]))\n# ['1-3', '5-6', '8', '10-12']\n\n# Using itertools.groupby trick:\ndef group_consecutive_v2(nums):\n    ranges = []\n    for k, g in groupby(enumerate(nums), lambda x: x[1] - x[0]):\n        group = list(g)\n        start, end = group[0][1], group[-1][1]\n        ranges.append(f\"{start}-{end}\" if start != end else str(start))\n    return ranges",
-       "numbered": false
+       "numbered": false,
+       "out": "['1-3', '5-6', '8', '10-12']"
       }
      ]
     },
@@ -2862,7 +2980,8 @@ EC.receiveLesson({
        "t": "code",
        "lang": "python",
        "code": "def my_zip(*iterables):\n    iterators = [iter(it) for it in iterables]\n    while True:\n        result = []\n        for it in iterators:\n            try:\n                result.append(next(it))\n            except StopIteration:\n                return  # Stop at shortest\n        yield tuple(result)\n\n# Test\nfor pair in my_zip([1, 2, 3], ['a', 'b', 'c']):\n    print(pair)\n# (1, 'a')\n# (2, 'b')\n# (3, 'c')\n\n# zip_longest version:\ndef my_zip_longest(*iterables, fillvalue=None):\n    iterators = [iter(it) for it in iterables]\n    active = len(iterators)\n    while active:\n        result = []\n        for i, it in enumerate(iterators):\n            try:\n                result.append(next(it))\n            except StopIteration:\n                active -= 1\n                result.append(fillvalue)\n        if active:\n            yield tuple(result)\n        else:\n            break",
-       "numbered": false
+       "numbered": false,
+       "out": "(1, 'a')\n(2, 'b')\n(3, 'c')"
       }
      ]
     },
@@ -2920,7 +3039,8 @@ EC.receiveLesson({
        "t": "code",
        "lang": "python",
        "code": "from itertools import islice\n\ndef chunked(iterable, size):\n    \"\"\"Yield successive chunks of given size.\"\"\"\n    it = iter(iterable)\n    while True:\n        chunk = list(islice(it, size))\n        if not chunk:\n            break\n        yield chunk\n\n# Usage\ndata = list(range(1, 22))\nfor batch in chunked(data, 5):\n    print(batch)\n# [1, 2, 3, 4, 5]\n# [6, 7, 8, 9, 10]\n# [11, 12, 13, 14, 15]\n# [16, 17, 18, 19, 20]\n# [21]\n\n# Simple slicing version (works with sequences only):\ndef chunked_simple(lst, size):\n    return [lst[i:i+size] for i in range(0, len(lst), size)]",
-       "numbered": false
+       "numbered": false,
+       "out": "[1, 2, 3, 4, 5]\n[6, 7, 8, 9, 10]\n[11, 12, 13, 14, 15]\n[16, 17, 18, 19, 20]\n[21]"
       }
      ]
     },
@@ -2949,7 +3069,8 @@ EC.receiveLesson({
        "t": "code",
        "lang": "python",
        "code": "from collections import deque\n\ndef max_sliding_window(nums, k):\n    if not nums or k == 0:\n        return []\n\n    dq = deque()  # stores indices\n    result = []\n\n    for i, num in enumerate(nums):\n        # Remove elements outside window\n        while dq and dq[0] < i - k + 1:\n            dq.popleft()\n\n        # Remove smaller elements (they'll never be the max)\n        while dq and nums[dq[-1]] < num:\n            dq.pop()\n\n        dq.append(i)\n\n        # Add to result once window is full\n        if i >= k - 1:\n            result.append(nums[dq[0]])\n\n    return result\n\nprint(max_sliding_window([1,3,-1,-3,5,3,6,7], 3))  # [3, 3, 5, 5, 6, 7]\n\n# O(n) time using monotonic deque — each element added/removed at most once.",
-       "numbered": false
+       "numbered": false,
+       "out": "[3, 3, 5, 5, 6, 7]"
       }
      ]
     },
@@ -2978,7 +3099,8 @@ EC.receiveLesson({
        "t": "code",
        "lang": "python",
        "code": "def print_diamond(n):\n    # Upper half (including middle)\n    for i in range(1, n + 1):\n        print(\" \" * (n - i) + \"*\" * (2 * i - 1))\n    # Lower half\n    for i in range(n - 1, 0, -1):\n        print(\" \" * (n - i) + \"*\" * (2 * i - 1))\n\nprint_diamond(4)\n#    *\n#   ***\n#  *****\n# *******\n#  *****\n#   ***\n#    *\n\n# One-liner:\ndef diamond(n):\n    sizes = list(range(1, n + 1)) + list(range(n - 1, 0, -1))\n    return \"\\n\".join(\" \" * (n - s) + \"*\" * (2 * s - 1) for s in sizes)",
-       "numbered": false
+       "numbered": false,
+       "out": "   *\n  ***\n *****\n*******\n *****\n  ***\n   *"
       }
      ]
     },
@@ -3007,7 +3129,8 @@ EC.receiveLesson({
        "t": "code",
        "lang": "python",
        "code": "def pascals_triangle(n):\n    triangle = []\n    for i in range(n):\n        row = [1] * (i + 1)\n        for j in range(1, i):\n            row[j] = triangle[i-1][j-1] + triangle[i-1][j]\n        triangle.append(row)\n    return triangle\n\nfor row in pascals_triangle(6):\n    print(row)\n# [1]\n# [1, 1]\n# [1, 2, 1]\n# [1, 3, 3, 1]\n# [1, 4, 6, 4, 1]\n# [1, 5, 10, 10, 5, 1]\n\n# Using zip trick:\ndef pascals_row(prev):\n    return [1] + [a + b for a, b in zip(prev, prev[1:])] + [1]",
-       "numbered": false
+       "numbered": false,
+       "out": "[1]\n[1, 1]\n[1, 2, 1]\n[1, 3, 3, 1]\n[1, 4, 6, 4, 1]\n[1, 5, 10, 10, 5, 1]"
       }
      ]
     },
@@ -3063,7 +3186,8 @@ EC.receiveLesson({
        "t": "code",
        "lang": "python",
        "code": "def deduplicate(lst):\n    seen = set()\n    result = []\n    for item in lst:\n        if item not in seen:\n            seen.add(item)\n            result.append(item)\n    return result\n\nprint(deduplicate([3, 1, 4, 1, 5, 9, 2, 6, 5, 3, 5]))\n# [3, 1, 4, 5, 9, 2, 6]\n\n# One-liner using dict.fromkeys (Python 3.7+ preserves order):\ndef deduplicate_v2(lst):\n    return list(dict.fromkeys(lst))\n\n# Note: set() alone does NOT preserve order:\n# list(set(lst)) → order is arbitrary",
-       "numbered": false
+       "numbered": false,
+       "out": "[3, 1, 4, 5, 9, 2, 6]"
       }
      ]
     },
@@ -3092,7 +3216,8 @@ EC.receiveLesson({
        "t": "code",
        "lang": "python",
        "code": "# Method 1: Math formula (O(n) time, O(1) space)\ndef find_missing(nums, n):\n    expected = n * (n + 1) // 2\n    actual = sum(nums)\n    return expected - actual\n\nprint(find_missing([1, 2, 4, 5, 6], 6))  # 3\n\n# Method 2: XOR (O(n) time, O(1) space, no overflow)\ndef find_missing_xor(nums, n):\n    xor = 0\n    for i in range(1, n + 1):\n        xor ^= i\n    for num in nums:\n        xor ^= num\n    return xor\n\n# Method 3: Set difference\ndef find_missing_set(nums, n):\n    return (set(range(1, n + 1)) - set(nums)).pop()",
-       "numbered": false
+       "numbered": false,
+       "out": "3"
       }
      ]
     },
@@ -3121,7 +3246,8 @@ EC.receiveLesson({
        "t": "code",
        "lang": "python",
        "code": "# Method 1: Slicing (Pythonic)\ndef rotate(nums, k):\n    k = k % len(nums)  # Handle k > len\n    return nums[-k:] + nums[:-k]\n\nprint(rotate([1,2,3,4,5,6,7], 3))  # [5, 6, 7, 1, 2, 3, 4]\n\n# Method 2: In-place with reverse (O(1) extra space)\ndef rotate_inplace(nums, k):\n    k = k % len(nums)\n    nums.reverse()\n    nums[:k] = reversed(nums[:k])\n    nums[k:] = reversed(nums[k:])\n    return nums\n\n# Method 3: deque\nfrom collections import deque\ndef rotate_deque(nums, k):\n    d = deque(nums)\n    d.rotate(k)\n    return list(d)",
-       "numbered": false
+       "numbered": false,
+       "out": "[5, 6, 7, 1, 2, 3, 4]"
       }
      ]
     },
@@ -3150,7 +3276,8 @@ EC.receiveLesson({
        "t": "code",
        "lang": "python",
        "code": "def permutations(s):\n    if len(s) <= 1:\n        return [s]\n\n    result = []\n    for i, char in enumerate(s):\n        remaining = s[:i] + s[i+1:]\n        for perm in permutations(remaining):\n            result.append(char + perm)\n    return result\n\nprint(permutations(\"abc\"))\n# ['abc', 'acb', 'bac', 'bca', 'cab', 'cba']\n\n# Using itertools:\nfrom itertools import permutations as perms\nprint(list(perms(\"abc\")))\n# [('a','b','c'), ('a','c','b'), ('b','a','c'), ('b','c','a'), ('c','a','b'), ('c','b','a')]\n\n# Number of permutations = n!\n# For n=10: 3,628,800 possibilities",
-       "numbered": false
+       "numbered": false,
+       "out": "['abc', 'acb', 'bac', 'bca', 'cab', 'cba']\n[('a', 'b', 'c'), ('a', 'c', 'b'), ('b', 'a', 'c'), ('b', 'c', 'a'), ('c', 'a', 'b'), ('c', 'b', 'a')]"
       }
      ]
     },
@@ -3179,7 +3306,8 @@ EC.receiveLesson({
        "t": "code",
        "lang": "python",
        "code": "def power_set(s):\n    result = [[]]\n    for item in s:\n        result += [subset + [item] for subset in result]\n    return result\n\nprint(power_set([1, 2, 3]))\n# [[], [1], [2], [1,2], [3], [1,3], [2,3], [1,2,3]]\n\n# Using itertools:\nfrom itertools import combinations\ndef power_set_v2(s):\n    result = []\n    for r in range(len(s) + 1):\n        result.extend(combinations(s, r))\n    return result\n\n# Bit manipulation:\ndef power_set_bits(s):\n    n = len(s)\n    return [[s[j] for j in range(n) if (i >> j) & 1] for i in range(2 ** n)]",
-       "numbered": false
+       "numbered": false,
+       "out": "[[], [1], [2], [1, 2], [3], [1, 3], [2, 3], [1, 2, 3]]"
       }
      ]
     },
@@ -3208,7 +3336,8 @@ EC.receiveLesson({
        "t": "code",
        "lang": "python",
        "code": "class MyRange:\n    def __init__(self, *args):\n        if len(args) == 1:\n            self.start, self.stop, self.step = 0, args[0], 1\n        elif len(args) == 2:\n            self.start, self.stop, self.step = args[0], args[1], 1\n        elif len(args) == 3:\n            self.start, self.stop, self.step = args\n            if self.step == 0:\n                raise ValueError(\"step must not be zero\")\n        else:\n            raise TypeError(f\"expected 1-3 arguments, got {len(args)}\")\n\n    def __iter__(self):\n        current = self.start\n        if self.step > 0:\n            while current < self.stop:\n                yield current\n                current += self.step\n        else:\n            while current > self.stop:\n                yield current\n                current += self.step\n\n    def __len__(self):\n        return max(0, (self.stop - self.start + self.step - (1 if self.step > 0 else -1)) // self.step)\n\n    def __repr__(self):\n        return f\"MyRange({self.start}, {self.stop}, {self.step})\"\n\nprint(list(MyRange(5)))        # [0, 1, 2, 3, 4]\nprint(list(MyRange(2, 8)))     # [2, 3, 4, 5, 6, 7]\nprint(list(MyRange(0, 10, 3))) # [0, 3, 6, 9]\nprint(list(MyRange(10, 0, -2)))# [10, 8, 6, 4, 2]",
-       "numbered": false
+       "numbered": false,
+       "out": "[0, 1, 2, 3, 4]\n[2, 3, 4, 5, 6, 7]\n[0, 3, 6, 9]\n[10, 8, 6, 4, 2]"
       }
      ]
     },
@@ -3237,7 +3366,8 @@ EC.receiveLesson({
        "t": "code",
        "lang": "python",
        "code": "def sieve_of_eratosthenes(n):\n    if n < 2:\n        return []\n\n    is_prime = [True] * (n + 1)\n    is_prime[0] = is_prime[1] = False\n\n    for i in range(2, int(n**0.5) + 1):\n        if is_prime[i]:\n            for j in range(i*i, n + 1, i):\n                is_prime[j] = False\n\n    return [i for i in range(n + 1) if is_prime[i]]\n\nprint(sieve_of_eratosthenes(50))\n# [2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47]\n\n# Time: O(n log log n) — very efficient\n# Check if a single number is prime:\ndef is_prime(n):\n    if n < 2: return False\n    if n < 4: return True\n    if n % 2 == 0 or n % 3 == 0: return False\n    i = 5\n    while i * i <= n:\n        if n % i == 0 or n % (i + 2) == 0:\n            return False\n        i += 6\n    return True",
-       "numbered": false
+       "numbered": false,
+       "out": "[2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47]"
       }
      ]
     },
@@ -3266,7 +3396,8 @@ EC.receiveLesson({
        "t": "code",
        "lang": "python",
        "code": "# Method 1: Transpose + Reverse rows\ndef rotate_matrix(matrix):\n    n = len(matrix)\n    # Transpose\n    for i in range(n):\n        for j in range(i, n):\n            matrix[i][j], matrix[j][i] = matrix[j][i], matrix[i][j]\n    # Reverse each row\n    for row in matrix:\n        row.reverse()\n    return matrix\n\nm = [[1,2,3],[4,5,6],[7,8,9]]\nprint(rotate_matrix(m))\n# [[7,4,1],[8,5,2],[9,6,3]]\n\n# One-liner using zip:\ndef rotate_90(matrix):\n    return [list(row) for row in zip(*matrix[::-1])]\n\n# Rotate 180: zip(*matrix[::-1]) twice, or simply matrix[::-1] with rows reversed\n# Rotate 270 (counter-clockwise): zip(*matrix)[::-1]",
-       "numbered": false
+       "numbered": false,
+       "out": "[[7, 4, 1], [8, 5, 2], [9, 6, 3]]"
       }
      ]
     },
@@ -3295,7 +3426,8 @@ EC.receiveLesson({
        "t": "code",
        "lang": "python",
        "code": "# Iterative\ndef binary_search(arr, target):\n    left, right = 0, len(arr) - 1\n    while left <= right:\n        mid = (left + right) // 2\n        if arr[mid] == target:\n            return mid\n        elif arr[mid] < target:\n            left = mid + 1\n        else:\n            right = mid - 1\n    return -1\n\n# Recursive\ndef binary_search_recursive(arr, target, left=0, right=None):\n    if right is None:\n        right = len(arr) - 1\n    if left > right:\n        return -1\n    mid = (left + right) // 2\n    if arr[mid] == target:\n        return mid\n    elif arr[mid] < target:\n        return binary_search_recursive(arr, target, mid + 1, right)\n    else:\n        return binary_search_recursive(arr, target, left, mid - 1)\n\n# Using bisect module:\nimport bisect\narr = [1, 3, 5, 7, 9, 11]\nidx = bisect.bisect_left(arr, 7)\nprint(idx if idx < len(arr) and arr[idx] == 7 else -1)  # 3",
-       "numbered": false
+       "numbered": false,
+       "out": "3"
       }
      ]
     },
@@ -3314,7 +3446,8 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "# Search for a prime in a list\ndef is_prime(n):\n    return n > 1 and all(n % d for d in range(2, int(n ** 0.5) + 1))\n\nnumbers = [4, 6, 8, 9, 11, 15]\n\nfor n in numbers:\n    if is_prime(n):\n        print(f\"Found prime: {n}\")\n        break\nelse:\n    print(\"No primes found\")",
-     "numbered": false
+     "numbered": false,
+     "out": "Found prime: 11"
     },
     {
      "t": "disclose",
@@ -3353,7 +3486,8 @@ EC.receiveLesson({
        "t": "code",
        "lang": "python",
        "code": "def merge_sorted(list1, list2):\n    result = []\n    i = j = 0\n\n    while i < len(list1) and j < len(list2):\n        if list1[i] <= list2[j]:\n            result.append(list1[i])\n            i += 1\n        else:\n            result.append(list2[j])\n            j += 1\n\n    result.extend(list1[i:])\n    result.extend(list2[j:])\n    return result\n\nprint(merge_sorted([1, 3, 5, 7], [2, 4, 6, 8]))\n# [1, 2, 3, 4, 5, 6, 7, 8]\n\n# Using heapq.merge (lazy — yields items one by one):\nimport heapq\nprint(list(heapq.merge([1, 3, 5], [2, 4, 6])))  # [1, 2, 3, 4, 5, 6]\n\n# O(n + m) time — same as merge step in merge sort.",
-       "numbered": false
+       "numbered": false,
+       "out": "[1, 2, 3, 4, 5, 6, 7, 8]\n[1, 2, 3, 4, 5, 6]"
       }
      ]
     },
@@ -3382,7 +3516,8 @@ EC.receiveLesson({
        "t": "code",
        "lang": "python",
        "code": "def max_subarray(nums):\n    max_sum = current_sum = nums[0]\n    start = end = temp_start = 0\n\n    for i in range(1, len(nums)):\n        if current_sum + nums[i] < nums[i]:\n            current_sum = nums[i]\n            temp_start = i\n        else:\n            current_sum += nums[i]\n\n        if current_sum > max_sum:\n            max_sum = current_sum\n            start = temp_start\n            end = i\n\n    return max_sum, nums[start:end + 1]\n\nresult, subarray = max_subarray([-2, 1, -3, 4, -1, 2, 1, -5, 4])\nprint(f\"Max sum: {result}, Subarray: {subarray}\")\n# Max sum: 6, Subarray: [4, -1, 2, 1]\n\n# O(n) time, O(1) space — classic dynamic programming.",
-       "numbered": false
+       "numbered": false,
+       "out": "Max sum: 6, Subarray: [4, -1, 2, 1]"
       }
      ]
     },
@@ -3411,7 +3546,8 @@ EC.receiveLesson({
        "t": "code",
        "lang": "python",
        "code": "def sort_colors(nums):\n    low, mid, high = 0, 0, len(nums) - 1\n\n    while mid <= high:\n        if nums[mid] == 0:\n            nums[low], nums[mid] = nums[mid], nums[low]\n            low += 1\n            mid += 1\n        elif nums[mid] == 1:\n            mid += 1\n        else:  # nums[mid] == 2\n            nums[mid], nums[high] = nums[high], nums[mid]\n            high -= 1\n\n    return nums\n\nprint(sort_colors([2, 0, 2, 1, 1, 0]))  # [0, 0, 1, 1, 2, 2]\n\n# Single pass, O(n) time, O(1) space.\n# Three pointers: low (next 0 position), mid (current), high (next 2 position)",
-       "numbered": false
+       "numbered": false,
+       "out": "[0, 0, 1, 1, 2, 2]"
       }
      ]
     },
@@ -3440,11 +3576,13 @@ EC.receiveLesson({
        "t": "code",
        "lang": "python",
        "code": "def parse_csv_line(line):\n    fields = []\n    current = []\n    in_quotes = False\n\n    for char in line:\n        if char == '\"':\n            in_quotes = not in_quotes\n        elif char == ',' and not in_quotes:\n            fields.append(\"\".join(current).strip())\n            current = []\n        else:\n            current.append(char)\n\n    fields.append(\"\".join(current).strip())\n    return fields\n\nprint(parse_csv_line('name,\"city, state\",age'))\n# ['name', 'city, state', 'age']\n\nprint(parse_csv_line('\"last, first\",30,\"New York, NY\"'))\n# ['last, first', '30', 'New York, NY']\n\n# In production, use the csv module:\nimport csv\nimport io\nreader = csv.reader(io.StringIO('name,\"city, state\",age'))\nprint(next(reader))  # ['name', 'city, state', 'age']",
-       "numbered": false
+       "numbered": false,
+       "out": "['name', 'city, state', 'age']\n['last, first', '30', 'New York, NY']\n['name', 'city, state', 'age']"
       }
      ]
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -3473,7 +3611,8 @@ EC.receiveLesson({
        "t": "code",
        "lang": "python",
        "code": "def safe_int(value, default=0):\n    try:\n        return int(value)\n    except (ValueError, TypeError):\n        return default\n\nprint(safe_int(\"42\"))       # 42\nprint(safe_int(\"abc\"))      # 0\nprint(safe_int(None))       # 0\nprint(safe_int(\"3.14\"))     # 0 (int() can't parse floats as strings)\nprint(safe_int(3.14))       # 3 (int() truncates floats)\n\n# For float-then-int:\ndef safe_number(value, default=0):\n    try:\n        return int(float(value))\n    except (ValueError, TypeError):\n        return default\n\nprint(safe_number(\"3.14\"))  # 3",
-       "numbered": false
+       "numbered": false,
+       "out": "42\n0\n0\n0\n3\n3"
       }
      ]
     },
@@ -3502,7 +3641,8 @@ EC.receiveLesson({
        "t": "code",
        "lang": "python",
        "code": "n = 255\n\n# Decimal to other bases\nprint(bin(n))    # '0b11111111'\nprint(oct(n))    # '0o377'\nprint(hex(n))    # '0xff'\n\n# Without prefix\nprint(format(n, 'b'))    # '11111111'\nprint(format(n, 'o'))    # '377'\nprint(format(n, 'x'))    # 'ff'\nprint(format(n, 'X'))    # 'FF'\n\n# Other bases to decimal\nprint(int('11111111', 2))   # 255\nprint(int('377', 8))        # 255\nprint(int('ff', 16))        # 255\nprint(int('0xff', 16))      # 255 (handles prefix)\n\n# Custom base conversion:\ndef to_base(n, base):\n    digits = \"0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ\"\n    if n == 0: return \"0\"\n    result = []\n    while n:\n        result.append(digits[n % base])\n        n //= base\n    return \"\".join(reversed(result))\n\nprint(to_base(255, 16))  # \"FF\"\nprint(to_base(255, 2))   # \"11111111\"",
-       "numbered": false
+       "numbered": false,
+       "out": "0b11111111\n0o377\n0xff\n11111111\n377\nff\nFF\n255\n255\n255\n255\nFF\n11111111"
       }
      ]
     },
@@ -3531,7 +3671,8 @@ EC.receiveLesson({
        "t": "code",
        "lang": "python",
        "code": "from functools import reduce\n\nsales = [\"100.5\", \"invalid\", \"200.75\", \"N/A\", \"350.0\", \"50.25\"]\n\n# Step 1: Try converting, filter valid\ndef try_float(s):\n    try:\n        return float(s)\n    except ValueError:\n        return None\n\nvalid_sales = list(filter(None, map(try_float, sales)))\nprint(valid_sales)  # [100.5, 200.75, 350.0, 50.25]\n\n# Step 2: Total\ntotal = reduce(lambda a, b: a + b, valid_sales)\nprint(total)  # 701.5\n\n# Pythonic alternative (preferred):\nvalid = [float(s) for s in sales if s.replace('.', '').replace('-', '').isdigit()]\ntotal = sum(valid)\nprint(total)  # 701.5",
-       "numbered": false
+       "numbered": false,
+       "out": "[100.5, 200.75, 350.0, 50.25]\n701.5\n701.5"
       }
      ]
     },
@@ -3705,7 +3846,8 @@ EC.receiveLesson({
        "t": "code",
        "lang": "python",
        "code": "class Point:\n    def __init__(self, x, y):\n        self.x = x\n        self.y = y\n\n    def __eq__(self, other):\n        return isinstance(other, Point) and self.x == other.x and self.y == other.y\n\n    def __hash__(self):\n        return hash((self.x, self.y))\n\n    def __repr__(self):\n        return f\"Point({self.x}, {self.y})\"\n\n# Now usable as dict key or in sets:\np1 = Point(1, 2)\np2 = Point(1, 2)\np3 = Point(3, 4)\n\nlocations = {p1: \"Home\", p3: \"Office\"}\nprint(locations[p2])  # \"Home\" — p2 equals p1\n\npoints = {p1, p2, p3}\nprint(len(points))  # 2 — p1 and p2 are equal\n\n# Rule: If __eq__ is defined, __hash__ MUST also be defined for hashability.\n# Objects that compare equal MUST have the same hash.",
-       "numbered": false
+       "numbered": false,
+       "out": "Home\n2"
       }
      ]
     },
@@ -3734,7 +3876,8 @@ EC.receiveLesson({
        "t": "code",
        "lang": "python",
        "code": "class Temperature:\n    def __init__(self, celsius=0):\n        self.celsius = celsius  # Uses the setter\n\n    @property\n    def celsius(self):\n        return self._celsius\n\n    @celsius.setter\n    def celsius(self, value):\n        if value < -273.15:\n            raise ValueError(\"Below absolute zero!\")\n        self._celsius = value\n\n    @property\n    def fahrenheit(self):\n        return self._celsius * 9/5 + 32\n\n    @fahrenheit.setter\n    def fahrenheit(self, value):\n        self.celsius = (value - 32) * 5/9\n\nt = Temperature(100)\nprint(t.fahrenheit)  # 212.0\n\nt.fahrenheit = 32\nprint(t.celsius)     # 0.0\n\n# t.celsius = -300  # ValueError: Below absolute zero!\n\n# @property makes methods behave like attributes — clean API.",
-       "numbered": false
+       "numbered": false,
+       "out": "212.0\n0.0"
       }
      ]
     },
@@ -3850,7 +3993,8 @@ EC.receiveLesson({
        "t": "code",
        "lang": "python",
        "code": "# namedtuple — immutable, lightweight\nfrom collections import namedtuple\nColor = namedtuple(\"Color\", [\"r\", \"g\", \"b\"])\nred = Color(255, 0, 0)\nprint(red.r)       # 255\nprint(red[0])      # 255 (indexable like tuple)\n# red.r = 100      # AttributeError — immutable!\n\n# dataclass — more features\nfrom dataclasses import dataclass, field\n\n@dataclass\nclass ColorDC:\n    r: int\n    g: int\n    b: int\n\n    def hex(self):\n        return f\"#{self.r:02x}{self.g:02x}{self.b:02x}\"\n\nblue = ColorDC(0, 0, 255)\nprint(blue.hex())  # \"#0000ff\"\nblue.r = 100       # Mutable by default\n\n# Frozen dataclass (immutable):\n@dataclass(frozen=True)\nclass FrozenColor:\n    r: int\n    g: int\n    b: int\n\n# | Feature          | namedtuple | dataclass |\n# |------------------|------------|-----------|\n# | Mutable          | No         | Yes (default) |\n# | Methods          | Limited    | Full      |\n# | Default values   | Limited    | Yes       |\n# | Inheritance      | Tricky     | Easy      |\n# | Memory           | Less       | More      |",
-       "numbered": false
+       "numbered": false,
+       "out": "255\n255\n#0000ff"
       }
      ]
     },
@@ -3879,7 +4023,8 @@ EC.receiveLesson({
        "t": "code",
        "lang": "python",
        "code": "from collections import deque\n\n# Fixed-size history (auto-evicts oldest)\nhistory = deque(maxlen=5)\nfor i in range(8):\n    history.append(f\"page_{i}\")\n    print(list(history))\n\n# Final: ['page_3', 'page_4', 'page_5', 'page_6', 'page_7']\n\n# Performance comparison:\n# | Operation      | list   | deque  |\n# |----------------|--------|--------|\n# | append right   | O(1)*  | O(1)   |\n# | append left    | O(n)   | O(1)   |\n# | pop right      | O(1)   | O(1)   |\n# | pop left       | O(n)   | O(1)   |\n# | random access  | O(1)   | O(n)   |\n\n# Use deque when you need fast operations at both ends.\nd = deque([1, 2, 3])\nd.appendleft(0)     # [0, 1, 2, 3]\nd.rotate(1)         # [3, 0, 1, 2] — rotate right\nd.rotate(-1)        # [0, 1, 2, 3] — rotate left",
-       "numbered": false
+       "numbered": false,
+       "out": "['page_0']\n['page_0', 'page_1']\n['page_0', 'page_1', 'page_2']\n['page_0', 'page_1', 'page_2', 'page_3']\n['page_0', 'page_1', 'page_2', 'page_3', 'page_4']\n['page_1', 'page_2', 'page_3', 'page_4', 'page_5']\n['page_2', 'page_3', 'page_4', 'page_5', 'page_6']\n['page_3', 'page_4', 'page_5', 'page_6', 'page_7']"
       }
      ]
     },
@@ -3908,7 +4053,9 @@ EC.receiveLesson({
        "t": "code",
        "lang": "python",
        "code": "from functools import lru_cache\nimport time\n\n# Without cache: O(2^n) — exponential\ndef fib_slow(n):\n    if n < 2: return n\n    return fib_slow(n-1) + fib_slow(n-2)\n\n# With cache: O(n) — linear\n@lru_cache(maxsize=None)\ndef fib_fast(n):\n    if n < 2: return n\n    return fib_fast(n-1) + fib_fast(n-2)\n\n# Timing comparison:\nstart = time.time()\nfib_slow(35)  # ~3-5 seconds\nprint(f\"Slow: {time.time() - start:.4f}s\")\n\nstart = time.time()\nfib_fast(35)  # ~0.00001 seconds\nprint(f\"Fast: {time.time() - start:.6f}s\")\n\n# Cache info:\nprint(fib_fast.cache_info())\n# CacheInfo(hits=33, misses=36, maxsize=None, currsize=36)\n\n# Python 3.9+: @cache is shorthand for @lru_cache(maxsize=None)\nfrom functools import cache",
-       "numbered": false
+       "numbered": false,
+       "out": "Slow: 3.2366s\nFast: 0.000086s\nCacheInfo(hits=33, misses=36, maxsize=None, currsize=36)",
+       "outLabel": "Output · one run (times, ids or order differ between runs)"
       }
      ]
     },
@@ -4053,7 +4200,8 @@ EC.receiveLesson({
        "t": "code",
        "lang": "python",
        "code": "from functools import partial\n\n# Generic function\ndef power(base, exponent):\n    return base ** exponent\n\n# Create specialized functions\nsquare = partial(power, exponent=2)\ncube = partial(power, exponent=3)\n\nprint(square(5))  # 25\nprint(cube(3))    # 27\n\n# Real-world: pre-configured API calls\nimport json\npretty_json = partial(json.dumps, indent=2, sort_keys=True)\nprint(pretty_json({\"b\": 2, \"a\": 1}))\n# {\n#   \"a\": 1,\n#   \"b\": 2\n# }\n\n# Convert int with base\nhex_to_int = partial(int, base=16)\nprint(hex_to_int(\"ff\"))  # 255",
-       "numbered": false
+       "numbered": false,
+       "out": "25\n27\n{\n  \"a\": 1,\n  \"b\": 2\n}\n255"
       }
      ]
     },
@@ -4082,7 +4230,9 @@ EC.receiveLesson({
        "t": "code",
        "lang": "python",
        "code": "from operator import itemgetter, attrgetter, methodcaller, add, mul\n\n# Instead of: lambda x: x[\"name\"]\nget_name = itemgetter(\"name\")\ndata = [{\"name\": \"Bob\", \"age\": 30}, {\"name\": \"Alice\", \"age\": 25}]\nprint(sorted(data, key=get_name))\n# [{'name': 'Alice', 'age': 25}, {'name': 'Bob', 'age': 30}]\n\n# Multi-key: itemgetter(\"grade\", \"age\")\nget_grade_age = itemgetter(\"grade\", \"age\")\n\n# Instead of: lambda x: x.name\nclass Person:\n    def __init__(self, name, age):\n        self.name = name\n        self.age = age\npeople = [Person(\"Bob\", 30), Person(\"Alice\", 25)]\nprint(sorted(people, key=attrgetter(\"age\")))\n\n# Instead of: lambda x: x.upper()\nnames = [\"hello\", \"world\"]\nprint(list(map(methodcaller(\"upper\"), names)))  # ['HELLO', 'WORLD']\n\n# Arithmetic operators\nfrom functools import reduce\nprint(reduce(add, [1, 2, 3, 4]))   # 10\nprint(reduce(mul, [1, 2, 3, 4]))   # 24",
-       "numbered": false
+       "numbered": false,
+       "out": "[{'name': 'Alice', 'age': 25}, {'name': 'Bob', 'age': 30}]\n[<__main__.Person object at 0x000001F1313A87D0>, <__main__.Person object at 0x000001F1313C4440>]\n['HELLO', 'WORLD']\n10\n24",
+       "outLabel": "Output · one run (times, ids or order differ between runs)"
       }
      ]
     },
@@ -4111,7 +4261,9 @@ EC.receiveLesson({
        "t": "code",
        "lang": "python",
        "code": "import time\nfrom contextlib import contextmanager, suppress, redirect_stdout\nimport io\n\n# Using @contextmanager decorator\n@contextmanager\ndef timer(label=\"\"):\n    start = time.perf_counter()\n    try:\n        yield\n    finally:\n        elapsed = time.perf_counter() - start\n        print(f\"{label}: {elapsed:.4f}s\")\n\nwith timer(\"Sort\"):\n    sorted(range(1_000_000, 0, -1))\n# Sort: 0.1234s\n\n# suppress — ignore specific exceptions\nwith suppress(FileNotFoundError):\n    open(\"nonexistent.txt\")\n# No error raised — silently suppressed\n\n# redirect_stdout — capture print output\nf = io.StringIO()\nwith redirect_stdout(f):\n    print(\"captured!\")\noutput = f.getvalue()\nprint(f\"Got: {output}\")  # \"Got: captured!\\n\"",
-       "numbered": false
+       "numbered": false,
+       "out": "Sort: 0.1055s\nGot: captured!",
+       "outLabel": "Output · one run (times, ids or order differ between runs)"
       }
      ]
     },
@@ -4140,7 +4292,8 @@ EC.receiveLesson({
        "t": "code",
        "lang": "python",
        "code": "falsy_values = [\n    False,      # bool\n    None,       # NoneType\n    0,          # int zero\n    0.0,        # float zero\n    0j,         # complex zero\n    \"\",         # empty string\n    [],         # empty list\n    (),         # empty tuple\n    {},         # empty dict\n    set(),      # empty set\n    range(0),   # empty range\n    b\"\",        # empty bytes\n]\n\nfor val in falsy_values:\n    assert not val, f\"{val!r} should be falsy\"\n\n# Custom truthiness: implement __bool__ or __len__\nclass Inventory:\n    def __init__(self, items):\n        self.items = items\n\n    def __bool__(self):\n        return len(self.items) > 0\n\n    def __len__(self):\n        return len(self.items)\n\ninv = Inventory([])\nif not inv:\n    print(\"Empty inventory\")  # This prints\n\n# __bool__ takes precedence over __len__.\n# If neither is defined, object is always truthy.",
-       "numbered": false
+       "numbered": false,
+       "out": "Empty inventory"
       }
      ]
     },
@@ -4169,18 +4322,13 @@ EC.receiveLesson({
        "t": "code",
        "lang": "python",
        "code": "def handle_response(response):\n    match response:\n        case {\"status\": 200, \"data\": data}:\n            print(f\"Success: {data}\")\n        case {\"status\": 404}:\n            print(\"Not found\")\n        case {\"status\": status} if status >= 500:\n            print(f\"Server error: {status}\")\n        case {\"error\": msg}:\n            print(f\"Error: {msg}\")\n        case _:\n            print(f\"Unknown response: {response}\")\n\nhandle_response({\"status\": 200, \"data\": [1, 2, 3]})   # Success: [1, 2, 3]\nhandle_response({\"status\": 404})                         # Not found\nhandle_response({\"status\": 503})                         # Server error: 503\nhandle_response({\"error\": \"timeout\"})                    # Error: timeout\n\n# Pattern matching can destructure:\n# - Sequences: case [x, y, *rest]\n# - Mappings: case {\"key\": value}\n# - Classes: case Point(x=0, y=0)\n# - OR patterns: case \"yes\" | \"y\"\n# - Guards: case x if x > 0",
-       "numbered": false
+       "numbered": false,
+       "out": "Success: [1, 2, 3]\nNot found\nServer error: 503\nError: timeout"
       }
      ]
-    },
-    {
-     "t": "hr"
-    },
-    {
-     "t": "p",
-     "text": "**End of Part 1 — Questions 1–100.**"
     }
-   ]
+   ],
+   "level": "advanced"
   }
  ],
  "takeaways": [

@@ -26,6 +26,8 @@ EC.receiveLesson({
      "items": [
       "**Answer before you reveal.** Even a wrong attempt makes the answer stick; reading first does not.",
       "**Say the complexity out loud** where the problem has one. Getting it wrong is the useful part.",
+      "**Outputs are real.** Every Output panel is what the program printed on CPython 3.14.6 (64-bit, Windows). A panel marked *one run* holds times, ids or orderings that change from run to run, and paths print with `\\` where macOS and Linux print `/`.",
+      "**Filter by level** in the bar. Levels are assigned by rule (the module, the length of the solution and the techniques it needs), so treat them as a guide to order, not a verdict.",
       "Use the bar above to open or close everything at once, and **Ctrl K** to jump to another set."
      ]
     }
@@ -49,7 +51,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -69,7 +72,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -89,7 +93,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -119,7 +124,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -139,7 +145,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -159,7 +166,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -179,7 +187,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -199,7 +208,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -219,7 +229,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -239,7 +250,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -259,7 +271,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -268,7 +281,7 @@ EC.receiveLesson({
    "body": [
     {
      "t": "p",
-     "text": "**Answer:** All similar sizes for the dict structure itself (but string/tuple keys use more total memory) **Explanation:** Dict itself has similar overhead. Key objects take additional memory."
+     "text": "**Answer:** `Int keys: 4688 bytes`, `Str keys: 3328 bytes`, `Tuple keys: 4688 bytes` **Explanation:** A dict whose keys are all `str` uses a compact entry layout without a stored hash (each string caches its own), so its table is smaller; any other key type stores the hash in every entry. `getsizeof` counts only the table, never the key and value objects, so it says nothing about the 100 strings or tuples themselves."
     }
    ],
    "prompt": [
@@ -279,7 +292,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -299,7 +313,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -319,7 +334,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -339,7 +355,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -348,7 +365,7 @@ EC.receiveLesson({
    "body": [
     {
      "t": "p",
-     "text": "**Answer:** `Dict storage size: 56 bytes`, `Slot storage size: 40 bytes` (on 3.11), `Has __dict__ (Dict): True`, `Has __dict__ (Slot): False` **Explanation:** Slots save memory by eliminating per-instance `__dict__`."
+     "text": "**Answer:** `Dict storage size: 48 bytes` (56 on 3.11), `Slot storage size: 40 bytes`, `Has __dict__ (Dict): True`, `Has __dict__ (Slot): False` **Explanation:** Slots save memory by eliminating per-instance `__dict__`."
     }
    ],
    "prompt": [
@@ -359,7 +376,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -379,7 +397,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -399,7 +418,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -419,7 +439,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -439,7 +460,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "expert"
   },
   {
    "t": "drill",
@@ -459,7 +481,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -479,7 +502,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -499,7 +523,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -519,7 +544,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -539,7 +565,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -559,7 +586,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -579,7 +607,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -599,7 +628,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -619,7 +649,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -639,7 +670,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "intermediate"
   }
  ],
  "takeaways": [

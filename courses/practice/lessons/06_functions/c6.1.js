@@ -32,6 +32,8 @@ EC.receiveLesson({
      "items": [
       "**Answer before you reveal.** Even a wrong attempt makes the answer stick; reading first does not.",
       "**Say the complexity out loud** where the problem has one. Getting it wrong is the useful part.",
+      "**Outputs are real.** Every Output panel is what the program printed on CPython 3.14.6 (64-bit, Windows). A panel marked *one run* holds times, ids or orderings that change from run to run, and paths print with `\\` where macOS and Linux print `/`.",
+      "**Filter by level** in the bar. Levels are assigned by rule (the module, the length of the solution and the techniques it needs), so treat them as a guide to order, not a verdict.",
       "Use the bar above to open or close everything at once, and **Ctrl K** to jump to another set."
      ]
     }
@@ -46,9 +48,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def swap(a, b):\n    return b, a\n\nx, y = swap(10, 20)\nprint(f\"x={x}, y={y}\")  # x=20, y=10",
-     "numbered": false
+     "numbered": false,
+     "out": "x=20, y=10"
     }
-   ]
+   ],
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -59,7 +63,8 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def max_of_three(a, b, c):\n    return a if a >= b and a >= c else (b if b >= c else c)\n\nprint(max_of_three(10, 30, 20))  # 30",
-     "numbered": false
+     "numbered": false,
+     "out": "30"
     },
     {
      "t": "p",
@@ -70,9 +75,11 @@ EC.receiveLesson({
      "lang": "python",
      "title": "Alternative",
      "code": "a, b, c = 10, 25, 15\nprint(max(a, b, c))  # Output: 25",
-     "numbered": false
+     "numbered": false,
+     "out": "25"
     }
-   ]
+   ],
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -83,7 +90,8 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def is_even(n):\n    return n % 2 == 0\n\nfor i in range(1, 11):\n    print(f\"{i}: {'Even' if is_even(i) else 'Odd'}\")",
-     "numbered": false
+     "numbered": false,
+     "out": "1: Odd\n2: Even\n3: Odd\n4: Even\n5: Odd\n6: Even\n7: Odd\n8: Even\n9: Odd\n10: Even"
     },
     {
      "t": "p",
@@ -94,9 +102,11 @@ EC.receiveLesson({
      "lang": "python",
      "title": "Alternative",
      "code": "num = 7\nprint(\"Even\" if num % 2 == 0 else \"Odd\")  # Output: Odd",
-     "numbered": false
+     "numbered": false,
+     "out": "Odd"
     }
-   ]
+   ],
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -107,9 +117,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def factorial_iter(n):\n    result = 1\n    for i in range(2, n + 1):\n        result *= i\n    return result\n\nprint(factorial_iter(10))  # 3628800",
-     "numbered": false
+     "numbered": false,
+     "out": "3628800"
     }
-   ]
+   ],
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -120,7 +132,8 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def reverse_string(s):\n    return s[::-1]\n\nprint(reverse_string(\"Hello World\"))  # dlroW olleH",
-     "numbered": false
+     "numbered": false,
+     "out": "dlroW olleH"
     },
     {
      "t": "p",
@@ -131,9 +144,11 @@ EC.receiveLesson({
      "lang": "python",
      "title": "Alternative",
      "code": "s = \"Hello World\"\nprint(s[::-1])  # Output: dlroW olleH",
-     "numbered": false
+     "numbered": false,
+     "out": "dlroW olleH"
     }
-   ]
+   ],
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -144,9 +159,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def is_palindrome(s):\n    s = s.lower().replace(\" \", \"\")\n    return s == s[::-1]\n\nprint(is_palindrome(\"racecar\"))     # True\nprint(is_palindrome(\"A man a plan a canal Panama\".replace(\" \", \"\")))  # True",
-     "numbered": false
+     "numbered": false,
+     "out": "True\nTrue"
     }
-   ]
+   ],
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -157,9 +174,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def lcm(a, b):\n    def gcd(x, y):\n        while y:\n            x, y = y, x % y\n        return x\n    return abs(a * b) // gcd(a, b)\n\nprint(lcm(12, 18))  # 36",
-     "numbered": false
+     "numbered": false,
+     "out": "36"
     }
-   ]
+   ],
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -170,9 +189,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def power(base, exp):\n    if exp == 0:\n        return 1\n    if exp < 0:\n        return 1 / power(base, -exp)\n    result = 1\n    for _ in range(exp):\n        result *= base\n    return result\n\nprint(power(2, 10))   # 1024\nprint(power(5, -2))   # 0.04",
-     "numbered": false
+     "numbered": false,
+     "out": "1024\n0.04"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -183,9 +204,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def is_armstrong(n):\n    digits = str(n)\n    power = len(digits)\n    return n == sum(int(d) ** power for d in digits)\n\nprint([n for n in range(1, 1000) if is_armstrong(n)])  # [1, 2, ..., 153, 370, 371, 407]",
-     "numbered": false
+     "numbered": false,
+     "out": "[1, 2, 3, 4, 5, 6, 7, 8, 9, 153, 370, 371, 407]"
     }
-   ]
+   ],
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -196,9 +219,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def celsius_to_fahrenheit(c):\n    return c * 9/5 + 32\n\ndef fahrenheit_to_celsius(f):\n    return (f - 32) * 5/9\n\nprint(celsius_to_fahrenheit(100))  # 212.0\nprint(fahrenheit_to_celsius(212))  # 100.0",
-     "numbered": false
+     "numbered": false,
+     "out": "212.0\n100.0"
     }
-   ]
+   ],
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -209,9 +234,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def factors(n):\n    return [i for i in range(1, n + 1) if n % i == 0]\n\nprint(factors(36))  # [1, 2, 3, 4, 6, 9, 12, 18, 36]",
-     "numbered": false
+     "numbered": false,
+     "out": "[1, 2, 3, 4, 6, 9, 12, 18, 36]"
     }
-   ]
+   ],
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -222,9 +249,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def binary_to_decimal(binary_str):\n    return sum(int(bit) * 2**i for i, bit in enumerate(reversed(binary_str)))\n\nprint(binary_to_decimal(\"1010\"))   # 10\nprint(binary_to_decimal(\"11111\"))  # 31",
-     "numbered": false
+     "numbered": false,
+     "out": "10\n31"
     }
-   ]
+   ],
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -235,9 +264,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def decimal_to_binary(n):\n    if n == 0:\n        return \"0\"\n    bits = []\n    while n > 0:\n        bits.append(str(n % 2))\n        n //= 2\n    return ''.join(reversed(bits))\n\nprint(decimal_to_binary(10))   # 1010\nprint(decimal_to_binary(255))  # 11111111",
-     "numbered": false
+     "numbered": false,
+     "out": "1010\n11111111"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -248,9 +279,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def is_perfect(n):\n    if n < 2:\n        return False\n    return sum(i for i in range(1, n) if n % i == 0) == n\n\nprint([n for n in range(1, 10001) if is_perfect(n)])  # [6, 28, 496, 8128]",
-     "numbered": false
+     "numbered": false,
+     "out": "[6, 28, 496, 8128]"
     }
-   ]
+   ],
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -261,9 +294,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def multiplication_table(n, upto=10):\n    return [(n, i, n * i) for i in range(1, upto + 1)]\n\nfor a, b, result in multiplication_table(7):\n    print(f\"{a} × {b} = {result}\")",
-     "numbered": false
+     "numbered": false,
+     "out": "7 × 1 = 7\n7 × 2 = 14\n7 × 3 = 21\n7 × 4 = 28\n7 × 5 = 35\n7 × 6 = 42\n7 × 7 = 49\n7 × 8 = 56\n7 × 9 = 63\n7 × 10 = 70"
     }
-   ]
+   ],
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -274,9 +309,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def sum_natural(n):\n    return n * (n + 1) // 2\n\nprint(sum_natural(100))  # 5050",
-     "numbered": false
+     "numbered": false,
+     "out": "5050"
     }
-   ]
+   ],
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -287,9 +324,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def word_frequency(text):\n    words = text.lower().split()\n    freq = {}\n    for word in words:\n        freq[word] = freq.get(word, 0) + 1\n    return dict(sorted(freq.items(), key=lambda x: -x[1]))\n\nprint(word_frequency(\"the cat sat on the mat the cat\"))",
-     "numbered": false
+     "numbered": false,
+     "out": "{'the': 3, 'cat': 2, 'sat': 1, 'on': 1, 'mat': 1}"
     }
-   ]
+   ],
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -300,9 +339,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def matrix_add(A, B):\n    return [[A[i][j] + B[i][j] for j in range(len(A[0]))] for i in range(len(A))]\n\nA = [[1, 2], [3, 4]]\nB = [[5, 6], [7, 8]]\nprint(matrix_add(A, B))  # [[6, 8], [10, 12]]",
-     "numbered": false
+     "numbered": false,
+     "out": "[[6, 8], [10, 12]]"
     }
-   ]
+   ],
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -313,7 +354,8 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def transpose(matrix):\n    return [[matrix[j][i] for j in range(len(matrix))] for i in range(len(matrix[0]))]\n\nm = [[1, 2, 3], [4, 5, 6]]\nprint(transpose(m))  # [[1, 4], [2, 5], [3, 6]]",
-     "numbered": false
+     "numbered": false,
+     "out": "[[1, 4], [2, 5], [3, 6]]"
     },
     {
      "t": "p",
@@ -324,9 +366,11 @@ EC.receiveLesson({
      "lang": "python",
      "title": "Alternative",
      "code": "matrix = [[1, 2, 3], [4, 5, 6], [7, 8, 9]]\ntranspose = list(map(list, zip(*matrix)))\nprint(transpose)  # Output: [[1, 4, 7], [2, 5, 8], [3, 6, 9]]",
-     "numbered": false
+     "numbered": false,
+     "out": "[[1, 4, 7], [2, 5, 8], [3, 6, 9]]"
     }
-   ]
+   ],
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -337,9 +381,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def matrix_multiply(A, B):\n    rows_A, cols_A = len(A), len(A[0])\n    rows_B, cols_B = len(B), len(B[0])\n    result = [[0] * cols_B for _ in range(rows_A)]\n    for i in range(rows_A):\n        for j in range(cols_B):\n            for k in range(cols_A):\n                result[i][j] += A[i][k] * B[k][j]\n    return result\n\nA = [[1, 2], [3, 4]]\nB = [[5, 6], [7, 8]]\nprint(matrix_multiply(A, B))  # [[19, 22], [43, 50]]",
-     "numbered": false
+     "numbered": false,
+     "out": "[[19, 22], [43, 50]]"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -350,9 +396,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def bubble_sort(arr):\n    arr = arr[:]\n    n = len(arr)\n    for i in range(n):\n        swapped = False\n        for j in range(n - i - 1):\n            if arr[j] > arr[j + 1]:\n                arr[j], arr[j + 1] = arr[j + 1], arr[j]\n                swapped = True\n        if not swapped:\n            break\n    return arr\n\nprint(bubble_sort([64, 34, 25, 12, 22, 11, 90]))",
-     "numbered": false
+     "numbered": false,
+     "out": "[11, 12, 22, 25, 34, 64, 90]"
     }
-   ]
+   ],
+   "level": "intermediate"
   }
  ],
  "takeaways": [

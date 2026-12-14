@@ -26,6 +26,8 @@ EC.receiveLesson({
      "items": [
       "**Answer before you reveal.** Even a wrong attempt makes the answer stick; reading first does not.",
       "**Say the complexity out loud** where the problem has one. Getting it wrong is the useful part.",
+      "**Outputs are real.** Every Output panel is what the program printed on CPython 3.14.6 (64-bit, Windows). A panel marked *one run* holds times, ids or orderings that change from run to run, and paths print with `\\` where macOS and Linux print `/`.",
+      "**Filter by level** in the bar. Levels are assigned by rule (the module, the length of the solution and the techniques it needs), so treat them as a guide to order, not a verdict.",
       "Use the bar above to open or close everything at once, and **Ctrl K** to jump to another set."
      ]
     }
@@ -59,7 +61,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -79,7 +82,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -99,7 +103,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -119,7 +124,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -139,7 +145,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -159,7 +166,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -179,7 +187,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -199,7 +208,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -219,7 +229,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -228,14 +239,10 @@ EC.receiveLesson({
    "body": [
     {
      "t": "p",
-     "text": "**Answer:** `{'json': <class 'JSONPlugin'>, 'xml': <class 'XMLPlugin'>}`, `JSON: data` **Explanation:** Plugin system using `__init_subclass__` with custom registration names."
+     "text": "**Answer:** `{'json': <class '__main__.JSONPlugin'>, 'xml': <class '__main__.XMLPlugin'>}`, `JSON: data` **Explanation:** Plugin system using `__init_subclass__` with custom registration names."
     },
     {
      "t": "hr"
-    },
-    {
-     "t": "p",
-     "text": "**From the runnable 650-program set.** These were the `file1`…`file13_questions_*.py` files; they now live here, grouped by topic. Every program below was executed and the **Output** shown under it is that run's real stdout — nothing is hand-written."
     }
    ],
    "prompt": [
@@ -246,7 +253,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -257,19 +265,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "\"\"\"\nSingleton: only one instance of a class can exist.\nMultiple approaches: __new__, decorator, metaclass.\n\"\"\"\n\n\nimport functools\n\nclass Singleton:\n    \"\"\"Singleton using __new__ method.\"\"\"\n    _instance = None\n\n    def __new__(cls, *args, **kwargs):\n        if cls._instance is None:\n            cls._instance = super().__new__(cls)\n        return cls._instance\n\n    def __init__(self, value=None):\n        self.value = value\n\n\ndef singleton_decorator(cls):\n    \"\"\"Singleton as a decorator.\"\"\"\n    instances = {}\n\n    @functools.wraps(cls)\n    def get_instance(*args, **kwargs):\n        if cls not in instances:\n            instances[cls] = cls(*args, **kwargs)\n        return instances[cls]\n    return get_instance\n\n\n@singleton_decorator\nclass Database:\n    def __init__(self, url):\n        self.url = url\n\n\n# Examples\nprint(\"Singleton Pattern\")\ns1 = Singleton(\"first\")\ns2 = Singleton(\"second\")\nprint(s1 is s2)  # True\nprint(s1.value)  # second (last __init__ call)\n\ndb1 = Database(\"localhost:5432\")\ndb2 = Database(\"remote:5432\")\nprint(db1 is db2)  # True\nprint(db1.url)  # localhost:5432 (first call's args)\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Singleton Pattern\nTrue\nsecond\nTrue\nlocalhost:5432",
-     "numbered": false
+     "numbered": false,
+     "out": "Singleton Pattern\nTrue\nsecond\nTrue\nlocalhost:5432"
     }
-   ]
+   ],
+   "level": "expert"
   },
   {
    "t": "drill",
@@ -280,19 +280,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "\"\"\"\nAn immutable class prevents modification of its attributes after creation.\nApproaches: __setattr__ override, __slots__ + frozen dataclass, namedtuple.\n\"\"\"\n\n\nclass ImmutablePoint:\n    \"\"\"Immutable class using __setattr__ override.\"\"\"\n    __slots__ = ('_x', '_y')\n\n    def __init__(self, x, y):\n        object.__setattr__(self, '_x', x)\n        object.__setattr__(self, '_y', y)\n\n    @property\n    def x(self):\n        return self._x\n\n    @property\n    def y(self):\n        return self._y\n\n    def __setattr__(self, name, value):\n        raise AttributeError(\"Cannot modify immutable object\")\n\n    def __delattr__(self, name):\n        raise AttributeError(\"Cannot delete from immutable object\")\n\n    def __repr__(self):\n        return f\"ImmutablePoint(x={self._x}, y={self._y})\"\n\n\nfrom dataclasses import dataclass\n\n\n@dataclass(frozen=True)\nclass FrozenPoint:\n    \"\"\"Immutable class using frozen dataclass.\"\"\"\n    x: float\n    y: float\n\n\n# Examples\nprint(\"Immutable Class\")\np = ImmutablePoint(3, 4)\nprint(p)  # ImmutablePoint(x=3, y=4)\ntry:\n    p.x = 10\nexcept AttributeError as e:\n    print(f\"Error: {e}\")  # Cannot modify immutable object\n\nfp = FrozenPoint(1, 2)\nprint(fp)  # FrozenPoint(x=1, y=2)\ntry:\n    fp.x = 10\nexcept Exception as e:\n    print(f\"Error: {e}\")\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Immutable Class\nImmutablePoint(x=3, y=4)\nError: Cannot modify immutable object\nFrozenPoint(x=1, y=2)\nError: cannot assign to field 'x'",
-     "numbered": false
+     "numbered": false,
+     "out": "Immutable Class\nImmutablePoint(x=3, y=4)\nError: Cannot modify immutable object\nFrozenPoint(x=1, y=2)\nError: cannot assign to field 'x'"
     }
-   ]
+   ],
+   "level": "expert"
   },
   {
    "t": "drill",
@@ -303,19 +295,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "\"\"\"\n__slots__ restricts attribute creation to specified names only.\nBenefits:\n- Faster attribute access\n- Less memory usage (no __dict__)\n- Prevents accidental attribute creation\n\"\"\"\n\n\nclass SlotPoint:\n    \"\"\"Class using __slots__ for memory efficiency.\"\"\"\n    __slots__ = ('x', 'y', 'z')\n\n    def __init__(self, x, y, z=0):\n        self.x = x\n        self.y = y\n        self.z = z\n\n    def distance_from_origin(self):\n        return (self.x ** 2 + self.y ** 2 + self.z ** 2) ** 0.5\n\n    def __repr__(self):\n        return f\"SlotPoint({self.x}, {self.y}, {self.z})\"\n\n\n# Examples\nprint(\"Class with __slots__\")\np = SlotPoint(3, 4)\nprint(p)  # SlotPoint(3, 4, 0)\nprint(p.distance_from_origin())  # 5.0\ntry:\n    p.w = 10  # Can't add new attributes\nexcept AttributeError as e:\n    print(f\"Error: {e}\")\nprint()\n\nimport sys\n# Memory comparison\nclass RegularPoint:\n    def __init__(self, x, y):\n        self.x = x\n        self.y = y\n\nrp = RegularPoint(1, 2)\nsp = SlotPoint(1, 2)\nprint(f\"Regular __dict__ size: {sys.getsizeof(rp.__dict__)} bytes\")\n# SlotPoint has no __dict__\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Class with __slots__\nSlotPoint(3, 4, 0)\n5.0\nError: 'SlotPoint' object has no attribute 'w'\n\nRegular __dict__ size: 296 bytes",
-     "numbered": false
+     "numbered": false,
+     "out": "Class with __slots__\nSlotPoint(3, 4, 0)\n5.0\nError: 'SlotPoint' object has no attribute 'w' and no __dict__ for setting new attributes\n\nRegular __dict__ size: 296 bytes"
     }
-   ]
+   ],
+   "level": "expert"
   },
   {
    "t": "drill",
@@ -326,19 +310,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "\"\"\"\n__getattr__ is called ONLY when normal attribute lookup fails.\nIt's the fallback method when an attribute is not found.\nDifferent from __getattribute__ which is called for EVERY attribute access.\n\"\"\"\n\n\nclass DynamicAttributes:\n    \"\"\"Class with dynamic attribute generation.\"\"\"\n\n    def __init__(self):\n        self.data = {\"name\": \"Python\", \"version\": 3.11}\n\n    def __getattr__(self, name):\n        \"\"\"Called when attribute is not found normally.\"\"\"\n        if name in self.__dict__.get('data', {}):\n            return self.data[name]\n        raise AttributeError(f\"'{type(self).__name__}' has no attribute '{name}'\")\n\n\nclass DefaultDict:\n    \"\"\"Class that returns a default for missing attributes.\"\"\"\n\n    def __init__(self, **kwargs):\n        self.__dict__.update(kwargs)\n\n    def __getattr__(self, name):\n        return f\"<{name} not set>\"\n\n\n# Examples\nprint(\"Override __getattr__\")\nobj = DynamicAttributes()\nprint(obj.name)  # Python (from data dict)\nprint(obj.version)  # 3.11\n\nd = DefaultDict(x=10, y=20)\nprint(d.x)  # 10\nprint(d.z)  # <z not set>\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Override __getattr__\nPython\n3.11\n10\n<z not set>",
-     "numbered": false
+     "numbered": false,
+     "out": "Override __getattr__\nPython\n3.11\n10\n<z not set>"
     }
-   ]
+   ],
+   "level": "expert"
   },
   {
    "t": "drill",
@@ -349,19 +325,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "\"\"\"\n__getattribute__ is called for EVERY attribute access on an instance.\nBe careful of infinite recursion - use object.__getattribute__ for internal access.\nThis is a powerful but dangerous method to override.\n\"\"\"\n\n\nclass LoggedAccess:\n    \"\"\"Class that logs every attribute access.\"\"\"\n\n    def __init__(self, **kwargs):\n        for k, v in kwargs.items():\n            object.__setattr__(self, k, v)\n\n    def __getattribute__(self, name):\n        \"\"\"Called for every attribute access.\"\"\"\n        if not name.startswith('_'):\n            print(f\"Accessing attribute: {name}\")\n        # MUST use object.__getattribute__ to avoid infinite recursion\n        return object.__getattribute__(self, name)\n\n\nclass ReadOnly:\n    \"\"\"Class where all attributes become read-only after init.\"\"\"\n\n    def __init__(self, **kwargs):\n        object.__setattr__(self, '_initialized', False)\n        for k, v in kwargs.items():\n            object.__setattr__(self, k, v)\n        object.__setattr__(self, '_initialized', True)\n\n    def __setattr__(self, name, value):\n        if object.__getattribute__(self, '_initialized'):\n            raise AttributeError(\"Cannot modify read-only object\")\n        object.__setattr__(self, name, value)\n\n\n# Examples\nprint(\"Override __getattribute__\")\nobj = LoggedAccess(name=\"Python\", version=3)\n_ = obj.name  # Logs: Accessing attribute: name\n_ = obj.version  # Logs: Accessing attribute: version\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Override __getattribute__\nAccessing attribute: name\nAccessing attribute: version",
-     "numbered": false
+     "numbered": false,
+     "out": "Override __getattribute__\nAccessing attribute: name\nAccessing attribute: version"
     }
-   ]
+   ],
+   "level": "expert"
   },
   {
    "t": "drill",
@@ -372,19 +340,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "\"\"\"\nDescriptors define how attribute access is handled.\nMust implement at least one of: __get__, __set__, __delete__.\nData descriptor: implements __set__ and/or __delete__\nNon-data descriptor: implements only __get__\n\"\"\"\n\n\nclass Validated:\n    \"\"\"Data descriptor that validates values.\"\"\"\n\n    def __init__(self, min_value=None, max_value=None):\n        self.min_value = min_value\n        self.max_value = max_value\n\n    def __set_name__(self, owner, name):\n        self.name = name\n        self.private_name = f\"_{name}\"\n\n    def __get__(self, obj, objtype=None):\n        if obj is None:\n            return self\n        return getattr(obj, self.private_name, None)\n\n    def __set__(self, obj, value):\n        if self.min_value is not None and value < self.min_value:\n            raise ValueError(f\"{self.name} must be >= {self.min_value}\")\n        if self.max_value is not None and value > self.max_value:\n            raise ValueError(f\"{self.name} must be <= {self.max_value}\")\n        setattr(obj, self.private_name, value)\n\n    def __delete__(self, obj):\n        delattr(obj, self.private_name)\n\n\nclass TypeChecked:\n    \"\"\"Descriptor that enforces type checking.\"\"\"\n\n    def __init__(self, expected_type):\n        self.expected_type = expected_type\n\n    def __set_name__(self, owner, name):\n        self.name = name\n        self.private_name = f\"_{name}\"\n\n    def __get__(self, obj, objtype=None):\n        if obj is None:\n            return self\n        return getattr(obj, self.private_name, None)\n\n    def __set__(self, obj, value):\n        if not isinstance(value, self.expected_type):\n            raise TypeError(\n                f\"{self.name} must be {self.expected_type.__name__}, \"\n                f\"got {type(value).__name__}\"\n            )\n        setattr(obj, self.private_name, value)\n\n\nclass Person:\n    \"\"\"Class using descriptors for validation.\"\"\"\n    name = TypeChecked(str)\n    age = Validated(min_value=0, max_value=150)\n\n    def __init__(self, name, age):\n        self.name = name\n        self.age = age\n\n    def __repr__(self):\n        return f\"Person(name={self.name!r}, age={self.age})\"\n\n\n# Examples\nprint(\"Descriptor Class\")\np = Person(\"Alice\", 30)\nprint(p)  # Person(name='Alice', age=30)\ntry:\n    p.age = -5\nexcept ValueError as e:\n    print(f\"Error: {e}\")  # age must be >= 0\ntry:\n    p.name = 123\nexcept TypeError as e:\n    print(f\"Error: {e}\")  # name must be str\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Descriptor Class\nPerson(name='Alice', age=30)\nError: age must be >= 0\nError: name must be str, got int",
-     "numbered": false
+     "numbered": false,
+     "out": "Descriptor Class\nPerson(name='Alice', age=30)\nError: age must be >= 0\nError: name must be str, got int"
     }
-   ]
+   ],
+   "level": "expert"
   },
   {
    "t": "drill",
@@ -395,19 +355,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "\"\"\"\nA simplified ORM that maps Python classes to database-like records.\nSupports field definition, validation, and basic CRUD operations in memory.\n\"\"\"\n\n\nclass Field:\n    \"\"\"Base field descriptor for ORM.\"\"\"\n\n    def __init__(self, field_type, required=True, default=None):\n        self.field_type = field_type\n        self.required = required\n        self.default = default\n\n    def __set_name__(self, owner, name):\n        self.name = name\n        self.private_name = f\"_{name}\"\n\n    def __get__(self, obj, objtype=None):\n        if obj is None:\n            return self\n        return getattr(obj, self.private_name, self.default)\n\n    def __set__(self, obj, value):\n        if value is None and self.required:\n            raise ValueError(f\"{self.name} is required\")\n        if value is not None and not isinstance(value, self.field_type):\n            raise TypeError(\n                f\"{self.name} must be {self.field_type.__name__}\"\n            )\n        setattr(obj, self.private_name, value)\n\n\nclass StringField(Field):\n    def __init__(self, max_length=None, **kwargs):\n        super().__init__(str, **kwargs)\n        self.max_length = max_length\n\n    def __set__(self, obj, value):\n        super().__set__(obj, value)\n        if value and self.max_length and len(value) > self.max_length:\n            raise ValueError(\n                f\"{self.name} exceeds max length of {self.max_length}\"\n            )\n\n\nclass IntField(Field):\n    def __init__(self, min_value=None, max_value=None, **kwargs):\n        super().__init__(int, **kwargs)\n        self.min_value = min_value\n        self.max_value = max_value\n\n    def __set__(self, obj, value):\n        super().__set__(obj, value)\n        if value is not None:\n            if self.min_value is not None and value < self.min_value:\n                raise ValueError(f\"{self.name} must be >= {self.min_value}\")\n            if self.max_value is not None and value > self.max_value:\n                raise ValueError(f\"{self.name} must be <= {self.max_value}\")\n\n\nclass ModelMeta(type):\n    \"\"\"Metaclass that collects field definitions.\"\"\"\n\n    def __new__(mcs, name, bases, namespace):\n        fields = {}\n        for key, value in namespace.items():\n            if isinstance(value, Field):\n                fields[key] = value\n        namespace['_fields'] = fields\n        namespace['_storage'] = []  # In-memory storage\n        namespace['_id_counter'] = 0\n        return super().__new__(mcs, name, bases, namespace)\n\n\nclass Model(metaclass=ModelMeta):\n    \"\"\"Base model class with CRUD operations.\"\"\"\n\n    def __init__(self, **kwargs):\n        for field_name, field in self._fields.items():\n            value = kwargs.get(field_name, field.default)\n            setattr(self, field_name, value)\n        self.__class__._id_counter += 1\n        self.id = self.__class__._id_counter\n\n    def save(self):\n        \"\"\"Save instance to storage.\"\"\"\n        # Check if already exists (update)\n        for i, record in enumerate(self._storage):\n            if record.id == self.id:\n                self._storage[i] = self\n                return self\n        self._storage.append(self)\n        return self\n\n    @classmethod\n    def all(cls):\n        \"\"\"Return all records.\"\"\"\n        return cls._storage[:]\n\n    @classmethod\n    def find(cls, **kwargs):\n        \"\"\"Find records matching criteria.\"\"\"\n        results = []\n        for record in cls._storage:\n            match = all(\n                getattr(record, k, None) == v for k, v in kwargs.items()\n            )\n            if match:\n                results.append(record)\n        return results\n\n    @classmethod\n    def get(cls, id):\n        \"\"\"Get a record by ID.\"\"\"\n        for record in cls._storage:\n            if record.id == id:\n                return record\n        return None\n\n    def delete(self):\n        \"\"\"Delete this record.\"\"\"\n        self._storage[:] = [r for r in self._storage if r.id != self.id]\n\n    def to_dict(self):\n        \"\"\"Convert to dictionary.\"\"\"\n        data = {\"id\": self.id}\n        for field_name in self._fields:\n            data[field_name] = getattr(self, field_name)\n        return data\n\n    def __repr__(self):\n        fields = \", \".join(f\"{k}={getattr(self, k)!r}\" for k in self._fields)\n        return f\"{self.__class__.__name__}(id={self.id}, {fields})\"\n\n\n# Define a User model\nclass User(Model):\n    name = StringField(max_length=50)\n    email = StringField(max_length=100)\n    age = IntField(min_value=0, max_value=150)\n\n\n# Examples\nprint(\"Simple ORM-like Model\")\nuser1 = User(name=\"Alice\", email=\"alice@example.com\", age=30)\nuser1.save()\nuser2 = User(name=\"Bob\", email=\"bob@example.com\", age=25)\nuser2.save()\nuser3 = User(name=\"Alice\", email=\"alice2@example.com\", age=28)\nuser3.save()\n\nprint(f\"All users: {User.all()}\")\nprint(f\"Find Alice: {User.find(name='Alice')}\")\nprint(f\"Get by ID 2: {User.get(2)}\")\nprint(f\"User 1 dict: {user1.to_dict()}\")\n\ntry:\n    bad_user = User(name=\"X\" * 100, email=\"test@test.com\", age=30)\nexcept ValueError as e:\n    print(f\"Validation error: {e}\")\nprint()\n\n\n# STRING ALGORITHMS - EXTENDED (Q651 - Q652, bonus)",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Simple ORM-like Model\nAll users: [User(id=1, name='Alice', email='alice@example.com', age=30), User(id=2, name='Bob', email='bob@example.com', age=25), User(id=3, name='Alice', email='alice2@example.com', age=28)]\nFind Alice: [User(id=1, name='Alice', email='alice@example.com', age=30), User(id=3, name='Alice', email='alice2@example.com', age=28)]\nGet by ID 2: User(id=2, name='Bob', email='bob@example.com', age=25)\nUser 1 dict: {'id': 1, 'name': 'Alice', 'email': 'alice@example.com', 'age': 30}\nValidation error: name exceeds max length of 50",
-     "numbered": false
+     "numbered": false,
+     "out": "Simple ORM-like Model\nAll users: [User(id=1, name='Alice', email='alice@example.com', age=30), User(id=2, name='Bob', email='bob@example.com', age=25), User(id=3, name='Alice', email='alice2@example.com', age=28)]\nFind Alice: [User(id=1, name='Alice', email='alice@example.com', age=30), User(id=3, name='Alice', email='alice2@example.com', age=28)]\nGet by ID 2: User(id=2, name='Bob', email='bob@example.com', age=25)\nUser 1 dict: {'id': 1, 'name': 'Alice', 'email': 'alice@example.com', 'age': 30}\nValidation error: name exceeds max length of 50"
     }
-   ]
+   ],
+   "level": "expert"
   }
  ],
  "takeaways": [

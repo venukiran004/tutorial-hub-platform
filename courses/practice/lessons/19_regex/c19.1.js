@@ -26,6 +26,8 @@ EC.receiveLesson({
      "items": [
       "**Answer before you reveal.** Even a wrong attempt makes the answer stick; reading first does not.",
       "**Say the complexity out loud** where the problem has one. Getting it wrong is the useful part.",
+      "**Outputs are real.** Every Output panel is what the program printed on CPython 3.14.6 (64-bit, Windows). A panel marked *one run* holds times, ids or orderings that change from run to run, and paths print with `\\` where macOS and Linux print `/`.",
+      "**Filter by level** in the bar. Levels are assigned by rule (the module, the length of the solution and the techniques it needs), so treat them as a guide to order, not a verdict.",
       "Use the bar above to open or close everything at once, and **Ctrl K** to jump to another set."
      ]
     }
@@ -40,9 +42,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "class CronParser:\n    FIELDS = [\"minute\", \"hour\", \"day_of_month\", \"month\", \"day_of_week\"]\n    RANGES = [(0,59), (0,23), (1,31), (1,12), (0,6)]\n    \n    @staticmethod\n    def parse_field(field, min_val, max_val):\n        if field == \"*\":\n            return list(range(min_val, max_val + 1))\n        if \"/\" in field:\n            base, step = field.split(\"/\")\n            start = min_val if base == \"*\" else int(base)\n            return list(range(start, max_val + 1, int(step)))\n        if \"-\" in field:\n            start, end = map(int, field.split(\"-\"))\n            return list(range(start, end + 1))\n        if \",\" in field:\n            return [int(x) for x in field.split(\",\")]\n        return [int(field)]\n    \n    @classmethod\n    def parse(cls, expression):\n        parts = expression.split()\n        if len(parts) != 5:\n            raise ValueError(\"Cron expression must have 5 fields\")\n        result = {}\n        for i, (field, (min_v, max_v)) in enumerate(zip(parts, cls.RANGES)):\n            result[cls.FIELDS[i]] = cls.parse_field(field, min_v, max_v)\n        return result\n    \n    @classmethod\n    def describe(cls, expression):\n        parsed = cls.parse(expression)\n        desc = []\n        if parsed[\"minute\"] != list(range(0, 60)):\n            desc.append(f\"At minute {','.join(map(str, parsed['minute']))}\")\n        if parsed[\"hour\"] != list(range(0, 24)):\n            desc.append(f\"at hour {','.join(map(str, parsed['hour']))}\")\n        return \" \".join(desc) or \"Every minute\"\n\nprint(CronParser.parse(\"*/15 9-17 * * 1-5\"))\nprint(CronParser.describe(\"30 9 * * *\"))\n# Output: At minute 30 at hour 9",
-     "numbered": false
+     "numbered": false,
+     "out": "{'minute': [0, 15, 30, 45], 'hour': [9, 10, 11, 12, 13, 14, 15, 16, 17], 'day_of_month': [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31], 'month': [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12], 'day_of_week': [1, 2, 3, 4, 5]}\nAt minute 30 at hour 9"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -53,9 +57,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import os\nimport json\n\nclass EnvManager:\n    def __init__(self, env_file=\".env\"):\n        self.env_file = env_file\n        self.vars = {}\n    \n    def load_from_string(self, content):\n        for line in content.strip().split(\"\\n\"):\n            line = line.strip()\n            if not line or line.startswith(\"#\"):\n                continue\n            if \"=\" in line:\n                key, value = line.split(\"=\", 1)\n                value = value.strip().strip('\"').strip(\"'\")\n                self.vars[key.strip()] = value\n    \n    def get(self, key, default=None):\n        return self.vars.get(key, os.environ.get(key, default))\n    \n    def set(self, key, value):\n        self.vars[key] = str(value)\n    \n    def validate(self, required_keys):\n        missing = [k for k in required_keys if not self.get(k)]\n        if missing:\n            raise ValueError(f\"Missing required env vars: {missing}\")\n    \n    def to_dict(self):\n        return dict(self.vars)\n\nenv = EnvManager()\nenv.load_from_string(\"\"\"\nDATABASE_URL=postgresql://localhost:5432/mydb\nSECRET_KEY=my-secret-key-123\nDEBUG=true\n# This is a comment\nREDIS_URL=\"redis://localhost:6379\"\n\"\"\")\n\nprint(env.get(\"DATABASE_URL\"))  # postgresql://localhost:5432/mydb\nprint(env.get(\"DEBUG\"))         # true\nprint(env.get(\"MISSING\", \"default\"))  # default",
-     "numbered": false
+     "numbered": false,
+     "out": "postgresql://localhost:5432/mydb\ntrue\ndefault"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -66,9 +72,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "class Pipeline:\n    def __init__(self):\n        self.steps = []\n    \n    def add(self, name, func):\n        self.steps.append((name, func))\n        return self\n    \n    def run(self, data, verbose=True):\n        result = data\n        for name, func in self.steps:\n            if verbose:\n                print(f\"  Step '{name}': input={str(result)[:50]}\")\n            result = func(result)\n            if verbose:\n                print(f\"  Step '{name}': output={str(result)[:50]}\")\n        return result\n\n# Text processing pipeline\npipeline = Pipeline()\npipeline.add(\"lowercase\", str.lower)\npipeline.add(\"strip\", str.strip)\npipeline.add(\"remove_punctuation\", lambda s: ''.join(c for c in s if c.isalnum() or c.isspace()))\npipeline.add(\"split\", str.split)\npipeline.add(\"unique\", lambda words: list(dict.fromkeys(words)))\npipeline.add(\"sort\", sorted)\n\nresult = pipeline.run(\"  Hello, World! Hello Python!  \")\nprint(f\"\\nResult: {result}\")\n# Output: ['hello', 'python', 'world']",
-     "numbered": false
+     "numbered": false,
+     "out": "  Step 'lowercase': input=  Hello, World! Hello Python!  \n  Step 'lowercase': output=  hello, world! hello python!  \n  Step 'strip': input=  hello, world! hello python!  \n  Step 'strip': output=hello, world! hello python!\n  Step 'remove_punctuation': input=hello, world! hello python!\n  Step 'remove_punctuation': output=hello world hello python\n  Step 'split': input=hello world hello python\n  Step 'split': output=['hello', 'world', 'hello', 'python']\n  Step 'unique': input=['hello', 'world', 'hello', 'python']\n  Step 'unique': output=['hello', 'world', 'python']\n  Step 'sort': input=['hello', 'world', 'python']\n  Step 'sort': output=['hello', 'python', 'world']\n\nResult: ['hello', 'python', 'world']"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -79,9 +87,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def json_path(data, path):\n    parts = path.strip(\"$.\").split(\".\")\n    current = data\n    for part in parts:\n        if not part:\n            continue\n        # Array index\n        if \"[\" in part:\n            key = part[:part.index(\"[\")]\n            idx = int(part[part.index(\"[\")+1:part.index(\"]\")])\n            if key:\n                current = current[key]\n            current = current[idx]\n        elif isinstance(current, dict):\n            current = current.get(part)\n        elif isinstance(current, list):\n            current = [item.get(part) if isinstance(item, dict) else None for item in current]\n        if current is None:\n            return None\n    return current\n\ndata = {\n    \"store\": {\n        \"books\": [\n            {\"title\": \"Python 101\", \"price\": 29.99},\n            {\"title\": \"ML Guide\", \"price\": 49.99},\n            {\"title\": \"Deep Learning\", \"price\": 59.99}\n        ],\n        \"location\": \"NYC\"\n    }\n}\n\nprint(json_path(data, \"$.store.location\"))       # NYC\nprint(json_path(data, \"$.store.books[0].title\"))  # Python 101\nprint(json_path(data, \"$.store.books[1].price\"))  # 49.99",
-     "numbered": false
+     "numbered": false,
+     "out": "NYC\nPython 101\n49.99"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -92,9 +102,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import re\n\nclass TemplateEngine:\n    def __init__(self):\n        self.filters = {\n            \"upper\": str.upper,\n            \"lower\": str.lower,\n            \"title\": str.title,\n            \"len\": len,\n        }\n    \n    def render(self, template, context):\n        def replace_var(match):\n            expr = match.group(1).strip()\n            parts = expr.split(\"|\")\n            var_name = parts[0].strip()\n            \n            # Resolve variable\n            value = context\n            for key in var_name.split(\".\"):\n                if isinstance(value, dict):\n                    value = value.get(key, \"\")\n                else:\n                    value = getattr(value, key, \"\")\n            \n            # Apply filters\n            for f in parts[1:]:\n                f = f.strip()\n                if f in self.filters:\n                    value = self.filters[f](value)\n            \n            return str(value)\n        \n        result = re.sub(r'\\{\\{(.+?)\\}\\}', replace_var, template)\n        return result\n\nengine = TemplateEngine()\ntemplate = \"Hello {{ user.name | title }}! You have {{ count }} messages.\"\ncontext = {\"user\": {\"name\": \"john doe\"}, \"count\": 5}\nprint(engine.render(template, context))\n# Output: Hello John Doe! You have 5 messages.",
-     "numbered": false
+     "numbered": false,
+     "out": "Hello John Doe! You have 5 messages."
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -105,9 +117,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def unified_diff(text1, text2, name1=\"file1\", name2=\"file2\"):\n    lines1 = text1.splitlines()\n    lines2 = text2.splitlines()\n    \n    # Simple LCS-based diff\n    m, n = len(lines1), len(lines2)\n    dp = [[0]*(n+1) for _ in range(m+1)]\n    for i in range(1, m+1):\n        for j in range(1, n+1):\n            if lines1[i-1] == lines2[j-1]:\n                dp[i][j] = dp[i-1][j-1] + 1\n            else:\n                dp[i][j] = max(dp[i-1][j], dp[i][j-1])\n    \n    # Backtrack\n    diff = []\n    i, j = m, n\n    while i > 0 or j > 0:\n        if i > 0 and j > 0 and lines1[i-1] == lines2[j-1]:\n            diff.append((\"  \", lines1[i-1]))\n            i -= 1; j -= 1\n        elif j > 0 and (i == 0 or dp[i][j-1] >= dp[i-1][j]):\n            diff.append((\"+ \", lines2[j-1]))\n            j -= 1\n        else:\n            diff.append((\"- \", lines1[i-1]))\n            i -= 1\n    \n    diff.reverse()\n    print(f\"--- {name1}\\n+++ {name2}\")\n    for prefix, line in diff:\n        print(f\"{prefix}{line}\")\n\ntext1 = \"line 1\\nline 2\\nline 3\\nline 4\"\ntext2 = \"line 1\\nline 2 modified\\nline 3\\nline 5\"\nunified_diff(text1, text2)",
-     "numbered": false
+     "numbered": false,
+     "out": "--- file1\n+++ file2\n  line 1\n- line 2\n+ line 2 modified\n  line 3\n- line 4\n+ line 5"
     }
-   ]
+   ],
+   "level": "expert"
   },
   {
    "t": "drill",
@@ -118,9 +132,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import time\nfrom collections import deque\nfrom enum import Enum\n\nclass TaskStatus(Enum):\n    PENDING = \"pending\"\n    RUNNING = \"running\"\n    COMPLETED = \"completed\"\n    FAILED = \"failed\"\n\nclass TaskQueue:\n    def __init__(self):\n        self.queue = deque()\n        self.results = {}\n        self.task_id = 0\n    \n    def submit(self, name, func, *args):\n        self.task_id += 1\n        task = {\"id\": self.task_id, \"name\": name, \"func\": func, \"args\": args, \"status\": TaskStatus.PENDING}\n        self.queue.append(task)\n        return self.task_id\n    \n    def process_next(self):\n        if not self.queue:\n            return None\n        task = self.queue.popleft()\n        task[\"status\"] = TaskStatus.RUNNING\n        try:\n            result = task[\"func\"](*task[\"args\"])\n            task[\"status\"] = TaskStatus.COMPLETED\n            self.results[task[\"id\"]] = {\"status\": \"success\", \"result\": result}\n        except Exception as e:\n            task[\"status\"] = TaskStatus.FAILED\n            self.results[task[\"id\"]] = {\"status\": \"error\", \"error\": str(e)}\n        return task[\"id\"]\n    \n    def process_all(self):\n        while self.queue:\n            tid = self.process_next()\n            r = self.results[tid]\n            print(f\"Task {tid}: {r['status']} = {r.get('result', r.get('error'))}\")\n\ntq = TaskQueue()\ntq.submit(\"square\", lambda x: x**2, 5)\ntq.submit(\"divide\", lambda a, b: a/b, 10, 3)\ntq.submit(\"fail\", lambda: 1/0)\ntq.process_all()",
-     "numbered": false
+     "numbered": false,
+     "out": "Task 1: success = 25\nTask 2: success = 3.3333333333333335\nTask 3: error = division by zero"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -131,9 +147,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "class TableFormatter:\n    def __init__(self, headers, alignment=None):\n        self.headers = headers\n        self.rows = []\n        self.alignment = alignment or [\"<\"] * len(headers)\n    \n    def add_row(self, *values):\n        self.rows.append(values)\n        return self\n    \n    def render(self, style=\"simple\"):\n        all_data = [self.headers] + self.rows\n        widths = [max(len(str(row[i])) for row in all_data) for i in range(len(self.headers))]\n        \n        def format_row(row, fill=\" \"):\n            cells = []\n            for val, width, align in zip(row, widths, self.alignment):\n                if align == \">\":\n                    cells.append(str(val).rjust(width))\n                elif align == \"^\":\n                    cells.append(str(val).center(width))\n                else:\n                    cells.append(str(val).ljust(width))\n            return \" | \".join(cells)\n        \n        lines = []\n        lines.append(format_row(self.headers))\n        lines.append(\"-+-\".join(\"-\" * w for w in widths))\n        for row in self.rows:\n            lines.append(format_row(row))\n        return \"\\n\".join(lines)\n\ntable = TableFormatter([\"Name\", \"Score\", \"Grade\"], [\"<\", \">\", \"^\"])\ntable.add_row(\"Alice\", 95, \"A\")\ntable.add_row(\"Bob\", 82, \"B+\")\ntable.add_row(\"Charlie\", 91, \"A-\")\nprint(table.render())",
-     "numbered": false
+     "numbered": false,
+     "out": "Name    | Score | Grade\n--------+-------+------\nAlice   |    95 |   A  \nBob     |    82 |   B+ \nCharlie |    91 |   A-"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -144,9 +162,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "class Menu:\n    def __init__(self, title=\"Menu\"):\n        self.title = title\n        self.options = []\n    \n    def add_option(self, label, action):\n        self.options.append((label, action))\n        return self\n    \n    def display(self):\n        print(f\"\\n{'='*30}\")\n        print(f\" {self.title}\")\n        print(f\"{'='*30}\")\n        for i, (label, _) in enumerate(self.options, 1):\n            print(f\"  {i}. {label}\")\n        print(f\"  0. Exit\")\n        print(f\"{'='*30}\")\n    \n    def run_once(self, choice):\n        if 1 <= choice <= len(self.options):\n            label, action = self.options[choice - 1]\n            print(f\"\\n> {label}\")\n            return action()\n        return None\n\nmenu = Menu(\"File Manager\")\nmenu.add_option(\"List files\", lambda: print(\"Listing files...\"))\nmenu.add_option(\"Create file\", lambda: print(\"Creating file...\"))\nmenu.add_option(\"Delete file\", lambda: print(\"Deleting file...\"))\nmenu.display()\nmenu.run_once(1)  # Simulating choice 1",
-     "numbered": false
+     "numbered": false,
+     "out": "\n==============================\n File Manager\n==============================\n  1. List files\n  2. Create file\n  3. Delete file\n  0. Exit\n==============================\n\n> List files\nListing files..."
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -157,9 +177,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "class Colors:\n    RESET = \"\\033[0m\"\n    RED = \"\\033[91m\"\n    GREEN = \"\\033[92m\"\n    YELLOW = \"\\033[93m\"\n    BLUE = \"\\033[94m\"\n    MAGENTA = \"\\033[95m\"\n    CYAN = \"\\033[96m\"\n    BOLD = \"\\033[1m\"\n    DIM = \"\\033[2m\"\n    UNDERLINE = \"\\033[4m\"\n\ndef colored(text, color):\n    return f\"{color}{text}{Colors.RESET}\"\n\ndef success(msg): print(colored(f\"✓ {msg}\", Colors.GREEN))\ndef error(msg): print(colored(f\"✗ {msg}\", Colors.RED))\ndef warning(msg): print(colored(f\"⚠ {msg}\", Colors.YELLOW))\ndef info(msg): print(colored(f\"ℹ {msg}\", Colors.CYAN))\n\nsuccess(\"Build completed successfully\")\nerror(\"Test failed: expected 5, got 4\")\nwarning(\"Deprecated function used\")\ninfo(\"Processing 1000 records\")\nprint(colored(\"BOLD TEXT\", Colors.BOLD))",
-     "numbered": false
+     "numbered": false,
+     "out": "\u001b[92m✓ Build completed successfully\u001b[0m\n\u001b[91m✗ Test failed: expected 5, got 4\u001b[0m\n\u001b[93m⚠ Deprecated function used\u001b[0m\n\u001b[96mℹ Processing 1000 records\u001b[0m\n\u001b[1mBOLD TEXT\u001b[0m"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -170,9 +192,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import subprocess\nimport shlex\n\nclass Shell:\n    @staticmethod\n    def run(command, capture=True, timeout=30):\n        try:\n            result = subprocess.run(\n                command if isinstance(command, list) else shlex.split(command),\n                capture_output=capture,\n                text=True,\n                timeout=timeout\n            )\n            return {\n                \"stdout\": result.stdout.strip(),\n                \"stderr\": result.stderr.strip(),\n                \"returncode\": result.returncode,\n                \"success\": result.returncode == 0\n            }\n        except subprocess.TimeoutExpired:\n            return {\"stdout\": \"\", \"stderr\": \"TIMEOUT\", \"returncode\": -1, \"success\": False}\n        except FileNotFoundError:\n            return {\"stdout\": \"\", \"stderr\": \"Command not found\", \"returncode\": -1, \"success\": False}\n    \n    @staticmethod\n    def pipe(commands):\n        \"\"\"Chain multiple commands with pipes\"\"\"\n        prev_output = None\n        for cmd in commands:\n            result = subprocess.run(\n                shlex.split(cmd),\n                input=prev_output, capture_output=True, text=True\n            )\n            prev_output = result.stdout\n        return prev_output.strip()\n\n# Usage\nresult = Shell.run(\"echo Hello World\")\nprint(result)  # {'stdout': 'Hello World', 'success': True, ...}",
-     "numbered": false
+     "numbered": false,
+     "out": "{'stdout': '', 'stderr': 'Command not found', 'returncode': -1, 'success': False}"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -183,9 +207,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import re\n\ndef markdown_to_html(md):\n    lines = md.split(\"\\n\")\n    html = []\n    in_list = False\n    \n    for line in lines:\n        # Headers\n        if line.startswith(\"### \"):\n            html.append(f\"<h3>{line[4:]}</h3>\")\n        elif line.startswith(\"## \"):\n            html.append(f\"<h2>{line[3:]}</h2>\")\n        elif line.startswith(\"# \"):\n            html.append(f\"<h1>{line[2:]}</h1>\")\n        # Lists\n        elif line.startswith(\"- \"):\n            if not in_list:\n                html.append(\"<ul>\")\n                in_list = True\n            html.append(f\"  <li>{line[2:]}</li>\")\n        else:\n            if in_list:\n                html.append(\"</ul>\")\n                in_list = False\n            if line.strip():\n                # Inline formatting\n                line = re.sub(r'\\*\\*(.+?)\\*\\*', r'<strong>\\1</strong>', line)\n                line = re.sub(r'\\*(.+?)\\*', r'<em>\\1</em>', line)\n                line = re.sub(r'`(.+?)`', r'<code>\\1</code>', line)\n                html.append(f\"<p>{line}</p>\")\n    \n    if in_list:\n        html.append(\"</ul>\")\n    return \"\\n\".join(html)\n\nmd = \"\"\"# Title\n## Subtitle\n\nThis is **bold** and *italic* and `code`.\n\n- Item 1\n- Item 2\n- Item 3\n\nAnother paragraph.\"\"\"\n\nprint(markdown_to_html(md))",
-     "numbered": false
+     "numbered": false,
+     "out": "<h1>Title</h1>\n<h2>Subtitle</h2>\n<p>This is <strong>bold</strong> and <em>italic</em> and <code>code</code>.</p>\n<ul>\n  <li>Item 1</li>\n  <li>Item 2</li>\n  <li>Item 3</li>\n</ul>\n<p>Another paragraph.</p>"
     }
-   ]
+   ],
+   "level": "expert"
   },
   {
    "t": "drill",
@@ -196,9 +222,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "class Validator:\n    def __init__(self):\n        self.rules = {}\n        self.errors = []\n    \n    def add_rule(self, field, rule_type, **kwargs):\n        self.rules.setdefault(field, []).append((rule_type, kwargs))\n        return self\n    \n    def validate(self, data):\n        self.errors = []\n        for field, rules in self.rules.items():\n            value = data.get(field)\n            for rule_type, kwargs in rules:\n                error = self._check(field, value, rule_type, kwargs)\n                if error:\n                    self.errors.append(error)\n        return len(self.errors) == 0\n    \n    def _check(self, field, value, rule_type, kwargs):\n        if rule_type == \"required\" and (value is None or value == \"\"):\n            return f\"{field}: is required\"\n        if value is None:\n            return None\n        if rule_type == \"min_length\" and len(str(value)) < kwargs[\"length\"]:\n            return f\"{field}: min length is {kwargs['length']}\"\n        if rule_type == \"max_value\" and value > kwargs[\"value\"]:\n            return f\"{field}: max value is {kwargs['value']}\"\n        if rule_type == \"pattern\" and not __import__('re').match(kwargs[\"regex\"], str(value)):\n            return f\"{field}: invalid format\"\n        if rule_type == \"type\" and not isinstance(value, kwargs[\"expected\"]):\n            return f\"{field}: expected {kwargs['expected'].__name__}\"\n        return None\n\nv = Validator()\nv.add_rule(\"name\", \"required\").add_rule(\"name\", \"min_length\", length=2)\nv.add_rule(\"email\", \"required\").add_rule(\"email\", \"pattern\", regex=r\".+@.+\\..+\")\nv.add_rule(\"age\", \"required\").add_rule(\"age\", \"type\", expected=int).add_rule(\"age\", \"max_value\", value=120)\n\nprint(v.validate({\"name\": \"A\", \"email\": \"bad\", \"age\": 150}))  # False\nfor e in v.errors:\n    print(f\"  ✗ {e}\")",
-     "numbered": false
+     "numbered": false,
+     "out": "False\n  ✗ name: min length is 2\n  ✗ email: invalid format\n  ✗ age: max value is 120"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -209,9 +237,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import re\n\ndef parse_git_log(log_text):\n    commits = []\n    current = None\n    \n    for line in log_text.strip().split(\"\\n\"):\n        if line.startswith(\"commit \"):\n            if current:\n                commits.append(current)\n            current = {\"hash\": line[7:], \"message\": \"\"}\n        elif line.startswith(\"Author: \"):\n            match = re.match(r\"Author: (.+) <(.+)>\", line)\n            if match and current:\n                current[\"author\"] = match.group(1)\n                current[\"email\"] = match.group(2)\n        elif line.startswith(\"Date: \"):\n            if current:\n                current[\"date\"] = line[6:].strip()\n        elif line.strip() and current:\n            current[\"message\"] = line.strip()\n    \n    if current:\n        commits.append(current)\n    return commits\n\nlog = \"\"\"commit abc123def456\nAuthor: Alice <alice@example.com>\nDate:   Mon Jan 15 10:30:00 2024\n\n    Add user authentication\n\ncommit def789ghi012\nAuthor: Bob <bob@example.com>\nDate:   Sun Jan 14 15:45:00 2024\n\n    Fix database connection bug\"\"\"\n\ncommits = parse_git_log(log)\nfor c in commits:\n    print(f\"{c['hash'][:7]} | {c['author']} | {c['message']}\")",
-     "numbered": false
+     "numbered": false,
+     "out": "abc123d | Alice | Add user authentication\ndef789g | Bob | Fix database connection bug"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -221,10 +251,12 @@ EC.receiveLesson({
     {
      "t": "code",
      "lang": "python",
-     "code": "import os\nimport sys\n\nclass ProjectBootstrapper:\n    TEMPLATES = {\n        \"python\": {\n            \"files\": {\n                \"main.py\": '\"\"\"Main entry point.\"\"\"\\n\\ndef main():\\n    print(\"Hello!\")\\n\\nif __name__ == \"__main__\":\\n    main()\\n',\n                \"requirements.txt\": \"\",\n                \"README.md\": \"# {name}\\n\\n## Setup\\n```bash\\npip install -r requirements.txt\\npython main.py\\n```\\n\",\n                \".gitignore\": \"__pycache__/\\n*.pyc\\n.env\\nvenv/\\n\",\n            },\n            \"dirs\": [\"src\", \"tests\", \"docs\"]\n        },\n        \"fastapi\": {\n            \"files\": {\n                \"app/main.py\": 'from fastapi import FastAPI\\n\\napp = FastAPI()\\n\\n@app.get(\"/\")\\ndef root():\\n    return {\"message\": \"Hello\"}\\n',\n                \"app/__init__.py\": \"\",\n                \"requirements.txt\": \"fastapi\\nuvicorn\\n\",\n                \"Dockerfile\": \"FROM python:3.11-slim\\nWORKDIR /app\\nCOPY . .\\nRUN pip install -r requirements.txt\\nCMD [\\\"uvicorn\\\", \\\"app.main:app\\\", \\\"--host\\\", \\\"0.0.0.0\\\"]\\n\",\n            },\n            \"dirs\": [\"app\", \"tests\"]\n        }\n    }\n    \n    @classmethod\n    def create(cls, name, template=\"python\"):\n        config = cls.TEMPLATES.get(template)\n        if not config:\n            print(f\"Unknown template: {template}\")\n            return\n        \n        print(f\"Creating project '{name}' with template '{template}'\")\n        for d in config[\"dirs\"]:\n            path = os.path.join(name, d)\n            print(f\"  📁 {path}\")\n        \n        for filepath, content in config[\"files\"].items():\n            content = content.replace(\"{name}\", name)\n            path = os.path.join(name, filepath)\n            print(f\"  📄 {path}\")\n        \n        print(f\"\\n✓ Project '{name}' created successfully!\")\n\nProjectBootstrapper.create(\"my_api\", \"fastapi\")",
-     "numbered": false
+     "code": "from pathlib import Path\n\nclass ProjectBootstrapper:\n    TEMPLATES = {\n        \"python\": {\n            \"files\": {\n                \"main.py\": '\"\"\"Main entry point.\"\"\"\\n\\ndef main():\\n    print(\"Hello!\")\\n\\nif __name__ == \"__main__\":\\n    main()\\n',\n                \"requirements.txt\": \"\",\n                \"README.md\": \"# {name}\\n\\n## Setup\\n```bash\\npip install -r requirements.txt\\npython main.py\\n```\\n\",\n                \".gitignore\": \"__pycache__/\\n*.pyc\\n.env\\nvenv/\\n\",\n            },\n            \"dirs\": [\"src\", \"tests\", \"docs\"]\n        },\n        \"fastapi\": {\n            \"files\": {\n                \"app/main.py\": 'from fastapi import FastAPI\\n\\napp = FastAPI()\\n\\n@app.get(\"/\")\\ndef root():\\n    return {\"message\": \"Hello\"}\\n',\n                \"app/__init__.py\": \"\",\n                \"requirements.txt\": \"fastapi\\nuvicorn\\n\",\n                \"Dockerfile\": \"FROM python:3.14-slim\\nWORKDIR /app\\nCOPY . .\\nRUN pip install -r requirements.txt\\nCMD [\\\"uvicorn\\\", \\\"app.main:app\\\", \\\"--host\\\", \\\"0.0.0.0\\\"]\\n\",\n            },\n            \"dirs\": [\"app\", \"tests\"]\n        }\n    }\n    \n    @classmethod\n    def create(cls, name, template=\"python\"):\n        config = cls.TEMPLATES.get(template)\n        if not config:\n            print(f\"Unknown template: {template}\")\n            return\n        \n        print(f\"Creating project '{name}' with template '{template}'\")\n        for d in config[\"dirs\"]:\n            path = Path(name, d)\n            print(f\"  📁 {path}\")\n        \n        for filepath, content in config[\"files\"].items():\n            content = content.replace(\"{name}\", name)\n            path = Path(name, filepath)          # one separator style throughout\n            print(f\"  📄 {path}\")\n        \n        print(f\"\\n✓ Planned project '{name}' (dry run: nothing was written)\")\n\nProjectBootstrapper.create(\"my_api\", \"fastapi\")",
+     "numbered": false,
+     "out": "Creating project 'my_api' with template 'fastapi'\n  📁 my_api\\app\n  📁 my_api\\tests\n  📄 my_api\\app\\main.py\n  📄 my_api\\app\\__init__.py\n  📄 my_api\\requirements.txt\n  📄 my_api\\Dockerfile\n\n✓ Planned project 'my_api' (dry run: nothing was written)"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -235,9 +267,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import re\n\ntext = \"id=42 name=ada\"\nprint(re.match(r\"id=(\\d+)\", text).group(1))       # Output: 42\nprint(re.match(r\"name\", text))                    # Output: None\nprint(re.search(r\"name=(\\w+)\", text).group(1))    # Output: ada\nprint(bool(re.fullmatch(r\"id=\\d+ name=\\w+\", text)))   # Output: True\n\n# match anchors at the START, search scans, fullmatch must consume everything.",
-     "numbered": false
+     "numbered": false,
+     "out": "42\nNone\nada\nTrue"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -248,9 +282,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import re\n\nLOG = re.compile(r\"(?P<level>\\w+)\\s+(?P<time>[\\d:]+)\\s+(?P<msg>.+)\")\nm = LOG.match(\"ERROR 12:30:05 disk full\")\n\nprint(m.group(\"level\"))          # Output: ERROR\nprint(m.group(\"time\"))           # Output: 12:30:05\nprint(m.groupdict())\n# Output: {'level': 'ERROR', 'time': '12:30:05', 'msg': 'disk full'}\n\n# Adding a group in the middle renumbers everything; names survive edits.",
-     "numbered": false
+     "numbered": false,
+     "out": "ERROR\n12:30:05\n{'level': 'ERROR', 'time': '12:30:05', 'msg': 'disk full'}"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -261,9 +297,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import re\n\nhtml = \"<b>bold</b> and <i>italic</i>\"\nprint(re.findall(r\"<.+>\", html))        # Output: ['<b>bold</b> and <i>italic</i>']\nprint(re.findall(r\"<.+?>\", html))       # Output: ['<b>', '</b>', '<i>', '</i>']\n\n# .+ takes as much as it can and backtracks; .+? takes as little as it can.",
-     "numbered": false
+     "numbered": false,
+     "out": "['<b>bold</b> and <i>italic</i>']\n['<b>', '</b>', '<i>', '</i>']"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -274,9 +312,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import re\n\ndef redact(m):\n    digits = m.group(0)\n    return digits[:2] + \"*\" * (len(digits) - 2)\n\ntext = \"cards 4111111111111111 and 5500005555555559\"\nprint(re.sub(r\"\\d{12,19}\", redact, text))\n# Output: cards 41************** and 55**************\n\nprint(re.sub(r\"(\\w+)@(\\w+)\", r\"\\2 at \\1\", \"ada@example\"))\n# Output: example at ada",
-     "numbered": false
+     "numbered": false,
+     "out": "cards 41************** and 55**************\nexample at ada"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -287,9 +327,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import re\n\nWORD = re.compile(r\"\\b[a-z]{4,}\\b\", re.IGNORECASE)\nlines = [\"The quick brown fox\", \"jumps over\", \"a lazy dog\"]\n\nfound = []\nfor line in lines:\n    found.extend(WORD.findall(line))\nprint(found)             # Output: ['quick', 'brown', 'jumps', 'over', 'lazy']\n\n# re.compile hoists the parse out of the loop. re module-level calls cache too,\n# but only the last 512 patterns.",
-     "numbered": false
+     "numbered": false,
+     "out": "['quick', 'brown', 'jumps', 'over', 'lazy']"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -300,9 +342,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import re\nimport time\n\nevil = re.compile(r\"(a+)+$\")\nsubject = \"a\" * 22 + \"b\"          # never matches, but the engine tries hard\n\nstart = time.perf_counter()\nprint(bool(evil.search(subject)))      # Output: False\nslow = time.perf_counter() - start\n\nsafe = re.compile(r\"a+$\")\nstart = time.perf_counter()\nprint(bool(safe.search(subject)))      # Output: False\nfast = time.perf_counter() - start\n\nprint(\"nested quantifier is far slower:\", slow > fast * 5)\n# Output: nested quantifier is far slower: True\n\n# (a+)+ can split the a-run exponentially many ways. Never nest quantifiers\n# around a pattern that can match the empty-ish same text.",
-     "numbered": false
+     "numbered": false,
+     "out": "False\nFalse\nnested quantifier is far slower: True"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -313,9 +357,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import re\n\nDATE = re.compile(r\"\"\"\n    (?P<year>\\d{4})    # four-digit year\n    -\n    (?P<month>\\d{2})   # two-digit month\n    -\n    (?P<day>\\d{2})     # two-digit day\n\"\"\", re.VERBOSE)\n\nm = DATE.match(\"2026-08-20\")\nprint(m.groupdict())\n# Output: {'year': '2026', 'month': '08', 'day': '20'}\n\n# In VERBOSE mode whitespace is ignored and # starts a comment, so a pattern\n# can be reviewed like code instead of decoded like a puzzle.",
-     "numbered": false
+     "numbered": false,
+     "out": "{'year': '2026', 'month': '08', 'day': '20'}"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -326,9 +372,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import re\n\nprices = \"cost 30 USD, fee 12 EUR, tax 5 USD\"\nprint(re.findall(r\"\\d+(?= USD)\", prices))        # Output: ['30', '5']\nprint(re.findall(r\"(?<=fee )\\d+\", prices))       # Output: ['12']\nprint(re.findall(r\"\\b(?!fee)\\w+ \\d+\", prices))  # Output: ['cost 30', 'tax 5']\n\n# Lookarounds assert without consuming, so the match itself stays clean.",
-     "numbered": false
+     "numbered": false,
+     "out": "['30', '5']\n['12']\n['cost 30', 'tax 5']"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -339,9 +387,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import sys\nimport types\n\nmod = types.ModuleType(\"demo_mod\")\nexec(\"print('module body runs'); VALUE = 1\", mod.__dict__)   # Output: module body runs\nsys.modules[\"demo_mod\"] = mod\n\nimport demo_mod as m1\nimport demo_mod as m2         # no second execution\nprint(m1 is m2)               # Output: True\nprint(m1.VALUE)               # Output: 1\n\n# Top-level module code runs exactly once per interpreter, on first import.",
-     "numbered": false
+     "numbered": false,
+     "out": "module body runs\nTrue\n1"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -352,9 +402,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import subprocess\nimport sys\n\nopen(\"cli.py\", \"w\", encoding=\"utf-8\").write(\n    \"def main():\\n\"\n    \"    print('running as a script')\\n\"\n    \"\\n\"\n    \"print('__name__ is', __name__)\\n\"\n    \"if __name__ == '__main__':\\n\"\n    \"    main()\\n\")\n\nprint(subprocess.run([sys.executable, \"cli.py\"], capture_output=True,\n                     text=True).stdout.strip())\n# Output: __name__ is __main__\n# Output: running as a script\n\nprint(subprocess.run([sys.executable, \"-c\", \"import cli\"], capture_output=True,\n                     text=True).stdout.strip())\n# Output: __name__ is cli",
-     "numbered": false
+     "numbered": false,
+     "out": "__name__ is __main__\nrunning as a script\n__name__ is cli"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -365,9 +417,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import subprocess\nimport sys\n\nopen(\"mod_a.py\", \"w\", encoding=\"utf-8\").write(\n    \"import mod_b\\nNAME = 'a'\\nprint('a sees b.NAME =', mod_b.NAME)\\n\")\nopen(\"mod_b.py\", \"w\", encoding=\"utf-8\").write(\n    \"import mod_a\\nNAME = 'b'\\nprint('b sees a.NAME =', getattr(mod_a, 'NAME', '<missing>'))\\n\")\n\nr = subprocess.run([sys.executable, \"-c\", \"import mod_a\"],\n                   capture_output=True, text=True)\nprint(r.stdout.strip())\n# Output: b sees a.NAME = <missing>\n# Output: a sees b.NAME = b\n\n# When b imports a, a is still executing and has no NAME yet. Import the module,\n# not the name, and reference attributes late - or restructure.",
-     "numbered": false
+     "numbered": false,
+     "out": "b sees a.NAME = <missing>\na sees b.NAME = b"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -378,9 +432,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import os\nimport subprocess\nimport sys\n\nos.makedirs(\"pkg2\", exist_ok=True)\nopen(\"pkg2/__init__.py\", \"w\").write(\"\")\nopen(\"pkg2/helper.py\", \"w\", encoding=\"utf-8\").write(\"VALUE = 7\\n\")\nopen(\"pkg2/main.py\", \"w\", encoding=\"utf-8\").write(\n    \"from .helper import VALUE\\nprint('value is', VALUE)\\n\")\n\nok = subprocess.run([sys.executable, \"-m\", \"pkg2.main\"],\n                    capture_output=True, text=True)\nprint(ok.stdout.strip())            # Output: value is 7\n\nbad = subprocess.run([sys.executable, \"pkg2/main.py\"],\n                     capture_output=True, text=True)\nprint(\"direct run fails:\", \"ImportError\" in bad.stderr or \"attempted relative\" in bad.stderr)\n# Output: direct run fails: True\n\n# A relative import needs the package context that -m provides.",
-     "numbered": false
+     "numbered": false,
+     "out": "value is 7\ndirect run fails: True"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -391,9 +447,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import argparse\n\nparser = argparse.ArgumentParser(prog=\"tool\", description=\"demo\")\nparser.add_argument(\"source\")\nparser.add_argument(\"-o\", \"--output\", default=\"out.txt\")\nparser.add_argument(\"-v\", \"--verbose\", action=\"store_true\")\nparser.add_argument(\"-n\", \"--count\", type=int, default=1)\n\nargs = parser.parse_args([\"input.txt\", \"-o\", \"result.txt\", \"-v\", \"-n\", \"3\"])\nprint(args.source, args.output, args.verbose, args.count)\n# Output: input.txt result.txt True 3\n\ndefaults = parser.parse_args([\"only.txt\"])\nprint(defaults.output, defaults.verbose, defaults.count)\n# Output: out.txt False 1",
-     "numbered": false
+     "numbered": false,
+     "out": "input.txt result.txt True 3\nout.txt False 1"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -404,9 +462,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import argparse\n\nparser = argparse.ArgumentParser(prog=\"git-ish\")\nsubs = parser.add_subparsers(dest=\"command\", required=True)\n\nadd = subs.add_parser(\"add\")\nadd.add_argument(\"files\", nargs=\"+\")\n\ncommit = subs.add_parser(\"commit\")\ncommit.add_argument(\"-m\", \"--message\", required=True)\n\nprint(vars(parser.parse_args([\"add\", \"a.py\", \"b.py\"])))\n# Output: {'command': 'add', 'files': ['a.py', 'b.py']}\nprint(vars(parser.parse_args([\"commit\", \"-m\", \"fix\"])))\n# Output: {'command': 'commit', 'message': 'fix'}",
-     "numbered": false
+     "numbered": false,
+     "out": "{'command': 'add', 'files': ['a.py', 'b.py']}\n{'command': 'commit', 'message': 'fix'}"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -417,9 +477,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import unittest\n\ndef divide(a, b):\n    if b == 0:\n        raise ZeroDivisionError(\"b must not be zero\")\n    return a / b\n\nclass TestDivide(unittest.TestCase):\n    def setUp(self):\n        self.cases = [(10, 2, 5.0), (9, 3, 3.0)]\n\n    def test_values(self):\n        for a, b, expected in self.cases:\n            with self.subTest(a=a, b=b):\n                self.assertEqual(divide(a, b), expected)\n\n    def test_zero(self):\n        with self.assertRaises(ZeroDivisionError):\n            divide(1, 0)\n\nresult = unittest.TextTestRunner(verbosity=0).run(\n    unittest.TestLoader().loadTestsFromTestCase(TestDivide))\nprint(\"ran:\", result.testsRun, \"failures:\", len(result.failures))\n# Output: ran: 2 failures: 0",
-     "numbered": false
+     "numbered": false,
+     "out": "ran: 2 failures: 0"
     }
-   ]
+   ],
+   "level": "advanced"
   }
  ],
  "takeaways": [

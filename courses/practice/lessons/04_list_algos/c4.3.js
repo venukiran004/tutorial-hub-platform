@@ -26,6 +26,8 @@ EC.receiveLesson({
      "items": [
       "**Answer before you reveal.** Even a wrong attempt makes the answer stick; reading first does not.",
       "**Say the complexity out loud** where the problem has one. Getting it wrong is the useful part.",
+      "**Outputs are real.** Every Output panel is what the program printed on CPython 3.14.6 (64-bit, Windows). A panel marked *one run* holds times, ids or orderings that change from run to run, and paths print with `\\` where macOS and Linux print `/`.",
+      "**Filter by level** in the bar. Levels are assigned by rule (the module, the length of the solution and the techniques it needs), so treat them as a guide to order, not a verdict.",
       "Use the bar above to open or close everything at once, and **Ctrl K** to jump to another set."
      ]
     }
@@ -40,9 +42,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def knapsack(weights, values, capacity):\n    n = len(weights)\n    dp = [[0] * (capacity + 1) for _ in range(n + 1)]\n    for i in range(1, n + 1):\n        for w in range(capacity + 1):\n            dp[i][w] = dp[i-1][w]\n            if weights[i-1] <= w:\n                dp[i][w] = max(dp[i][w], dp[i-1][w-weights[i-1]] + values[i-1])\n    return dp[n][capacity]\n\nprint(knapsack([1,3,4,5], [1,4,5,7], 7))  # Output: 9",
-     "numbered": false
+     "numbered": false,
+     "out": "9"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -53,9 +57,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def can_jump(nums):\n    max_reach = 0\n    for i, jump in enumerate(nums):\n        if i > max_reach:\n            return False\n        max_reach = max(max_reach, i + jump)\n    return True\n\nprint(can_jump([2,3,1,1,4]))  # True\nprint(can_jump([3,2,1,0,4]))  # False",
-     "numbered": false
+     "numbered": false,
+     "out": "True\nFalse"
     }
-   ]
+   ],
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -66,9 +72,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def rob(nums):\n    if not nums: return 0\n    if len(nums) <= 2: return max(nums)\n    dp = [0] * len(nums)\n    dp[0], dp[1] = nums[0], max(nums[0], nums[1])\n    for i in range(2, len(nums)):\n        dp[i] = max(dp[i-1], dp[i-2] + nums[i])\n    return dp[-1]\n\nprint(rob([2, 7, 9, 3, 1]))  # Output: 12 (2+9+1)\nprint(rob([1, 2, 3, 1]))     # Output: 4 (1+3)",
-     "numbered": false
+     "numbered": false,
+     "out": "12\n4"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -79,9 +87,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def max_non_adjacent(nums):\n    include = exclude = 0\n    for num in nums:\n        new_include = exclude + num\n        exclude = max(include, exclude)\n        include = new_include\n    return max(include, exclude)\n\nprint(max_non_adjacent([5, 5, 10, 100, 10, 5]))  # Output: 110\nprint(max_non_adjacent([3, 2, 5, 10, 7]))         # Output: 15",
-     "numbered": false
+     "numbered": false,
+     "out": "110\n15"
     }
-   ]
+   ],
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -92,9 +102,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def min_platforms(arrivals, departures):\n    arrivals.sort()\n    departures.sort()\n    platforms = max_platforms = 0\n    i = j = 0\n    while i < len(arrivals):\n        if arrivals[i] <= departures[j]:\n            platforms += 1\n            max_platforms = max(max_platforms, platforms)\n            i += 1\n        else:\n            platforms -= 1\n            j += 1\n    return max_platforms\n\narr = [900, 940, 950, 1100, 1500, 1800]\ndep = [910, 1200, 1120, 1130, 1900, 2000]\nprint(min_platforms(arr, dep))  # Output: 3",
-     "numbered": false
+     "numbered": false,
+     "out": "3"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -105,9 +117,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def max_meetings(starts, ends):\n    meetings = sorted(zip(starts, ends), key=lambda x: x[1])\n    count = 1\n    last_end = meetings[0][1]\n    for start, end in meetings[1:]:\n        if start > last_end:\n            count += 1\n            last_end = end\n    return count\n\nprint(max_meetings([1,3,0,5,8,5], [2,4,6,7,9,9]))\n# Output: 4",
-     "numbered": false
+     "numbered": false,
+     "out": "4"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -118,9 +132,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def min_arrows(points):\n    if not points:\n        return 0\n    points.sort(key=lambda x: x[1])\n    arrows = 1\n    end = points[0][1]\n    for s, e in points[1:]:\n        if s > end:\n            arrows += 1\n            end = e\n    return arrows\n\nprint(min_arrows([[10,16],[2,8],[1,6],[7,12]]))\n# Output: 2",
-     "numbered": false
+     "numbered": false,
+     "out": "2"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -131,9 +147,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "from functools import cmp_to_key\n\ndef largest_number(nums):\n    nums = list(map(str, nums))\n    nums.sort(key=cmp_to_key(lambda a, b: -1 if a+b > b+a else 1))\n    result = ''.join(nums)\n    return result if result[0] != '0' else '0'\n\nprint(largest_number([3, 30, 34, 5, 9]))  # Output: \"9534330\"\nprint(largest_number([10, 2]))              # Output: \"210\"",
-     "numbered": false
+     "numbered": false,
+     "out": "9534330\n210"
     }
-   ]
+   ],
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -144,9 +162,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "class Stack:\n    def __init__(self):\n        self.items = []\n    def push(self, val): self.items.append(val)\n    def pop(self): return self.items.pop() if self.items else None\n    def peek(self): return self.items[-1] if self.items else None\n    def is_empty(self): return len(self.items) == 0\n    def size(self): return len(self.items)\n\ns = Stack()\ns.push(10); s.push(20); s.push(30)\nprint(s.pop())   # 30\nprint(s.peek())  # 20\nprint(s.size())  # 2",
-     "numbered": false
+     "numbered": false,
+     "out": "30\n20\n2"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -157,9 +177,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "from collections import deque\n\nclass Queue:\n    def __init__(self):\n        self.items = deque()\n    def enqueue(self, val): self.items.append(val)\n    def dequeue(self): return self.items.popleft() if self.items else None\n    def front(self): return self.items[0] if self.items else None\n    def is_empty(self): return len(self.items) == 0\n\nq = Queue()\nq.enqueue(10); q.enqueue(20); q.enqueue(30)\nprint(q.dequeue())  # 10\nprint(q.front())    # 20",
-     "numbered": false
+     "numbered": false,
+     "out": "10\n20"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -170,9 +192,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import heapq\n\nclass PriorityQueue:\n    def __init__(self):\n        self.heap = []\n    def push(self, priority, item):\n        heapq.heappush(self.heap, (priority, item))\n    def pop(self):\n        return heapq.heappop(self.heap)[1]\n    def peek(self):\n        return self.heap[0][1] if self.heap else None\n\npq = PriorityQueue()\npq.push(3, \"Low\"); pq.push(1, \"High\"); pq.push(2, \"Medium\")\nprint(pq.pop())  # High\nprint(pq.pop())  # Medium\nprint(pq.pop())  # Low",
-     "numbered": false
+     "numbered": false,
+     "out": "High\nMedium\nLow"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -183,9 +207,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "class MinHeap:\n    def __init__(self):\n        self.heap = []\n    \n    def push(self, val):\n        self.heap.append(val)\n        self._sift_up(len(self.heap) - 1)\n    \n    def pop(self):\n        if not self.heap: return None\n        self.heap[0], self.heap[-1] = self.heap[-1], self.heap[0]\n        val = self.heap.pop()\n        if self.heap: self._sift_down(0)\n        return val\n    \n    def _sift_up(self, i):\n        parent = (i - 1) // 2\n        while i > 0 and self.heap[i] < self.heap[parent]:\n            self.heap[i], self.heap[parent] = self.heap[parent], self.heap[i]\n            i = parent; parent = (i - 1) // 2\n    \n    def _sift_down(self, i):\n        n = len(self.heap)\n        while True:\n            smallest = i\n            left, right = 2*i+1, 2*i+2\n            if left < n and self.heap[left] < self.heap[smallest]: smallest = left\n            if right < n and self.heap[right] < self.heap[smallest]: smallest = right\n            if smallest == i: break\n            self.heap[i], self.heap[smallest] = self.heap[smallest], self.heap[i]\n            i = smallest\n\nh = MinHeap()\nfor v in [5, 3, 8, 1, 4]:\n    h.push(v)\nprint([h.pop() for _ in range(5)])  # [1, 3, 4, 5, 8]",
-     "numbered": false
+     "numbered": false,
+     "out": "[1, 3, 4, 5, 8]"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -196,9 +222,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import heapq\n\nclass MedianFinder:\n    def __init__(self):\n        self.small = []  # max heap (negated)\n        self.large = []  # min heap\n    \n    def add(self, num):\n        heapq.heappush(self.small, -num)\n        heapq.heappush(self.large, -heapq.heappop(self.small))\n        if len(self.large) > len(self.small):\n            heapq.heappush(self.small, -heapq.heappop(self.large))\n    \n    def median(self):\n        if len(self.small) > len(self.large):\n            return -self.small[0]\n        return (-self.small[0] + self.large[0]) / 2\n\nmf = MedianFinder()\nfor n in [5, 15, 1, 3]:\n    mf.add(n)\n    print(f\"Added {n}, Median: {mf.median()}\")\n# Added 5, Median: 5 | Added 15, Median: 10.0 | Added 1, Median: 5 | Added 3, Median: 4.0",
-     "numbered": false
+     "numbered": false,
+     "out": "Added 5, Median: 5\nAdded 15, Median: 10.0\nAdded 1, Median: 5\nAdded 3, Median: 4.0"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -209,9 +237,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def merge_sort(lst):\n    if len(lst) <= 1:\n        return lst\n    mid = len(lst) // 2\n    left = merge_sort(lst[:mid])\n    right = merge_sort(lst[mid:])\n    return merge(left, right)\n\ndef merge(left, right):\n    result = []\n    i = j = 0\n    while i < len(left) and j < len(right):\n        if left[i] <= right[j]:\n            result.append(left[i]); i += 1\n        else:\n            result.append(right[j]); j += 1\n    result.extend(left[i:])\n    result.extend(right[j:])\n    return result\n\nprint(merge_sort([38, 27, 43, 3, 9, 82, 10]))\n# Output: [3, 9, 10, 27, 38, 43, 82]",
-     "numbered": false
+     "numbered": false,
+     "out": "[3, 9, 10, 27, 38, 43, 82]"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -222,7 +252,8 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def quick_sort(lst):\n    if len(lst) <= 1:\n        return lst\n    pivot = lst[len(lst) // 2]\n    left = [x for x in lst if x < pivot]\n    middle = [x for x in lst if x == pivot]\n    right = [x for x in lst if x > pivot]\n    return quick_sort(left) + middle + quick_sort(right)\n\nprint(quick_sort([64, 34, 25, 12, 22, 11, 90]))\n# Output: [11, 12, 22, 25, 34, 64, 90]",
-     "numbered": false
+     "numbered": false,
+     "out": "[11, 12, 22, 25, 34, 64, 90]"
     },
     {
      "t": "p",
@@ -233,9 +264,11 @@ EC.receiveLesson({
      "lang": "python",
      "title": "Alternative — a comprehension",
      "code": "def quick_sort(arr):\n    if len(arr) <= 1:\n        return arr\n    pivot = arr[len(arr) // 2]\n    left = [x for x in arr if x < pivot]\n    middle = [x for x in arr if x == pivot]\n    right = [x for x in arr if x > pivot]\n    return quick_sort(left) + middle + quick_sort(right)\n\nprint(quick_sort([3, 6, 8, 10, 1, 2, 1]))\n# Output: [1, 1, 2, 3, 6, 8, 10]",
-     "numbered": false
+     "numbered": false,
+     "out": "[1, 1, 2, 3, 6, 8, 10]"
     }
-   ]
+   ],
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -246,9 +279,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def bubble_sort(lst):\n    n = len(lst)\n    for i in range(n):\n        swapped = False\n        for j in range(n - i - 1):\n            if lst[j] > lst[j+1]:\n                lst[j], lst[j+1] = lst[j+1], lst[j]\n                swapped = True\n        if not swapped:\n            break\n    return lst\n\nprint(bubble_sort([64, 34, 25, 12, 22, 11, 90]))\n# Output: [11, 12, 22, 25, 34, 64, 90]",
-     "numbered": false
+     "numbered": false,
+     "out": "[11, 12, 22, 25, 34, 64, 90]"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -259,9 +294,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def heap_sort(lst):\n    def heapify(arr, n, i):\n        largest = i\n        left, right = 2*i+1, 2*i+2\n        if left < n and arr[left] > arr[largest]: largest = left\n        if right < n and arr[right] > arr[largest]: largest = right\n        if largest != i:\n            arr[i], arr[largest] = arr[largest], arr[i]\n            heapify(arr, n, largest)\n    \n    n = len(lst)\n    for i in range(n//2 - 1, -1, -1):\n        heapify(lst, n, i)\n    for i in range(n-1, 0, -1):\n        lst[0], lst[i] = lst[i], lst[0]\n        heapify(lst, i, 0)\n    return lst\n\nprint(heap_sort([12, 11, 13, 5, 6, 7]))\n# Output: [5, 6, 7, 11, 12, 13]",
-     "numbered": false
+     "numbered": false,
+     "out": "[5, 6, 7, 11, 12, 13]"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -272,9 +309,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "students = [\n    (\"Alice\", 85, 22),\n    (\"Bob\", 92, 20),\n    (\"Charlie\", 85, 21),\n    (\"Diana\", 92, 22)\n]\n\n# Sort by score desc, then age asc\nsorted_students = sorted(students, key=lambda x: (-x[1], x[2]))\nfor s in sorted_students:\n    print(s)\n# ('Bob', 92, 20), ('Diana', 92, 22), ('Charlie', 85, 21), ('Alice', 85, 22)",
-     "numbered": false
+     "numbered": false,
+     "out": "('Bob', 92, 20)\n('Diana', 92, 22)\n('Charlie', 85, 21)\n('Alice', 85, 22)"
     }
-   ]
+   ],
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -285,9 +324,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "data = [(3, 'c'), (1, 'b'), (2, 'a'), (1, 'a'), (3, 'a')]\n\n# Python's sort is stable — equal elements keep original order\nsorted_data = sorted(data, key=lambda x: x[0])\nprint(sorted_data)\n# [(1, 'b'), (1, 'a'), (2, 'a'), (3, 'c'), (3, 'a')]\n# Both 1s and 3s keep their original relative order",
-     "numbered": false
+     "numbered": false,
+     "out": "[(1, 'b'), (1, 'a'), (2, 'a'), (3, 'c'), (3, 'a')]"
     }
-   ]
+   ],
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -298,9 +339,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def longest_subarray_sum(nums, k):\n    max_len = 0\n    current_sum = 0\n    left = 0\n    for right in range(len(nums)):\n        current_sum += nums[right]\n        while current_sum > k and left <= right:\n            current_sum -= nums[left]\n            left += 1\n        max_len = max(max_len, right - left + 1)\n    return max_len\n\nprint(longest_subarray_sum([1, 2, 3, 4, 5], 9))  # Output: 3 ([2,3,4])\nprint(longest_subarray_sum([3, 1, 2, 1, 4], 5))   # Output: 3",
-     "numbered": false
+     "numbered": false,
+     "out": "3\n3"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -311,9 +354,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def max_sum_subarray(nums, k):\n    if len(nums) < k:\n        return None\n    window = sum(nums[:k])\n    max_sum = window\n    for i in range(k, len(nums)):\n        window += nums[i] - nums[i - k]\n        max_sum = max(max_sum, window)\n    return max_sum\n\nprint(max_sum_subarray([2, 1, 5, 1, 3, 2], 3))  # Output: 9 (5+1+3)",
-     "numbered": false
+     "numbered": false,
+     "out": "9"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -324,9 +369,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def min_subarray_len(nums, s):\n    min_len = float('inf')\n    current = left = 0\n    for right in range(len(nums)):\n        current += nums[right]\n        while current >= s:\n            min_len = min(min_len, right - left + 1)\n            current -= nums[left]\n            left += 1\n    return min_len if min_len != float('inf') else 0\n\nprint(min_subarray_len([2,3,1,2,4,3], 7))  # Output: 2 (4+3)",
-     "numbered": false
+     "numbered": false,
+     "out": "2"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -337,9 +384,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def subarrays_k_distinct(nums, k):\n    def at_most_k(k):\n        count = {}\n        left = result = 0\n        for right in range(len(nums)):\n            count[nums[right]] = count.get(nums[right], 0) + 1\n            while len(count) > k:\n                count[nums[left]] -= 1\n                if count[nums[left]] == 0:\n                    del count[nums[left]]\n                left += 1\n            result += right - left + 1\n        return result\n    return at_most_k(k) - at_most_k(k - 1)\n\nprint(subarrays_k_distinct([1,2,1,2,3], 2))  # Output: 7",
-     "numbered": false
+     "numbered": false,
+     "out": "7"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -350,9 +399,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def segregate(lst):\n    \"\"\"All negatives first, then positives — stable order.\"\"\"\n    negatives = [x for x in lst if x < 0]\n    positives = [x for x in lst if x >= 0]\n    return negatives + positives\n\nprint(segregate([12, -7, 5, -3, 9, -1, 6]))\n# Output: [-7, -3, -1, 12, 5, 9, 6]",
-     "numbered": false
+     "numbered": false,
+     "out": "[-7, -3, -1, 12, 5, 9, 6]"
     }
-   ]
+   ],
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -363,9 +414,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def alternate_pos_neg(lst):\n    pos = [x for x in lst if x >= 0]\n    neg = [x for x in lst if x < 0]\n    result = []\n    i = j = 0\n    turn = True  # True = positive\n    while i < len(pos) and j < len(neg):\n        if turn:\n            result.append(pos[i]); i += 1\n        else:\n            result.append(neg[j]); j += 1\n        turn = not turn\n    result.extend(pos[i:])\n    result.extend(neg[j:])\n    return result\n\nprint(alternate_pos_neg([1, 2, 3, -4, -1, 4]))\n# Output: [1, -4, 2, -1, 3, 4]",
-     "numbered": false
+     "numbered": false,
+     "out": "[1, -4, 2, -1, 3, 4]"
     }
-   ]
+   ],
+   "level": "intermediate"
   }
  ],
  "takeaways": [

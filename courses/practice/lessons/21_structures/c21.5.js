@@ -26,6 +26,8 @@ EC.receiveLesson({
      "items": [
       "**Answer before you reveal.** Even a wrong attempt makes the answer stick; reading first does not.",
       "**Say the complexity out loud** where the problem has one. Getting it wrong is the useful part.",
+      "**Outputs are real.** Every Output panel is what the program printed on CPython 3.14.6 (64-bit, Windows). A panel marked *one run* holds times, ids or orderings that change from run to run, and paths print with `\\` where macOS and Linux print `/`.",
+      "**Filter by level** in the bar. Levels are assigned by rule (the module, the length of the solution and the techniques it needs), so treat them as a guide to order, not a verdict.",
       "Use the bar above to open or close everything at once, and **Ctrl K** to jump to another set."
      ]
     }
@@ -64,7 +66,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -94,7 +97,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -124,7 +128,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -154,7 +159,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -184,7 +190,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -214,7 +221,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -244,7 +252,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -274,7 +283,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -304,7 +314,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -334,7 +345,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -358,7 +370,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -382,7 +395,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -412,7 +426,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -442,7 +457,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -465,10 +481,6 @@ EC.receiveLesson({
     },
     {
      "t": "hr"
-    },
-    {
-     "t": "p",
-     "text": "**From the runnable 650-program set.** These were the `file1`…`file13_questions_*.py` files; they now live here, grouped by topic. Every program below was executed and the **Output** shown under it is that run's real stdout — nothing is hand-written."
     }
    ],
    "prompt": [
@@ -479,7 +491,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -490,19 +503,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "\"\"\"\nFind the contiguous subarray with the largest sum.\nKadane's Algorithm: Track current max and global max.\nTime Complexity: O(n)\nSpace Complexity: O(1)\n\"\"\"\n\n\ndef max_subarray_sum(lst):\n    \"\"\"Kadane's Algorithm for maximum subarray sum.\"\"\"\n    if not lst:\n        return 0\n\n    max_current = max_global = lst[0]\n    start = end = temp_start = 0\n\n    for i in range(1, len(lst)):\n        if lst[i] > max_current + lst[i]:\n            max_current = lst[i]\n            temp_start = i\n        else:\n            max_current += lst[i]\n\n        if max_current > max_global:\n            max_global = max_current\n            start = temp_start\n            end = i\n\n    return max_global, lst[start:end + 1]\n\n\n# Examples\nprint(\"Maximum Sum Subarray (Kadane's)\")\nprint(max_subarray_sum([-2, 1, -3, 4, -1, 2, 1, -5, 4]))  # (6, [4, -1, 2, 1])\nprint(max_subarray_sum([1, 2, 3, -2, 5]))  # (9, [1, 2, 3, -2, 5])\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Maximum Sum Subarray (Kadane's)\n(6, [4, -1, 2, 1])\n(9, [1, 2, 3, -2, 5])",
-     "numbered": false
+     "numbered": false,
+     "out": "Maximum Sum Subarray (Kadane's)\n(6, [4, -1, 2, 1])\n(9, [1, 2, 3, -2, 5])"
     }
-   ]
+   ],
+   "level": "expert"
   },
   {
    "t": "drill",
@@ -513,17 +518,8 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "\"\"\"\nFind all pairs of numbers that add up to a target.\nApproach: Use a set to find complements.\nTime Complexity: O(n)\n\"\"\"\n\n\ndef pairs_with_sum(lst, target):\n    \"\"\"Find all pairs with given sum using a set.\"\"\"\n    seen = set()\n    pairs = []\n    for num in lst:\n        complement = target - num\n        if complement in seen:\n            pairs.append((complement, num))\n        seen.add(num)\n    return pairs\n\n\n# Examples\nprint(\"Pairs with Given Sum\")\nprint(pairs_with_sum([1, 2, 3, 4, 5, 6], 7))  # [(3, 4), (2, 5), (1, 6)]\nprint(pairs_with_sum([2, 4, 3, 5, 7, 8], 9))  # [(4, 5), (2, 7)]\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Pairs with Given Sum\n[(3, 4), (2, 5), (1, 6)]\n[(4, 5), (2, 7)]",
-     "numbered": false
+     "numbered": false,
+     "out": "Pairs with Given Sum\n[(3, 4), (2, 5), (1, 6)]\n[(4, 5), (2, 7)]"
     },
     {
      "t": "p",
@@ -534,9 +530,11 @@ EC.receiveLesson({
      "lang": "python",
      "title": "Alternative — a set — O(1) membership, loses order",
      "code": "def find_pairs(lst, target):\n    seen = set()\n    pairs = []\n    for num in lst:\n        complement = target - num\n        if complement in seen:\n            pairs.append((complement, num))\n        seen.add(num)\n    return pairs\n\nprint(find_pairs([1, 2, 3, 4, 5, 6], 7))\n# Output: [(3, 4), (2, 5), (1, 6)]",
-     "numbered": false
+     "numbered": false,
+     "out": "[(3, 4), (2, 5), (1, 6)]"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -547,19 +545,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "\"\"\"\nFind all pairs where |a - b| = k.\nApproach: Use a set, for each number check if num+k or num-k exists.\nTime Complexity: O(n)\n\"\"\"\n\n\ndef pairs_with_difference(lst, k):\n    \"\"\"Find all pairs with given difference.\"\"\"\n    num_set = set(lst)\n    pairs = []\n    for num in sorted(num_set):\n        if num + k in num_set:\n            pairs.append((num, num + k))\n    return pairs\n\n\n# Examples\nprint(\"Pairs with Given Difference\")\nprint(pairs_with_difference([1, 5, 2, 3, 4, 8], 3))  # [(1, 4), (2, 5), (5, 8)]\nprint(pairs_with_difference([1, 2, 3, 4, 5], 2))  # [(1, 3), (2, 4), (3, 5)]\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Pairs with Given Difference\n[(1, 4), (2, 5), (5, 8)]\n[(1, 3), (2, 4), (3, 5)]",
-     "numbered": false
+     "numbered": false,
+     "out": "Pairs with Given Difference\n[(1, 4), (2, 5), (5, 8)]\n[(1, 3), (2, 4), (3, 5)]"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -570,19 +560,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "\"\"\"\nThe majority element appears more than n/2 times.\nBoyer-Moore Voting Algorithm.\nTime Complexity: O(n)\nSpace Complexity: O(1)\n\"\"\"\n\n\ndef majority_element(lst):\n    \"\"\"Boyer-Moore Voting Algorithm.\"\"\"\n    candidate = None\n    count = 0\n\n    for num in lst:\n        if count == 0:\n            candidate = num\n            count = 1\n        elif num == candidate:\n            count += 1\n        else:\n            count -= 1\n\n    # Verify the candidate is actually majority\n    if lst.count(candidate) > len(lst) // 2:\n        return candidate\n    return None\n\n\n# Examples\nprint(\"Majority Element\")\nprint(majority_element([3, 3, 4, 2, 3, 3, 3]))  # 3\nprint(majority_element([1, 2, 3]))  # None\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Majority Element\n3\nNone",
-     "numbered": false
+     "numbered": false,
+     "out": "Majority Element\n3\nNone"
     }
-   ]
+   ],
+   "level": "expert"
   },
   {
    "t": "drill",
@@ -593,19 +575,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "\"\"\"\nMultiple approaches:\n1. Sort and index - O(n log n)\n2. Min-heap of size k - O(n log k)\n3. Quickselect - O(n) average\n\"\"\"\nimport heapq\n\n\ndef kth_largest(lst, k):\n    \"\"\"Using a min-heap of size k.\"\"\"\n    return heapq.nlargest(k, lst)[-1]\n\n\ndef kth_largest_sort(lst, k):\n    \"\"\"Using sorting.\"\"\"\n    return sorted(lst, reverse=True)[k - 1]\n\n\ndef kth_largest_quickselect(lst, k):\n    \"\"\"Quickselect algorithm - O(n) average.\"\"\"\n    if not lst or k > len(lst):\n        return None\n    # Convert to finding (n-k)th smallest\n    target = len(lst) - k\n\n    def quickselect(arr, left, right, target_idx):\n        pivot = arr[right]\n        store = left\n        for i in range(left, right):\n            if arr[i] < pivot:\n                arr[i], arr[store] = arr[store], arr[i]\n                store += 1\n        arr[store], arr[right] = arr[right], arr[store]\n\n        if store == target_idx:\n            return arr[store]\n        elif store < target_idx:\n            return quickselect(arr, store + 1, right, target_idx)\n        else:\n            return quickselect(arr, left, store - 1, target_idx)\n\n    return quickselect(lst[:], 0, len(lst) - 1, target)\n\n\n# Examples\nprint(\"Kth Largest Element\")\nprint(kth_largest([3, 2, 1, 5, 6, 4], 2))  # 5\nprint(kth_largest_quickselect([3, 2, 3, 1, 2, 4, 5, 5, 6], 4))  # 4\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Kth Largest Element\n5\n4",
-     "numbered": false
+     "numbered": false,
+     "out": "Kth Largest Element\n5\n4"
     }
-   ]
+   ],
+   "level": "expert"
   },
   {
    "t": "drill",
@@ -615,20 +589,12 @@ EC.receiveLesson({
     {
      "t": "code",
      "lang": "python",
-     "code": "\"\"\"\nSimilar to kth largest but find minimum side.\nTime Complexity: O(n log k) with heap\n\"\"\"\n\n\nimport heapq\n\ndef kth_smallest(lst, k):\n    \"\"\"Using a max-heap (negate values).\"\"\"\n    return heapq.nsmallest(k, lst)[-1]\n\n\ndef kth_smallest_sort(lst, k):\n    \"\"\"Using sorting.\"\"\"\n    return sorted(lst)[k - 1]\n\n\n# Examples\nprint(\"Kth Smallest Element\")\nprint(kth_smallest([7, 10, 4, 3, 20, 15], 3))  # 7\nprint(kth_smallest_sort([7, 10, 4, 3, 20, 15], 4))  # 10\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Kth Smallest Element\n7\n10",
-     "numbered": false
+     "code": "\"\"\"\nSimilar to kth largest but find minimum side.\nTime Complexity: O(n log k) with heap\n\"\"\"\n\n\nimport heapq\n\ndef kth_smallest(lst, k):\n    \"\"\"heapq.nsmallest keeps a heap of the k best seen so far: O(n log k).\"\"\"\n    return heapq.nsmallest(k, lst)[-1]\n\n\ndef kth_smallest_sort(lst, k):\n    \"\"\"Using sorting.\"\"\"\n    return sorted(lst)[k - 1]\n\n\n# Examples\nprint(\"Kth Smallest Element\")\nprint(kth_smallest([7, 10, 4, 3, 20, 15], 3))  # 7\nprint(kth_smallest_sort([7, 10, 4, 3, 20, 15], 4))  # 10\nprint()",
+     "numbered": false,
+     "out": "Kth Smallest Element\n7\n10"
     }
-   ]
+   ],
+   "level": "expert"
   },
   {
    "t": "drill",
@@ -639,19 +605,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "\"\"\"\nImplementing a simple sorting algorithm manually.\nHere we use selection sort as a straightforward example.\nTime Complexity: O(n^2)\n\"\"\"\n\n\ndef sort_list(lst):\n    \"\"\"Selection sort implementation.\"\"\"\n    arr = lst[:]\n    n = len(arr)\n    for i in range(n):\n        min_idx = i\n        for j in range(i + 1, n):\n            if arr[j] < arr[min_idx]:\n                min_idx = j\n        arr[i], arr[min_idx] = arr[min_idx], arr[i]\n    return arr\n\n\n# Examples\nprint(\"Sort Without sort()\")\nprint(sort_list([64, 34, 25, 12, 22, 11, 90]))  # [11, 12, 22, 25, 34, 64, 90]\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Sort Without sort()\n[11, 12, 22, 25, 34, 64, 90]",
-     "numbered": false
+     "numbered": false,
+     "out": "Sort Without sort()\n[11, 12, 22, 25, 34, 64, 90]"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -662,19 +620,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "\"\"\"\nRepeatedly swap adjacent elements if they are in the wrong order.\nOptimization: Stop early if no swaps occur in a pass.\nTime Complexity: O(n^2) worst, O(n) best (already sorted)\nSpace Complexity: O(1)\n\"\"\"\n\n\ndef bubble_sort(lst):\n    \"\"\"Optimized bubble sort with early termination.\"\"\"\n    arr = lst[:]\n    n = len(arr)\n    for i in range(n):\n        swapped = False\n        for j in range(0, n - i - 1):\n            if arr[j] > arr[j + 1]:\n                arr[j], arr[j + 1] = arr[j + 1], arr[j]\n                swapped = True\n        if not swapped:\n            break  # Array is already sorted\n    return arr\n\n\n# Examples\nprint(\"Bubble Sort\")\nprint(bubble_sort([64, 34, 25, 12, 22, 11, 90]))  # [11, 12, 22, 25, 34, 64, 90]\nprint(bubble_sort([5, 1, 4, 2, 8]))  # [1, 2, 4, 5, 8]\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Bubble Sort\n[11, 12, 22, 25, 34, 64, 90]\n[1, 2, 4, 5, 8]",
-     "numbered": false
+     "numbered": false,
+     "out": "Bubble Sort\n[11, 12, 22, 25, 34, 64, 90]\n[1, 2, 4, 5, 8]"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -685,19 +635,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "\"\"\"\nFind the minimum element and place it at the beginning, repeat.\nTime Complexity: O(n^2) always\nSpace Complexity: O(1)\n\"\"\"\n\n\ndef selection_sort(lst):\n    \"\"\"Selection sort - find min and swap to front.\"\"\"\n    arr = lst[:]\n    n = len(arr)\n    for i in range(n):\n        min_idx = i\n        for j in range(i + 1, n):\n            if arr[j] < arr[min_idx]:\n                min_idx = j\n        arr[i], arr[min_idx] = arr[min_idx], arr[i]\n    return arr\n\n\n# Examples\nprint(\"Selection Sort\")\nprint(selection_sort([64, 25, 12, 22, 11]))  # [11, 12, 22, 25, 64]\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Selection Sort\n[11, 12, 22, 25, 64]",
-     "numbered": false
+     "numbered": false,
+     "out": "Selection Sort\n[11, 12, 22, 25, 64]"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -708,19 +650,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "\"\"\"\nBuild sorted array one element at a time by inserting into correct position.\nTime Complexity: O(n^2) worst, O(n) best (nearly sorted)\nSpace Complexity: O(1)\n\"\"\"\n\n\ndef insertion_sort(lst):\n    \"\"\"Insertion sort - insert each element into sorted portion.\"\"\"\n    arr = lst[:]\n    for i in range(1, len(arr)):\n        key = arr[i]\n        j = i - 1\n        while j >= 0 and arr[j] > key:\n            arr[j + 1] = arr[j]\n            j -= 1\n        arr[j + 1] = key\n    return arr\n\n\n# Examples\nprint(\"Insertion Sort\")\nprint(insertion_sort([12, 11, 13, 5, 6]))  # [5, 6, 11, 12, 13]\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Insertion Sort\n[5, 6, 11, 12, 13]",
-     "numbered": false
+     "numbered": false,
+     "out": "Insertion Sort\n[5, 6, 11, 12, 13]"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -731,19 +665,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "\"\"\"\nDivide and conquer: split array in half, sort each half, merge.\nTime Complexity: O(n log n) always\nSpace Complexity: O(n)\n\"\"\"\n\n\ndef merge_sort(lst):\n    \"\"\"Merge sort - divide, sort, merge.\"\"\"\n    if len(lst) <= 1:\n        return lst\n\n    mid = len(lst) // 2\n    left = merge_sort(lst[:mid])\n    right = merge_sort(lst[mid:])\n\n    return merge(left, right)\n\n\ndef merge(left, right):\n    \"\"\"Merge two sorted lists.\"\"\"\n    result = []\n    i = j = 0\n    while i < len(left) and j < len(right):\n        if left[i] <= right[j]:\n            result.append(left[i])\n            i += 1\n        else:\n            result.append(right[j])\n            j += 1\n    result.extend(left[i:])\n    result.extend(right[j:])\n    return result\n\n\n# Examples\nprint(\"Merge Sort\")\nprint(merge_sort([38, 27, 43, 3, 9, 82, 10]))  # [3, 9, 10, 27, 38, 43, 82]\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Merge Sort\n[3, 9, 10, 27, 38, 43, 82]",
-     "numbered": false
+     "numbered": false,
+     "out": "Merge Sort\n[3, 9, 10, 27, 38, 43, 82]"
     }
-   ]
+   ],
+   "level": "expert"
   },
   {
    "t": "drill",
@@ -753,20 +679,12 @@ EC.receiveLesson({
     {
      "t": "code",
      "lang": "python",
-     "code": "\"\"\"\nDivide and conquer: choose pivot, partition into less/greater, sort recursively.\nTime Complexity: O(n log n) average, O(n^2) worst\nSpace Complexity: O(log n) for recursion stack\n\"\"\"\n\n\ndef quick_sort(lst):\n    \"\"\"Quick sort with last element as pivot.\"\"\"\n    if len(lst) <= 1:\n        return lst\n\n    pivot = lst[-1]\n    left = [x for x in lst[:-1] if x <= pivot]\n    right = [x for x in lst[:-1] if x > pivot]\n\n    return quick_sort(left) + [pivot] + quick_sort(right)\n\n\ndef quick_sort_inplace(lst, low=0, high=None):\n    \"\"\"In-place quick sort using Lomuto partition.\"\"\"\n    if high is None:\n        high = len(lst) - 1\n    if low < high:\n        pivot_idx = partition(lst, low, high)\n        quick_sort_inplace(lst, low, pivot_idx - 1)\n        quick_sort_inplace(lst, pivot_idx + 1, high)\n    return lst\n\n\ndef partition(lst, low, high):\n    \"\"\"Lomuto partition scheme.\"\"\"\n    pivot = lst[high]\n    i = low - 1\n    for j in range(low, high):\n        if lst[j] <= pivot:\n            i += 1\n            lst[i], lst[j] = lst[j], lst[i]\n    lst[i + 1], lst[high] = lst[high], lst[i + 1]\n    return i + 1\n\n\n# Examples\nprint(\"Quick Sort\")\nprint(quick_sort([10, 7, 8, 9, 1, 5]))  # [1, 5, 7, 8, 9, 10]\narr = [10, 7, 8, 9, 1, 5]\nprint(quick_sort_inplace(arr))  # [1, 5, 7, 8, 9, 10]\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Quick Sort\n[1, 5, 7, 8, 9, 10]\n[1, 5, 7, 8, 9, 10]",
-     "numbered": false
+     "code": "\"\"\"\nDivide and conquer: choose pivot, partition into less/greater, sort recursively.\nTime Complexity: O(n log n) average, O(n^2) worst\nSpace Complexity: quick_sort builds new lists, O(n) extra on average.\nquick_sort_inplace needs only the recursion stack: O(log n) on average,\nbut O(n) in the worst case. With the last element as pivot, sorted input\nis that worst case, and past about 1,000 items it raises RecursionError.\nA random pivot makes the worst case vanishingly unlikely.\n\"\"\"\n\n\ndef quick_sort(lst):\n    \"\"\"Quick sort with last element as pivot.\"\"\"\n    if len(lst) <= 1:\n        return lst\n\n    pivot = lst[-1]\n    left = [x for x in lst[:-1] if x <= pivot]\n    right = [x for x in lst[:-1] if x > pivot]\n\n    return quick_sort(left) + [pivot] + quick_sort(right)\n\n\ndef quick_sort_inplace(lst, low=0, high=None):\n    \"\"\"In-place quick sort using Lomuto partition.\"\"\"\n    if high is None:\n        high = len(lst) - 1\n    if low < high:\n        pivot_idx = partition(lst, low, high)\n        quick_sort_inplace(lst, low, pivot_idx - 1)\n        quick_sort_inplace(lst, pivot_idx + 1, high)\n    return lst\n\n\ndef partition(lst, low, high):\n    \"\"\"Lomuto partition scheme.\"\"\"\n    pivot = lst[high]\n    i = low - 1\n    for j in range(low, high):\n        if lst[j] <= pivot:\n            i += 1\n            lst[i], lst[j] = lst[j], lst[i]\n    lst[i + 1], lst[high] = lst[high], lst[i + 1]\n    return i + 1\n\n\n# Examples\nprint(\"Quick Sort\")\nprint(quick_sort([10, 7, 8, 9, 1, 5]))  # [1, 5, 7, 8, 9, 10]\narr = [10, 7, 8, 9, 1, 5]\nprint(quick_sort_inplace(arr))  # [1, 5, 7, 8, 9, 10]\nprint()",
+     "numbered": false,
+     "out": "Quick Sort\n[1, 5, 7, 8, 9, 10]\n[1, 5, 7, 8, 9, 10]"
     }
-   ]
+   ],
+   "level": "expert"
   },
   {
    "t": "drill",
@@ -777,19 +695,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "\"\"\"\nFind the longest substring that doesn't have repeating characters.\nExample: \"abcdefabcde\" → \"abcdef\" (length 6)\n\nApproach: Sliding window with set\n- Use a set to track characters in current window\n- If duplicate found, shrink window from left until duplicate is gone\n- Track the longest valid window\n\nTime Complexity: O(n)\nSpace Complexity: O(min(n, charset_size))\n\"\"\"\n\n\ndef longest_substring_without_repeating(s):\n    \"\"\"Find longest substring without repeating characters.\"\"\"\n    best_str = \"\"\n    temp = \"\"\n\n    for i in range(len(s)):\n        temp += s[i]\n\n        # if duplicate exists in current window\n        while len(temp) != len(set(temp)):\n            temp = temp[1:]   # shrink from left\n\n        if len(temp) > len(best_str):\n            best_str = temp\n\n    return best_str\n\n\n# Examples\nprint(\"Longest Substring Without Repeating Characters\")\nz = \"abcdefabcde\"\nresult = longest_substring_without_repeating(z)\nprint(f\"Input: {z}\")\nprint(f\"Output: {result}\")\nprint(f\"Length: {len(result)}\")\n\nresult2 = longest_substring_without_repeating(\"dvdf\")\nprint(f\"Input: dvdf → Output: {result2}\")\n\nresult3 = longest_substring_without_repeating(\"pwwkew\")\nprint(f\"Input: pwwkew → Output: {result3}\")\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Longest Substring Without Repeating Characters\nInput: abcdefabcde\nOutput: abcdef\nLength: 6\nInput: dvdf → Output: vdf\nInput: pwwkew → Output: wke",
-     "numbered": false
+     "numbered": false,
+     "out": "Longest Substring Without Repeating Characters\nInput: abcdefabcde\nOutput: abcdef\nLength: 6\nInput: dvdf → Output: vdf\nInput: pwwkew → Output: wke"
     }
-   ]
+   ],
+   "level": "expert"
   },
   {
    "t": "drill",
@@ -799,20 +709,12 @@ EC.receiveLesson({
     {
      "t": "code",
      "lang": "python",
-     "code": "\"\"\"\nCompress a string by counting consecutive identical characters.\nExample: \"aaabbbcc\" → \"a3b3c2\"\n\nApproach: Single pass through the string\n- Count consecutive characters\n- Build result string with character + count\n- Optimization: Only add count if > 1 (optional)\n\nTime Complexity: O(n)\nSpace Complexity: O(n)\n\"\"\"\n\n\ndef compress_string(s):\n    \"\"\"Compress string using run-length encoding.\"\"\"\n    count = 1\n    final_result = \"\"\n\n    for i in range(len(s) - 1):\n        if s[i] == s[i + 1]:\n            count += 1\n        else:\n            final_result += s[i] + str(count)\n            count = 1\n\n    final_result += s[-1] + str(count)\n\n    return final_result\n\n\ndef compress_string_optimized(s):\n    \"\"\"Compress string - only add count if > 1.\"\"\"\n    if not s:\n        return \"\"\n\n    count = 1\n    final_result = \"\"\n\n    for i in range(len(s) - 1):\n        if s[i] == s[i + 1]:\n            count += 1\n        else:\n            final_result += s[i]\n            if count > 1:\n                final_result += str(count)\n            count = 1\n\n    final_result += s[-1]\n    if count > 1:\n        final_result += str(count)\n\n    return final_result\n\n\n# Examples\nprint(\"String Compression (Run-Length Encoding)\")\nz = \"abcdefabcde\"\nresult = compress_string(z)\nprint(f\"Input: {z}\")\nprint(f\"Output: {result}\")\n\nresult2 = compress_string(\"aaabbbcc\")\nprint(f\"Input: aaabbbcc → Output: {result2}\")\n\nresult3 = compress_string_optimized(\"aaabbbcc\")\nprint(f\"Optimized: aaabbbcc → {result3}\")\n\nresult4 = compress_string(\"abcdefg\")\nprint(f\"Input: abcdefg → Output: {result4}\")\nprint()\n\nprint(\"=\" * 60)\nprint(\"FILE 1 COMPLETE - Questions 1-102 (Extended)\")\nprint(\"=\" * 60)",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "String Compression (Run-Length Encoding)\nInput: abcdefabcde\nOutput: a1b1c1d1e1f1a1b1c1d1e1\nInput: aaabbbcc → Output: a3b3c2\nOptimized: aaabbbcc → a3b3c2\nInput: abcdefg → Output: a1b1c1d1e1f1g1\n\n============================================================\nFILE 1 COMPLETE - Questions 1-102 (Extended)\n============================================================",
-     "numbered": false
+     "code": "\"\"\"\nCompress a string by counting consecutive identical characters.\nExample: \"aaabbbcc\" → \"a3b3c2\"\n\nApproach: Single pass through the string\n- Count consecutive characters\n- Build result string with character + count\n- Optimization: Only add count if > 1 (optional)\n\nTime Complexity: O(n)\nSpace Complexity: O(n)\n\"\"\"\n\n\ndef compress_string(s):\n    \"\"\"Compress string using run-length encoding.\"\"\"\n    count = 1\n    final_result = \"\"\n\n    for i in range(len(s) - 1):\n        if s[i] == s[i + 1]:\n            count += 1\n        else:\n            final_result += s[i] + str(count)\n            count = 1\n\n    final_result += s[-1] + str(count)\n\n    return final_result\n\n\ndef compress_string_optimized(s):\n    \"\"\"Compress string - only add count if > 1.\"\"\"\n    if not s:\n        return \"\"\n\n    count = 1\n    final_result = \"\"\n\n    for i in range(len(s) - 1):\n        if s[i] == s[i + 1]:\n            count += 1\n        else:\n            final_result += s[i]\n            if count > 1:\n                final_result += str(count)\n            count = 1\n\n    final_result += s[-1]\n    if count > 1:\n        final_result += str(count)\n\n    return final_result\n\n\n# Examples\nprint(\"String Compression (Run-Length Encoding)\")\nz = \"abcdefabcde\"\nresult = compress_string(z)\nprint(f\"Input: {z}\")\nprint(f\"Output: {result}\")\n\nresult2 = compress_string(\"aaabbbcc\")\nprint(f\"Input: aaabbbcc → Output: {result2}\")\n\nresult3 = compress_string_optimized(\"aaabbbcc\")\nprint(f\"Optimized: aaabbbcc → {result3}\")\n\nresult4 = compress_string(\"abcdefg\")\nprint(f\"Input: abcdefg → Output: {result4}\")\nprint()",
+     "numbered": false,
+     "out": "String Compression (Run-Length Encoding)\nInput: abcdefabcde\nOutput: a1b1c1d1e1f1a1b1c1d1e1\nInput: aaabbbcc → Output: a3b3c2\nOptimized: aaabbbcc → a3b3c2\nInput: abcdefg → Output: a1b1c1d1e1f1g1"
     }
-   ]
+   ],
+   "level": "expert"
   }
  ],
  "takeaways": [

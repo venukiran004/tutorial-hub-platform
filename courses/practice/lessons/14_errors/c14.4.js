@@ -26,6 +26,8 @@ EC.receiveLesson({
      "items": [
       "**Answer before you reveal.** Even a wrong attempt makes the answer stick; reading first does not.",
       "**Say the complexity out loud** where the problem has one. Getting it wrong is the useful part.",
+      "**Outputs are real.** Every Output panel is what the program printed on CPython 3.14.6 (64-bit, Windows). A panel marked *one run* holds times, ids or orderings that change from run to run, and paths print with `\\` where macOS and Linux print `/`.",
+      "**Filter by level** in the bar. Levels are assigned by rule (the module, the length of the solution and the techniques it needs), so treat them as a guide to order, not a verdict.",
       "Use the bar above to open or close everything at once, and **Ctrl K** to jump to another set."
      ]
     }
@@ -45,9 +47,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import os\n\nLOCK = \"job.lock\"\n\ndef acquire():\n    \"\"\"O_EXCL fails if the file already exists - the check and the create are one step.\"\"\"\n    try:\n        fd = os.open(LOCK, os.O_CREAT | os.O_EXCL | os.O_WRONLY)\n        os.write(fd, str(os.getpid()).encode())\n        os.close(fd)\n        return True\n    except FileExistsError:\n        return False\n\nprint(acquire())     # Output: True\nprint(acquire())     # Output: False\nos.remove(LOCK)\nprint(acquire())     # Output: True\nos.remove(LOCK)",
-     "numbered": false
+     "numbered": false,
+     "out": "True\nFalse\nTrue"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -58,9 +62,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import json\n\nrecords = [{\"id\": i, \"ok\": i % 2 == 0} for i in range(1, 6)]\nwith open(\"events.jsonl\", \"w\", encoding=\"utf-8\") as f:\n    for r in records:\n        f.write(json.dumps(r) + \"\\n\")\n\ntotal = 0\nfor line in open(\"events.jsonl\", encoding=\"utf-8\"):\n    rec = json.loads(line)\n    if rec[\"ok\"]:\n        total += rec[\"id\"]\nprint(total)              # Output: 6\n\n# One object per line means you never hold the whole array in memory,\n# and a truncated file costs you one record rather than all of them.",
-     "numbered": false
+     "numbered": false,
+     "out": "6"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -71,9 +77,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import os\nimport filecmp\n\nos.makedirs(\"left\", exist_ok=True)\nos.makedirs(\"right\", exist_ok=True)\nopen(\"left/same.txt\", \"w\").write(\"identical\")\nopen(\"right/same.txt\", \"w\").write(\"identical\")\nopen(\"left/changed.txt\", \"w\").write(\"version A\")\nopen(\"right/changed.txt\", \"w\").write(\"version B - longer\")\nopen(\"left/only-left.txt\", \"w\").write(\"x\")\n\ncmp = filecmp.dircmp(\"left\", \"right\")\n# NOTE: dircmp compares by (type, size, mtime), not content. Equal-sized files\n# written in the same second are reported as identical - use filecmp.cmp(a, b,\n# shallow=False) when the answer has to be right.\nprint(\"same:\", sorted(cmp.same_files))          # Output: same: ['same.txt']\nprint(\"differ:\", sorted(cmp.diff_files))        # Output: differ: ['changed.txt']\nprint(\"left only:\", sorted(cmp.left_only))      # Output: left only: ['only-left.txt']",
-     "numbered": false
+     "numbered": false,
+     "out": "same: ['same.txt']\ndiffer: ['changed.txt']\nleft only: ['only-left.txt']"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -84,9 +92,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import os\nimport shutil\n\nos.makedirs(\".trash\", exist_ok=True)\nopen(\"important.txt\", \"w\").write(\"do not lose this\")\n\ndef trash(path):\n    dest = os.path.join(\".trash\", os.path.basename(path))\n    n = 1\n    while os.path.exists(dest):\n        dest = os.path.join(\".trash\", f\"{os.path.basename(path)}.{n}\")\n        n += 1\n    shutil.move(path, dest)\n    return dest\n\nprint(trash(\"important.txt\"))                    # Output: .trash\\important.txt\nprint(os.path.exists(\"important.txt\"))           # Output: False\nprint(open(\".trash/important.txt\").read())       # Output: do not lose this",
-     "numbered": false
+     "numbered": false,
+     "out": ".trash\\important.txt\nFalse\ndo not lose this"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -97,9 +107,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import pickle\n\nclass Node:\n    def __init__(self, name):\n        self.name = name\n        self.peers = []\n\na, b = Node(\"a\"), Node(\"b\")\na.peers.append(b)\nb.peers.append(a)             # a cycle: JSON cannot express this\n\nblob = pickle.dumps(a)\na2 = pickle.loads(blob)\nprint(a2.name, a2.peers[0].name)              # Output: a b\nprint(a2.peers[0].peers[0] is a2)             # Output: True\n\n# pickle preserves identity and cycles. It also executes code on load,\n# so never unpickle data you did not produce yourself.",
-     "numbered": false
+     "numbered": false,
+     "out": "a b\nTrue"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -110,9 +122,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import os\n\ndef write_if_changed(path, text):\n    if os.path.exists(path):\n        with open(path, encoding=\"utf-8\") as f:\n            if f.read() == text:\n                return False              # leave mtime alone\n    with open(path, \"w\", encoding=\"utf-8\") as f:\n        f.write(text)\n    return True\n\nprint(write_if_changed(\"gen.txt\", \"hello\"))    # Output: True\nprint(write_if_changed(\"gen.txt\", \"hello\"))    # Output: False\nprint(write_if_changed(\"gen.txt\", \"world\"))    # Output: True\n\n# Build tools depend on this: rewriting an identical file makes everything\n# downstream think it is stale.",
-     "numbered": false
+     "numbered": false,
+     "out": "True\nFalse\nTrue"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -132,7 +146,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -152,7 +167,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -172,7 +188,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -192,7 +209,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -212,7 +230,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -232,7 +251,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -252,7 +272,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -272,7 +293,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -292,7 +314,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -312,7 +335,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -332,7 +356,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -352,7 +377,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -372,7 +398,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -392,7 +419,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -412,7 +440,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -442,7 +471,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -462,7 +492,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -482,7 +513,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -502,7 +534,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -522,7 +555,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -542,7 +576,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -562,7 +597,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -582,7 +618,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "intermediate"
   }
  ],
  "takeaways": [

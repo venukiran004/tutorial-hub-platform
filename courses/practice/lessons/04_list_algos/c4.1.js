@@ -26,6 +26,8 @@ EC.receiveLesson({
      "items": [
       "**Answer before you reveal.** Even a wrong attempt makes the answer stick; reading first does not.",
       "**Say the complexity out loud** where the problem has one. Getting it wrong is the useful part.",
+      "**Outputs are real.** Every Output panel is what the program printed on CPython 3.14.6 (64-bit, Windows). A panel marked *one run* holds times, ids or orderings that change from run to run, and paths print with `\\` where macOS and Linux print `/`.",
+      "**Filter by level** in the bar. Levels are assigned by rule (the module, the length of the solution and the techniques it needs), so treat them as a guide to order, not a verdict.",
       "Use the bar above to open or close everything at once, and **Ctrl K** to jump to another set."
      ]
     }
@@ -40,9 +42,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def chunk(lst, size):\n    return [lst[i:i+size] for i in range(0, len(lst), size)]\n\nnums = list(range(1, 11))\nprint(chunk(nums, 3))\n# Output: [[1, 2, 3], [4, 5, 6], [7, 8, 9], [10]]\nprint(chunk(nums, 4))\n# Output: [[1, 2, 3, 4], [5, 6, 7, 8], [9, 10]]",
-     "numbered": false
+     "numbered": false,
+     "out": "[[1, 2, 3], [4, 5, 6], [7, 8, 9], [10]]\n[[1, 2, 3, 4], [5, 6, 7, 8], [9, 10]]"
     }
-   ]
+   ],
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -53,9 +57,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def rotate_left(lst, k):\n    k = k % len(lst)\n    return lst[k:] + lst[:k]\n\ndef rotate_right(lst, k):\n    k = k % len(lst)\n    return lst[-k:] + lst[:-k]\n\nnums = [1, 2, 3, 4, 5]\nprint(rotate_left(nums, 2))   # [3, 4, 5, 1, 2]\nprint(rotate_right(nums, 2))  # [4, 5, 1, 2, 3]",
-     "numbered": false
+     "numbered": false,
+     "out": "[3, 4, 5, 1, 2]\n[4, 5, 1, 2, 3]"
     }
-   ]
+   ],
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -66,9 +72,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def interleave(a, b):\n    result = []\n    for x, y in zip(a, b):\n        result.extend([x, y])\n    longer = a if len(a) > len(b) else b\n    result.extend(longer[min(len(a), len(b)):])\n    return result\n\nprint(interleave([1, 2, 3], ['a', 'b', 'c', 'd']))\n# Output: [1, 'a', 2, 'b', 3, 'c', 'd']",
-     "numbered": false
+     "numbered": false,
+     "out": "[1, 'a', 2, 'b', 3, 'c', 'd']"
     }
-   ]
+   ],
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -79,9 +87,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def find_missing(lst, n):\n    expected = n * (n + 1) // 2\n    actual = sum(lst)\n    return expected - actual\n\nnums = [1, 2, 4, 5, 6]  # Missing 3 from 1..6\nprint(f\"Missing: {find_missing(nums, 6)}\")\n# Output: Missing: 3",
-     "numbered": false
+     "numbered": false,
+     "out": "Missing: 3"
     }
-   ]
+   ],
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -92,9 +102,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def find_duplicates(lst):\n    seen = set()\n    duplicates = set()\n    for item in lst:\n        if item in seen:\n            duplicates.add(item)\n        seen.add(item)\n    return list(duplicates)\n\nnums = [1, 2, 3, 4, 2, 5, 3, 6, 1]\nprint(find_duplicates(nums))  # [1, 2, 3]",
-     "numbered": false
+     "numbered": false,
+     "out": "[1, 2, 3]"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -105,9 +117,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def remove_all(lst, val):\n    return [x for x in lst if x != val]\n\nnums = [1, 2, 3, 2, 4, 2, 5]\nprint(remove_all(nums, 2))  # [1, 3, 4, 5]",
-     "numbered": false
+     "numbered": false,
+     "out": "[1, 3, 4, 5]"
     }
-   ]
+   ],
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -118,9 +132,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "from collections import Counter\n\ndef most_frequent(lst):\n    counter = Counter(lst)\n    return counter.most_common(1)[0]\n\nnums = [1, 2, 2, 3, 3, 3, 4, 4, 4, 4]\nelem, count = most_frequent(nums)\nprint(f\"Most frequent: {elem} (appears {count} times)\")\n# Output: Most frequent: 4 (appears 4 times)",
-     "numbered": false
+     "numbered": false,
+     "out": "Most frequent: 4 (appears 4 times)"
     }
-   ]
+   ],
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -131,9 +147,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "from collections import Counter\n\nnums = [1, 2, 2, 3, 3, 3, 4, 4, 4, 4]\nfreq = Counter(nums)\nfor elem, count in freq.most_common():\n    print(f\"{elem}: {count}\")\n# 4: 4, 3: 3, 2: 2, 1: 1",
-     "numbered": false
+     "numbered": false,
+     "out": "4: 4\n3: 3\n2: 2\n1: 1"
     }
-   ]
+   ],
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -144,9 +162,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "nums = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]\nevens = [x for x in nums if x % 2 == 0]\nodds = [x for x in nums if x % 2 != 0]\nprint(f\"Evens: {evens}\")  # [2, 4, 6, 8, 10]\nprint(f\"Odds: {odds}\")    # [1, 3, 5, 7, 9]",
-     "numbered": false
+     "numbered": false,
+     "out": "Evens: [2, 4, 6, 8, 10]\nOdds: [1, 3, 5, 7, 9]"
     }
-   ]
+   ],
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -157,9 +177,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def consecutive_sequences(lst):\n    if not lst:\n        return []\n    lst = sorted(set(lst))\n    sequences = []\n    current = [lst[0]]\n    for i in range(1, len(lst)):\n        if lst[i] == lst[i-1] + 1:\n            current.append(lst[i])\n        else:\n            sequences.append(current)\n            current = [lst[i]]\n    sequences.append(current)\n    return sequences\n\nnums = [1, 2, 3, 7, 8, 10, 11, 12, 15]\nprint(consecutive_sequences(nums))\n# Output: [[1, 2, 3], [7, 8], [10, 11, 12], [15]]",
-     "numbered": false
+     "numbered": false,
+     "out": "[[1, 2, 3], [7, 8], [10, 11, 12], [15]]"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -170,9 +192,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "a = [1, 2, 3, 4]\nb = [1, 2, 3, 4]\nc = [4, 3, 2, 1]\n\nprint(a == b)  # True (same order)\nprint(a == c)  # False (different order)\nprint(sorted(a) == sorted(c))  # True (same elements)\n\n# Check if anagram lists\nfrom collections import Counter\nprint(Counter(a) == Counter(c))  # True",
-     "numbered": false
+     "numbered": false,
+     "out": "True\nFalse\nTrue\nTrue"
     }
-   ]
+   ],
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -183,9 +207,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def find_all_indices(lst, val):\n    return [i for i, x in enumerate(lst) if x == val]\n\nnums = [1, 2, 3, 2, 4, 2, 5]\nprint(find_all_indices(nums, 2))  # [1, 3, 5]",
-     "numbered": false
+     "numbered": false,
+     "out": "[1, 3, 5]"
     }
-   ]
+   ],
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -196,9 +222,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def replace_all(lst, old, new):\n    return [new if x == old else x for x in lst]\n\nnums = [1, 2, 3, 2, 4, 2, 5]\nprint(replace_all(nums, 2, 99))  # [1, 99, 3, 99, 4, 99, 5]",
-     "numbered": false
+     "numbered": false,
+     "out": "[1, 99, 3, 99, 4, 99, 5]"
     }
-   ]
+   ],
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -209,9 +237,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "from itertools import accumulate\n\nnums = [1, 2, 3, 4, 5]\n\n# Method 1: itertools\ncum_sum = list(accumulate(nums))\nprint(cum_sum)  # [1, 3, 6, 10, 15]\n\n# Method 2: Manual\nresult = []\nrunning = 0\nfor n in nums:\n    running += n\n    result.append(running)\nprint(result)  # [1, 3, 6, 10, 15]",
-     "numbered": false
+     "numbered": false,
+     "out": "[1, 3, 6, 10, 15]\n[1, 3, 6, 10, 15]"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -222,9 +252,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def running_average(lst):\n    result = []\n    total = 0\n    for i, num in enumerate(lst, 1):\n        total += num\n        result.append(round(total / i, 2))\n    return result\n\nnums = [10, 20, 30, 40, 50]\nprint(running_average(nums))\n# Output: [10.0, 15.0, 20.0, 25.0, 30.0]",
-     "numbered": false
+     "numbered": false,
+     "out": "[10.0, 15.0, 20.0, 25.0, 30.0]"
     }
-   ]
+   ],
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -235,7 +267,8 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "from collections import deque\n\ndef sliding_window_max(nums, k):\n    dq = deque()  # stores indices\n    result = []\n    for i in range(len(nums)):\n        while dq and dq[0] < i - k + 1:\n            dq.popleft()\n        while dq and nums[dq[-1]] < nums[i]:\n            dq.pop()\n        dq.append(i)\n        if i >= k - 1:\n            result.append(nums[dq[0]])\n    return result\n\nprint(sliding_window_max([1, 3, -1, -3, 5, 3, 6, 7], 3))\n# Output: [3, 3, 5, 5, 6, 7]",
-     "numbered": false
+     "numbered": false,
+     "out": "[3, 3, 5, 5, 6, 7]"
     },
     {
      "t": "p",
@@ -246,9 +279,11 @@ EC.receiveLesson({
      "lang": "python",
      "title": "Alternative — an explicit loop",
      "code": "from collections import deque\n\ndef max_sliding_window(nums, k):\n    dq = deque()  # Store indices\n    result = []\n    for i, num in enumerate(nums):\n        while dq and dq[0] < i - k + 1:\n            dq.popleft()\n        while dq and nums[dq[-1]] < num:\n            dq.pop()\n        dq.append(i)\n        if i >= k - 1:\n            result.append(nums[dq[0]])\n    return result\n\nprint(max_sliding_window([1,3,-1,-3,5,3,6,7], 3))\n# Output: [3, 3, 5, 5, 6, 7]",
-     "numbered": false
+     "numbered": false,
+     "out": "[3, 3, 5, 5, 6, 7]"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -259,9 +294,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def sliding_avg(nums, k):\n    if len(nums) < k:\n        return []\n    window_sum = sum(nums[:k])\n    result = [window_sum / k]\n    for i in range(k, len(nums)):\n        window_sum += nums[i] - nums[i - k]\n        result.append(round(window_sum / k, 2))\n    return result\n\nprint(sliding_avg([1, 2, 3, 4, 5, 6, 7], 3))\n# Output: [2.0, 3.0, 4.0, 5.0, 6.0]",
-     "numbered": false
+     "numbered": false,
+     "out": "[2.0, 3.0, 4.0, 5.0, 6.0]"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -272,9 +309,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def find_leaders(lst):\n    \"\"\"Element is a leader if all elements to its right are smaller.\"\"\"\n    leaders = []\n    max_right = float('-inf')\n    for i in range(len(lst) - 1, -1, -1):\n        if lst[i] > max_right:\n            leaders.append(lst[i])\n            max_right = lst[i]\n    return leaders[::-1]\n\nprint(find_leaders([16, 17, 4, 3, 5, 2]))\n# Output: [17, 5, 2]",
-     "numbered": false
+     "numbered": false,
+     "out": "[17, 5, 2]"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -285,9 +324,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def max_subarray_sum(nums):\n    max_sum = current = nums[0]\n    start = end = temp_start = 0\n    for i in range(1, len(nums)):\n        if nums[i] > current + nums[i]:\n            current = nums[i]\n            temp_start = i\n        else:\n            current += nums[i]\n        if current > max_sum:\n            max_sum = current\n            start = temp_start\n            end = i\n    return max_sum, nums[start:end+1]\n\ntotal, subarray = max_subarray_sum([-2, 1, -3, 4, -1, 2, 1, -5, 4])\nprint(f\"Max sum: {total}, Subarray: {subarray}\")\n# Output: Max sum: 6, Subarray: [4, -1, 2, 1]",
-     "numbered": false
+     "numbered": false,
+     "out": "Max sum: 6, Subarray: [4, -1, 2, 1]"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -298,9 +339,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def equilibrium_index(lst):\n    \"\"\"Index where sum of left == sum of right.\"\"\"\n    total = sum(lst)\n    left_sum = 0\n    for i in range(len(lst)):\n        right_sum = total - left_sum - lst[i]\n        if left_sum == right_sum:\n            return i\n        left_sum += lst[i]\n    return -1\n\nprint(equilibrium_index([1, 3, 5, 2, 2]))  # Output: 2 (1+3 == 2+2)\nprint(equilibrium_index([1, 2, 3]))          # Output: -1",
-     "numbered": false
+     "numbered": false,
+     "out": "2\n-1"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -311,9 +354,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def majority_element(nums):\n    candidate, count = None, 0\n    for num in nums:\n        if count == 0:\n            candidate = num\n        count += 1 if num == candidate else -1\n    # Verify\n    if nums.count(candidate) > len(nums) // 2:\n        return candidate\n    return None\n\nprint(majority_element([2, 2, 1, 1, 1, 2, 2]))  # Output: 2\nprint(majority_element([1, 2, 3]))                 # Output: None",
-     "numbered": false
+     "numbered": false,
+     "out": "2\nNone"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -324,9 +369,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def two_sum(nums, target):\n    seen = {}\n    for i, num in enumerate(nums):\n        complement = target - num\n        if complement in seen:\n            return [seen[complement], i]\n        seen[num] = i\n    return []\n\nprint(two_sum([2, 7, 11, 15], 9))   # Output: [0, 1]\nprint(two_sum([3, 2, 4], 6))         # Output: [1, 2]",
-     "numbered": false
+     "numbered": false,
+     "out": "[0, 1]\n[1, 2]"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -337,9 +384,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def three_sum(nums):\n    nums.sort()\n    result = []\n    for i in range(len(nums) - 2):\n        if i > 0 and nums[i] == nums[i-1]:\n            continue\n        left, right = i + 1, len(nums) - 1\n        while left < right:\n            total = nums[i] + nums[left] + nums[right]\n            if total == 0:\n                result.append([nums[i], nums[left], nums[right]])\n                while left < right and nums[left] == nums[left+1]: left += 1\n                while left < right and nums[right] == nums[right-1]: right -= 1\n                left += 1; right -= 1\n            elif total < 0: left += 1\n            else: right -= 1\n    return result\n\nprint(three_sum([-1, 0, 1, 2, -1, -4]))\n# Output: [[-1, -1, 2], [-1, 0, 1]]",
-     "numbered": false
+     "numbered": false,
+     "out": "[[-1, -1, 2], [-1, 0, 1]]"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -350,9 +399,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def longest_consecutive(nums):\n    num_set = set(nums)\n    longest = 0\n    for num in num_set:\n        if num - 1 not in num_set:\n            length = 1\n            while num + length in num_set:\n                length += 1\n            longest = max(longest, length)\n    return longest\n\nprint(longest_consecutive([100, 4, 200, 1, 3, 2]))  # Output: 4\nprint(longest_consecutive([0, 3, 7, 2, 5, 8, 4, 6, 0, 1]))  # Output: 9",
-     "numbered": false
+     "numbered": false,
+     "out": "4\n9"
     }
-   ]
+   ],
+   "level": "intermediate"
   }
  ],
  "takeaways": [

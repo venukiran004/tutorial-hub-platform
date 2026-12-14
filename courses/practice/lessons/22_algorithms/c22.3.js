@@ -26,6 +26,8 @@ EC.receiveLesson({
      "items": [
       "**Answer before you reveal.** Even a wrong attempt makes the answer stick; reading first does not.",
       "**Say the complexity out loud** where the problem has one. Getting it wrong is the useful part.",
+      "**Outputs are real.** Every Output panel is what the program printed on CPython 3.14.6 (64-bit, Windows). A panel marked *one run* holds times, ids or orderings that change from run to run, and paths print with `\\` where macOS and Linux print `/`.",
+      "**Filter by level** in the bar. Levels are assigned by rule (the module, the length of the solution and the techniques it needs), so treat them as a guide to order, not a verdict.",
       "Use the bar above to open or close everything at once, and **Ctrl K** to jump to another set."
      ]
     }
@@ -51,9 +53,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def multiply(num1, num2):\n    m, n = len(num1), len(num2)\n    result = [0] * (m + n)\n    \n    for i in range(m - 1, -1, -1):\n        for j in range(n - 1, -1, -1):\n            prod = int(num1[i]) * int(num2[j])\n            p1, p2 = i + j, i + j + 1\n            total = prod + result[p2]\n            result[p2] = total % 10\n            result[p1] += total // 10\n    \n    result_str = ''.join(map(str, result)).lstrip('0')\n    return result_str or '0'\n\nprint(multiply(\"123\", \"456\"))  # 56088",
-     "numbered": false
+     "numbered": false,
+     "out": "56088"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -64,9 +68,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def num_decodings(s):\n    if not s or s[0] == '0':\n        return 0\n    n = len(s)\n    dp = [0] * (n + 1)\n    dp[0] = 1\n    dp[1] = 1\n    \n    for i in range(2, n + 1):\n        if s[i-1] != '0':\n            dp[i] += dp[i-1]\n        two_digit = int(s[i-2:i])\n        if 10 <= two_digit <= 26:\n            dp[i] += dp[i-2]\n    \n    return dp[n]\n\nprint(num_decodings(\"226\"))   # 3 (2,2,6 | 22,6 | 2,26)\nprint(num_decodings(\"12\"))    # 2",
-     "numbered": false
+     "numbered": false,
+     "out": "3\n2"
     }
-   ]
+   ],
+   "level": "expert"
   },
   {
    "t": "drill",
@@ -77,9 +83,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def reverse_words(s):\n    return ' '.join(s.split()[::-1])\n\nprint(reverse_words(\"  the sky is blue  \"))\n# Output: blue is sky the",
-     "numbered": false
+     "numbered": false,
+     "out": "blue is sky the"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -90,9 +98,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def longest_valid_parentheses(s):\n    stack = [-1]\n    max_len = 0\n    for i, c in enumerate(s):\n        if c == '(':\n            stack.append(i)\n        else:\n            stack.pop()\n            if not stack:\n                stack.append(i)\n            else:\n                max_len = max(max_len, i - stack[-1])\n    return max_len\n\nprint(longest_valid_parentheses(\"(()\"))    # 2\nprint(longest_valid_parentheses(\")()())\")) # 4",
-     "numbered": false
+     "numbered": false,
+     "out": "2\n4"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -103,9 +113,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def num_distinct(s, t):\n    m, n = len(s), len(t)\n    dp = [[0] * (n + 1) for _ in range(m + 1)]\n    for i in range(m + 1):\n        dp[i][0] = 1\n    \n    for i in range(1, m + 1):\n        for j in range(1, n + 1):\n            dp[i][j] = dp[i-1][j]\n            if s[i-1] == t[j-1]:\n                dp[i][j] += dp[i-1][j-1]\n    return dp[m][n]\n\nprint(num_distinct(\"rabbbit\", \"rabbit\"))  # 3",
-     "numbered": false
+     "numbered": false,
+     "out": "3"
     }
-   ]
+   ],
+   "level": "expert"
   },
   {
    "t": "drill",
@@ -116,9 +128,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def is_interleave(s1, s2, s3):\n    if len(s1) + len(s2) != len(s3):\n        return False\n    m, n = len(s1), len(s2)\n    dp = [[False] * (n + 1) for _ in range(m + 1)]\n    dp[0][0] = True\n    \n    for i in range(m + 1):\n        for j in range(n + 1):\n            if i > 0 and dp[i-1][j] and s1[i-1] == s3[i+j-1]:\n                dp[i][j] = True\n            if j > 0 and dp[i][j-1] and s2[j-1] == s3[i+j-1]:\n                dp[i][j] = True\n    return dp[m][n]\n\nprint(is_interleave(\"aabcc\", \"dbbca\", \"aadbbcbcac\"))  # True",
-     "numbered": false
+     "numbered": false,
+     "out": "True"
     }
-   ]
+   ],
+   "level": "expert"
   },
   {
    "t": "drill",
@@ -129,9 +143,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def is_match(s, p):\n    m, n = len(s), len(p)\n    dp = [[False] * (n + 1) for _ in range(m + 1)]\n    dp[0][0] = True\n    \n    for j in range(1, n + 1):\n        if p[j-1] == '*':\n            dp[0][j] = dp[0][j-1]\n    \n    for i in range(1, m + 1):\n        for j in range(1, n + 1):\n            if p[j-1] == '*':\n                dp[i][j] = dp[i-1][j] or dp[i][j-1]\n            elif p[j-1] == '?' or s[i-1] == p[j-1]:\n                dp[i][j] = dp[i-1][j-1]\n    \n    return dp[m][n]\n\nprint(is_match(\"adceb\", \"*a*b\"))    # True\nprint(is_match(\"acdcb\", \"a*c?b\"))   # False",
-     "numbered": false
+     "numbered": false,
+     "out": "True\nFalse"
     }
-   ]
+   ],
+   "level": "expert"
   },
   {
    "t": "drill",
@@ -142,9 +158,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def count_and_say(n):\n    result = \"1\"\n    for _ in range(n - 1):\n        new_result = \"\"\n        count = 1\n        for i in range(1, len(result)):\n            if result[i] == result[i-1]:\n                count += 1\n            else:\n                new_result += str(count) + result[i-1]\n                count = 1\n        new_result += str(count) + result[-1]\n        result = new_result\n    return result\n\nfor i in range(1, 7):\n    print(f\"{i}: {count_and_say(i)}\")\n# 1: 1, 2: 11, 3: 21, 4: 1211, 5: 111221, 6: 312211",
-     "numbered": false
+     "numbered": false,
+     "out": "1: 1\n2: 11\n3: 21\n4: 1211\n5: 111221\n6: 312211"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -155,9 +173,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import heapq\n\ndef merge_k_sorted(lists):\n    heap = []\n    for i, lst in enumerate(lists):\n        if lst:\n            heapq.heappush(heap, (lst[0], i, 0))\n    \n    result = []\n    while heap:\n        val, list_idx, elem_idx = heapq.heappop(heap)\n        result.append(val)\n        if elem_idx + 1 < len(lists[list_idx]):\n            next_val = lists[list_idx][elem_idx + 1]\n            heapq.heappush(heap, (next_val, list_idx, elem_idx + 1))\n    return result\n\nlists = [[1, 4, 5], [1, 3, 4], [2, 6]]\nprint(merge_k_sorted(lists))  # [1, 1, 2, 3, 4, 4, 5, 6]",
-     "numbered": false
+     "numbered": false,
+     "out": "[1, 1, 2, 3, 4, 4, 5, 6]"
     }
-   ]
+   ],
+   "level": "expert"
   },
   {
    "t": "drill",
@@ -168,9 +188,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "from collections import deque\n\ndef word_ladder(begin, end, word_list):\n    word_set = set(word_list)\n    if end not in word_set:\n        return 0\n    \n    queue = deque([(begin, 1)])\n    visited = {begin}\n    \n    while queue:\n        word, length = queue.popleft()\n        for i in range(len(word)):\n            for c in 'abcdefghijklmnopqrstuvwxyz':\n                next_word = word[:i] + c + word[i+1:]\n                if next_word == end:\n                    return length + 1\n                if next_word in word_set and next_word not in visited:\n                    visited.add(next_word)\n                    queue.append((next_word, length + 1))\n    return 0\n\nprint(word_ladder(\"hit\", \"cog\", [\"hot\",\"dot\",\"dog\",\"lot\",\"log\",\"cog\"]))  # 5",
-     "numbered": false
+     "numbered": false,
+     "out": "5"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -181,9 +203,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "from collections import defaultdict, deque\n\ndef can_finish(num_courses, prerequisites):\n    graph = defaultdict(list)\n    in_degree = [0] * num_courses\n    \n    for course, prereq in prerequisites:\n        graph[prereq].append(course)\n        in_degree[course] += 1\n    \n    queue = deque([i for i in range(num_courses) if in_degree[i] == 0])\n    completed = 0\n    order = []\n    \n    while queue:\n        course = queue.popleft()\n        completed += 1\n        order.append(course)\n        for next_course in graph[course]:\n            in_degree[next_course] -= 1\n            if in_degree[next_course] == 0:\n                queue.append(next_course)\n    \n    return completed == num_courses, order\n\ncan, order = can_finish(4, [[1,0],[2,0],[3,1],[3,2]])\nprint(f\"Can finish: {can}, Order: {order}\")  # True, [0, 1, 2, 3] or [0, 2, 1, 3]",
-     "numbered": false
+     "numbered": false,
+     "out": "Can finish: True, Order: [0, 1, 2, 3]"
     }
-   ]
+   ],
+   "level": "expert"
   },
   {
    "t": "drill",
@@ -194,7 +218,8 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def num_islands(grid):\n    if not grid:\n        return 0\n    rows, cols = len(grid), len(grid[0])\n    count = 0\n    \n    def dfs(r, c):\n        if r < 0 or r >= rows or c < 0 or c >= cols or grid[r][c] == '0':\n            return\n        grid[r][c] = '0'\n        for dr, dc in [(0,1),(0,-1),(1,0),(-1,0)]:\n            dfs(r+dr, c+dc)\n    \n    for r in range(rows):\n        for c in range(cols):\n            if grid[r][c] == '1':\n                dfs(r, c)\n                count += 1\n    return count\n\ngrid = [\n    ['1','1','0','0','0'],\n    ['1','1','0','0','0'],\n    ['0','0','1','0','0'],\n    ['0','0','0','1','1']\n]\nprint(f\"Islands: {num_islands(grid)}\")  # 3",
-     "numbered": false
+     "numbered": false,
+     "out": "Islands: 3"
     },
     {
      "t": "p",
@@ -205,9 +230,11 @@ EC.receiveLesson({
      "lang": "python",
      "title": "Alternative — recursive",
      "code": "def num_islands(grid):\n    if not grid:\n        return 0\n    count = 0\n    rows, cols = len(grid), len(grid[0])\n    \n    def dfs(r, c):\n        if r < 0 or r >= rows or c < 0 or c >= cols or grid[r][c] != '1':\n            return\n        grid[r][c] = '0'\n        dfs(r+1, c); dfs(r-1, c); dfs(r, c+1); dfs(r, c-1)\n    \n    for r in range(rows):\n        for c in range(cols):\n            if grid[r][c] == '1':\n                dfs(r, c)\n                count += 1\n    return count\n\ngrid = [[\"1\",\"1\",\"0\"],[\"1\",\"0\",\"0\"],[\"0\",\"0\",\"1\"]]\nprint(num_islands(grid))  # Output: 2",
-     "numbered": false
+     "numbered": false,
+     "out": "2"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -218,9 +245,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "from collections import defaultdict, deque\n\ndef alien_order(words):\n    graph = defaultdict(set)\n    in_degree = {c: 0 for word in words for c in word}\n    \n    for i in range(len(words) - 1):\n        w1, w2 = words[i], words[i + 1]\n        min_len = min(len(w1), len(w2))\n        if len(w1) > len(w2) and w1[:min_len] == w2[:min_len]:\n            return \"\"  # Invalid\n        for j in range(min_len):\n            if w1[j] != w2[j]:\n                if w2[j] not in graph[w1[j]]:\n                    graph[w1[j]].add(w2[j])\n                    in_degree[w2[j]] += 1\n                break\n    \n    queue = deque([c for c in in_degree if in_degree[c] == 0])\n    result = []\n    while queue:\n        c = queue.popleft()\n        result.append(c)\n        for neighbor in graph[c]:\n            in_degree[neighbor] -= 1\n            if in_degree[neighbor] == 0:\n                queue.append(neighbor)\n    \n    return \"\".join(result) if len(result) == len(in_degree) else \"\"\n\nprint(alien_order([\"wrt\", \"wrf\", \"er\", \"ett\", \"rftt\"]))  # wertf",
-     "numbered": false
+     "numbered": false,
+     "out": "wertf"
     }
-   ]
+   ],
+   "level": "expert"
   },
   {
    "t": "drill",
@@ -231,7 +260,8 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "from collections import defaultdict\nimport heapq\n\nclass Twitter:\n    def __init__(self):\n        self.tweets = defaultdict(list)\n        self.following = defaultdict(set)\n        self.timestamp = 0\n    \n    def post(self, user_id, tweet_id):\n        self.tweets[user_id].append((self.timestamp, tweet_id))\n        self.timestamp += 1\n    \n    def get_feed(self, user_id, limit=10):\n        users = self.following[user_id] | {user_id}\n        heap = []\n        for uid in users:\n            for tweet in self.tweets[uid][-limit:]:\n                heapq.heappush(heap, tweet)\n                if len(heap) > limit:\n                    heapq.heappop(heap)\n        return [t[1] for t in sorted(heap, reverse=True)]\n    \n    def follow(self, follower, followee):\n        self.following[follower].add(followee)\n    \n    def unfollow(self, follower, followee):\n        self.following[follower].discard(followee)\n\ntwitter = Twitter()\ntwitter.post(1, 101)\ntwitter.post(2, 201)\ntwitter.follow(1, 2)\nprint(twitter.get_feed(1))  # [201, 101]",
-     "numbered": false
+     "numbered": false,
+     "out": "[201, 101]"
     },
     {
      "t": "p",
@@ -242,9 +272,11 @@ EC.receiveLesson({
      "lang": "python",
      "title": "Alternative — a comprehension",
      "code": "from collections import defaultdict\nimport heapq\n\nclass Twitter:\n    def __init__(self):\n        self.tweets = defaultdict(list)\n        self.following = defaultdict(set)\n        self.time = 0\n    \n    def post(self, user, tweet_id):\n        self.tweets[user].append((self.time, tweet_id))\n        self.time += 1\n    \n    def get_feed(self, user, n=10):\n        candidates = list(self.tweets[user])\n        for followee in self.following[user]:\n            candidates.extend(self.tweets[followee])\n        candidates.sort(reverse=True)\n        return [tweet_id for _, tweet_id in candidates[:n]]\n    \n    def follow(self, follower, followee):\n        self.following[follower].add(followee)\n    \n    def unfollow(self, follower, followee):\n        self.following[follower].discard(followee)\n\ntw = Twitter()\ntw.post(1, 101); tw.post(2, 201); tw.follow(1, 2)\nprint(tw.get_feed(1))  # Output: [201, 101]",
-     "numbered": false
+     "numbered": false,
+     "out": "[201, 101]"
     }
-   ]
+   ],
+   "level": "expert"
   },
   {
    "t": "drill",
@@ -255,7 +287,8 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def max_profit_unlimited(prices):\n    return sum(max(prices[i] - prices[i-1], 0) for i in range(1, len(prices)))\n\ndef max_profit_k_transactions(prices, k):\n    if not prices:\n        return 0\n    n = len(prices)\n    if k >= n // 2:\n        return max_profit_unlimited(prices)\n    \n    dp = [[0] * n for _ in range(k + 1)]\n    for t in range(1, k + 1):\n        max_diff = -prices[0]\n        for d in range(1, n):\n            dp[t][d] = max(dp[t][d-1], prices[d] + max_diff)\n            max_diff = max(max_diff, dp[t-1][d] - prices[d])\n    return dp[k][n-1]\n\nprint(max_profit_unlimited([7,1,5,3,6,4]))     # 7\nprint(max_profit_k_transactions([3,2,6,5,0,3], 2))  # 7",
-     "numbered": false
+     "numbered": false,
+     "out": "7\n7"
     },
     {
      "t": "p",
@@ -266,9 +299,11 @@ EC.receiveLesson({
      "lang": "python",
      "title": "Alternative — recursive",
      "code": "def max_profit_multiple(prices):\n    total = 0\n    for i in range(1, len(prices)):\n        if prices[i] > prices[i-1]:\n            total += prices[i] - prices[i-1]\n    return total\n\nprint(max_profit_multiple([7, 1, 5, 3, 6, 4]))  # Output: 7\nprint(max_profit_multiple([1, 2, 3, 4, 5]))      # Output: 4",
-     "numbered": false
+     "numbered": false,
+     "out": "7\n4"
     }
-   ]
+   ],
+   "level": "expert"
   },
   {
    "t": "drill",
@@ -279,9 +314,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def calculate(s):\n    stack = []\n    num = 0\n    sign = 1\n    result = 0\n    \n    for c in s:\n        if c.isdigit():\n            num = num * 10 + int(c)\n        elif c == '+':\n            result += sign * num\n            num = 0\n            sign = 1\n        elif c == '-':\n            result += sign * num\n            num = 0\n            sign = -1\n        elif c == '(':\n            stack.append(result)\n            stack.append(sign)\n            result = 0\n            sign = 1\n        elif c == ')':\n            result += sign * num\n            num = 0\n            result *= stack.pop()  # sign\n            result += stack.pop()  # previous result\n    \n    return result + sign * num\n\nprint(calculate(\"(1+(4+5+2)-3)+(6+8)\"))  # 23",
-     "numbered": false
+     "numbered": false,
+     "out": "23"
     }
-   ]
+   ],
+   "level": "expert"
   },
   {
    "t": "drill",
@@ -292,9 +329,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "from collections import defaultdict, OrderedDict\n\nclass LFUCache:\n    def __init__(self, capacity):\n        self.capacity = capacity\n        self.cache = {}          # key -> (value, freq)\n        self.freq_map = defaultdict(OrderedDict)  # freq -> OrderedDict of keys\n        self.min_freq = 0\n    \n    def get(self, key):\n        if key not in self.cache:\n            return -1\n        value, freq = self.cache[key]\n        del self.freq_map[freq][key]\n        if not self.freq_map[freq]:\n            del self.freq_map[freq]\n            if self.min_freq == freq:\n                self.min_freq += 1\n        self.cache[key] = (value, freq + 1)\n        self.freq_map[freq + 1][key] = None\n        return value\n    \n    def put(self, key, value):\n        if self.capacity <= 0:\n            return\n        if key in self.cache:\n            self.cache[key] = (value, self.cache[key][1])\n            self.get(key)\n            return\n        if len(self.cache) >= self.capacity:\n            evict_key, _ = self.freq_map[self.min_freq].popitem(last=False)\n            if not self.freq_map[self.min_freq]:\n                del self.freq_map[self.min_freq]\n            del self.cache[evict_key]\n        self.cache[key] = (value, 1)\n        self.freq_map[1][key] = None\n        self.min_freq = 1\n\nlfu = LFUCache(2)\nlfu.put(1, 1); lfu.put(2, 2)\nprint(lfu.get(1))   # 1\nlfu.put(3, 3)       # Evicts key 2 (least frequent)\nprint(lfu.get(2))   # -1",
-     "numbered": false
+     "numbered": false,
+     "out": "1\n-1"
     }
-   ]
+   ],
+   "level": "expert"
   },
   {
    "t": "drill",
@@ -305,9 +344,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def is_match_regex(s, p):\n    m, n = len(s), len(p)\n    dp = [[False] * (n + 1) for _ in range(m + 1)]\n    dp[0][0] = True\n    \n    for j in range(1, n + 1):\n        if p[j-1] == '*':\n            dp[0][j] = dp[0][j-2]\n    \n    for i in range(1, m + 1):\n        for j in range(1, n + 1):\n            if p[j-1] == '.' or p[j-1] == s[i-1]:\n                dp[i][j] = dp[i-1][j-1]\n            elif p[j-1] == '*':\n                dp[i][j] = dp[i][j-2]\n                if p[j-2] == '.' or p[j-2] == s[i-1]:\n                    dp[i][j] |= dp[i-1][j]\n    \n    return dp[m][n]\n\nprint(is_match_regex(\"aab\", \"c*a*b\"))    # True\nprint(is_match_regex(\"mississippi\", \"mis*is*p*.\"))  # False",
-     "numbered": false
+     "numbered": false,
+     "out": "True\nFalse"
     }
-   ]
+   ],
+   "level": "expert"
   },
   {
    "t": "drill",
@@ -318,9 +359,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def search_rotated(nums, target):\n    lo, hi = 0, len(nums) - 1\n    while lo <= hi:\n        mid = (lo + hi) // 2\n        if nums[mid] == target:\n            return mid\n        if nums[lo] <= nums[mid]:\n            if nums[lo] <= target < nums[mid]:\n                hi = mid - 1\n            else:\n                lo = mid + 1\n        else:\n            if nums[mid] < target <= nums[hi]:\n                lo = mid + 1\n            else:\n                hi = mid - 1\n    return -1\n\nprint(search_rotated([4,5,6,7,0,1,2], 0))  # 4",
-     "numbered": false
+     "numbered": false,
+     "out": "4"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -331,9 +374,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def find_peak(nums):\n    lo, hi = 0, len(nums) - 1\n    while lo < hi:\n        mid = (lo + hi) // 2\n        if nums[mid] > nums[mid + 1]:\n            hi = mid\n        else:\n            lo = mid + 1\n    return lo\n\nprint(find_peak([1,2,3,1]))  # 2",
-     "numbered": false
+     "numbered": false,
+     "out": "2"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -344,9 +389,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def kth_smallest_matrix(matrix, k):\n    import heapq\n    n = len(matrix)\n    heap = [(matrix[i][0], i, 0) for i in range(n)]\n    heapq.heapify(heap)\n    for _ in range(k):\n        val, r, c = heapq.heappop(heap)\n        if c + 1 < n:\n            heapq.heappush(heap, (matrix[r][c+1], r, c+1))\n    return val\n\nm = [[1,5,9],[10,11,13],[12,13,15]]\nprint(kth_smallest_matrix(m, 8))  # 13",
-     "numbered": false
+     "numbered": false,
+     "out": "13"
     }
-   ]
+   ],
+   "level": "expert"
   },
   {
    "t": "drill",
@@ -359,7 +406,8 @@ EC.receiveLesson({
      "code": "def set_zeroes(matrix):\n    m, n = len(matrix), len(matrix[0])\n    first_row = any(matrix[0][j] == 0 for j in range(n))\n    first_col = any(matrix[i][0] == 0 for i in range(m))\n    \n    for i in range(1, m):\n        for j in range(1, n):\n            if matrix[i][j] == 0:\n                matrix[i][0] = 0\n                matrix[0][j] = 0\n    \n    for i in range(1, m):\n        for j in range(1, n):\n            if matrix[i][0] == 0 or matrix[0][j] == 0:\n                matrix[i][j] = 0\n    \n    if first_row:\n        for j in range(n): matrix[0][j] = 0\n    if first_col:\n        for i in range(m): matrix[i][0] = 0",
      "numbered": false
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -370,9 +418,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def merge_inplace(nums1, m, nums2, n):\n    i, j, k = m - 1, n - 1, m + n - 1\n    while j >= 0:\n        if i >= 0 and nums1[i] > nums2[j]:\n            nums1[k] = nums1[i]\n            i -= 1\n        else:\n            nums1[k] = nums2[j]\n            j -= 1\n        k -= 1\n\nnums1 = [1,2,3,0,0,0]\nmerge_inplace(nums1, 3, [2,5,6], 3)\nprint(nums1)  # [1, 2, 2, 3, 5, 6]",
-     "numbered": false
+     "numbered": false,
+     "out": "[1, 2, 2, 3, 5, 6]"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -383,9 +433,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def find_duplicate(nums):\n    slow = fast = nums[0]\n    while True:\n        slow = nums[slow]\n        fast = nums[nums[fast]]\n        if slow == fast:\n            break\n    slow = nums[0]\n    while slow != fast:\n        slow = nums[slow]\n        fast = nums[fast]\n    return slow\n\nprint(find_duplicate([1,3,4,2,2]))  # 2",
-     "numbered": false
+     "numbered": false,
+     "out": "2"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -396,9 +448,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def first_missing_positive(nums):\n    n = len(nums)\n    for i in range(n):\n        while 1 <= nums[i] <= n and nums[nums[i]-1] != nums[i]:\n            nums[nums[i]-1], nums[i] = nums[i], nums[nums[i]-1]\n    for i in range(n):\n        if nums[i] != i + 1:\n            return i + 1\n    return n + 1\n\nprint(first_missing_positive([3,4,-1,1]))  # 2",
-     "numbered": false
+     "numbered": false,
+     "out": "2"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -409,9 +463,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def find_min_rotated(nums):\n    lo, hi = 0, len(nums) - 1\n    while lo < hi:\n        mid = (lo + hi) // 2\n        if nums[mid] > nums[hi]:\n            lo = mid + 1\n        else:\n            hi = mid\n    return nums[lo]\n\nprint(find_min_rotated([3,4,5,1,2]))  # 1",
-     "numbered": false
+     "numbered": false,
+     "out": "1"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -422,9 +478,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def kth_largest(nums, k):\n    import heapq\n    return heapq.nlargest(k, nums)[-1]\n\nprint(kth_largest([3,2,1,5,6,4], 2))  # 5",
-     "numbered": false
+     "numbered": false,
+     "out": "5"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -435,9 +493,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def longest_consecutive(nums):\n    num_set = set(nums)\n    max_len = 0\n    for num in num_set:\n        if num - 1 not in num_set:\n            current = num\n            length = 1\n            while current + 1 in num_set:\n                current += 1\n                length += 1\n            max_len = max(max_len, length)\n    return max_len\n\nprint(longest_consecutive([100, 4, 200, 1, 3, 2]))  # 4",
-     "numbered": false
+     "numbered": false,
+     "out": "4"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -450,7 +510,8 @@ EC.receiveLesson({
      "code": "def maximal_square(matrix):\n    if not matrix:\n        return 0\n    m, n = len(matrix), len(matrix[0])\n    dp = [[0] * (n + 1) for _ in range(m + 1)]\n    max_side = 0\n    for i in range(1, m + 1):\n        for j in range(1, n + 1):\n            if matrix[i-1][j-1] == '1':\n                dp[i][j] = min(dp[i-1][j], dp[i][j-1], dp[i-1][j-1]) + 1\n                max_side = max(max_side, dp[i][j])\n    return max_side ** 2",
      "numbered": false
     }
-   ]
+   ],
+   "level": "expert"
   },
   {
    "t": "drill",
@@ -461,9 +522,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def can_jump(nums):\n    max_reach = 0\n    for i, jump in enumerate(nums):\n        if i > max_reach:\n            return False\n        max_reach = max(max_reach, i + jump)\n    return True\n\nprint(can_jump([2,3,1,1,4]))  # True\nprint(can_jump([3,2,1,0,4]))  # False",
-     "numbered": false
+     "numbered": false,
+     "out": "True\nFalse"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -474,9 +537,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def rob(nums):\n    if not nums: return 0\n    if len(nums) <= 2: return max(nums)\n    dp = [0] * len(nums)\n    dp[0] = nums[0]\n    dp[1] = max(nums[0], nums[1])\n    for i in range(2, len(nums)):\n        dp[i] = max(dp[i-1], dp[i-2] + nums[i])\n    return dp[-1]\n\nprint(rob([2,7,9,3,1]))  # 12",
-     "numbered": false
+     "numbered": false,
+     "out": "12"
     }
-   ]
+   ],
+   "level": "expert"
   },
   {
    "t": "drill",
@@ -487,9 +552,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def min_path_sum(grid):\n    m, n = len(grid), len(grid[0])\n    for i in range(m):\n        for j in range(n):\n            if i == 0 and j == 0: continue\n            elif i == 0: grid[i][j] += grid[i][j-1]\n            elif j == 0: grid[i][j] += grid[i-1][j]\n            else: grid[i][j] += min(grid[i-1][j], grid[i][j-1])\n    return grid[m-1][n-1]\n\nprint(min_path_sum([[1,3,1],[1,5,1],[4,2,1]]))  # 7",
-     "numbered": false
+     "numbered": false,
+     "out": "7"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -500,9 +567,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def unique_paths(m, n):\n    dp = [[1] * n for _ in range(m)]\n    for i in range(1, m):\n        for j in range(1, n):\n            dp[i][j] = dp[i-1][j] + dp[i][j-1]\n    return dp[m-1][n-1]\n\nprint(unique_paths(3, 7))  # 28",
-     "numbered": false
+     "numbered": false,
+     "out": "28"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -513,9 +582,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def decode_string(s):\n    stack = []\n    num = 0\n    current = \"\"\n    for c in s:\n        if c.isdigit():\n            num = num * 10 + int(c)\n        elif c == '[':\n            stack.append((current, num))\n            current = \"\"\n            num = 0\n        elif c == ']':\n            prev, count = stack.pop()\n            current = prev + current * count\n        else:\n            current += c\n    return current\n\nprint(decode_string(\"3[a2[c]]\"))  # accaccacc",
-     "numbered": false
+     "numbered": false,
+     "out": "accaccacc"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -526,9 +597,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def daily_temperatures(temps):\n    result = [0] * len(temps)\n    stack = []\n    for i, t in enumerate(temps):\n        while stack and temps[stack[-1]] < t:\n            j = stack.pop()\n            result[j] = i - j\n        stack.append(i)\n    return result\n\nprint(daily_temperatures([73,74,75,71,69,72,76,73]))\n# [1, 1, 4, 2, 1, 1, 0, 0]",
-     "numbered": false
+     "numbered": false,
+     "out": "[1, 1, 4, 2, 1, 1, 0, 0]"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -539,9 +612,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "from collections import Counter\nimport heapq\n\ndef reorganize_string(s):\n    counter = Counter(s)\n    max_heap = [(-count, char) for char, count in counter.items()]\n    heapq.heapify(max_heap)\n    \n    result = []\n    prev_count, prev_char = 0, ''\n    \n    while max_heap:\n        count, char = heapq.heappop(max_heap)\n        if prev_count < 0:\n            heapq.heappush(max_heap, (prev_count, prev_char))\n        result.append(char)\n        prev_count = count + 1\n        prev_char = char\n    \n    result = ''.join(result)\n    return result if len(result) == len(s) else \"\"\n\nprint(reorganize_string(\"aab\"))   # aba\nprint(reorganize_string(\"aaab\"))  # \"\"",
-     "numbered": false
+     "numbered": false,
+     "out": "aba"
     }
-   ]
+   ],
+   "level": "expert"
   },
   {
    "t": "drill",
@@ -552,9 +627,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "from collections import Counter\n\ndef least_interval(tasks, n):\n    counter = Counter(tasks)\n    max_freq = max(counter.values())\n    max_count = sum(1 for v in counter.values() if v == max_freq)\n    return max(len(tasks), (max_freq - 1) * (n + 1) + max_count)\n\nprint(least_interval([\"A\",\"A\",\"A\",\"B\",\"B\",\"B\"], 2))  # 8",
-     "numbered": false
+     "numbered": false,
+     "out": "8"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -565,9 +642,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "class MyHashMap:\n    def __init__(self, size=1000):\n        self.size = size\n        self.buckets = [[] for _ in range(size)]\n    \n    def _hash(self, key):\n        return key % self.size\n    \n    def put(self, key, value):\n        idx = self._hash(key)\n        for i, (k, v) in enumerate(self.buckets[idx]):\n            if k == key:\n                self.buckets[idx][i] = (key, value)\n                return\n        self.buckets[idx].append((key, value))\n    \n    def get(self, key):\n        idx = self._hash(key)\n        for k, v in self.buckets[idx]:\n            if k == key:\n                return v\n        return -1\n    \n    def remove(self, key):\n        idx = self._hash(key)\n        self.buckets[idx] = [(k, v) for k, v in self.buckets[idx] if k != key]\n\nhm = MyHashMap()\nhm.put(1, 100)\nhm.put(2, 200)\nprint(hm.get(1))   # 100\nhm.remove(2)\nprint(hm.get(2))   # -1",
-     "numbered": false
+     "numbered": false,
+     "out": "100\n-1"
     }
-   ]
+   ],
+   "level": "expert"
   },
   {
    "t": "drill",
@@ -578,7 +657,8 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def extended_gcd(a, b):\n    if a == 0:\n        return b, 0, 1\n    gcd, x1, y1 = extended_gcd(b % a, a)\n    x = y1 - (b // a) * x1\n    y = x1\n    return gcd, x, y\n\na, b = 35, 15\ngcd, x, y = extended_gcd(a, b)\nprint(f\"GCD({a}, {b}) = {gcd}\")\nprint(f\"{a}*{x} + {b}*{y} = {a*x + b*y}\")\n# Output: GCD(35, 15) = 5, 35*1 + 15*(-2) = 5",
-     "numbered": false
+     "numbered": false,
+     "out": "GCD(35, 15) = 5\n35*1 + 15*-2 = 5"
     },
     {
      "t": "p",
@@ -589,9 +669,11 @@ EC.receiveLesson({
      "lang": "python",
      "title": "Alternative — recursive",
      "code": "def extended_gcd(a, b):\n    if a == 0:\n        return b, 0, 1\n    g, x1, y1 = extended_gcd(b % a, a)\n    return g, y1 - (b // a) * x1, x1\n\ngcd_val, x, y = extended_gcd(35, 15)\nprint(f\"gcd(35,15) = {gcd_val}, 35*{x} + 15*{y} = {35*x + 15*y}\")",
-     "numbered": false
+     "numbered": false,
+     "out": "gcd(35,15) = 5, 35*1 + 15*-2 = 5"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -602,9 +684,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def mod_pow(base, exp, mod):\n    result = 1\n    base %= mod\n    while exp > 0:\n        if exp & 1:\n            result = (result * base) % mod\n        exp >>= 1\n        base = (base * base) % mod\n    return result\n\nprint(mod_pow(2, 10, 1000))  # Output: 24\nprint(mod_pow(3, 1000, 107))  # Large power, small result",
-     "numbered": false
+     "numbered": false,
+     "out": "24\n41"
     }
-   ]
+   ],
+   "level": "expert"
   },
   {
    "t": "drill",
@@ -615,9 +699,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import random\n\ndef miller_rabin(n, k=10):\n    if n < 2: return False\n    if n == 2 or n == 3: return True\n    if n % 2 == 0: return False\n    \n    # Write n-1 as 2^r * d\n    r, d = 0, n - 1\n    while d % 2 == 0:\n        r += 1\n        d //= 2\n    \n    for _ in range(k):\n        a = random.randrange(2, n - 1)\n        x = pow(a, d, n)\n        if x == 1 or x == n - 1:\n            continue\n        for _ in range(r - 1):\n            x = pow(x, 2, n)\n            if x == n - 1:\n                break\n        else:\n            return False\n    return True\n\ntest_nums = [561, 1009, 1729, 104729]\nfor n in test_nums:\n    print(f\"{n}: {'Prime' if miller_rabin(n) else 'Composite'}\")\n# 561: Composite (Carmichael), 1009: Prime, 1729: Composite, 104729: Prime",
-     "numbered": false
+     "numbered": false,
+     "out": "561: Composite\n1009: Prime\n1729: Composite\n104729: Prime"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -628,9 +714,12 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import random\nimport math\n\ndef generate_prime(bits=16):\n    while True:\n        n = random.getrandbits(bits) | (1 << bits - 1) | 1\n        if all(n % p != 0 for p in [2,3,5,7,11,13,17,19,23]):\n            if miller_rabin(n, 10):\n                return n\n\ndef miller_rabin(n, k=10):\n    if n < 2: return False\n    if n == 2 or n == 3: return True\n    if n % 2 == 0: return False\n    r, d = 0, n - 1\n    while d % 2 == 0: r += 1; d //= 2\n    for _ in range(k):\n        a = random.randrange(2, n - 1)\n        x = pow(a, d, n)\n        if x == 1 or x == n - 1: continue\n        for _ in range(r - 1):\n            x = pow(x, 2, n)\n            if x == n - 1: break\n        else: return False\n    return True\n\ndef mod_inverse(e, phi):\n    def extended_gcd(a, b):\n        if a == 0: return b, 0, 1\n        g, x, y = extended_gcd(b % a, a)\n        return g, y - (b // a) * x, x\n    _, x, _ = extended_gcd(e % phi, phi)\n    return x % phi\n\ndef rsa_keygen(bits=16):\n    p = generate_prime(bits)\n    q = generate_prime(bits)\n    n = p * q\n    phi = (p-1) * (q-1)\n    e = 65537\n    while math.gcd(e, phi) != 1:\n        e += 2\n    d = mod_inverse(e, phi)\n    return {\"public\": (e, n), \"private\": (d, n)}\n\nkeys = rsa_keygen()\ne, n = keys[\"public\"]\nd, _ = keys[\"private\"]\n\nmessage = 42\nencrypted = pow(message, e, n)\ndecrypted = pow(encrypted, d, n)\nprint(f\"Message: {message}\")\nprint(f\"Encrypted: {encrypted}\")\nprint(f\"Decrypted: {decrypted}\")",
-     "numbered": false
+     "numbered": false,
+     "out": "Message: 42\nEncrypted: 867835436\nDecrypted: 42",
+     "outLabel": "Output · one run (times, ids or order differ between runs)"
     }
-   ]
+   ],
+   "level": "expert"
   },
   {
    "t": "drill",
@@ -641,9 +730,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import hashlib\n\ndef hash_text(text, algorithm='sha256'):\n    h = hashlib.new(algorithm)\n    h.update(text.encode())\n    return h.hexdigest()\n\ndef hash_file(filepath, algorithm='sha256', chunk_size=8192):\n    h = hashlib.new(algorithm)\n    with open(filepath, 'rb') as f:\n        while chunk := f.read(chunk_size):\n            h.update(chunk)\n    return h.hexdigest()\n\n# Hash comparisons\ntext = \"Hello, World!\"\nfor algo in ['md5', 'sha1', 'sha256', 'sha512']:\n    print(f\"{algo:8s}: {hash_text(text, algo)[:40]}...\")\n\n# Password hashing\nimport os\ndef hash_password(password, salt=None):\n    salt = salt or os.urandom(16)\n    key = hashlib.pbkdf2_hmac('sha256', password.encode(), salt, 100000)\n    return salt.hex() + ':' + key.hex()\n\ndef verify_password(password, stored):\n    salt_hex, key_hex = stored.split(':')\n    salt = bytes.fromhex(salt_hex)\n    key = hashlib.pbkdf2_hmac('sha256', password.encode(), salt, 100000)\n    return key.hex() == key_hex\n\nstored = hash_password(\"mypassword\")\nprint(f\"\\nVerify correct: {verify_password('mypassword', stored)}\")\nprint(f\"Verify wrong: {verify_password('wrongpass', stored)}\")",
-     "numbered": false
+     "numbered": false,
+     "out": "md5     : 65a8e27d8879283831b664bd8b7f0ad4...\nsha1    : 0a0a9f2a6772942557ab5355d76af442f8f65e01...\nsha256  : dffd6021bb2bd5b0af676290809ec3a53191dd81...\nsha512  : 374d794a95cdcfd8b35993185fef9ba368f160d8...\n\nVerify correct: True\nVerify wrong: False"
     }
-   ]
+   ],
+   "level": "expert"
   },
   {
    "t": "drill",
@@ -654,9 +745,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "from collections import Counter\n\ndef caesar_encrypt(text, shift):\n    result = []\n    for char in text:\n        if char.isalpha():\n            base = ord('A') if char.isupper() else ord('a')\n            result.append(chr((ord(char) - base + shift) % 26 + base))\n        else:\n            result.append(char)\n    return ''.join(result)\n\ndef caesar_decrypt(text, shift):\n    return caesar_encrypt(text, -shift)\n\ndef frequency_attack(ciphertext):\n    \"\"\"Break Caesar cipher using frequency analysis.\"\"\"\n    letters = [c.lower() for c in ciphertext if c.isalpha()]\n    if not letters:\n        return 0\n    freq = Counter(letters)\n    most_common = freq.most_common(1)[0][0]\n    # Assume most common letter is 'e'\n    shift = (ord(most_common) - ord('e')) % 26\n    return shift\n\nplain = \"The quick brown fox jumps over the lazy dog\"\nencrypted = caesar_encrypt(plain, 7)\nprint(f\"Encrypted: {encrypted}\")\n\nguessed_shift = frequency_attack(encrypted)\ndecrypted = caesar_decrypt(encrypted, guessed_shift)\nprint(f\"Guessed shift: {guessed_shift}\")\nprint(f\"Decrypted: {decrypted}\")",
-     "numbered": false
+     "numbered": false,
+     "out": "Encrypted: Aol xbpjr iyvdu mve qbtwz vcly aol shgf kvn\nGuessed shift: 17\nDecrypted: Jxu gkysa rhemd ven zkcfi eluh jxu bqpo tew"
     }
-   ]
+   ],
+   "level": "expert"
   },
   {
    "t": "drill",
@@ -667,9 +760,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def vigenere_encrypt(plaintext, key):\n    key = key.upper()\n    result = []\n    key_idx = 0\n    for char in plaintext:\n        if char.isalpha():\n            shift = ord(key[key_idx % len(key)]) - ord('A')\n            base = ord('A') if char.isupper() else ord('a')\n            result.append(chr((ord(char) - base + shift) % 26 + base))\n            key_idx += 1\n        else:\n            result.append(char)\n    return ''.join(result)\n\ndef vigenere_decrypt(ciphertext, key):\n    key = key.upper()\n    result = []\n    key_idx = 0\n    for char in ciphertext:\n        if char.isalpha():\n            shift = ord(key[key_idx % len(key)]) - ord('A')\n            base = ord('A') if char.isupper() else ord('a')\n            result.append(chr((ord(char) - base - shift) % 26 + base))\n            key_idx += 1\n        else:\n            result.append(char)\n    return ''.join(result)\n\nplain = \"Hello World\"\nkey = \"SECRET\"\nencrypted = vigenere_encrypt(plain, key)\ndecrypted = vigenere_decrypt(encrypted, key)\nprint(f\"Plain:     {plain}\")\nprint(f\"Encrypted: {encrypted}\")\nprint(f\"Decrypted: {decrypted}\")",
-     "numbered": false
+     "numbered": false,
+     "out": "Plain:     Hello World\nEncrypted: Zincs Pgvnu\nDecrypted: Hello World"
     }
-   ]
+   ],
+   "level": "expert"
   },
   {
    "t": "drill",
@@ -680,7 +775,8 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "class Matrix:\n    def __init__(self, data):\n        self.data = data\n        self.rows = len(data)\n        self.cols = len(data[0]) if data else 0\n    \n    def __repr__(self):\n        return '\\n'.join([' '.join(f'{x:8.2f}' for x in row) for row in self.data])\n    \n    def __add__(self, other):\n        return Matrix([[self.data[i][j] + other.data[i][j] \n                       for j in range(self.cols)] for i in range(self.rows)])\n    \n    def __mul__(self, other):\n        if isinstance(other, (int, float)):\n            return Matrix([[x * other for x in row] for row in self.data])\n        result = [[sum(self.data[i][k] * other.data[k][j] for k in range(self.cols))\n                   for j in range(other.cols)] for i in range(self.rows)]\n        return Matrix(result)\n    \n    def transpose(self):\n        return Matrix([[self.data[j][i] for j in range(self.rows)] for i in range(self.cols)])\n    \n    def determinant(self):\n        if self.rows != self.cols:\n            raise ValueError(\"Square matrix required\")\n        if self.rows == 1:\n            return self.data[0][0]\n        if self.rows == 2:\n            return self.data[0][0]*self.data[1][1] - self.data[0][1]*self.data[1][0]\n        det = 0\n        for j in range(self.cols):\n            minor = Matrix([[self.data[i][k] for k in range(self.cols) if k != j]\n                           for i in range(1, self.rows)])\n            det += ((-1)**j) * self.data[0][j] * minor.determinant()\n        return det\n\nA = Matrix([[1, 2], [3, 4]])\nB = Matrix([[5, 6], [7, 8]])\nprint(\"A + B:\"); print(A + B)\nprint(\"\\nA * B:\"); print(A * B)\nprint(f\"\\ndet(A) = {A.determinant()}\")  # -2",
-     "numbered": false
+     "numbered": false,
+     "out": "A + B:\n    6.00     8.00\n   10.00    12.00\n\nA * B:\n   19.00    22.00\n   43.00    50.00\n\ndet(A) = -2"
     },
     {
      "t": "p",
@@ -691,9 +787,11 @@ EC.receiveLesson({
      "lang": "python",
      "title": "Alternative — a comprehension",
      "code": "class Matrix:\n    def __init__(self, data):\n        self.data = data\n        self.rows = len(data)\n        self.cols = len(data[0])\n    \n    def __add__(self, other):\n        return Matrix([[self.data[i][j] + other.data[i][j]\n                       for j in range(self.cols)] for i in range(self.rows)])\n    \n    def __mul__(self, other):\n        result = [[sum(self.data[i][k] * other.data[k][j]\n                       for k in range(self.cols))\n                   for j in range(other.cols)] for i in range(self.rows)]\n        return Matrix(result)\n    \n    def transpose(self):\n        return Matrix([[self.data[j][i] for j in range(self.rows)]\n                       for i in range(self.cols)])\n    \n    def determinant(self):\n        if self.rows != self.cols:\n            raise ValueError(\"Must be square\")\n        if self.rows == 1:\n            return self.data[0][0]\n        if self.rows == 2:\n            return self.data[0][0]*self.data[1][1] - self.data[0][1]*self.data[1][0]\n        det = 0\n        for j in range(self.cols):\n            minor = Matrix([[self.data[i][k] for k in range(self.cols) if k != j]\n                            for i in range(1, self.rows)])\n            det += ((-1)**j) * self.data[0][j] * minor.determinant()\n        return det\n    \n    def __repr__(self):\n        return \"\\n\".join([str(row) for row in self.data])\n\na = Matrix([[1,2],[3,4]])\nb = Matrix([[5,6],[7,8]])\nprint(\"A + B:\"); print(a + b)\nprint(f\"\\nDet(A) = {a.determinant()}\")  # -2\nprint(\"\\nA * B:\"); print(a * b)",
-     "numbered": false
+     "numbered": false,
+     "out": "A + B:\n[6, 8]\n[10, 12]\n\nDet(A) = -2\n\nA * B:\n[19, 22]\n[43, 50]"
     }
-   ]
+   ],
+   "level": "expert"
   }
  ],
  "takeaways": [

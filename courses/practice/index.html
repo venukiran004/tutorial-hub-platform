@@ -47,14 +47,18 @@
       appears exactly once</b> and is numbered once across the course, so "Program 1,412" names one
       thing; where the same task had several worthwhile solutions, they are folded into one problem with
       the trade-off between them stated rather than asked four times over.
+      The <b>Academy</b> track comes first: sixteen lessons that teach the method — brute force to
+      optimal, testing against an oracle, debugging, code review, real engineering tasks, an interview
+      bank and timed mocks — with every output produced by running the code. Mark each problem
+      Solved, Shaky or Missed, and the page keeps your record and a review queue in this browser.
     </p>
     <div class="hero-cta">
-      <a class="cta primary" id="start-btn" href="lesson.html?id=c1.1">
+      <a class="cta primary" id="start-btn" href="lesson.html?id=a0.1">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="12" x2="19" y2="12"/><polyline points="13 6 19 12 13 18"/></svg>
-        <span id="start-label">Start with the basics</span>
+        <span id="start-label">Start with the Academy</span>
       </a>
       <a class="cta ghost" href="#curriculum">View full curriculum</a>
-      <span class="cta-note">114 problem sets · no account, no sign-up.</span>
+      <span class="cta-note">16 Academy lessons and 114 problem sets · no account, no sign-up.</span>
     </div>
 
     <div class="stats" id="stats"></div>
@@ -102,9 +106,10 @@
       <button class="ghost-btn" id="expand-all" type="button">Expand all</button>
     </div>
     <p class="sec-lede">
-      Eleven modules, in the order the <b>Python</b> course teaches them — so a set can be taken the day you
-      finish the matching lesson, or the whole track run on its own. Every title carries its program range
-      and its subject, so nothing has to be opened to find out what is in it.
+      Two tracks. The <b>Academy</b> (six modules) teaches how to solve, test, debug and review, from
+      fundamentals to timed mock assessments. The <b>Problem bank</b> (23 modules) follows the order the
+      <b>Python</b> course teaches, so a set can be taken the day you finish the matching lesson; every
+      title carries its program range and its subject, so nothing has to be opened to find out what is in it.
     </p>
     <div id="curriculum-list"></div>
   </section>
@@ -127,6 +132,7 @@
 <script src="../../assets/js/reveal.js"></script>
 <script src="curriculum.js"></script>
 <script src="../../assets/js/course-page.js"></script>
+<script src="../../assets/js/practice.js"></script>
 <script>
 (function () {
   "use strict";
@@ -137,7 +143,7 @@
   EC.renderCoursePage({
     icon: I.dumbbell,
     badge: "Course 03 \u00b7 Coding Practice",
-    startLabel: "Start with the basics",
+    startLabel: "Start with the Academy",
 
     /* The unit here is a problem set rather than a lesson, and the number a
        reader actually wants is the problem count, so this page passes its own

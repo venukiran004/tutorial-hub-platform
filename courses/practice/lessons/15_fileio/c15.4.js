@@ -26,6 +26,8 @@ EC.receiveLesson({
      "items": [
       "**Answer before you reveal.** Even a wrong attempt makes the answer stick; reading first does not.",
       "**Say the complexity out loud** where the problem has one. Getting it wrong is the useful part.",
+      "**Outputs are real.** Every Output panel is what the program printed on CPython 3.14.6 (64-bit, Windows). A panel marked *one run* holds times, ids or orderings that change from run to run, and paths print with `\\` where macOS and Linux print `/`.",
+      "**Filter by level** in the bar. Levels are assigned by rule (the module, the length of the solution and the techniques it needs), so treat them as a guide to order, not a verdict.",
       "Use the bar above to open or close everything at once, and **Ctrl K** to jump to another set."
      ]
     }
@@ -39,10 +41,12 @@ EC.receiveLesson({
     {
      "t": "code",
      "lang": "python",
-     "code": "import threading\n\ndef worker(name):\n    print(f\"Thread {name} starting\")\n    total = sum(range(1000000))\n    print(f\"Thread {name} done: {total}\")\n\nthreads = []\nfor i in range(3):\n    t = threading.Thread(target=worker, args=(f\"T{i}\",))\n    threads.append(t)\n    t.start()\n\nfor t in threads:\n    t.join()\n\nprint(\"All threads finished\")\n# Output:\n# Thread T0 starting\n# Thread T1 starting\n# Thread T2 starting\n# Thread T0 done: 499999500000\n# ...\n# All threads finished",
-     "numbered": false
+     "code": "import threading\n\ndef worker(name):\n    print(f\"Thread {name} starting\")\n    total = sum(range(1000000))\n    print(f\"Thread {name} done: {total}\")\n\nthreads = []\nfor i in range(3):\n    t = threading.Thread(target=worker, args=(f\"T{i}\",))\n    threads.append(t)\n    t.start()\n\nfor t in threads:\n    t.join()\n\nprint(\"All threads finished\")\n# Output: three \"starting\" and three \"done\" lines, then \"All threads finished\".\n# The order of the first six lines changes from run to run: a thread often\n# finishes its sum before the next one starts. Only the last line is fixed,\n# because join() waits for every thread.",
+     "numbered": false,
+     "out": "Thread T0 starting\nThread T0 done: 499999500000\nThread T1 starting\nThread T1 done: 499999500000\nThread T2 starting\nThread T2 done: 499999500000\nAll threads finished"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -53,9 +57,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import threading\n\ncounter = 0\nlock = threading.Lock()\n\ndef increment(n):\n    global counter\n    for _ in range(n):\n        with lock:\n            counter += 1\n\nthreads = [threading.Thread(target=increment, args=(100000,)) for _ in range(5)]\nfor t in threads:\n    t.start()\nfor t in threads:\n    t.join()\n\nprint(f\"Counter: {counter}\")\n# Output: Counter: 500000",
-     "numbered": false
+     "numbered": false,
+     "out": "Counter: 500000"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -66,9 +72,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import threading\nimport queue\nimport time\n\ndef producer(q, items):\n    for item in items:\n        q.put(item)\n        print(f\"Produced: {item}\")\n        time.sleep(0.1)\n    q.put(None)  # Sentinel\n\ndef consumer(q):\n    while True:\n        item = q.get()\n        if item is None:\n            break\n        print(f\"Consumed: {item}\")\n        q.task_done()\n\nq = queue.Queue(maxsize=5)\np = threading.Thread(target=producer, args=(q, [1, 2, 3, 4, 5]))\nc = threading.Thread(target=consumer, args=(q,))\np.start(); c.start()\np.join(); c.join()\nprint(\"Done\")",
-     "numbered": false
+     "numbered": false,
+     "out": "Produced: 1\nConsumed: 1\nProduced: 2\nConsumed: 2\nProduced: 3\nConsumed: 3\nProduced: 4\nConsumed: 4\nProduced: 5\nConsumed: 5\nDone"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -79,7 +87,8 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "from concurrent.futures import ThreadPoolExecutor\nimport time\n\ndef fetch_data(url):\n    time.sleep(0.5)  # Simulate I/O\n    return f\"Data from {url}\"\n\nurls = [f\"https://api.example.com/data/{i}\" for i in range(5)]\n\nwith ThreadPoolExecutor(max_workers=3) as executor:\n    results = list(executor.map(fetch_data, urls))\n\nfor r in results:\n    print(r)\n# Output:\n# Data from https://api.example.com/data/0\n# Data from https://api.example.com/data/1\n# ...",
-     "numbered": false
+     "numbered": false,
+     "out": "Data from https://api.example.com/data/0\nData from https://api.example.com/data/1\nData from https://api.example.com/data/2\nData from https://api.example.com/data/3\nData from https://api.example.com/data/4"
     },
     {
      "t": "p",
@@ -90,16 +99,19 @@ EC.receiveLesson({
      "lang": "python",
      "title": "Alternative — a comprehension",
      "code": "from concurrent.futures import ThreadPoolExecutor\nimport time\n\ndef fetch_data(url):\n    time.sleep(0.5)\n    return f\"Data from {url}\"\n\nurls = [f\"https://api.example.com/{i}\" for i in range(5)]\n\nwith ThreadPoolExecutor(max_workers=3) as executor:\n    results = list(executor.map(fetch_data, urls))\n\nfor r in results:\n    print(r)\n# Output: Data from https://api.example.com/0 ... (all 5)",
-     "numbered": false
+     "numbered": false,
+     "out": "Data from https://api.example.com/0\nData from https://api.example.com/1\nData from https://api.example.com/2\nData from https://api.example.com/3\nData from https://api.example.com/4"
     },
     {
      "t": "code",
      "lang": "python",
      "title": "Alternative — a comprehension",
      "code": "from concurrent.futures import ThreadPoolExecutor\nimport time\n\ndef download(url):\n    time.sleep(0.5)  # Simulate download\n    return f\"Downloaded {url}\"\n\nurls = [f\"http://example.com/page{i}\" for i in range(5)]\n\nwith ThreadPoolExecutor(max_workers=3) as executor:\n    results = list(executor.map(download, urls))\n\nfor r in results:\n    print(r)",
-     "numbered": false
+     "numbered": false,
+     "out": "Downloaded http://example.com/page0\nDownloaded http://example.com/page1\nDownloaded http://example.com/page2\nDownloaded http://example.com/page3\nDownloaded http://example.com/page4"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -110,7 +122,8 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "from concurrent.futures import ProcessPoolExecutor\nimport math\n\ndef is_prime(n):\n    if n < 2:\n        return False\n    for i in range(2, int(math.sqrt(n)) + 1):\n        if n % i == 0:\n            return False\n    return True\n\nnumbers = [112272535095293, 112582705942171, 115280095190773, 115797848077099]\n\nif __name__ == \"__main__\":\n    with ProcessPoolExecutor() as executor:\n        results = list(executor.map(is_prime, numbers))\n    for num, prime in zip(numbers, results):\n        print(f\"{num}: {'Prime' if prime else 'Not prime'}\")",
-     "numbered": false
+     "numbered": false,
+     "out": "112272535095293: Prime\n112582705942171: Prime\n115280095190773: Prime\n115797848077099: Prime"
     },
     {
      "t": "p",
@@ -121,9 +134,11 @@ EC.receiveLesson({
      "lang": "python",
      "title": "Alternative",
      "code": "from concurrent.futures import ProcessPoolExecutor\nimport math\n\ndef is_prime(n):\n    if n < 2: return False\n    for i in range(2, int(math.sqrt(n)) + 1):\n        if n % i == 0: return False\n    return True\n\nnumbers = [15485863, 15485857, 32416187567, 999999937, 104729]\n\nif __name__ == '__main__':\n    with ProcessPoolExecutor(max_workers=4) as executor:\n        results = list(executor.map(is_prime, numbers))\n    for n, r in zip(numbers, results):\n        print(f\"{n}: {'prime' if r else 'not prime'}\")",
-     "numbered": false
+     "numbered": false,
+     "out": "15485863: prime\n15485857: prime\n32416187567: prime\n999999937: prime\n104729: prime"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -134,9 +149,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import asyncio\n\nasync def fetch(name, delay):\n    print(f\"Fetching {name}...\")\n    await asyncio.sleep(delay)\n    return f\"{name} result\"\n\nasync def main():\n    results = await asyncio.gather(\n        fetch(\"API-1\", 1),\n        fetch(\"API-2\", 2),\n        fetch(\"API-3\", 1.5)\n    )\n    for r in results:\n        print(r)\n\nasyncio.run(main())\n# Output: (after ~2 seconds)\n# Fetching API-1...\n# Fetching API-2...\n# Fetching API-3...\n# API-1 result\n# API-2 result\n# API-3 result",
-     "numbered": false
+     "numbered": false,
+     "out": "Fetching API-1...\nFetching API-2...\nFetching API-3...\nAPI-1 result\nAPI-2 result\nAPI-3 result"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -147,9 +164,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import asyncio\n\nasync def limited_fetch(sem, url):\n    async with sem:\n        print(f\"Fetching {url}\")\n        await asyncio.sleep(1)\n        return f\"Done: {url}\"\n\nasync def main():\n    sem = asyncio.Semaphore(3)  # Max 3 concurrent\n    urls = [f\"url_{i}\" for i in range(10)]\n    tasks = [limited_fetch(sem, url) for url in urls]\n    results = await asyncio.gather(*tasks)\n    print(f\"Completed {len(results)} tasks\")\n\nasyncio.run(main())\n# Output: Fetches 3 at a time, Completed 10 tasks",
-     "numbered": false
+     "numbered": false,
+     "out": "Fetching url_0\nFetching url_1\nFetching url_2\nFetching url_3\nFetching url_4\nFetching url_5\nFetching url_6\nFetching url_7\nFetching url_8\nFetching url_9\nCompleted 10 tasks"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -160,9 +179,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import asyncio\n\nasync def producer(queue):\n    for i in range(5):\n        await asyncio.sleep(0.2)\n        await queue.put(i)\n        print(f\"Produced: {i}\")\n    await queue.put(None)\n\nasync def consumer(queue, name):\n    while True:\n        item = await queue.get()\n        if item is None:\n            await queue.put(None)  # Pass sentinel\n            break\n        await asyncio.sleep(0.3)\n        print(f\"{name} consumed: {item}\")\n\nasync def main():\n    queue = asyncio.Queue()\n    await asyncio.gather(\n        producer(queue),\n        consumer(queue, \"C1\"),\n        consumer(queue, \"C2\")\n    )\n\nasyncio.run(main())",
-     "numbered": false
+     "numbered": false,
+     "out": "Produced: 0\nProduced: 1\nC1 consumed: 0\nProduced: 2\nC2 consumed: 1\nProduced: 3\nC1 consumed: 2\nProduced: 4\nC2 consumed: 3\nC1 consumed: 4"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -173,9 +194,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import threading\n\nclass SafeCounter:\n    def __init__(self):\n        self._value = 0\n        self._lock = threading.RLock()\n    \n    def increment(self):\n        with self._lock:\n            self._value += 1\n            return self._value\n    \n    def get_and_increment(self):\n        with self._lock:  # RLock allows re-entry\n            old = self._value\n            self.increment()\n            return old\n\ncounter = SafeCounter()\nthreads = []\nfor _ in range(10):\n    t = threading.Thread(target=lambda: [counter.increment() for _ in range(1000)])\n    threads.append(t)\n    t.start()\nfor t in threads:\n    t.join()\nprint(f\"Final: {counter._value}\")  # Output: Final: 10000",
-     "numbered": false
+     "numbered": false,
+     "out": "Final: 10000"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -186,9 +209,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import threading\nimport time\n\ndata_ready = threading.Event()\nshared_data = []\n\ndef data_loader():\n    print(\"Loading data...\")\n    time.sleep(1)\n    shared_data.extend([1, 2, 3, 4, 5])\n    data_ready.set()\n    print(\"Data loaded!\")\n\ndef data_processor():\n    print(\"Waiting for data...\")\n    data_ready.wait()\n    print(f\"Processing: {shared_data}\")\n    result = sum(shared_data)\n    print(f\"Result: {result}\")\n\nloader = threading.Thread(target=data_loader)\nprocessor = threading.Thread(target=data_processor)\nprocessor.start()\nloader.start()\nloader.join(); processor.join()\n# Output:\n# Waiting for data...\n# Loading data...\n# Data loaded!\n# Processing: [1, 2, 3, 4, 5]\n# Result: 15",
-     "numbered": false
+     "numbered": false,
+     "out": "Waiting for data...\nLoading data...\nData loaded!\nProcessing: [1, 2, 3, 4, 5]\nResult: 15"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -199,7 +224,9 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import threading\nimport time\nimport random\n\nbarrier = threading.Barrier(3)\n\ndef stage_worker(name):\n    # Phase 1\n    work_time = random.uniform(0.1, 0.5)\n    time.sleep(work_time)\n    print(f\"{name}: Phase 1 done ({work_time:.2f}s)\")\n    barrier.wait()  # All must finish phase 1\n    \n    # Phase 2\n    work_time = random.uniform(0.1, 0.5)\n    time.sleep(work_time)\n    print(f\"{name}: Phase 2 done ({work_time:.2f}s)\")\n\nthreads = [threading.Thread(target=stage_worker, args=(f\"W{i}\",)) for i in range(3)]\nfor t in threads:\n    t.start()\nfor t in threads:\n    t.join()\nprint(\"All phases complete\")",
-     "numbered": false
+     "numbered": false,
+     "out": "W2: Phase 1 done (0.10s)\nW1: Phase 1 done (0.18s)\nW0: Phase 1 done (0.44s)\nW2: Phase 2 done (0.28s)\nW1: Phase 2 done (0.35s)\nW0: Phase 2 done (0.49s)\nAll phases complete",
+     "outLabel": "Output · one run (times, ids or order differ between runs)"
     },
     {
      "t": "p",
@@ -210,9 +237,11 @@ EC.receiveLesson({
      "lang": "python",
      "title": "Alternative — a comprehension",
      "code": "import threading\n\nbarrier = threading.Barrier(3)\n\ndef worker(name):\n    print(f\"{name}: preparing\")\n    barrier.wait()\n    print(f\"{name}: all ready, proceeding!\")\n\nthreads = [threading.Thread(target=worker, args=(f\"Worker-{i}\",)) for i in range(3)]\nfor t in threads: t.start()\nfor t in threads: t.join()\n# All workers wait until 3 reach the barrier, then proceed together",
-     "numbered": false
+     "numbered": false,
+     "out": "Worker-0: preparing\nWorker-1: preparing\nWorker-2: preparing\nWorker-2: all ready, proceeding!\nWorker-0: all ready, proceeding!\nWorker-1: all ready, proceeding!"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -223,9 +252,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import threading\n\ndef delayed_task(message):\n    print(f\"Timer fired: {message}\")\n\ntimer = threading.Timer(2.0, delayed_task, args=(\"Hello after 2 seconds!\",))\ntimer.start()\nprint(\"Timer set, doing other work...\")\ntimer.join()\n# Output:\n# Timer set, doing other work...\n# (after 2 seconds)\n# Timer fired: Hello after 2 seconds!",
-     "numbered": false
+     "numbered": false,
+     "out": "Timer set, doing other work...\nTimer fired: Hello after 2 seconds!"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -236,9 +267,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import threading\nimport time\n\ndef background_monitor():\n    while True:\n        print(\"Monitoring...\")\n        time.sleep(1)\n\nmonitor = threading.Thread(target=background_monitor, daemon=True)\nmonitor.start()\n\ntime.sleep(3)\nprint(\"Main thread ending — daemon dies automatically\")\n# Output:\n# Monitoring...\n# Monitoring...\n# Monitoring...\n# Main thread ending — daemon dies automatically",
-     "numbered": false
+     "numbered": false,
+     "out": "Monitoring...\nMonitoring...\nMonitoring...\nMain thread ending — daemon dies automatically"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -249,9 +282,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import threading\n\nclass BoundedBuffer:\n    def __init__(self, capacity):\n        self.buffer = []\n        self.capacity = capacity\n        self.condition = threading.Condition()\n    \n    def put(self, item):\n        with self.condition:\n            while len(self.buffer) >= self.capacity:\n                self.condition.wait()\n            self.buffer.append(item)\n            self.condition.notify_all()\n    \n    def get(self):\n        with self.condition:\n            while not self.buffer:\n                self.condition.wait()\n            item = self.buffer.pop(0)\n            self.condition.notify_all()\n            return item\n\nbuf = BoundedBuffer(3)\n\ndef produce():\n    for i in range(5):\n        buf.put(i)\n        print(f\"Put: {i}\")\n\ndef consume():\n    for _ in range(5):\n        item = buf.get()\n        print(f\"Got: {item}\")\n\nthreading.Thread(target=produce).start()\nthreading.Thread(target=consume).start()",
-     "numbered": false
+     "numbered": false,
+     "out": "Put: 0\nPut: 1\nPut: 2\nGot: 0\nGot: 1\nGot: 2\nPut: 3\nPut: 4\nGot: 3\nGot: 4"
     }
-   ]
+   ],
+   "level": "expert"
   },
   {
    "t": "drill",
@@ -262,7 +297,8 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import threading\n\nclass ReadWriteLock:\n    def __init__(self):\n        self._readers = 0\n        self._lock = threading.Lock()\n        self._write_lock = threading.Lock()\n    \n    def acquire_read(self):\n        with self._lock:\n            self._readers += 1\n            if self._readers == 1:\n                self._write_lock.acquire()\n    \n    def release_read(self):\n        with self._lock:\n            self._readers -= 1\n            if self._readers == 0:\n                self._write_lock.release()\n    \n    def acquire_write(self):\n        self._write_lock.acquire()\n    \n    def release_write(self):\n        self._write_lock.release()\n\nrw = ReadWriteLock()\ndata = {\"value\": 0}\n\ndef reader(name):\n    rw.acquire_read()\n    print(f\"{name} reads: {data['value']}\")\n    rw.release_read()\n\ndef writer(val):\n    rw.acquire_write()\n    data[\"value\"] = val\n    print(f\"Writer set: {val}\")\n    rw.release_write()\n\nthreads = [threading.Thread(target=reader, args=(f\"R{i}\",)) for i in range(3)]\nthreads.append(threading.Thread(target=writer, args=(42,)))\nfor t in threads: t.start()\nfor t in threads: t.join()",
-     "numbered": false
+     "numbered": false,
+     "out": "R0 reads: 0\nR1 reads: 0\nR2 reads: 0\nWriter set: 42"
     },
     {
      "t": "p",
@@ -273,9 +309,11 @@ EC.receiveLesson({
      "lang": "python",
      "title": "Alternative",
      "code": "import threading\n\nclass ReadWriteLock:\n    def __init__(self):\n        self.readers = 0\n        self.lock = threading.Lock()\n        self.write_lock = threading.Lock()\n    \n    def acquire_read(self):\n        with self.lock:\n            self.readers += 1\n            if self.readers == 1:\n                self.write_lock.acquire()\n    \n    def release_read(self):\n        with self.lock:\n            self.readers -= 1\n            if self.readers == 0:\n                self.write_lock.release()\n    \n    def acquire_write(self):\n        self.write_lock.acquire()\n    \n    def release_write(self):\n        self.write_lock.release()\n\nrwl = ReadWriteLock()\nprint(\"ReadWriteLock implemented\")",
-     "numbered": false
+     "numbered": false,
+     "out": "ReadWriteLock implemented"
     }
-   ]
+   ],
+   "level": "expert"
   },
   {
    "t": "drill",
@@ -286,9 +324,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import asyncio\nimport json\n\nasync def fetch_json(url):\n    \"\"\"Simulated async HTTP fetch\"\"\"\n    await asyncio.sleep(0.5)\n    return {\"url\": url, \"status\": 200, \"data\": \"sample\"}\n\nasync def fetch_all(urls):\n    tasks = [fetch_json(url) for url in urls]\n    return await asyncio.gather(*tasks)\n\nasync def main():\n    urls = [f\"https://api.example.com/{i}\" for i in range(5)]\n    results = await fetch_all(urls)\n    for r in results:\n        print(f\"{r['url']}: {r['status']}\")\n\nasyncio.run(main())\n# Output:\n# https://api.example.com/0: 200\n# https://api.example.com/1: 200\n# ...",
-     "numbered": false
+     "numbered": false,
+     "out": "https://api.example.com/0: 200\nhttps://api.example.com/1: 200\nhttps://api.example.com/2: 200\nhttps://api.example.com/3: 200\nhttps://api.example.com/4: 200"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -299,7 +339,8 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import asyncio\n\nclass AsyncDBConnection:\n    def __init__(self, db_name):\n        self.db_name = db_name\n    \n    async def __aenter__(self):\n        print(f\"Connecting to {self.db_name}...\")\n        await asyncio.sleep(0.5)\n        print(\"Connected!\")\n        return self\n    \n    async def __aexit__(self, exc_type, exc_val, exc_tb):\n        print(f\"Closing connection to {self.db_name}\")\n        await asyncio.sleep(0.2)\n        return False\n    \n    async def query(self, sql):\n        await asyncio.sleep(0.3)\n        return [{\"id\": 1, \"name\": \"Alice\"}, {\"id\": 2, \"name\": \"Bob\"}]\n\nasync def main():\n    async with AsyncDBConnection(\"mydb\") as db:\n        results = await db.query(\"SELECT * FROM users\")\n        print(f\"Got {len(results)} rows\")\n\nasyncio.run(main())\n# Output:\n# Connecting to mydb...\n# Connected!\n# Got 2 rows\n# Closing connection to mydb",
-     "numbered": false
+     "numbered": false,
+     "out": "Connecting to mydb...\nConnected!\nGot 2 rows\nClosing connection to mydb"
     },
     {
      "t": "p",
@@ -310,16 +351,20 @@ EC.receiveLesson({
      "lang": "python",
      "title": "Alternative — recursive",
      "code": "import asyncio\n\nclass AsyncResource:\n    async def __aenter__(self):\n        print(\"Acquiring resource...\")\n        await asyncio.sleep(0.1)\n        print(\"Resource acquired\")\n        return self\n    \n    async def __aexit__(self, exc_type, exc_val, exc_tb):\n        print(\"Releasing resource...\")\n        await asyncio.sleep(0.1)\n        print(\"Resource released\")\n    \n    async def work(self):\n        print(\"Working with resource\")\n        await asyncio.sleep(0.1)\n\nasync def main():\n    async with AsyncResource() as r:\n        await r.work()\n\nasyncio.run(main())",
-     "numbered": false
+     "numbered": false,
+     "out": "Acquiring resource...\nResource acquired\nWorking with resource\nReleasing resource...\nResource released"
     },
     {
      "t": "code",
      "lang": "python",
      "title": "Alternative — recursive",
      "code": "import asyncio\n\nclass AsyncTimer:\n    def __init__(self, name):\n        self.name = name\n    \n    async def __aenter__(self):\n        self.start = asyncio.get_running_loop().time()\n        print(f\"[{self.name}] Starting...\")\n        return self\n    \n    async def __aexit__(self, *args):\n        elapsed = asyncio.get_running_loop().time() - self.start\n        print(f\"[{self.name}] Finished in {elapsed:.3f}s\")\n\nasync def main():\n    async with AsyncTimer(\"task\"):\n        await asyncio.sleep(0.5)\n\nasyncio.run(main())\n# [task] Starting...\n# [task] Finished in 0.500s",
-     "numbered": false
+     "numbered": false,
+     "out": "[task] Starting...\n[task] Finished in 0.504s",
+     "outLabel": "Output · one run (times, ids or order differ between runs)"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -330,7 +375,8 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "from concurrent.futures import ThreadPoolExecutor\nimport time\n\ndef compute(n):\n    time.sleep(1)\n    return n * n\n\ndef on_complete(future):\n    result = future.result()\n    print(f\"Callback received: {result}\")\n\nwith ThreadPoolExecutor() as executor:\n    future = executor.submit(compute, 7)\n    future.add_done_callback(on_complete)\n    print(\"Submitted task, waiting...\")\n    print(f\"Direct result: {future.result()}\")\n# Output:\n# Submitted task, waiting...\n# Callback received: 49\n# Direct result: 49",
-     "numbered": false
+     "numbered": false,
+     "out": "Submitted task, waiting...\nCallback received: 49\nDirect result: 49"
     },
     {
      "t": "p",
@@ -341,9 +387,11 @@ EC.receiveLesson({
      "lang": "python",
      "title": "Alternative",
      "code": "from concurrent.futures import ThreadPoolExecutor, as_completed\nimport time\n\ndef task(n):\n    time.sleep(n * 0.1)\n    return n * n\n\nwith ThreadPoolExecutor(max_workers=3) as executor:\n    futures = {executor.submit(task, i): i for i in range(5)}\n    for future in as_completed(futures):\n        n = futures[future]\n        print(f\"Task {n}: result = {future.result()}\")\n# Results arrive as tasks complete (not in order)",
-     "numbered": false
+     "numbered": false,
+     "out": "Task 0: result = 0\nTask 1: result = 1\nTask 2: result = 4\nTask 3: result = 9\nTask 4: result = 16"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -354,9 +402,12 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "from concurrent.futures import ThreadPoolExecutor, as_completed\nimport time\n\ndef process(item):\n    time.sleep(0.5)\n    return item ** 2\n\nitems = list(range(10))\n\nwith ThreadPoolExecutor(max_workers=4) as executor:\n    futures = {executor.submit(process, item): item for item in items}\n    completed = 0\n    for future in as_completed(futures):\n        completed += 1\n        item = futures[future]\n        result = future.result()\n        print(f\"[{completed}/{len(items)}] Item {item} → {result}\")\n\nprint(\"All done!\")",
-     "numbered": false
+     "numbered": false,
+     "out": "[1/10] Item 0 → 0\n[2/10] Item 1 → 1\n[3/10] Item 3 → 9\n[4/10] Item 2 → 4\n[5/10] Item 4 → 16\n[6/10] Item 5 → 25\n[7/10] Item 7 → 49\n[8/10] Item 6 → 36\n[9/10] Item 8 → 64\n[10/10] Item 9 → 81\nAll done!",
+     "outLabel": "Output · one run (times, ids or order differ between runs)"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -367,9 +418,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import asyncio\n\nasync def slow_operation():\n    await asyncio.sleep(10)\n    return \"completed\"\n\nasync def main():\n    try:\n        result = await asyncio.wait_for(slow_operation(), timeout=2.0)\n        print(result)\n    except asyncio.TimeoutError:\n        print(\"Operation timed out!\")\n\nasyncio.run(main())\n# Output: Operation timed out!",
-     "numbered": false
+     "numbered": false,
+     "out": "Operation timed out!"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -380,9 +433,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import threading\n\nlocal_data = threading.local()\n\ndef worker(name):\n    local_data.name = name\n    local_data.counter = 0\n    for _ in range(5):\n        local_data.counter += 1\n    print(f\"{local_data.name}: counter = {local_data.counter}\")\n\nthreads = [threading.Thread(target=worker, args=(f\"Thread-{i}\",)) for i in range(3)]\nfor t in threads: t.start()\nfor t in threads: t.join()\n# Output:\n# Thread-0: counter = 5\n# Thread-1: counter = 5\n# Thread-2: counter = 5",
-     "numbered": false
+     "numbered": false,
+     "out": "Thread-0: counter = 5\nThread-1: counter = 5\nThread-2: counter = 5"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -393,9 +448,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import asyncio\n\nasync def stage_extract(data):\n    await asyncio.sleep(0.2)\n    return [x.strip().lower() for x in data]\n\nasync def stage_transform(data):\n    await asyncio.sleep(0.2)\n    return [x for x in data if len(x) > 3]\n\nasync def stage_load(data):\n    await asyncio.sleep(0.2)\n    return {f\"key_{i}\": v for i, v in enumerate(data)}\n\nasync def pipeline(raw_data):\n    extracted = await stage_extract(raw_data)\n    print(f\"Extracted: {extracted}\")\n    transformed = await stage_transform(extracted)\n    print(f\"Transformed: {transformed}\")\n    loaded = await stage_load(transformed)\n    print(f\"Loaded: {loaded}\")\n    return loaded\n\nasync def main():\n    data = [\"  Hello  \", \"Hi\", \"  World  \", \"  Python Programming  \"]\n    result = await pipeline(data)\n    print(f\"Final: {result}\")\n\nasyncio.run(main())\n# Output:\n# Extracted: ['hello', 'hi', 'world', 'python programming']\n# Transformed: ['hello', 'world', 'python programming']\n# Loaded: {'key_0': 'hello', 'key_1': 'world', 'key_2': 'python programming'}",
-     "numbered": false
+     "numbered": false,
+     "out": "Extracted: ['hello', 'hi', 'world', 'python programming']\nTransformed: ['hello', 'world', 'python programming']\nLoaded: {'key_0': 'hello', 'key_1': 'world', 'key_2': 'python programming'}\nFinal: {'key_0': 'hello', 'key_1': 'world', 'key_2': 'python programming'}"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -406,9 +463,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import threading\n\ndef worker(name, count):\n    for i in range(count):\n        print(f\"{name}: step {i}\")\n\nthreads = []\nfor i in range(3):\n    t = threading.Thread(target=worker, args=(f\"Thread-{i}\", 3))\n    threads.append(t)\n    t.start()\n\nfor t in threads:\n    t.join()\nprint(\"All threads done\")",
-     "numbered": false
+     "numbered": false,
+     "out": "Thread-0: step 0\nThread-0: step 1\nThread-0: step 2\nThread-1: step 0\nThread-1: step 1\nThread-1: step 2\nThread-2: step 0\nThread-2: step 1\nThread-2: step 2\nAll threads done"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -419,9 +478,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import threading\n\nclass SafeCounter:\n    def __init__(self):\n        self.value = 0\n        self.lock = threading.Lock()\n    \n    def increment(self):\n        with self.lock:\n            self.value += 1\n\ncounter = SafeCounter()\nthreads = [threading.Thread(target=counter.increment) for _ in range(1000)]\nfor t in threads: t.start()\nfor t in threads: t.join()\nprint(f\"Counter: {counter.value}\")  # Output: 1000",
-     "numbered": false
+     "numbered": false,
+     "out": "Counter: 1000"
     }
-   ]
+   ],
+   "level": "advanced"
   }
  ],
  "takeaways": [

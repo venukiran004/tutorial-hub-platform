@@ -32,6 +32,8 @@ EC.receiveLesson({
      "items": [
       "**Answer before you reveal.** Even a wrong attempt makes the answer stick; reading first does not.",
       "**Say the complexity out loud** where the problem has one. Getting it wrong is the useful part.",
+      "**Outputs are real.** Every Output panel is what the program printed on CPython 3.14.6 (64-bit, Windows). A panel marked *one run* holds times, ids or orderings that change from run to run, and paths print with `\\` where macOS and Linux print `/`.",
+      "**Filter by level** in the bar. Levels are assigned by rule (the module, the length of the solution and the techniques it needs), so treat them as a guide to order, not a verdict.",
       "Use the bar above to open or close everything at once, and **Ctrl K** to jump to another set."
      ]
     }
@@ -46,9 +48,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "fruits = [\"apple\", \"banana\", \"cherry\", \"date\", \"elderberry\"]\nfor fruit in fruits:\n    print(fruit)\n# Output: apple banana cherry date elderberry (each on new line)",
-     "numbered": false
+     "numbered": false,
+     "out": "apple\nbanana\ncherry\ndate\nelderberry"
     }
-   ]
+   ],
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -59,9 +63,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "nums = [10, 20, 30, 40, 50]\nprint(f\"Length: {len(nums)}\")\n# Output: Length: 5",
-     "numbered": false
+     "numbered": false,
+     "out": "Length: 5"
     }
-   ]
+   ],
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -72,9 +78,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "colors = [\"red\", \"green\", \"blue\", \"yellow\", \"purple\"]\nprint(colors[0])    # red\nprint(colors[-1])   # purple\nprint(colors[2])    # blue",
-     "numbered": false
+     "numbered": false,
+     "out": "red\npurple\nblue"
     }
-   ]
+   ],
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -85,9 +93,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "nums = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]\nprint(nums[2:5])    # [2, 3, 4]\nprint(nums[:3])     # [0, 1, 2]\nprint(nums[7:])     # [7, 8, 9]\nprint(nums[::2])    # [0, 2, 4, 6, 8]\nprint(nums[::-1])   # [9, 8, 7, 6, 5, 4, 3, 2, 1, 0]",
-     "numbered": false
+     "numbered": false,
+     "out": "[2, 3, 4]\n[0, 1, 2]\n[7, 8, 9]\n[0, 2, 4, 6, 8]\n[9, 8, 7, 6, 5, 4, 3, 2, 1, 0]"
     }
-   ]
+   ],
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -98,9 +108,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "lst = [1, 2, 3]\nlst.append(4)           # [1, 2, 3, 4]\nlst.insert(0, 0)        # [0, 1, 2, 3, 4]\nlst.extend([5, 6, 7])   # [0, 1, 2, 3, 4, 5, 6, 7]\nprint(lst)\n# Output: [0, 1, 2, 3, 4, 5, 6, 7]",
-     "numbered": false
+     "numbered": false,
+     "out": "[0, 1, 2, 3, 4, 5, 6, 7]"
     }
-   ]
+   ],
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -111,9 +123,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "lst = [10, 20, 30, 40, 50, 30]\nlst.remove(30)       # Removes first occurrence → [10, 20, 40, 50, 30]\npopped = lst.pop(1)  # Removes index 1 → popped=20, lst=[10, 40, 50, 30]\ndel lst[0]           # Removes index 0 → [40, 50, 30]\nprint(lst, popped)\n# Output: [40, 50, 30] 20",
-     "numbered": false
+     "numbered": false,
+     "out": "[40, 50, 30] 20"
     }
-   ]
+   ],
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -124,9 +138,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "nums = [10, 20, 30, 40, 50]\ntotal = sum(nums)\navg = total / len(nums)\nprint(f\"Sum: {total}, Average: {avg}\")\n# Output: Sum: 150, Average: 30.0",
-     "numbered": false
+     "numbered": false,
+     "out": "Sum: 150, Average: 30.0"
     }
-   ]
+   ],
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -137,9 +153,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "nums = [34, 12, 78, 5, 99, 23]\nprint(f\"Max: {max(nums)}, Min: {min(nums)}\")\nprint(f\"Max Index: {nums.index(max(nums))}\")\nprint(f\"Min Index: {nums.index(min(nums))}\")\n# Output: Max: 99, Min: 5 | Max Index: 4 | Min Index: 3",
-     "numbered": false
+     "numbered": false,
+     "out": "Max: 99, Min: 5\nMax Index: 4\nMin Index: 3"
     }
-   ]
+   ],
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -150,9 +168,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "nums = [1, 2, 3, 2, 4, 2, 5, 2]\nprint(f\"Count of 2: {nums.count(2)}\")\n# Output: Count of 2: 4",
-     "numbered": false
+     "numbered": false,
+     "out": "Count of 2: 4"
     }
-   ]
+   ],
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -163,9 +183,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "fruits = [\"apple\", \"banana\", \"cherry\"]\nprint(\"banana\" in fruits)     # True\nprint(\"grape\" in fruits)      # False\nprint(\"grape\" not in fruits)  # True",
-     "numbered": false
+     "numbered": false,
+     "out": "True\nFalse\nTrue"
     }
-   ]
+   ],
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -176,9 +198,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "nums = [1, 2, 3, 4, 5]\n\n# Method 1: reverse() — in-place\nlst1 = nums.copy()\nlst1.reverse()\nprint(lst1)  # [5, 4, 3, 2, 1]\n\n# Method 2: slicing — new list\nlst2 = nums[::-1]\nprint(lst2)  # [5, 4, 3, 2, 1]\n\n# Method 3: reversed() — iterator\nlst3 = list(reversed(nums))\nprint(lst3)  # [5, 4, 3, 2, 1]",
-     "numbered": false
+     "numbered": false,
+     "out": "[5, 4, 3, 2, 1]\n[5, 4, 3, 2, 1]\n[5, 4, 3, 2, 1]"
     }
-   ]
+   ],
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -189,9 +213,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "nums = [64, 34, 25, 12, 22, 11, 90]\nprint(sorted(nums))              # [11, 12, 22, 25, 34, 64, 90]\nprint(sorted(nums, reverse=True))  # [90, 64, 34, 25, 22, 12, 11]\n\n# In-place sort\nnums.sort()\nprint(nums)  # [11, 12, 22, 25, 34, 64, 90]",
-     "numbered": false
+     "numbered": false,
+     "out": "[11, 12, 22, 25, 34, 64, 90]\n[90, 64, 34, 25, 22, 12, 11]\n[11, 12, 22, 25, 34, 64, 90]"
     }
-   ]
+   ],
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -202,9 +228,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "words = [\"python\", \"is\", \"a\", \"powerful\", \"language\"]\nsorted_words = sorted(words, key=len)\nprint(sorted_words)\n# Output: ['a', 'is', 'python', 'powerful', 'language']",
-     "numbered": false
+     "numbered": false,
+     "out": "['a', 'is', 'python', 'powerful', 'language']"
     }
-   ]
+   ],
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -215,9 +243,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "students = [(\"Alice\", 85), (\"Bob\", 92), (\"Charlie\", 78), (\"Diana\", 95)]\nsorted_students = sorted(students, key=lambda x: x[1], reverse=True)\nfor name, score in sorted_students:\n    print(f\"{name}: {score}\")\n# Diana: 95, Bob: 92, Alice: 85, Charlie: 78",
-     "numbered": false
+     "numbered": false,
+     "out": "Diana: 95\nBob: 92\nAlice: 85\nCharlie: 78"
     }
-   ]
+   ],
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -228,9 +258,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "# Squares\nsquares = [x**2 for x in range(1, 11)]\nprint(squares)  # [1, 4, 9, 16, 25, 36, 49, 64, 81, 100]\n\n# Even numbers only\nevens = [x for x in range(20) if x % 2 == 0]\nprint(evens)  # [0, 2, 4, 6, 8, 10, 12, 14, 16, 18]\n\n# String manipulation\nwords = [\"hello\", \"world\", \"python\"]\nupper = [w.upper() for w in words]\nprint(upper)  # ['HELLO', 'WORLD', 'PYTHON']",
-     "numbered": false
+     "numbered": false,
+     "out": "[1, 4, 9, 16, 25, 36, 49, 64, 81, 100]\n[0, 2, 4, 6, 8, 10, 12, 14, 16, 18]\n['HELLO', 'WORLD', 'PYTHON']"
     }
-   ]
+   ],
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -241,9 +273,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "# Multiplication table\ntable = [[i * j for j in range(1, 6)] for i in range(1, 6)]\nfor row in table:\n    print(row)\n# [1, 2, 3, 4, 5]\n# [2, 4, 6, 8, 10]\n# ...\n\n# Flatten nested list\nnested = [[1, 2], [3, 4], [5, 6]]\nflat = [x for sublist in nested for x in sublist]\nprint(flat)  # [1, 2, 3, 4, 5, 6]",
-     "numbered": false
+     "numbered": false,
+     "out": "[1, 2, 3, 4, 5]\n[2, 4, 6, 8, 10]\n[3, 6, 9, 12, 15]\n[4, 8, 12, 16, 20]\n[5, 10, 15, 20, 25]\n[1, 2, 3, 4, 5, 6]"
     }
-   ]
+   ],
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -254,9 +288,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "nums = range(1, 21)\n\n# If-else in comprehension\nlabels = [\"even\" if x % 2 == 0 else \"odd\" for x in nums]\nprint(labels[:6])  # ['odd', 'even', 'odd', 'even', 'odd', 'even']\n\n# FizzBuzz with list comprehension\nfizzbuzz = [\n    \"FizzBuzz\" if x % 15 == 0\n    else \"Fizz\" if x % 3 == 0\n    else \"Buzz\" if x % 5 == 0\n    else x\n    for x in range(1, 16)\n]\nprint(fizzbuzz)\n# [1, 2, 'Fizz', 4, 'Buzz', 'Fizz', 7, 8, 'Fizz', 'Buzz', 11, 'Fizz', 13, 14, 'FizzBuzz']",
-     "numbered": false
+     "numbered": false,
+     "out": "['odd', 'even', 'odd', 'even', 'odd', 'even']\n[1, 2, 'Fizz', 4, 'Buzz', 'Fizz', 7, 8, 'Fizz', 'Buzz', 11, 'Fizz', 13, 14, 'FizzBuzz']"
     }
-   ]
+   ],
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -267,9 +303,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "names = [\"Alice\", \"Bob\", \"Charlie\"]\nscores = [85, 92, 78]\n\npaired = list(zip(names, scores))\nprint(paired)  # [('Alice', 85), ('Bob', 92), ('Charlie', 78)]\n\n# Unzip\nunzipped_names, unzipped_scores = zip(*paired)\nprint(list(unzipped_names))   # ['Alice', 'Bob', 'Charlie']\nprint(list(unzipped_scores))  # [85, 92, 78]",
-     "numbered": false
+     "numbered": false,
+     "out": "[('Alice', 85), ('Bob', 92), ('Charlie', 78)]\n['Alice', 'Bob', 'Charlie']\n[85, 92, 78]"
     }
-   ]
+   ],
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -280,9 +318,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "fruits = [\"apple\", \"banana\", \"cherry\", \"date\"]\nfor idx, fruit in enumerate(fruits, start=1):\n    print(f\"{idx}. {fruit}\")\n# 1. apple\n# 2. banana\n# 3. cherry\n# 4. date",
-     "numbered": false
+     "numbered": false,
+     "out": "1. apple\n2. banana\n3. cherry\n4. date"
     }
-   ]
+   ],
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -293,9 +333,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "nums = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]\n\n# Map: apply function to each element\nsquared = list(map(lambda x: x**2, nums))\nprint(squared)  # [1, 4, 9, 16, 25, 36, 49, 64, 81, 100]\n\n# Filter: keep elements matching condition\nevens = list(filter(lambda x: x % 2 == 0, nums))\nprint(evens)  # [2, 4, 6, 8, 10]",
-     "numbered": false
+     "numbered": false,
+     "out": "[1, 4, 9, 16, 25, 36, 49, 64, 81, 100]\n[2, 4, 6, 8, 10]"
     }
-   ]
+   ],
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -306,9 +348,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "from functools import reduce\n\nnums = [1, 2, 3, 4, 5]\n\n# Product of all elements\nproduct = reduce(lambda a, b: a * b, nums)\nprint(f\"Product: {product}\")  # Product: 120\n\n# Find maximum using reduce\nmaximum = reduce(lambda a, b: a if a > b else b, nums)\nprint(f\"Max: {maximum}\")  # Max: 5\n\n# Concatenate strings\nwords = [\"Hello\", \" \", \"World\", \"!\"]\nsentence = reduce(lambda a, b: a + b, words)\nprint(sentence)  # Hello World!",
-     "numbered": false
+     "numbered": false,
+     "out": "Product: 120\nMax: 5\nHello World!"
     }
-   ]
+   ],
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -319,9 +363,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import copy\n\noriginal = [[1, 2], [3, 4], [5, 6]]\n\n# Shallow copy — inner lists are shared\nshallow = original.copy()\nshallow[0][0] = 99\nprint(original[0])  # [99, 2] — affected!\n\n# Reset\noriginal[0][0] = 1\n\n# Deep copy — fully independent\ndeep = copy.deepcopy(original)\ndeep[0][0] = 99\nprint(original[0])  # [1, 2] — not affected!\nprint(deep[0])      # [99, 2]",
-     "numbered": false
+     "numbered": false,
+     "out": "[99, 2]\n[1, 2]\n[99, 2]"
     }
-   ]
+   ],
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -332,9 +378,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "list1 = [1, 2, 3, 4, 5, 6]\nlist2 = [4, 5, 6, 7, 8, 9]\n\n# Method 1: Set intersection\ncommon = list(set(list1) & set(list2))\nprint(common)  # [4, 5, 6]\n\n# Method 2: List comprehension\ncommon2 = [x for x in list1 if x in list2]\nprint(common2)  # [4, 5, 6]",
-     "numbered": false
+     "numbered": false,
+     "out": "[4, 5, 6]\n[4, 5, 6]"
     }
-   ]
+   ],
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -345,9 +393,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "a = [1, 2, 3, 4, 5]\nb = [4, 5, 6, 7, 8]\n\nunion = list(set(a) | set(b))\nprint(f\"Union: {sorted(union)}\")  # [1, 2, 3, 4, 5, 6, 7, 8]\n\ndiff = list(set(a) - set(b))\nprint(f\"A - B: {sorted(diff)}\")  # [1, 2, 3]\n\nsym_diff = list(set(a) ^ set(b))\nprint(f\"Symmetric Diff: {sorted(sym_diff)}\")  # [1, 2, 3, 6, 7, 8]",
-     "numbered": false
+     "numbered": false,
+     "out": "Union: [1, 2, 3, 4, 5, 6, 7, 8]\nA - B: [1, 2, 3]\nSymmetric Diff: [1, 2, 3, 6, 7, 8]"
     }
-   ]
+   ],
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -358,9 +408,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "a = [1, 2, 3]\nb = [1, 2, 3, 4, 5]\n\nprint(set(a).issubset(set(b)))    # True\nprint(set(b).issuperset(set(a)))  # True\nprint(set(b).issubset(set(a)))    # False",
-     "numbered": false
+     "numbered": false,
+     "out": "True\nTrue\nFalse"
     }
-   ]
+   ],
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -371,9 +423,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "from itertools import chain\n\nnested = [[1, 2], [3, 4], [5, 6]]\nflat = list(chain.from_iterable(nested))\nprint(flat)  # [1, 2, 3, 4, 5, 6]",
-     "numbered": false
+     "numbered": false,
+     "out": "[1, 2, 3, 4, 5, 6]"
     }
-   ]
+   ],
+   "level": "beginner"
   }
  ],
  "takeaways": [

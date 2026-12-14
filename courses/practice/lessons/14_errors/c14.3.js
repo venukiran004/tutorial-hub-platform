@@ -26,6 +26,8 @@ EC.receiveLesson({
      "items": [
       "**Answer before you reveal.** Even a wrong attempt makes the answer stick; reading first does not.",
       "**Say the complexity out loud** where the problem has one. Getting it wrong is the useful part.",
+      "**Outputs are real.** Every Output panel is what the program printed on CPython 3.14.6 (64-bit, Windows). A panel marked *one run* holds times, ids or orderings that change from run to run, and paths print with `\\` where macOS and Linux print `/`.",
+      "**Filter by level** in the bar. Levels are assigned by rule (the module, the length of the solution and the techniques it needs), so treat them as a guide to order, not a verdict.",
       "Use the bar above to open or close everything at once, and **Ctrl K** to jump to another set."
      ]
     }
@@ -40,9 +42,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def risky():\n    raise KeyError(\"user_id\")\n\ndef middle():\n    try:\n        risky()\n    except KeyError:\n        print(\"log: risky() failed, passing it up\")\n        raise                    # bare raise re-raises the SAME exception\n\ntry:\n    middle()\nexcept KeyError as e:\n    print(\"caller saw:\", e)      # Output: caller saw: 'user_id'",
-     "numbered": false
+     "numbered": false,
+     "out": "log: risky() failed, passing it up\ncaller saw: 'user_id'"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -53,9 +57,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def f():\n    try:\n        return \"from try\"\n    finally:\n        print(\"finally still ran\")     # Output: finally still ran\n\nprint(f())                             # Output: from try\n\ndef g():\n    try:\n        return \"from try\"\n    finally:\n        return \"from finally\"          # a return here REPLACES the try's value\n\nprint(g())                             # Output: from finally",
-     "numbered": false
+     "numbered": false,
+     "out": "finally still ran\nfrom try\nfrom finally"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -66,9 +72,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import os\nfrom contextlib import suppress\n\nwith suppress(FileNotFoundError):\n    os.remove(\"does-not-exist.txt\")\nprint(\"still here\")               # Output: still here\n\n# Equivalent to try/except/pass, but it says WHICH error is expected\n# and cannot accidentally swallow the body's other failures.",
-     "numbered": false
+     "numbered": false,
+     "out": "still here"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -79,9 +87,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def gather():\n    raise ExceptionGroup(\"two things went wrong\", [\n        ValueError(\"bad value\"),\n        KeyError(\"missing key\"),\n    ])\n\ntry:\n    gather()\nexcept* ValueError as eg:\n    print(\"value errors:\", [str(e) for e in eg.exceptions])\nexcept* KeyError as eg:\n    print(\"key errors:\", [str(e) for e in eg.exceptions])\n# Output: value errors: ['bad value']\n# Output: key errors: [\"'missing key'\"]\n\n# Both handlers run. A normal except would only ever match the first.",
-     "numbered": false
+     "numbered": false,
+     "out": "value errors: ['bad value']\nkey errors: [\"'missing key'\"]"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -92,9 +102,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def to_number(value):\n    try:\n        return float(value)\n    except (TypeError, ValueError) as e:\n        return f\"{type(e).__name__}: not a number\"\n\nprint(to_number(\"3.5\"))     # Output: 3.5\nprint(to_number(\"x\"))       # Output: ValueError: not a number\nprint(to_number(None))      # Output: TypeError: not a number",
-     "numbered": false
+     "numbered": false,
+     "out": "3.5\nValueError: not a number\nTypeError: not a number"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -105,9 +117,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "class ValidationError(Exception):\n    def __init__(self, field, message):\n        super().__init__(f\"{field}: {message}\")\n        self.field = field\n        self.message = message\n\ntry:\n    raise ValidationError(\"email\", \"missing @\")\nexcept ValidationError as e:\n    print(str(e))        # Output: email: missing @\n    print(e.field)       # Output: email\n\n# Attributes let the caller act on the error instead of parsing its text.",
-     "numbered": false
+     "numbered": false,
+     "out": "email: missing @\nemail"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -118,9 +132,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def validate(record):\n    errors = []\n    if not record.get(\"name\"):\n        errors.append(\"name is required\")\n    age = record.get(\"age\")\n    if not isinstance(age, int):\n        errors.append(\"age must be an integer\")\n    elif age < 0:\n        errors.append(\"age must not be negative\")\n    return errors\n\nprint(validate({\"name\": \"Ada\", \"age\": 36}))     # Output: []\nprint(validate({\"age\": -1}))\n# Output: ['name is required', 'age must not be negative']\n\n# A form should report every problem at once, not one per submission.",
-     "numbered": false
+     "numbered": false,
+     "out": "[]\n['name is required', 'age must not be negative']"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -131,9 +147,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def average(values):\n    if not values:\n        raise ValueError(\"average() needs at least one value\")   # bad INPUT\n    total = sum(values)\n    assert isinstance(total, (int, float)), \"sum returned a non-number\"  # bug\n    return total / len(values)\n\nprint(average([2, 4, 6]))       # Output: 4.0\ntry:\n    average([])\nexcept ValueError as e:\n    print(e)                    # Output: average() needs at least one value\n\n# assert statements vanish under python -O; never validate user input with them.",
-     "numbered": false
+     "numbered": false,
+     "out": "4.0\naverage() needs at least one value"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -144,9 +162,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "try:\n    try:\n        raise ValueError(\"inner\")\n    except TypeError:\n        print(\"not reached\")\n    finally:\n        print(\"inner finally\")      # Output: inner finally\nexcept ValueError as e:\n    print(\"outer caught:\", e)       # Output: outer caught: inner",
-     "numbered": false
+     "numbered": false,
+     "out": "inner finally\nouter caught: inner"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -157,9 +177,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import json\n\nclass BadPayload(Exception):\n    pass\n\ndef parse(payload):\n    \"\"\"The caller should not have to know we use the json module.\"\"\"\n    try:\n        return json.loads(payload)\n    except json.JSONDecodeError as e:\n        raise BadPayload(f\"invalid JSON at position {e.pos}\") from e\n\nprint(parse('{\"ok\": true}'))         # Output: {'ok': True}\ntry:\n    parse(\"{oops}\")\nexcept BadPayload as e:\n    print(e)                          # Output: invalid JSON at position 1",
-     "numbered": false
+     "numbered": false,
+     "out": "{'ok': True}\ninvalid JSON at position 1"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -170,9 +192,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "from collections import defaultdict\n\nconfig = {\"host\": \"localhost\"}\n\ntry:\n    config[\"port\"]\nexcept KeyError as e:\n    print(\"KeyError for\", e)          # Output: KeyError for 'port'\n\nprint(config.get(\"port\", 8080))       # Output: 8080\n\ncounts = defaultdict(int)\nfor ch in \"hello\":\n    counts[ch] += 1                   # no KeyError: missing keys default to 0\nprint(dict(counts))                   # Output: {'h': 1, 'e': 1, 'l': 2, 'o': 1}",
-     "numbered": false
+     "numbered": false,
+     "out": "KeyError for 'port'\n8080\n{'h': 1, 'e': 1, 'l': 2, 'o': 1}"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -183,9 +207,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "class Transaction:\n    def __enter__(self):\n        print(\"BEGIN\")                # Output: BEGIN\n        return self\n\n    def __exit__(self, exc_type, exc, tb):\n        if exc_type is None:\n            print(\"COMMIT\")\n        else:\n            print(f\"ROLLBACK after {exc_type.__name__}\")\n        return True                   # True = swallow the exception\n\nwith Transaction():\n    print(\"insert row\")               # Output: insert row\n\nwith Transaction():\n    raise RuntimeError(\"constraint violated\")\n# Output: ROLLBACK after RuntimeError\nprint(\"carried on\")                   # Output: carried on",
-     "numbered": false
+     "numbered": false,
+     "out": "BEGIN\ninsert row\nCOMMIT\nBEGIN\nROLLBACK after RuntimeError\ncarried on"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -196,9 +222,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import os\n\ndef write_atomic(path, text):\n    \"\"\"Write to a sibling temp file, then rename. A crash leaves the old file intact.\"\"\"\n    tmp = path + \".tmp\"\n    with open(tmp, \"w\", encoding=\"utf-8\") as f:\n        f.write(text)\n        f.flush()\n        os.fsync(f.fileno())\n    os.replace(tmp, path)             # atomic on POSIX and Windows\n\nwrite_atomic(\"config.txt\", \"version=1\")\nwrite_atomic(\"config.txt\", \"version=2\")\nprint(open(\"config.txt\", encoding=\"utf-8\").read())   # Output: version=2\nprint(\"leftover temp file:\", os.path.exists(\"config.txt.tmp\"))\n# Output: leftover temp file: False",
-     "numbered": false
+     "numbered": false,
+     "out": "version=2\nleftover temp file: False"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -209,9 +237,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "with open(\"data.bin\", \"wb\") as f:\n    f.write(bytes(range(256)) * 40)\n\ntotal = 0\nchunks = 0\nwith open(\"data.bin\", \"rb\") as f:\n    while True:\n        chunk = f.read(4096)\n        if not chunk:\n            break\n        total += len(chunk)\n        chunks += 1\n\nprint(total, \"bytes in\", chunks, \"chunks\")   # Output: 10240 bytes in 3 chunks\n\n# Constant memory no matter how large the file is.",
-     "numbered": false
+     "numbered": false,
+     "out": "10240 bytes in 3 chunks"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -222,9 +252,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "with open(\"log.txt\", \"w\", encoding=\"utf-8\") as f:\n    for i in range(1000):\n        f.write(f\"line {i}\\n\")\n\nn = sum(1 for _ in open(\"log.txt\", encoding=\"utf-8\"))\nprint(n)                                  # Output: 1000\n\n# A generator expression over the file object: one line in memory at a time.",
-     "numbered": false
+     "numbered": false,
+     "out": "1000"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -235,9 +267,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "with open(\"letters.txt\", \"w\", encoding=\"utf-8\") as f:\n    f.write(\"abcdefghij\")\n\nwith open(\"letters.txt\", encoding=\"utf-8\") as f:\n    print(f.read(3))        # Output: abc\n    print(f.tell())         # Output: 3\n    f.seek(6)\n    print(f.read())         # Output: ghij\n    f.seek(0)\n    print(f.read(1))        # Output: a",
-     "numbered": false
+     "numbered": false,
+     "out": "abc\n3\nghij\na"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -248,9 +282,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "from collections import deque\n\nwith open(\"app.log\", \"w\", encoding=\"utf-8\") as f:\n    for i in range(1, 501):\n        f.write(f\"event {i}\\n\")\n\ndef tail(path, n=5):\n    with open(path, encoding=\"utf-8\") as f:\n        return list(deque(f, maxlen=n))    # deque drops from the left as it fills\n\nfor line in tail(\"app.log\", 3):\n    print(line.strip())\n# Output: event 498\n# Output: event 499\n# Output: event 500",
-     "numbered": false
+     "numbered": false,
+     "out": "event 498\nevent 499\nevent 500"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -261,9 +297,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import os\n\nos.makedirs(\"proj/src/utils\", exist_ok=True)\nos.makedirs(\"proj/tests\", exist_ok=True)\nfor p in [\"proj/setup.py\", \"proj/src/main.py\", \"proj/src/utils/io.py\",\n          \"proj/tests/test_main.py\"]:\n    open(p, \"w\").close()\n\nfound = []\nfor root, dirs, files in os.walk(\"proj\"):\n    dirs.sort()                      # os.walk order is arbitrary - sort for determinism\n    for name in sorted(files):\n        found.append(os.path.join(root, name).replace(os.sep, \"/\"))\n\nfor p in found:\n    print(p)\n# Output: proj/setup.py\n# Output: proj/src/main.py\n# Output: proj/src/utils/io.py\n# Output: proj/tests/test_main.py",
-     "numbered": false
+     "numbered": false,
+     "out": "proj/setup.py\nproj/src/main.py\nproj/src/utils/io.py\nproj/tests/test_main.py"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -274,9 +312,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "from pathlib import Path\n\nPath(\"pkg/sub\").mkdir(parents=True, exist_ok=True)\nfor name in [\"pkg/a.py\", \"pkg/b.txt\", \"pkg/sub/c.py\", \"pkg/sub/d.py\"]:\n    Path(name).touch()\n\nprint(sorted(p.name for p in Path(\"pkg\").glob(\"*.py\")))\n# Output: ['a.py']\nprint(sorted(str(p).replace(\"\\\\\", \"/\") for p in Path(\"pkg\").rglob(\"*.py\")))\n# Output: ['pkg/a.py', 'pkg/sub/c.py', 'pkg/sub/d.py']\n\n# glob is one level, rglob walks the whole tree.",
-     "numbered": false
+     "numbered": false,
+     "out": "['a.py']\n['pkg/a.py', 'pkg/sub/c.py', 'pkg/sub/d.py']"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -287,9 +327,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import hashlib\n\nwith open(\"payload.bin\", \"wb\") as f:\n    f.write(b\"the quick brown fox\" * 100)\n\ndef sha256_of(path, chunk=8192):\n    h = hashlib.sha256()\n    with open(path, \"rb\") as f:\n        for block in iter(lambda: f.read(chunk), b\"\"):\n            h.update(block)\n    return h.hexdigest()\n\ndigest = sha256_of(\"payload.bin\")\nprint(len(digest))              # Output: 64\nprint(digest == sha256_of(\"payload.bin\"))   # Output: True\n\n# iter(callable, sentinel) is the idiomatic way to loop until read() returns b\"\".",
-     "numbered": false
+     "numbered": false,
+     "out": "64\nTrue"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -300,9 +342,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "lines = [\"b\", \"a\", \"b\", \"c\", \"a\", \"d\"]\nwith open(\"dupes.txt\", \"w\", encoding=\"utf-8\") as f:\n    f.write(\"\\n\".join(lines))\n\nseen = set()\nunique = []\nfor line in open(\"dupes.txt\", encoding=\"utf-8\"):\n    line = line.strip()\n    if line not in seen:\n        seen.add(line)\n        unique.append(line)\n\nprint(unique)               # Output: ['b', 'a', 'c', 'd']\n\n# dict.fromkeys does the same in one line, because dicts keep insertion order:\nprint(list(dict.fromkeys(lines)))     # Output: ['b', 'a', 'c', 'd']",
-     "numbered": false
+     "numbered": false,
+     "out": "['b', 'a', 'c', 'd']\n['b', 'a', 'c', 'd']"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -313,9 +357,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "with open(\"big.txt\", \"w\", encoding=\"utf-8\") as f:\n    for i in range(1, 11):\n        f.write(f\"row {i}\\n\")\n\ndef split(path, lines_per_part):\n    parts, buf, n = [], [], 0\n    with open(path, encoding=\"utf-8\") as f:\n        for line in f:\n            buf.append(line)\n            if len(buf) == lines_per_part:\n                n += 1\n                name = f\"part_{n}.txt\"\n                open(name, \"w\", encoding=\"utf-8\").writelines(buf)\n                parts.append(name)\n                buf = []\n    if buf:\n        n += 1\n        name = f\"part_{n}.txt\"\n        open(name, \"w\", encoding=\"utf-8\").writelines(buf)\n        parts.append(name)\n    return parts\n\nprint(split(\"big.txt\", 4))          # Output: ['part_1.txt', 'part_2.txt', 'part_3.txt']\nprint(open(\"part_3.txt\", encoding=\"utf-8\").read().strip())   # Output: row 9",
-     "numbered": false
+     "numbered": false,
+     "out": "['part_1.txt', 'part_2.txt', 'part_3.txt']\nrow 9\nrow 10"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -326,9 +372,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import heapq\n\nopen(\"a.txt\", \"w\").write(\"1\\n4\\n7\\n\")\nopen(\"b.txt\", \"w\").write(\"2\\n5\\n8\\n\")\nopen(\"c.txt\", \"w\").write(\"3\\n6\\n9\\n\")\n\nfiles = [open(n, encoding=\"utf-8\") for n in (\"a.txt\", \"b.txt\", \"c.txt\")]\nmerged = heapq.merge(*files, key=lambda s: int(s))\nprint([int(x) for x in merged])     # Output: [1, 2, 3, 4, 5, 6, 7, 8, 9]\nfor f in files:\n    f.close()\n\n# heapq.merge is lazy: it holds one line per file, not one file per memory.",
-     "numbered": false
+     "numbered": false,
+     "out": "[1, 2, 3, 4, 5, 6, 7, 8, 9]"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -339,9 +387,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import json\nfrom datetime import datetime, date\n\nclass DateAware(json.JSONEncoder):\n    def default(self, o):\n        if isinstance(o, (datetime, date)):\n            return o.isoformat()\n        return super().default(o)\n\npayload = {\"event\": \"signup\", \"when\": date(2026, 8, 20)}\ntext = json.dumps(payload, cls=DateAware)\nprint(text)          # Output: {\"event\": \"signup\", \"when\": \"2026-08-20\"}\n\ntry:\n    json.dumps(payload)\nexcept TypeError as e:\n    print(\"without the encoder:\", type(e).__name__)   # Output: without the encoder: TypeError",
-     "numbered": false
+     "numbered": false,
+     "out": "{\"event\": \"signup\", \"when\": \"2026-08-20\"}\nwithout the encoder: TypeError"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -352,9 +402,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import json\nfrom dataclasses import dataclass, asdict, field\n\n@dataclass\nclass Order:\n    id: int\n    items: list = field(default_factory=list)\n    paid: bool = False\n\no = Order(7, [\"book\", \"pen\"], True)\ntext = json.dumps(asdict(o))\nprint(text)                       # Output: {\"id\": 7, \"items\": [\"book\", \"pen\"], \"paid\": true}\n\nback = Order(**json.loads(text))\nprint(back)                       # Output: Order(id=7, items=['book', 'pen'], paid=True)\nprint(back == o)                  # Output: True",
-     "numbered": false
+     "numbered": false,
+     "out": "{\"id\": 7, \"items\": [\"book\", \"pen\"], \"paid\": true}\nOrder(id=7, items=['book', 'pen'], paid=True)\nTrue"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -365,9 +417,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "raw = \"ADA 1815LONDON    \\nALAN1912LONDON    \\nGRACE1906NEWYORK  \\n\"\nopen(\"fixed.txt\", \"w\", encoding=\"utf-8\").write(raw)\n\nFIELDS = [(\"name\", 0, 5), (\"year\", 5, 9), (\"city\", 9, 18)]\n\nfor line in open(\"fixed.txt\", encoding=\"utf-8\"):\n    rec = {name: line[a:b].strip() for name, a, b in FIELDS}\n    print(rec)\n# Output: {'name': 'ADA 1', 'year': '815L', 'city': 'ONDON'}",
-     "numbered": false
+     "numbered": false,
+     "out": "{'name': 'ADA 1', 'year': '815L', 'city': 'ONDON'}\n{'name': 'ALAN1', 'year': '912L', 'city': 'ONDON'}\n{'name': 'GRACE', 'year': '1906', 'city': 'NEWYORK'}"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -378,9 +432,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import csv\n\ncsv.register_dialect(\"pipes\", delimiter=\"|\", quoting=csv.QUOTE_MINIMAL)\n\nrows = [[\"name\", \"note\"], [\"Ada\", \"first|programmer\"], [\"Alan\", \"plain\"]]\nwith open(\"out.csv\", \"w\", newline=\"\", encoding=\"utf-8\") as f:\n    csv.writer(f, dialect=\"pipes\").writerows(rows)\n\nprint(open(\"out.csv\", encoding=\"utf-8\").read().replace(\"\\r\\n\", \"\\n\").strip())\n# Output: name|note\n# Output: Ada|\"first|programmer\"\n\nwith open(\"out.csv\", newline=\"\", encoding=\"utf-8\") as f:\n    print(list(csv.reader(f, dialect=\"pipes\"))[1])\n# Output: ['Ada', 'first|programmer']",
-     "numbered": false
+     "numbered": false,
+     "out": "name|note\nAda|\"first|programmer\"\nAlan|plain\n['Ada', 'first|programmer']"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -391,9 +447,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import codecs\n\nopen(\"bom.txt\", \"wb\").write(codecs.BOM_UTF8 + \"hello\".encode(\"utf-8\"))\nopen(\"plain.txt\", \"wb\").write(\"hello\".encode(\"utf-8\"))\n\ndef read_text(path):\n    raw = open(path, \"rb\").read()\n    if raw.startswith(codecs.BOM_UTF8):\n        return raw[len(codecs.BOM_UTF8):].decode(\"utf-8\"), True\n    return raw.decode(\"utf-8\"), False\n\nprint(read_text(\"bom.txt\"))       # Output: ('hello', True)\nprint(read_text(\"plain.txt\"))     # Output: ('hello', False)\n\n# Or just open with encoding=\"utf-8-sig\", which strips the BOM for you.\nprint(open(\"bom.txt\", encoding=\"utf-8-sig\").read())   # Output: hello",
-     "numbered": false
+     "numbered": false,
+     "out": "('hello', True)\n('hello', False)\nhello"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -404,9 +462,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import os\nimport shutil\n\nos.makedirs(\"src/inner\", exist_ok=True)\nopen(\"src/one.txt\", \"w\").write(\"1\")\nopen(\"src/inner/two.txt\", \"w\").write(\"2\")\n\nshutil.copytree(\"src\", \"backup\")\nprint(sorted(os.listdir(\"backup\")))          # Output: ['inner', 'one.txt']\n\nshutil.move(\"backup\", \"archive\")\nprint(os.path.exists(\"backup\"), os.path.exists(\"archive\"))   # Output: False True\n\nshutil.rmtree(\"archive\")\nprint(os.path.exists(\"archive\"))             # Output: False",
-     "numbered": false
+     "numbered": false,
+     "out": "['inner', 'one.txt']\nFalse True\nFalse"
     }
-   ]
+   ],
+   "level": "intermediate"
   }
  ],
  "takeaways": [

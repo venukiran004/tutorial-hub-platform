@@ -26,6 +26,8 @@ EC.receiveLesson({
      "items": [
       "**Answer before you reveal.** Even a wrong attempt makes the answer stick; reading first does not.",
       "**Say the complexity out loud** where the problem has one. Getting it wrong is the useful part.",
+      "**Outputs are real.** Every Output panel is what the program printed on CPython 3.14.6 (64-bit, Windows). A panel marked *one run* holds times, ids or orderings that change from run to run, and paths print with `\\` where macOS and Linux print `/`.",
+      "**Filter by level** in the bar. Levels are assigned by rule (the module, the length of the solution and the techniques it needs), so treat them as a guide to order, not a verdict.",
       "Use the bar above to open or close everything at once, and **Ctrl K** to jump to another set."
      ]
     }
@@ -45,19 +47,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "\"\"\"\nSplit by spaces and find the word with maximum length.\nTime Complexity: O(n)\n\"\"\"\n\n\ndef longest_word(sentence):\n    \"\"\"Find the longest word in a sentence.\"\"\"\n    words = sentence.split()\n    if not words:\n        return \"\"\n    return max(words, key=len)\n\n\n# Examples\nprint(\"Longest Word\")\nprint(longest_word(\"The quick brown fox jumped over the lazy dog\"))  # jumped\nprint(longest_word(\"I love programming\"))  # programming\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Longest Word\njumped\nprogramming",
-     "numbered": false
+     "numbered": false,
+     "out": "Longest Word\njumped\nprogramming"
     }
-   ]
+   ],
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -68,19 +62,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "\"\"\"\nTwo strings differ by exactly one character if they have the same length\nand differ at exactly one position.\nTime Complexity: O(n)\n\"\"\"\n\n\ndef differ_by_one(s1, s2):\n    \"\"\"Check if strings differ at exactly one position.\"\"\"\n    if len(s1) != len(s2):\n        return False\n    diff_count = 0\n    for c1, c2 in zip(s1, s2):\n        if c1 != c2:\n            diff_count += 1\n            if diff_count > 1:\n                return False\n    return diff_count == 1\n\n\n# Examples\nprint(\"Differ By One Character\")\nprint(differ_by_one(\"abc\", \"adc\"))  # True\nprint(differ_by_one(\"abc\", \"abc\"))  # False (same)\nprint(differ_by_one(\"abc\", \"axx\"))  # False (differ by 2)\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Differ By One Character\nTrue\nFalse\nFalse",
-     "numbered": false
+     "numbered": false,
+     "out": "Differ By One Character\nTrue\nFalse\nFalse"
     }
-   ]
+   ],
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -91,19 +77,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "\"\"\"\nURL encoding of spaces. Similar to what encodeURI does.\nTime Complexity: O(n)\nSpace Complexity: O(n)\n\"\"\"\n\n\ndef replace_spaces(s):\n    \"\"\"Replace all spaces with %20.\"\"\"\n    result = []\n    for char in s:\n        if char == ' ':\n            result.append('%20')\n        else:\n            result.append(char)\n    return \"\".join(result)\n\n\ndef replace_spaces_pythonic(s):\n    \"\"\"Using replace method.\"\"\"\n    return s.replace(' ', '%20')\n\n\n# Examples\nprint(\"Replace Spaces with %20\")\nprint(replace_spaces(\"Hello World Python\"))  # Hello%20World%20Python\nprint(replace_spaces(\"Mr John Smith\"))  # Mr%20John%20Smith\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Replace Spaces with %20\nHello%20World%20Python\nMr%20John%20Smith",
-     "numbered": false
+     "numbered": false,
+     "out": "Replace Spaces with %20\nHello%20World%20Python\nMr%20John%20Smith"
     }
-   ]
+   ],
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -114,9 +92,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "d = {}\nfor key in [\"z\", \"a\", \"m\"]:\n    d[key] = key.upper()\nprint(list(d))                    # Output: ['z', 'a', 'm']\n\nd[\"a\"] = \"changed\"                # updating does NOT move it\nprint(list(d))                    # Output: ['z', 'a', 'm']\n\ndel d[\"a\"]\nd[\"a\"] = \"re-added\"               # deleting then re-adding DOES\nprint(list(d))                    # Output: ['z', 'm', 'a']\n\n# Guaranteed since 3.7. Ordering is by first insertion of each key.",
-     "numbered": false
+     "numbered": false,
+     "out": "['z', 'a', 'm']\n['z', 'a', 'm']\n['z', 'm', 'a']"
     }
-   ]
+   ],
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -127,9 +107,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "a = {\"x\": 1, \"y\": 2}\nb = {\"y\": 20, \"z\": 3}\n\nprint({**a, **b})            # Output: {'x': 1, 'y': 20, 'z': 3}\nprint(a | b)                 # Output: {'x': 1, 'y': 20, 'z': 3}\nprint(b | a)                 # Output: {'y': 2, 'z': 3, 'x': 1}\n\nmerged = dict(a)\nmerged.update(b)\nprint(merged)                # Output: {'x': 1, 'y': 20, 'z': 3}\nprint(a)                     # Output: {'x': 1, 'y': 2}\n\n# The RIGHT-hand dict wins on conflicts. | leaves both originals alone;\n# .update() mutates the receiver.",
-     "numbered": false
+     "numbered": false,
+     "out": "{'x': 1, 'y': 20, 'z': 3}\n{'x': 1, 'y': 20, 'z': 3}\n{'y': 2, 'z': 3, 'x': 1}\n{'x': 1, 'y': 20, 'z': 3}\n{'x': 1, 'y': 2}"
     }
-   ]
+   ],
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -140,9 +122,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "d = {}\nd[(1, 2)] = \"tuple works\"\nd[frozenset([1, 2])] = \"frozenset works\"\nprint(len(d))                    # Output: 2\n\ntry:\n    d[[1, 2]] = \"list fails\"\nexcept TypeError as e:\n    print(\"unhashable:\", \"unhashable\" in str(e))     # Output: unhashable: True\n\nprint(hash(1) == hash(1.0) == hash(True))            # Output: True\nd2 = {1: \"int\", 1.0: \"float\", True: \"bool\"}\nprint(d2)                                            # Output: {1: 'bool'}\n\n# 1, 1.0 and True hash equal AND compare equal, so they are the same key. The\n# first insertion keeps the key object; later ones only replace the value.",
-     "numbered": false
+     "numbered": false,
+     "out": "2\nunhashable: True\nTrue\n{1: 'bool'}"
     }
-   ]
+   ],
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -153,9 +137,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "s = {3, 1, 2, 3, 1}\nprint(sorted(s))              # Output: [1, 2, 3]\nprint(len(s))                 # Output: 3\n\na = {1, 2, 3, 4}\nb = {3, 4, 5}\nprint(sorted(a | b))          # Output: [1, 2, 3, 4, 5]\nprint(sorted(a & b))          # Output: [3, 4]\nprint(sorted(a - b))          # Output: [1, 2]\nprint(sorted(a ^ b))          # Output: [1, 2, 5]\nprint(a.isdisjoint({9}))      # Output: True\nprint({1, 2} <= a)            # Output: True",
-     "numbered": false
+     "numbered": false,
+     "out": "[1, 2, 3]\n3\n[1, 2, 3, 4, 5]\n[3, 4]\n[1, 2]\n[1, 2, 5]\nTrue\nTrue"
     }
-   ]
+   ],
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -166,9 +152,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import time\n\ndata_list = list(range(50_000))\ndata_set = set(data_list)\ntarget = 49_999\n\nstart = time.perf_counter()\nfor _ in range(200):\n    target in data_list\nlist_time = time.perf_counter() - start\n\nstart = time.perf_counter()\nfor _ in range(200):\n    target in data_set\nset_time = time.perf_counter() - start\n\nprint(\"set is far faster:\", set_time < list_time / 10)\n# Output: set is far faster: True\n\n# \"in\" on a list is O(n) - it walks every element. On a set or dict it is O(1).",
-     "numbered": false
+     "numbered": false,
+     "out": "set is far faster: True"
     }
-   ]
+   ],
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -179,9 +167,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "from collections import Counter\n\nwords = \"the cat sat on the mat the end\".split()\nc = Counter(words)\nprint(c[\"the\"])                       # Output: 3\nprint(c[\"missing\"])                   # Output: 0\nprint(c.most_common(2))               # Output: [('the', 3), ('cat', 1)]\n\nprint(sorted((Counter(\"aab\") + Counter(\"abc\")).items()))\n# Output: [('a', 3), ('b', 2), ('c', 1)]\nprint(sorted((Counter(\"aaab\") - Counter(\"ab\")).items()))\n# Output: [('a', 2)]\n\n# A missing key gives 0 instead of raising, and subtraction drops counts\n# that reach zero or below.",
-     "numbered": false
+     "numbered": false,
+     "out": "3\n0\n[('the', 3), ('cat', 1)]\n[('a', 3), ('b', 2), ('c', 1)]\n[('a', 2)]"
     }
-   ]
+   ],
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -192,9 +182,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "from collections import defaultdict\n\npairs = [(\"fruit\", \"apple\"), (\"veg\", \"leek\"), (\"fruit\", \"pear\")]\n\ngrouped = defaultdict(list)\nfor key, value in pairs:\n    grouped[key].append(value)\nprint(dict(grouped))          # Output: {'fruit': ['apple', 'pear'], 'veg': ['leek']}\n\nmanual = {}\nfor key, value in pairs:\n    manual.setdefault(key, []).append(value)\nprint(manual)                 # Output: {'fruit': ['apple', 'pear'], 'veg': ['leek']}\n\nprint(grouped[\"new\"])         # Output: []\nprint(\"new\" in grouped)       # Output: True\n\n# Reading a missing key from a defaultdict CREATES it. setdefault does not\n# have that side effect on plain reads.",
-     "numbered": false
+     "numbered": false,
+     "out": "{'fruit': ['apple', 'pear'], 'veg': ['leek']}\n{'fruit': ['apple', 'pear'], 'veg': ['leek']}\n[]\nTrue"
     }
-   ]
+   ],
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -205,9 +197,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "from collections import deque\nimport time\n\nd = deque([1, 2, 3])\nd.appendleft(0)\nd.append(4)\nprint(list(d))                # Output: [0, 1, 2, 3, 4]\nprint(d.popleft(), d.pop())   # Output: 0 4\n\nd.rotate(1)\nprint(list(d))                # Output: [3, 1, 2]\n\nwindow = deque(maxlen=3)\nfor i in range(6):\n    window.append(i)\nprint(list(window))           # Output: [3, 4, 5]\n\n# list.pop(0) is O(n) because everything shifts; deque.popleft() is O(1).",
-     "numbered": false
+     "numbered": false,
+     "out": "[0, 1, 2, 3, 4]\n0 4\n[3, 1, 2]\n[3, 4, 5]"
     }
-   ]
+   ],
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -218,9 +212,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "from collections import namedtuple\n\nPoint = namedtuple(\"Point\", [\"x\", \"y\"])\np = Point(3, 4)\n\nprint(p.x, p[0])                 # Output: 3 3\nprint(p)                         # Output: Point(x=3, y=4)\nprint(p._asdict())               # Output: {'x': 3, 'y': 4}\nprint(p._replace(y=10))          # Output: Point(x=3, y=10)\nprint(p == (3, 4))               # Output: True\n\nx, y = p\nprint(x + y)                     # Output: 7\n\n# It IS a tuple: immutable, unpackable, and comparable to plain tuples.",
-     "numbered": false
+     "numbered": false,
+     "out": "3 3\nPoint(x=3, y=4)\n{'x': 3, 'y': 4}\nPoint(x=3, y=10)\nTrue\n7"
     }
-   ]
+   ],
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -231,9 +227,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "grid = [[0] * 3] * 3          # THREE references to ONE row\ngrid[0][0] = 1\nprint(grid)                   # Output: [[1, 0, 0], [1, 0, 0], [1, 0, 0]]\n\ngood = [[0] * 3 for _ in range(3)]     # a new row each iteration\ngood[0][0] = 1\nprint(good)                   # Output: [[1, 0, 0], [0, 0, 0], [0, 0, 0]]\n\nprint(grid[0] is grid[1])     # Output: True\nprint(good[0] is good[1])     # Output: False",
-     "numbered": false
+     "numbered": false,
+     "out": "[[1, 0, 0], [1, 0, 0], [1, 0, 0]]\n[[1, 0, 0], [0, 0, 0], [0, 0, 0]]\nTrue\nFalse"
     }
-   ]
+   ],
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -244,9 +242,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "people = [\n    {\"name\": \"ada\", \"dept\": \"eng\", \"age\": 36},\n    {\"name\": \"bob\", \"dept\": \"ops\", \"age\": 25},\n    {\"name\": \"cal\", \"dept\": \"eng\", \"age\": 25},\n]\n\nprint([p[\"name\"] for p in sorted(people, key=lambda p: (p[\"dept\"], p[\"age\"]))])\n# Output: ['cal', 'ada', 'bob']\n\nprint([p[\"name\"] for p in sorted(people, key=lambda p: (p[\"dept\"], -p[\"age\"]))])\n# Output: ['ada', 'cal', 'bob']\n\nfrom operator import itemgetter\nprint([p[\"name\"] for p in sorted(people, key=itemgetter(\"age\", \"name\"))])\n# Output: ['bob', 'cal', 'ada']\n\n# Python's sort is STABLE, so you can also sort by the minor key first and the\n# major key second and get the same answer.",
-     "numbered": false
+     "numbered": false,
+     "out": "['cal', 'ada', 'bob']\n['ada', 'cal', 'bob']\n['bob', 'cal', 'ada']"
     }
-   ]
+   ],
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -257,9 +257,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "from itertools import groupby\n\nrows = [(\"eng\", \"ada\"), (\"eng\", \"cal\"), (\"ops\", \"bob\"), (\"eng\", \"dan\")]\n\n# groupby only groups ADJACENT equal keys - so sort first\nrows.sort(key=lambda r: r[0])\nfor key, group in groupby(rows, key=lambda r: r[0]):\n    print(key, [name for _, name in group])\n# Output: eng ['ada', 'cal', 'dan']\n# Output: ops ['bob']\n\nunsorted = [(\"a\", 1), (\"b\", 2), (\"a\", 3)]\nprint([(k, len(list(g))) for k, g in groupby(unsorted, key=lambda r: r[0])])\n# Output: [('a', 1), ('b', 1), ('a', 1)]\n\n# Forgetting to sort gives three groups instead of two, silently.",
-     "numbered": false
+     "numbered": false,
+     "out": "eng ['ada', 'cal', 'dan']\nops ['bob']\n[('a', 1), ('b', 1), ('a', 1)]"
     }
-   ]
+   ],
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -270,9 +272,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "a = [1, 2, 3]\nb = \"xy\"\n\nprint(list(zip(a, b)))                 # Output: [(1, 'x'), (2, 'y')]\n\nfrom itertools import zip_longest\nprint(list(zip_longest(a, b, fillvalue=\"-\")))\n# Output: [(1, 'x'), (2, 'y'), (3, '-')]\n\ntry:\n    list(zip(a, b, strict=True))\nexcept ValueError as e:\n    print(\"strict caught the mismatch\")     # Output: strict caught the mismatch\n\npairs = [(1, \"a\"), (2, \"b\")]\nnums, letters = zip(*pairs)\nprint(nums, letters)                   # Output: (1, 2) ('a', 'b')",
-     "numbered": false
+     "numbered": false,
+     "out": "[(1, 'x'), (2, 'y')]\n[(1, 'x'), (2, 'y'), (3, '-')]\nstrict caught the mismatch\n(1, 2) ('a', 'b')"
     }
-   ]
+   ],
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -283,9 +287,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "from itertools import chain\n\nnested = [[1, 2], [3], [], [4, 5]]\nprint(list(chain.from_iterable(nested)))     # Output: [1, 2, 3, 4, 5]\nprint([x for sub in nested for x in sub])    # Output: [1, 2, 3, 4, 5]\nprint(sum(nested, []))                       # Output: [1, 2, 3, 4, 5]\n\ndeep = [1, [2, [3, [4]]]]\ndef flatten(items):\n    for item in items:\n        if isinstance(item, list):\n            yield from flatten(item)\n        else:\n            yield item\nprint(list(flatten(deep)))                   # Output: [1, 2, 3, 4]\n\n# sum(nested, []) is quadratic - it builds a new list per step. Fine for four\n# items, wrong for four thousand.",
-     "numbered": false
+     "numbered": false,
+     "out": "[1, 2, 3, 4, 5]\n[1, 2, 3, 4, 5]\n[1, 2, 3, 4, 5]\n[1, 2, 3, 4]"
     }
-   ]
+   ],
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -296,9 +302,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "nums = [1, 2, 3, 4, 5, 6]\n\nwrong = nums[:]\nfor n in wrong:\n    if n % 2 == 0:\n        wrong.remove(n)          # mutating the list being iterated\nprint(wrong)                     # Output: [1, 3, 5]\n\nskipped = [1, 2, 2, 3]\nbad = skipped[:]\nfor n in bad:\n    if n == 2:\n        bad.remove(n)\nprint(bad)                       # Output: [1, 2, 3]\n\nright = [n for n in nums if n % 2]\nprint(right)                     # Output: [1, 3, 5]\n\n# The second case shows the real danger: the index advances past an element\n# that shifted down, so one of the 2s survives.",
-     "numbered": false
+     "numbered": false,
+     "out": "[1, 3, 5]\n[1, 2, 3]\n[1, 3, 5]"
     }
-   ]
+   ],
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -309,9 +317,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "words = [\"apple\", \"banana\", \"fig\", \"kiwi\"]\n\nprint({w: len(w) for w in words})\n# Output: {'apple': 5, 'banana': 6, 'fig': 3, 'kiwi': 4}\nprint({len(w) for w in words})\n# Output: {3, 4, 5, 6}\nprint({w: len(w) for w in words if len(w) > 3})\n# Output: {'apple': 5, 'banana': 6, 'kiwi': 4}\n\noriginal = {\"a\": 1, \"b\": 2}\nprint({v: k for k, v in original.items()})     # Output: {1: 'a', 2: 'b'}\n\nprint({w[0]: w for w in words})\n# Output: {'a': 'apple', 'b': 'banana', 'f': 'fig', 'k': 'kiwi'}\n\n# Duplicate keys keep the LAST value, quietly.",
-     "numbered": false
+     "numbered": false,
+     "out": "{'apple': 5, 'banana': 6, 'fig': 3, 'kiwi': 4}\n{3, 4, 5, 6}\n{'apple': 5, 'banana': 6, 'kiwi': 4}\n{1: 'a', 2: 'b'}\n{'a': 'apple', 'b': 'banana', 'f': 'fig', 'k': 'kiwi'}"
     }
-   ]
+   ],
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -322,9 +332,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "d = {\"a\": 1, \"b\": 2}\nkeys = d.keys()\nsnapshot = list(d.keys())\n\nd[\"c\"] = 3\nprint(sorted(keys))          # Output: ['a', 'b', 'c']\nprint(snapshot)              # Output: ['a', 'b']\n\nprint(d.keys() & {\"a\", \"z\"}) # Output: {'a'}\n\ntry:\n    for k in d.keys():\n        d[\"d\"] = 4\nexcept RuntimeError as e:\n    print(\"changed size during iteration\")\n    # Output: changed size during iteration",
-     "numbered": false
+     "numbered": false,
+     "out": "['a', 'b', 'c']\n['a', 'b']\n{'a'}\nchanged size during iteration"
     }
-   ]
+   ],
+   "level": "beginner"
   }
  ],
  "takeaways": [

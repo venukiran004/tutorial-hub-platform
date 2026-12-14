@@ -26,6 +26,8 @@ EC.receiveLesson({
      "items": [
       "**Answer before you reveal.** Even a wrong attempt makes the answer stick; reading first does not.",
       "**Say the complexity out loud** where the problem has one. Getting it wrong is the useful part.",
+      "**Outputs are real.** Every Output panel is what the program printed on CPython 3.14.6 (64-bit, Windows). A panel marked *one run* holds times, ids or orderings that change from run to run, and paths print with `\\` where macOS and Linux print `/`.",
+      "**Filter by level** in the bar. Levels are assigned by rule (the module, the length of the solution and the techniques it needs), so treat them as a guide to order, not a verdict.",
       "Use the bar above to open or close everything at once, and **Ctrl K** to jump to another set."
      ]
     }
@@ -40,9 +42,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def shout(fn):\n    def wrapper(*args, **kwargs):\n        return fn(*args, **kwargs).upper()\n    return wrapper\n\n@shout\ndef greet(name):\n    return f\"hello {name}\"\n\nprint(greet(\"ada\"))              # Output: HELLO ADA\n\ndef greet_plain(name):\n    return f\"hello {name}\"\ngreet_plain = shout(greet_plain)      # exactly what @shout did\nprint(greet_plain(\"ada\"))             # Output: HELLO ADA\n\nprint(greet.__name__)                 # Output: wrapper",
-     "numbered": false
+     "numbered": false,
+     "out": "HELLO ADA\nHELLO ADA\nwrapper"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -53,9 +57,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import functools\n\ndef undecorated(fn):\n    def wrapper(*a, **k):\n        return fn(*a, **k)\n    return wrapper\n\ndef decorated(fn):\n    @functools.wraps(fn)\n    def wrapper(*a, **k):\n        return fn(*a, **k)\n    return wrapper\n\n@undecorated\ndef a():\n    \"\"\"A docstring.\"\"\"\n\n@decorated\ndef b():\n    \"\"\"A docstring.\"\"\"\n\nprint(a.__name__, a.__doc__)          # Output: wrapper None\nprint(b.__name__, b.__doc__)          # Output: b A docstring.\nprint(b.__wrapped__.__name__)         # Output: b\n\n# Without wraps, every decorated function in your codebase is called \"wrapper\"\n# in tracebacks, help() and log records.",
-     "numbered": false
+     "numbered": false,
+     "out": "wrapper None\nb A docstring.\nb"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -66,9 +72,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import functools\n\ndef repeat(times):\n    def decorator(fn):\n        @functools.wraps(fn)\n        def wrapper(*args, **kwargs):\n            return [fn(*args, **kwargs) for _ in range(times)]\n        return wrapper\n    return decorator\n\n@repeat(3)\ndef roll():\n    return 4\n\nprint(roll())                # Output: [4, 4, 4]\n\n# Three layers: repeat(3) returns decorator, decorator(roll) returns wrapper.\n# @repeat without the call would pass the FUNCTION where \"times\" is expected.",
-     "numbered": false
+     "numbered": false,
+     "out": "[4, 4, 4]"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -79,9 +87,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def add_one(fn):\n    return lambda: fn() + 1\n\ndef double(fn):\n    return lambda: fn() * 2\n\n@add_one\n@double\ndef value():\n    return 5\n\nprint(value())          # Output: 11\n\n@double\n@add_one\ndef value2():\n    return 5\n\nprint(value2())         # Output: 12\n\n# The decorator nearest the def runs first: add_one(double(value)) is\n# (5 * 2) + 1, while double(add_one(value2)) is (5 + 1) * 2.",
-     "numbered": false
+     "numbered": false,
+     "out": "11\n12"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -92,9 +102,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import functools\n\nclass CountCalls:\n    def __init__(self, fn):\n        functools.update_wrapper(self, fn)\n        self.fn = fn\n        self.count = 0\n\n    def __call__(self, *args, **kwargs):\n        self.count += 1\n        return self.fn(*args, **kwargs)\n\n@CountCalls\ndef work(x):\n    return x * 2\n\nprint(work(1), work(2), work(3))     # Output: 2 4 6\nprint(work.count)                    # Output: 3\nprint(work.__name__)                 # Output: work\n\n# The instance replaces the function, so state lives on the object rather than\n# in a closure cell.",
-     "numbered": false
+     "numbered": false,
+     "out": "2 4 6\n3\nwork"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -105,9 +117,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import functools\nimport inspect\n\ndef logged(fn):\n    @functools.wraps(fn)\n    def wrapper(*args, **kwargs):\n        bound = inspect.signature(fn).bind(*args, **kwargs)\n        bound.apply_defaults()\n        print(\"call:\", dict(bound.arguments))\n        return fn(*args, **kwargs)\n    return wrapper\n\n@logged\ndef area(width, height=2):\n    return width * height\n\nprint(area(3))\n# Output: call: {'width': 3, 'height': 2}\n# Output: 6\nprint(list(inspect.signature(area).parameters))     # Output: ['width', 'height']",
-     "numbered": false
+     "numbered": false,
+     "out": "call: {'width': 3, 'height': 2}\n6\n['width', 'height']"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -118,9 +132,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import functools\n\ncalls = {\"naive\": 0, \"cached\": 0}\n\ndef memoize(fn):\n    cache = {}\n    @functools.wraps(fn)\n    def wrapper(*args):\n        if args not in cache:\n            cache[args] = fn(*args)\n        return cache[args]\n    wrapper.cache = cache\n    return wrapper\n\n@memoize\ndef slow_square(n):\n    calls[\"naive\"] += 1\n    return n * n\n\nprint(slow_square(4), slow_square(4), slow_square(4))    # Output: 16 16 16\nprint(calls[\"naive\"])                                    # Output: 1\nprint(slow_square.cache)                                 # Output: {(4,): 16}\n\n@functools.lru_cache(maxsize=2)\ndef cached(n):\n    calls[\"cached\"] += 1\n    return n\n\ncached(1); cached(2); cached(1); cached(3); cached(2)\nprint(cached.cache_info().hits, cached.cache_info().misses)   # Output: 1 4\n\n# maxsize=2 evicted 1 before it was asked for again.",
-     "numbered": false
+     "numbered": false,
+     "out": "16 16 16\n1\n{(4,): 16}\n1 4"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -131,9 +147,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def numbers():\n    print(\"start\")\n    for i in range(3):\n        print(\"yielding\", i)\n        yield i\n    print(\"done\")\n\ngen = numbers()               # nothing has run yet\nprint(\"created\")              # Output: created\nprint(next(gen))\n# Output: start\n# Output: yielding 0\n# Output: 0\nprint(next(gen))\n# Output: yielding 1\n# Output: 1\nprint(list(gen))\n# Output: yielding 2\n# Output: done\n# Output: [2]",
-     "numbered": false
+     "numbered": false,
+     "out": "created\nstart\nyielding 0\n0\nyielding 1\n1\nyielding 2\ndone\n[2]"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -144,9 +162,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "gen = (x * x for x in range(4))\nprint(list(gen))          # Output: [0, 1, 4, 9]\nprint(list(gen))          # Output: []\n\ndef squares():\n    for x in range(4):\n        yield x * x\n\nprint(list(squares()))    # Output: [0, 1, 4, 9]\nprint(list(squares()))    # Output: [0, 1, 4, 9]\n\n# A generator OBJECT is exhausted after one pass; a generator FUNCTION makes a\n# fresh one each call. This is the bug behind \"my data disappeared\".",
-     "numbered": false
+     "numbered": false,
+     "out": "[0, 1, 4, 9]\n[]\n[0, 1, 4, 9]\n[0, 1, 4, 9]"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -157,9 +177,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def accumulator():\n    total = 0\n    while True:\n        value = yield total     # yields, then receives what send() passes\n        if value is None:\n            break\n        total += value\n    return total\n\nacc = accumulator()\nprint(next(acc))            # Output: 0\nprint(acc.send(10))         # Output: 10\nprint(acc.send(5))          # Output: 15\nprint(acc.send(100))        # Output: 115\n\n# next(gen) is exactly gen.send(None) - you must prime the generator before\n# the first real send.",
-     "numbered": false
+     "numbered": false,
+     "out": "0\n10\n15\n115"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -170,9 +192,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def inner():\n    yield 1\n    yield 2\n    return \"inner result\"\n\ndef outer_manual():\n    for value in inner():\n        yield value\n\ndef outer_delegating():\n    result = yield from inner()      # also captures the RETURN value\n    yield result\n\nprint(list(outer_manual()))          # Output: [1, 2]\nprint(list(outer_delegating()))      # Output: [1, 2, 'inner result']\n\ndef flatten(nested):\n    for item in nested:\n        if isinstance(item, list):\n            yield from flatten(item)\n        else:\n            yield item\nprint(list(flatten([1, [2, [3, 4]], 5])))     # Output: [1, 2, 3, 4, 5]",
-     "numbered": false
+     "numbered": false,
+     "out": "[1, 2]\n[1, 2, 'inner result']\n[1, 2, 3, 4, 5]"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -183,9 +207,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def resource():\n    print(\"acquire\")\n    try:\n        yield \"handle\"\n    finally:\n        print(\"release\")\n\ngen = resource()\nprint(next(gen))\ngen.close()\n# Output: acquire\n# Output: handle\n# Output: release\n\ndef partial_consumer():\n    with_gen = resource()\n    for value in with_gen:\n        break                   # leaving early\n    # the generator is garbage collected here, which closes it\n\npartial_consumer()\n# Output: acquire\n# Output: release",
-     "numbered": false
+     "numbered": false,
+     "out": "acquire\nhandle\nrelease\nacquire\nrelease"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -196,9 +222,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "from contextlib import contextmanager\n\n@contextmanager\ndef timed(label):\n    print(f\"enter {label}\")\n    try:\n        yield label.upper()          # everything before yield is __enter__\n    finally:\n        print(f\"exit {label}\")       # everything after is __exit__\n\nwith timed(\"job\") as handle:\n    print(\"body sees\", handle)\n# Output: enter job\n# Output: body sees JOB\n# Output: exit job\n\ntry:\n    with timed(\"failing\"):\n        raise ValueError(\"boom\")\nexcept ValueError:\n    print(\"caught outside\")\n# Output: enter failing\n# Output: exit failing\n# Output: caught outside",
-     "numbered": false
+     "numbered": false,
+     "out": "enter job\nbody sees JOB\nexit job\nenter failing\nexit failing\ncaught outside"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -209,9 +237,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "class Temperature:\n    def __init__(self, celsius=0):\n        self._celsius = 0\n        self.celsius = celsius        # goes through the setter\n\n    @property\n    def celsius(self):\n        return self._celsius\n\n    @celsius.setter\n    def celsius(self, value):\n        if value < -273.15:\n            raise ValueError(\"below absolute zero\")\n        self._celsius = value\n\n    @property\n    def fahrenheit(self):             # computed, read-only\n        return self._celsius * 9 / 5 + 32\n\nt = Temperature(25)\nprint(t.celsius, t.fahrenheit)        # Output: 25 77.0\nt.celsius = 100\nprint(t.fahrenheit)                   # Output: 212.0\n\ntry:\n    t.celsius = -300\nexcept ValueError as e:\n    print(e)                          # Output: below absolute zero\n\ntry:\n    t.fahrenheit = 50\nexcept AttributeError:\n    print(\"no setter for fahrenheit\") # Output: no setter for fahrenheit",
-     "numbered": false
+     "numbered": false,
+     "out": "25 77.0\n212.0\nbelow absolute zero\nno setter for fahrenheit"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -222,9 +252,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "class Positive:\n    def __set_name__(self, owner, name):\n        self.name = \"_\" + name\n\n    def __get__(self, obj, objtype=None):\n        if obj is None:\n            return self\n        return getattr(obj, self.name)\n\n    def __set__(self, obj, value):\n        if value <= 0:\n            raise ValueError(f\"{self.name[1:]} must be positive\")\n        setattr(obj, self.name, value)\n\nclass Order:\n    quantity = Positive()\n    price = Positive()\n\n    def __init__(self, quantity, price):\n        self.quantity = quantity\n        self.price = price\n\no = Order(3, 9.99)\nprint(o.quantity, o.price)            # Output: 3 9.99\n\ntry:\n    Order(0, 5)\nexcept ValueError as e:\n    print(e)                          # Output: quantity must be positive\n\n# property is itself a descriptor. This is the reusable version: write the rule\n# once, apply it to as many attributes as you like.",
-     "numbered": false
+     "numbered": false,
+     "out": "3 9.99\nquantity must be positive"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -234,10 +266,12 @@ EC.receiveLesson({
     {
      "t": "code",
      "lang": "python",
-     "code": "import dis\n\ndef add_one(x):\n    return x + 1\n\nnames = [i.opname for i in dis.get_instructions(add_one)]\nprint(\"BINARY_OP\" in names or \"BINARY_ADD\" in names)     # Output: True\nprint(names[-1])                                          # Output: RETURN_VALUE\nprint(add_one.__code__.co_argcount)                       # Output: 1\nprint(add_one.__code__.co_consts)                         # Output: (None, 1)",
-     "numbered": false
+     "code": "import dis\n\ndef add_one(x):\n    return x + 1\n\nnames = [i.opname for i in dis.get_instructions(add_one)]\nprint(\"BINARY_OP\" in names or \"BINARY_ADD\" in names)     # Output: True\nprint(names[-1])                                          # Output: RETURN_VALUE\nprint(add_one.__code__.co_argcount)                       # Output: 1\nprint(add_one.__code__.co_consts)                         # Output: (1,)   (3.13 and earlier: (None, 1))",
+     "numbered": false,
+     "out": "True\nRETURN_VALUE\n1\n(1,)"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -248,9 +282,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import dis\n\ndef increment(counter):\n    counter[0] += 1\n\nops = [i.opname for i in dis.get_instructions(increment)]\nloads = sum(1 for o in ops if o.startswith((\"LOAD\", \"BINARY\")))\nstores = sum(1 for o in ops if o.startswith(\"STORE\"))\nprint(loads >= 2, stores >= 1)      # Output: True True\n\n# += is NOT one operation: it loads, adds, then stores. A thread can be\n# suspended between any two of those, which is exactly how two threads both\n# read the same value and one increment is lost.\nprint(len(ops) > 4)                 # Output: True",
-     "numbered": false
+     "numbered": false,
+     "out": "True True\nTrue"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -261,9 +297,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import dis\n\ndef folded():\n    return 2 * 60 * 60\n\ndef not_folded(hours):\n    return hours * 60 * 60\n\nprint(7200 in folded.__code__.co_consts)      # Output: True\nprint(7200 in not_folded.__code__.co_consts)  # Output: False\nprint(folded())                                # Output: 7200\n\n# The compiler evaluated 2*60*60 once, at compile time. This is also why\n# \"257 is 257\" can be True inside one function but False across statements.",
-     "numbered": false
+     "numbered": false,
+     "out": "True\nFalse\n7200"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -274,9 +312,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import subprocess\nimport sys\n\nopen(\"job.py\", \"w\", encoding=\"utf-8\").write(\n    \"import atexit\\n\"\n    \"atexit.register(lambda: print('cleanup 1'))\\n\"\n    \"atexit.register(lambda: print('cleanup 2'))\\n\"\n    \"print('working')\\n\")\n\nprint(subprocess.run([sys.executable, \"job.py\"], capture_output=True,\n                     text=True).stdout.strip())\n# Output: working\n# Output: cleanup 2\n# Output: cleanup 1\n\n# Handlers run in REVERSE registration order, like nested context managers.\n# They do NOT run on os._exit(), a segfault, or SIGKILL.",
-     "numbered": false
+     "numbered": false,
+     "out": "working\ncleanup 2\ncleanup 1"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -287,9 +327,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import signal\nimport sys\n\nprint(signal.SIGINT.value)                # Output: 2\nprint(hasattr(signal, \"SIGTERM\"))         # Output: True\n\nreceived = []\n\ndef handler(signum, frame):\n    received.append(signum)\n\nprevious = signal.signal(signal.SIGINT, handler)\nsignal.raise_signal(signal.SIGINT)\nprint(received == [signal.SIGINT])        # Output: True\nsignal.signal(signal.SIGINT, previous)    # always restore what was there\n\n# A handler runs in the MAIN thread between bytecodes, so it must be short:\n# set a flag, and let the main loop notice it. SIGKILL cannot be handled at all.\nprint(signal.getsignal(signal.SIGINT) is previous)     # Output: True",
-     "numbered": false
+     "numbered": false,
+     "out": "2\nTrue\nTrue\nTrue"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -300,9 +342,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import subprocess\nimport sys\n\nopen(\"buggy.py\", \"w\", encoding=\"utf-8\").write(\n    \"def divide(a, b):\\n\"\n    \"    result = a / b\\n\"\n    \"    return result\\n\"\n    \"\\n\"\n    \"print(divide(10, 2))\\n\")\n\n# -c feeds commands to pdb, so a debugging session is scriptable and testable\nout = subprocess.run(\n    [sys.executable, \"-m\", \"pdb\", \"-c\", \"b 2\", \"-c\", \"c\", \"-c\", \"p a, b\",\n     \"-c\", \"c\", \"-c\", \"q\", \"buggy.py\"],\n    capture_output=True, text=True).stdout\n\nprint(\"(10, 2)\" in out)         # Output: True\nprint(\"5.0\" in out)             # Output: True\n\n# In real use: breakpoint() at the line you care about, then\n#   n step over . s step into . c continue . p expr print . w where . q quit\n# python -m pdb -m yourmodule debugs a module; pdb.post_mortem() opens on a crash.",
-     "numbered": false
+     "numbered": false,
+     "out": "True\nTrue"
     }
-   ]
+   ],
+   "level": "advanced"
   }
  ],
  "takeaways": [

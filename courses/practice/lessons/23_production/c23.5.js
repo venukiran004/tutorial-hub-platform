@@ -26,6 +26,8 @@ EC.receiveLesson({
      "items": [
       "**Answer before you reveal.** Even a wrong attempt makes the answer stick; reading first does not.",
       "**Say the complexity out loud** where the problem has one. Getting it wrong is the useful part.",
+      "**Outputs are real.** Every Output panel is what the program printed on CPython 3.14.6 (64-bit, Windows). A panel marked *one run* holds times, ids or orderings that change from run to run, and paths print with `\\` where macOS and Linux print `/`.",
+      "**Filter by level** in the bar. Levels are assigned by rule (the module, the length of the solution and the techniques it needs), so treat them as a guide to order, not a verdict.",
       "Use the bar above to open or close everything at once, and **Ctrl K** to jump to another set."
      ]
     }
@@ -45,19 +47,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "print(\"System design for batch processing\")\nprint(\"  Process large datasets in scheduled batches.\")\nprint(\"  Tools: Apache Spark, AWS Batch, Airflow DAGs\")\nprint(\"  Patterns: MapReduce, partition-process-aggregate\")\nprint(\"  Considerations: idempotency, checkpointing, monitoring\")\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "System design for batch processing\n  Process large datasets in scheduled batches.\n  Tools: Apache Spark, AWS Batch, Airflow DAGs\n  Patterns: MapReduce, partition-process-aggregate\n  Considerations: idempotency, checkpointing, monitoring",
-     "numbered": false
+     "numbered": false,
+     "out": "System design for batch processing\n  Process large datasets in scheduled batches.\n  Tools: Apache Spark, AWS Batch, Airflow DAGs\n  Patterns: MapReduce, partition-process-aggregate\n  Considerations: idempotency, checkpointing, monitoring"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -68,19 +62,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "print(\"System design for stream processing\")\nprint(\"  Process data in real-time as it arrives.\")\nprint(\"  Tools: Kafka Streams, Apache Flink, AWS Kinesis\")\nprint(\"  Patterns: windowing, aggregation, enrichment, filtering\")\nprint(\"  Guarantees: at-most-once, at-least-once, exactly-once\")\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "System design for stream processing\n  Process data in real-time as it arrives.\n  Tools: Kafka Streams, Apache Flink, AWS Kinesis\n  Patterns: windowing, aggregation, enrichment, filtering\n  Guarantees: at-most-once, at-least-once, exactly-once",
-     "numbered": false
+     "numbered": false,
+     "out": "System design for stream processing\n  Process data in real-time as it arrives.\n  Tools: Kafka Streams, Apache Flink, AWS Kinesis\n  Patterns: windowing, aggregation, enrichment, filtering\n  Guarantees: at-most-once, at-least-once, exactly-once"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -91,19 +77,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "print(\"System design for multi-tenant systems\")\nprint(\"  Serve multiple customers from single application.\")\nprint(\"  Isolation models:\")\nprint(\"    - Shared DB, shared schema (row-level isolation)\")\nprint(\"    - Shared DB, separate schemas\")\nprint(\"    - Separate databases per tenant\")\nprint(\"  Trade-offs: cost vs isolation vs complexity\")\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "System design for multi-tenant systems\n  Serve multiple customers from single application.\n  Isolation models:\n    - Shared DB, shared schema (row-level isolation)\n    - Shared DB, separate schemas\n    - Separate databases per tenant\n  Trade-offs: cost vs isolation vs complexity",
-     "numbered": false
+     "numbered": false,
+     "out": "System design for multi-tenant systems\n  Serve multiple customers from single application.\n  Isolation models:\n    - Shared DB, shared schema (row-level isolation)\n    - Shared DB, separate schemas\n    - Separate databases per tenant\n  Trade-offs: cost vs isolation vs complexity"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -114,19 +92,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "print(\"Python code review practices\")\nprint(\"  Check: logic correctness, edge cases, error handling\")\nprint(\"  Style: PEP 8, consistent naming, clear docstrings\")\nprint(\"  Performance: O(n²) hidden loops, unnecessary copies\")\nprint(\"  Security: input validation, SQL injection, secret exposure\")\nprint(\"  Tests: adequate coverage, meaningful assertions\")\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Python code review practices\n  Check: logic correctness, edge cases, error handling\n  Style: PEP 8, consistent naming, clear docstrings\n  Performance: O(n²) hidden loops, unnecessary copies\n  Security: input validation, SQL injection, secret exposure\n  Tests: adequate coverage, meaningful assertions",
-     "numbered": false
+     "numbered": false,
+     "out": "Python code review practices\n  Check: logic correctness, edge cases, error handling\n  Style: PEP 8, consistent naming, clear docstrings\n  Performance: O(n²) hidden loops, unnecessary copies\n  Security: input validation, SQL injection, secret exposure\n  Tests: adequate coverage, meaningful assertions"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -137,19 +107,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "print(\"Refactoring legacy code\")\nprint(\"  1. Add tests first (characterization tests)\")\nprint(\"  2. Extract functions/classes (small steps)\")\nprint(\"  3. Rename for clarity\")\nprint(\"  4. Remove dead code\")\nprint(\"  5. Apply design patterns where appropriate\")\nprint(\"  6. Add type hints incrementally\")\nprint(\"  Tools: rope, bowler, libCST for automated refactoring\")\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Refactoring legacy code\n  1. Add tests first (characterization tests)\n  2. Extract functions/classes (small steps)\n  3. Rename for clarity\n  4. Remove dead code\n  5. Apply design patterns where appropriate\n  6. Add type hints incrementally\n  Tools: rope, bowler, libCST for automated refactoring",
-     "numbered": false
+     "numbered": false,
+     "out": "Refactoring legacy code\n  1. Add tests first (characterization tests)\n  2. Extract functions/classes (small steps)\n  3. Rename for clarity\n  4. Remove dead code\n  5. Apply design patterns where appropriate\n  6. Add type hints incrementally\n  Tools: rope, bowler, libCST for automated refactoring"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -160,19 +122,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "print(\"Feature flags\")\nprint(\"  Toggle features on/off without deploying new code.\")\nprint(\"  from feature_flags import is_enabled\")\nprint(\"  if is_enabled('new_checkout', user_id=123):\")\nprint(\"      new_checkout_flow()\")\nprint(\"  Tools: LaunchDarkly, Unleash, Flagsmith, custom (DB/Redis)\")\nprint(\"  Uses: gradual rollout, A/B testing, kill switches\")\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Feature flags\n  Toggle features on/off without deploying new code.\n  from feature_flags import is_enabled\n  if is_enabled('new_checkout', user_id=123):\n      new_checkout_flow()\n  Tools: LaunchDarkly, Unleash, Flagsmith, custom (DB/Redis)\n  Uses: gradual rollout, A/B testing, kill switches",
-     "numbered": false
+     "numbered": false,
+     "out": "Feature flags\n  Toggle features on/off without deploying new code.\n  from feature_flags import is_enabled\n  if is_enabled('new_checkout', user_id=123):\n      new_checkout_flow()\n  Tools: LaunchDarkly, Unleash, Flagsmith, custom (DB/Redis)\n  Uses: gradual rollout, A/B testing, kill switches"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -183,19 +137,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "print(\"Backward compatibility\")\nprint(\"  Don't break existing consumers when making changes.\")\nprint(\"  API: add new fields (don't remove/rename), version endpoints\")\nprint(\"  DB: add columns as nullable, expand-then-contract\")\nprint(\"  Code: deprecation warnings before removal\")\nprint(\"  Semantic versioning: breaking changes = MAJOR bump\")\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Backward compatibility\n  Don't break existing consumers when making changes.\n  API: add new fields (don't remove/rename), version endpoints\n  DB: add columns as nullable, expand-then-contract\n  Code: deprecation warnings before removal\n  Semantic versioning: breaking changes = MAJOR bump",
-     "numbered": false
+     "numbered": false,
+     "out": "Backward compatibility\n  Don't break existing consumers when making changes.\n  API: add new fields (don't remove/rename), version endpoints\n  DB: add columns as nullable, expand-then-contract\n  Code: deprecation warnings before removal\n  Semantic versioning: breaking changes = MAJOR bump"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -206,19 +152,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "print(\"API deprecation strategy\")\nprint(\"  1. Announce deprecation (docs, changelog, headers)\")\nprint(\"  2. Add Deprecation header to responses\")\nprint(\"  3. Set sunset date (Sunset header)\")\nprint(\"  4. Provide migration guide\")\nprint(\"  5. Monitor usage of deprecated endpoints\")\nprint(\"  6. Remove after sunset period\")\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "API deprecation strategy\n  1. Announce deprecation (docs, changelog, headers)\n  2. Add Deprecation header to responses\n  3. Set sunset date (Sunset header)\n  4. Provide migration guide\n  5. Monitor usage of deprecated endpoints\n  6. Remove after sunset period",
-     "numbered": false
+     "numbered": false,
+     "out": "API deprecation strategy\n  1. Announce deprecation (docs, changelog, headers)\n  2. Add Deprecation header to responses\n  3. Set sunset date (Sunset header)\n  4. Provide migration guide\n  5. Monitor usage of deprecated endpoints\n  6. Remove after sunset period"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -229,19 +167,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "print(\"Production incident handling\")\nprint(\"  1. Detect: monitoring, alerting, user reports\")\nprint(\"  2. Respond: acknowledge, assess severity, communicate\")\nprint(\"  3. Mitigate: rollback, feature flag, scale, restart\")\nprint(\"  4. Resolve: fix root cause, deploy fix\")\nprint(\"  5. Follow-up: postmortem, action items\")\nprint(\"  Roles: incident commander, communications, subject matter expert\")\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Production incident handling\n  1. Detect: monitoring, alerting, user reports\n  2. Respond: acknowledge, assess severity, communicate\n  3. Mitigate: rollback, feature flag, scale, restart\n  4. Resolve: fix root cause, deploy fix\n  5. Follow-up: postmortem, action items\n  Roles: incident commander, communications, subject matter expert",
-     "numbered": false
+     "numbered": false,
+     "out": "Production incident handling\n  1. Detect: monitoring, alerting, user reports\n  2. Respond: acknowledge, assess severity, communicate\n  3. Mitigate: rollback, feature flag, scale, restart\n  4. Resolve: fix root cause, deploy fix\n  5. Follow-up: postmortem, action items\n  Roles: incident commander, communications, subject matter expert"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -252,19 +182,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "print(\"Root cause analysis\")\nprint(\"  Techniques:\")\nprint(\"    - 5 Whys: ask 'why' repeatedly to find root cause\")\nprint(\"    - Fishbone diagram: categorize potential causes\")\nprint(\"    - Timeline: reconstruct event sequence\")\nprint(\"    - Blame-free: focus on system, not people\")\nprint(\"  Document findings and preventive actions\")\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Root cause analysis\n  Techniques:\n    - 5 Whys: ask 'why' repeatedly to find root cause\n    - Fishbone diagram: categorize potential causes\n    - Timeline: reconstruct event sequence\n    - Blame-free: focus on system, not people\n  Document findings and preventive actions",
-     "numbered": false
+     "numbered": false,
+     "out": "Root cause analysis\n  Techniques:\n    - 5 Whys: ask 'why' repeatedly to find root cause\n    - Fishbone diagram: categorize potential causes\n    - Timeline: reconstruct event sequence\n    - Blame-free: focus on system, not people\n  Document findings and preventive actions"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -275,19 +197,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "print(\"Postmortem writing\")\nprint(\"  Structure:\")\nprint(\"    - Summary: what happened, impact, duration\")\nprint(\"    - Timeline: key events with timestamps\")\nprint(\"    - Root cause: why it happened\")\nprint(\"    - What went well: detection, response successes\")\nprint(\"    - What went wrong: gaps in process/tooling\")\nprint(\"    - Action items: specific, assigned, deadlined\")\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Postmortem writing\n  Structure:\n    - Summary: what happened, impact, duration\n    - Timeline: key events with timestamps\n    - Root cause: why it happened\n    - What went well: detection, response successes\n    - What went wrong: gaps in process/tooling\n    - Action items: specific, assigned, deadlined",
-     "numbered": false
+     "numbered": false,
+     "out": "Postmortem writing\n  Structure:\n    - Summary: what happened, impact, duration\n    - Timeline: key events with timestamps\n    - Root cause: why it happened\n    - What went well: detection, response successes\n    - What went wrong: gaps in process/tooling\n    - Action items: specific, assigned, deadlined"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -298,19 +212,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "print(\"Capacity planning\")\nprint(\"  Predict future resource needs based on growth.\")\nprint(\"  Metrics: current usage, growth rate, peak patterns\")\nprint(\"  Plan: CPU, memory, storage, network, DB connections\")\nprint(\"  Load testing: validate capacity estimates\")\nprint(\"  Buffer: 30-40% headroom for spikes\")\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Capacity planning\n  Predict future resource needs based on growth.\n  Metrics: current usage, growth rate, peak patterns\n  Plan: CPU, memory, storage, network, DB connections\n  Load testing: validate capacity estimates\n  Buffer: 30-40% headroom for spikes",
-     "numbered": false
+     "numbered": false,
+     "out": "Capacity planning\n  Predict future resource needs based on growth.\n  Metrics: current usage, growth rate, peak patterns\n  Plan: CPU, memory, storage, network, DB connections\n  Load testing: validate capacity estimates\n  Buffer: 30-40% headroom for spikes"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -321,19 +227,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "print(\"Scalability planning\")\nprint(\"  Design systems to handle growth.\")\nprint(\"  Horizontal: add more instances (stateless services)\")\nprint(\"  Vertical: bigger machines (databases, caches)\")\nprint(\"  Data: sharding, partitioning, archiving\")\nprint(\"  Patterns: CQRS, event sourcing, microservices\")\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Scalability planning\n  Design systems to handle growth.\n  Horizontal: add more instances (stateless services)\n  Vertical: bigger machines (databases, caches)\n  Data: sharding, partitioning, archiving\n  Patterns: CQRS, event sourcing, microservices",
-     "numbered": false
+     "numbered": false,
+     "out": "Scalability planning\n  Design systems to handle growth.\n  Horizontal: add more instances (stateless services)\n  Vertical: bigger machines (databases, caches)\n  Data: sharding, partitioning, archiving\n  Patterns: CQRS, event sourcing, microservices"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -344,19 +242,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "print(\"Reliability engineering\")\nprint(\"  Build systems that work correctly despite failures.\")\nprint(\"  Principles: redundancy, graceful degradation, fail-safe defaults\")\nprint(\"  Practices: testing, monitoring, incident response, chaos engineering\")\nprint(\"  Metrics: uptime, MTTR, MTBF, error budgets\")\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Reliability engineering\n  Build systems that work correctly despite failures.\n  Principles: redundancy, graceful degradation, fail-safe defaults\n  Practices: testing, monitoring, incident response, chaos engineering\n  Metrics: uptime, MTTR, MTBF, error budgets",
-     "numbered": false
+     "numbered": false,
+     "out": "Reliability engineering\n  Build systems that work correctly despite failures.\n  Principles: redundancy, graceful degradation, fail-safe defaults\n  Practices: testing, monitoring, incident response, chaos engineering\n  Metrics: uptime, MTTR, MTBF, error budgets"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -367,19 +257,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "print(\"Disaster recovery\")\nprint(\"  Plan for catastrophic failures.\")\nprint(\"  RPO (Recovery Point Objective): max acceptable data loss\")\nprint(\"  RTO (Recovery Time Objective): max acceptable downtime\")\nprint(\"  Strategies: backup/restore, pilot light, warm standby, multi-site\")\nprint(\"  Test DR plans regularly!\")\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Disaster recovery\n  Plan for catastrophic failures.\n  RPO (Recovery Point Objective): max acceptable data loss\n  RTO (Recovery Time Objective): max acceptable downtime\n  Strategies: backup/restore, pilot light, warm standby, multi-site\n  Test DR plans regularly!",
-     "numbered": false
+     "numbered": false,
+     "out": "Disaster recovery\n  Plan for catastrophic failures.\n  RPO (Recovery Point Objective): max acceptable data loss\n  RTO (Recovery Time Objective): max acceptable downtime\n  Strategies: backup/restore, pilot light, warm standby, multi-site\n  Test DR plans regularly!"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -390,19 +272,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "print(\"Backup strategies\")\nprint(\"  Types: full, incremental, differential\")\nprint(\"  3-2-1 rule: 3 copies, 2 media types, 1 offsite\")\nprint(\"  Database: pg_dump, WAL archiving, continuous archiving\")\nprint(\"  Test restores regularly (untested backup = no backup)\")\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Backup strategies\n  Types: full, incremental, differential\n  3-2-1 rule: 3 copies, 2 media types, 1 offsite\n  Database: pg_dump, WAL archiving, continuous archiving\n  Test restores regularly (untested backup = no backup)",
-     "numbered": false
+     "numbered": false,
+     "out": "Backup strategies\n  Types: full, incremental, differential\n  3-2-1 rule: 3 copies, 2 media types, 1 offsite\n  Database: pg_dump, WAL archiving, continuous archiving\n  Test restores regularly (untested backup = no backup)"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -413,19 +287,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "print(\"High availability\")\nprint(\"  Minimize downtime: 99.9% (8.7h/year) → 99.99% (52min/year)\")\nprint(\"  Patterns: redundancy, load balancing, failover, health checks\")\nprint(\"  Database: primary-replica, multi-AZ, automatic failover\")\nprint(\"  Application: multiple instances behind load balancer\")\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "High availability\n  Minimize downtime: 99.9% (8.7h/year) → 99.99% (52min/year)\n  Patterns: redundancy, load balancing, failover, health checks\n  Database: primary-replica, multi-AZ, automatic failover\n  Application: multiple instances behind load balancer",
-     "numbered": false
+     "numbered": false,
+     "out": "High availability\n  Minimize downtime: 99.9% (8.7h/year) → 99.99% (52min/year)\n  Patterns: redundancy, load balancing, failover, health checks\n  Database: primary-replica, multi-AZ, automatic failover\n  Application: multiple instances behind load balancer"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -436,19 +302,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "print(\"Fault tolerance\")\nprint(\"  System continues operating despite component failures.\")\nprint(\"  Techniques: retry, circuit breaker, bulkhead, fallback\")\nprint(\"  Data: replication, consensus algorithms (Raft, Paxos)\")\nprint(\"  Design: assume everything can fail, degrade gracefully\")\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Fault tolerance\n  System continues operating despite component failures.\n  Techniques: retry, circuit breaker, bulkhead, fallback\n  Data: replication, consensus algorithms (Raft, Paxos)\n  Design: assume everything can fail, degrade gracefully",
-     "numbered": false
+     "numbered": false,
+     "out": "Fault tolerance\n  System continues operating despite component failures.\n  Techniques: retry, circuit breaker, bulkhead, fallback\n  Data: replication, consensus algorithms (Raft, Paxos)\n  Design: assume everything can fail, degrade gracefully"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -459,19 +317,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "print(\"Chaos engineering basics\")\nprint(\"  Deliberately inject failures to test system resilience.\")\nprint(\"  Principles: define steady state, hypothesize, experiment, learn\")\nprint(\"  Tools: Chaos Monkey (Netflix), Litmus, Chaos Toolkit\")\nprint(\"  Start small: kill a pod, add latency, block a port\")\nprint(\"  Always in controlled environment first!\")\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Chaos engineering basics\n  Deliberately inject failures to test system resilience.\n  Principles: define steady state, hypothesize, experiment, learn\n  Tools: Chaos Monkey (Netflix), Litmus, Chaos Toolkit\n  Start small: kill a pod, add latency, block a port\n  Always in controlled environment first!",
-     "numbered": false
+     "numbered": false,
+     "out": "Chaos engineering basics\n  Deliberately inject failures to test system resilience.\n  Principles: define steady state, hypothesize, experiment, learn\n  Tools: Chaos Monkey (Netflix), Litmus, Chaos Toolkit\n  Start small: kill a pod, add latency, block a port\n  Always in controlled environment first!"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -482,19 +332,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "print(\"Operational excellence\")\nprint(\"  Automate everything: deployments, scaling, monitoring, remediation\")\nprint(\"  Runbooks: documented procedures for common operations\")\nprint(\"  On-call: rotation, escalation, clear procedures\")\nprint(\"  Continuous improvement: postmortems → action items → better systems\")\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Operational excellence\n  Automate everything: deployments, scaling, monitoring, remediation\n  Runbooks: documented procedures for common operations\n  On-call: rotation, escalation, clear procedures\n  Continuous improvement: postmortems → action items → better systems",
-     "numbered": false
+     "numbered": false,
+     "out": "Operational excellence\n  Automate everything: deployments, scaling, monitoring, remediation\n  Runbooks: documented procedures for common operations\n  On-call: rotation, escalation, clear procedures\n  Continuous improvement: postmortems → action items → better systems"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -505,19 +347,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "print(\"Technical debt management\")\nprint(\"  Technical debt = shortcuts that slow future development.\")\nprint(\"  Track: document debt, estimate impact and fix cost\")\nprint(\"  Prioritize: risk × impact × frequency\")\nprint(\"  Pay down: allocate % of sprint capacity, boy scout rule\")\nprint(\"  Prevent: code review, standards, refactoring time\")\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Technical debt management\n  Technical debt = shortcuts that slow future development.\n  Track: document debt, estimate impact and fix cost\n  Prioritize: risk × impact × frequency\n  Pay down: allocate % of sprint capacity, boy scout rule\n  Prevent: code review, standards, refactoring time",
-     "numbered": false
+     "numbered": false,
+     "out": "Technical debt management\n  Technical debt = shortcuts that slow future development.\n  Track: document debt, estimate impact and fix cost\n  Prioritize: risk × impact × frequency\n  Pay down: allocate % of sprint capacity, boy scout rule\n  Prevent: code review, standards, refactoring time"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -528,19 +362,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "print(\"Engineering best practices\")\nprint(\"  1. Code review all changes\")\nprint(\"  2. Comprehensive testing (unit + integration + e2e)\")\nprint(\"  3. CI/CD pipelines for automated quality gates\")\nprint(\"  4. Monitoring + alerting in production\")\nprint(\"  5. Documentation (architecture, API, runbooks)\")\nprint(\"  6. Blameless postmortems\")\nprint(\"  7. Continuous learning and improvement\")\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Engineering best practices\n  1. Code review all changes\n  2. Comprehensive testing (unit + integration + e2e)\n  3. CI/CD pipelines for automated quality gates\n  4. Monitoring + alerting in production\n  5. Documentation (architecture, API, runbooks)\n  6. Blameless postmortems\n  7. Continuous learning and improvement",
-     "numbered": false
+     "numbered": false,
+     "out": "Engineering best practices\n  1. Code review all changes\n  2. Comprehensive testing (unit + integration + e2e)\n  3. CI/CD pipelines for automated quality gates\n  4. Monitoring + alerting in production\n  5. Documentation (architecture, API, runbooks)\n  6. Blameless postmortems\n  7. Continuous learning and improvement"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -551,19 +377,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "print(\"Python backend architecture discussions\")\nprint(\"  Common patterns:\")\nprint(\"    - Layered: API → Service → Repository → Database\")\nprint(\"    - Clean/Hexagonal: domain at center, ports + adapters\")\nprint(\"    - Event-driven: events + handlers + event bus\")\nprint(\"  Framework choices: FastAPI (async), Django (batteries), Flask (minimal)\")\nprint(\"  Data: SQLAlchemy (flexibility) vs Django ORM (simplicity)\")\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Python backend architecture discussions\n  Common patterns:\n    - Layered: API → Service → Repository → Database\n    - Clean/Hexagonal: domain at center, ports + adapters\n    - Event-driven: events + handlers + event bus\n  Framework choices: FastAPI (async), Django (batteries), Flask (minimal)\n  Data: SQLAlchemy (flexibility) vs Django ORM (simplicity)",
-     "numbered": false
+     "numbered": false,
+     "out": "Python backend architecture discussions\n  Common patterns:\n    - Layered: API → Service → Repository → Database\n    - Clean/Hexagonal: domain at center, ports + adapters\n    - Event-driven: events + handlers + event bus\n  Framework choices: FastAPI (async), Django (batteries), Flask (minimal)\n  Data: SQLAlchemy (flexibility) vs Django ORM (simplicity)"
     }
-   ]
+   ],
+   "level": "advanced"
   }
  ],
  "takeaways": [

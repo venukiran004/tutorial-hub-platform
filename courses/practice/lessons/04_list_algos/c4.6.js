@@ -26,6 +26,8 @@ EC.receiveLesson({
      "items": [
       "**Answer before you reveal.** Even a wrong attempt makes the answer stick; reading first does not.",
       "**Say the complexity out loud** where the problem has one. Getting it wrong is the useful part.",
+      "**Outputs are real.** Every Output panel is what the program printed on CPython 3.14.6 (64-bit, Windows). A panel marked *one run* holds times, ids or orderings that change from run to run, and paths print with `\\` where macOS and Linux print `/`.",
+      "**Filter by level** in the bar. Levels are assigned by rule (the module, the length of the solution and the techniques it needs), so treat them as a guide to order, not a verdict.",
       "Use the bar above to open or close everything at once, and **Ctrl K** to jump to another set."
      ]
     }
@@ -40,17 +42,8 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "\"\"\"\nIterate through the list tracking the maximum value.\nTime Complexity: O(n)\nSpace Complexity: O(1)\n\"\"\"\n\n\ndef find_largest(lst):\n    \"\"\"Find largest element without using max().\"\"\"\n    if not lst:\n        return None\n    largest = lst[0]\n    for num in lst[1:]:\n        if num > largest:\n            largest = num\n    return largest\n\n\n# Examples\nprint(\"Largest Element\")\nprint(find_largest([3, 1, 4, 1, 5, 9, 2, 6]))  # 9\nprint(find_largest([-5, -2, -8, -1]))  # -1\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Largest Element\n9\n-1",
-     "numbered": false
+     "numbered": false,
+     "out": "Largest Element\n9\n-1"
     },
     {
      "t": "p",
@@ -61,16 +54,19 @@ EC.receiveLesson({
      "lang": "python",
      "title": "Alternative — recursive",
      "code": "def find_max(lst):\n    if not lst:\n        return None\n    maximum = lst[0]\n    for item in lst[1:]:\n        if item > maximum:\n            maximum = item\n    return maximum\n\nprint(find_max([3, 1, 4, 1, 5, 9, 2, 6]))  # 9",
-     "numbered": false
+     "numbered": false,
+     "out": "9"
     },
     {
      "t": "code",
      "lang": "python",
      "title": "Alternative",
      "code": "numbers = [3, 1, 4, 1, 5, 9, 2, 6]\nprint(max(numbers))  # Output: 9",
-     "numbered": false
+     "numbered": false,
+     "out": "9"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -81,17 +77,8 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "\"\"\"\nTrack both largest and second largest in a single pass.\nTime Complexity: O(n)\nSpace Complexity: O(1)\n\"\"\"\n\n\ndef second_largest(lst):\n    \"\"\"Find second largest in one pass.\"\"\"\n    if len(lst) < 2:\n        return None\n\n    first = second = float('-inf')\n    for num in lst:\n        if num > first:\n            second = first\n            first = num\n        elif num > second and num != first:\n            second = num\n\n    return second if second != float('-inf') else None\n\n\n# Examples\nprint(\"Second Largest Element\")\nprint(second_largest([3, 1, 4, 1, 5, 9, 2, 6]))  # 6\nprint(second_largest([5, 5, 5]))  # None (all same)\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Second Largest Element\n6\nNone",
-     "numbered": false
+     "numbered": false,
+     "out": "Second Largest Element\n6\nNone"
     },
     {
      "t": "p",
@@ -102,9 +89,11 @@ EC.receiveLesson({
      "lang": "python",
      "title": "Alternative — recursive",
      "code": "def second_largest(lst):\n    if len(lst) < 2:\n        return None\n    first = second = float('-inf')\n    for num in lst:\n        if num > first:\n            second = first\n            first = num\n        elif num > second and num != first:\n            second = num\n    return second if second != float('-inf') else None\n\nprint(second_largest([10, 20, 4, 45, 99]))  # Output: 45\nprint(second_largest([10, 10, 10]))          # Output: None",
-     "numbered": false
+     "numbered": false,
+     "out": "45\nNone"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -115,19 +104,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "\"\"\"\nSimilar to finding largest but track minimum.\nTime Complexity: O(n)\n\"\"\"\n\n\ndef find_smallest(lst):\n    \"\"\"Find smallest element without using min().\"\"\"\n    if not lst:\n        return None\n    smallest = lst[0]\n    for num in lst[1:]:\n        if num < smallest:\n            smallest = num\n    return smallest\n\n\n# Examples\nprint(\"Smallest Element\")\nprint(find_smallest([3, 1, 4, 1, 5, 9, 2, 6]))  # 1\nprint(find_smallest([-5, -2, -8, -1]))  # -8\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Smallest Element\n1\n-8",
-     "numbered": false
+     "numbered": false,
+     "out": "Smallest Element\n1\n-8"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -138,17 +119,8 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "\"\"\"\nMultiple approaches:\n1. Using a set (doesn't preserve order in older Python)\n2. Using dict.fromkeys() - preserves order\n3. Manual approach with seen set\nTime Complexity: O(n)\n\"\"\"\n\n\ndef remove_duplicates_list(lst):\n    \"\"\"Remove duplicates while preserving order.\"\"\"\n    seen = set()\n    result = []\n    for item in lst:\n        if item not in seen:\n            seen.add(item)\n            result.append(item)\n    return result\n\n\ndef remove_duplicates_dict(lst):\n    \"\"\"Using dict.fromkeys() - preserves insertion order.\"\"\"\n    return list(dict.fromkeys(lst))\n\n\n# Examples\nprint(\"Remove Duplicates from List\")\nprint(remove_duplicates_list([1, 2, 2, 3, 4, 4, 5]))  # [1, 2, 3, 4, 5]\nprint(remove_duplicates_dict([3, 1, 4, 1, 5, 9, 2, 6, 5]))  # [3, 1, 4, 5, 9, 2, 6]\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Remove Duplicates from List\n[1, 2, 3, 4, 5]\n[3, 1, 4, 5, 9, 2, 6]",
-     "numbered": false
+     "numbered": false,
+     "out": "Remove Duplicates from List\n[1, 2, 3, 4, 5]\n[3, 1, 4, 5, 9, 2, 6]"
     },
     {
      "t": "p",
@@ -159,23 +131,27 @@ EC.receiveLesson({
      "lang": "python",
      "title": "Alternative — a set — O(1) membership, loses order",
      "code": "nums = [1, 2, 3, 2, 4, 3, 5, 1, 6]\n\n# Method 1: Using set (loses order)\nunique1 = list(set(nums))\nprint(unique1)\n\n# Method 2: Preserving order\nunique2 = list(dict.fromkeys(nums))\nprint(unique2)  # [1, 2, 3, 4, 5, 6]\n\n# Method 3: Using loop\nseen = set()\nunique3 = []\nfor n in nums:\n    if n not in seen:\n        seen.add(n)\n        unique3.append(n)\nprint(unique3)  # [1, 2, 3, 4, 5, 6]",
-     "numbered": false
+     "numbered": false,
+     "out": "[1, 2, 3, 4, 5, 6]\n[1, 2, 3, 4, 5, 6]\n[1, 2, 3, 4, 5, 6]"
     },
     {
      "t": "code",
      "lang": "python",
      "title": "Alternative — a set — O(1) membership, loses order",
      "code": "def remove_duplicates(lst):\n    seen = set()\n    result = []\n    for item in lst:\n        if item not in seen:\n            seen.add(item)\n            result.append(item)\n    return result\n\nprint(remove_duplicates([1, 2, 3, 2, 1, 4, 5, 4]))  # [1, 2, 3, 4, 5]",
-     "numbered": false
+     "numbered": false,
+     "out": "[1, 2, 3, 4, 5]"
     },
     {
      "t": "code",
      "lang": "python",
      "title": "Alternative — sorting first",
      "code": "lst = [1, 2, 2, 3, 3, 4, 5, 5]\nunique = list(set(lst))\nprint(sorted(unique))  # Output: [1, 2, 3, 4, 5]\n\n# Preserving order\nunique_ordered = list(dict.fromkeys(lst))\nprint(unique_ordered)  # Output: [1, 2, 3, 4, 5]",
-     "numbered": false
+     "numbered": false,
+     "out": "[1, 2, 3, 4, 5]\n[1, 2, 3, 4, 5]"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -186,19 +162,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "\"\"\"\nGiven a list of numbers from 1 to n with some missing, find the missing ones.\nApproach 1: Use set difference.\nApproach 2: Sum formula for single missing number.\nTime Complexity: O(n)\n\"\"\"\n\n\ndef find_missing_numbers(lst, n):\n    \"\"\"Find all missing numbers from 1 to n.\"\"\"\n    full_set = set(range(1, n + 1))\n    return sorted(full_set - set(lst))\n\n\ndef find_single_missing(lst, n):\n    \"\"\"Find single missing number using sum formula.\"\"\"\n    expected_sum = n * (n + 1) // 2\n    actual_sum = sum(lst)\n    return expected_sum - actual_sum\n\n\n# Examples\nprint(\"Missing Numbers\")\nprint(find_missing_numbers([1, 2, 4, 6, 7], 7))  # [3, 5]\nprint(find_single_missing([1, 2, 3, 5], 5))  # 4\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Missing Numbers\n[3, 5]\n4",
-     "numbered": false
+     "numbered": false,
+     "out": "Missing Numbers\n[3, 5]\n4"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -209,19 +177,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "\"\"\"\nFind all numbers that appear more than once.\nTime Complexity: O(n)\nSpace Complexity: O(n)\n\"\"\"\n\n\ndef find_duplicate_numbers(lst):\n    \"\"\"Find all duplicate numbers.\"\"\"\n    freq = {}\n    for num in lst:\n        freq[num] = freq.get(num, 0) + 1\n    return [num for num, count in freq.items() if count > 1]\n\n\ndef find_duplicates_set(lst):\n    \"\"\"Using set - more memory efficient for just detection.\"\"\"\n    seen = set()\n    duplicates = set()\n    for num in lst:\n        if num in seen:\n            duplicates.add(num)\n        seen.add(num)\n    return list(duplicates)\n\n\n# Examples\nprint(\"Duplicate Numbers\")\nprint(find_duplicate_numbers([1, 2, 3, 2, 4, 5, 4]))  # [2, 4]\nprint(find_duplicates_set([1, 1, 2, 3, 3, 4]))  # [1, 3]\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Duplicate Numbers\n[2, 4]\n[1, 3]",
-     "numbered": false
+     "numbered": false,
+     "out": "Duplicate Numbers\n[2, 4]\n[1, 3]"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -232,17 +192,8 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "\"\"\"\nMove zeros to end while maintaining relative order of non-zero elements.\nApproach: Two-pointer technique.\nTime Complexity: O(n)\nSpace Complexity: O(1) in-place\n\"\"\"\n\n\ndef move_zeros_end(lst):\n    \"\"\"Move all zeros to end in-place.\"\"\"\n    pos = 0  # Position to place next non-zero\n    for i in range(len(lst)):\n        if lst[i] != 0:\n            lst[pos], lst[i] = lst[i], lst[pos]\n            pos += 1\n    return lst\n\n\n# Examples\nprint(\"Move Zeros to End\")\nprint(move_zeros_end([0, 1, 0, 3, 12]))  # [1, 3, 12, 0, 0]\nprint(move_zeros_end([0, 0, 1]))  # [1, 0, 0]\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Move Zeros to End\n[1, 3, 12, 0, 0]\n[1, 0, 0]",
-     "numbered": false
+     "numbered": false,
+     "out": "Move Zeros to End\n[1, 3, 12, 0, 0]\n[1, 0, 0]"
     },
     {
      "t": "p",
@@ -253,9 +204,11 @@ EC.receiveLesson({
      "lang": "python",
      "title": "Alternative — a comprehension",
      "code": "def move_zeros_end(lst):\n    non_zeros = [x for x in lst if x != 0]\n    return non_zeros + [0] * (len(lst) - len(non_zeros))\n\n# In-place method\ndef move_zeros_inplace(lst):\n    pos = 0\n    for i in range(len(lst)):\n        if lst[i] != 0:\n            lst[pos], lst[i] = lst[i], lst[pos]\n            pos += 1\n    return lst\n\nprint(move_zeros_end([0, 1, 0, 3, 12]))\n# Output: [1, 3, 12, 0, 0]\nprint(move_zeros_inplace([0, 1, 0, 3, 12]))\n# Output: [1, 3, 12, 0, 0]",
-     "numbered": false
+     "numbered": false,
+     "out": "[1, 3, 12, 0, 0]\n[1, 3, 12, 0, 0]"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -266,19 +219,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "\"\"\"\nMove zeros to beginning while maintaining relative order of non-zero elements.\nTime Complexity: O(n)\nSpace Complexity: O(1) in-place\n\"\"\"\n\n\ndef move_zeros_beginning(lst):\n    \"\"\"Move all zeros to beginning in-place.\"\"\"\n    pos = len(lst) - 1  # Position to place next non-zero (from end)\n    for i in range(len(lst) - 1, -1, -1):\n        if lst[i] != 0:\n            lst[pos] = lst[i]\n            pos -= 1\n    # Fill remaining positions with zeros\n    for i in range(pos + 1):\n        lst[i] = 0\n    return lst\n\n\n# Examples\nprint(\"Move Zeros to Beginning\")\nprint(move_zeros_beginning([1, 0, 3, 0, 12]))  # [0, 0, 1, 3, 12]\nprint(move_zeros_beginning([0, 1, 0]))  # [0, 0, 1]\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Move Zeros to Beginning\n[0, 0, 1, 3, 12]\n[0, 0, 1]",
-     "numbered": false
+     "numbered": false,
+     "out": "Move Zeros to Beginning\n[0, 0, 1, 3, 12]\n[0, 0, 1]"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -289,19 +234,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "\"\"\"\nReverse the list without creating a new list.\nTwo-pointer approach: swap elements from both ends.\nTime Complexity: O(n)\nSpace Complexity: O(1)\n\"\"\"\n\n\ndef reverse_list_inplace(lst):\n    \"\"\"Reverse list using two pointers.\"\"\"\n    left, right = 0, len(lst) - 1\n    while left < right:\n        lst[left], lst[right] = lst[right], lst[left]\n        left += 1\n        right -= 1\n    return lst\n\n\n# Examples\nprint(\"Reverse List In-Place\")\nprint(reverse_list_inplace([1, 2, 3, 4, 5]))  # [5, 4, 3, 2, 1]\nprint(reverse_list_inplace([1, 2]))  # [2, 1]\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Reverse List In-Place\n[5, 4, 3, 2, 1]\n[2, 1]",
-     "numbered": false
+     "numbered": false,
+     "out": "Reverse List In-Place\n[5, 4, 3, 2, 1]\n[2, 1]"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -312,19 +249,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "\"\"\"\nRotate a list to the right by k positions.\n[1,2,3,4,5] rotated by 2 → [4,5,1,2,3]\nApproach: Use slicing or reverse technique.\nTime Complexity: O(n)\n\"\"\"\n\n\ndef rotate_list(lst, k):\n    \"\"\"Rotate list right by k positions using slicing.\"\"\"\n    if not lst:\n        return lst\n    k = k % len(lst)\n    return lst[-k:] + lst[:-k]\n\n\ndef rotate_list_reverse(lst, k):\n    \"\"\"Rotate using three reverses (in-place).\"\"\"\n    n = len(lst)\n    k = k % n\n\n    def reverse(arr, start, end):\n        while start < end:\n            arr[start], arr[end] = arr[end], arr[start]\n            start += 1\n            end -= 1\n\n    reverse(lst, 0, n - 1)      # Reverse entire\n    reverse(lst, 0, k - 1)      # Reverse first k\n    reverse(lst, k, n - 1)      # Reverse remaining\n    return lst\n\n\n# Examples\nprint(\"Rotate List\")\nprint(rotate_list([1, 2, 3, 4, 5], 2))  # [4, 5, 1, 2, 3]\nprint(rotate_list_reverse([1, 2, 3, 4, 5, 6, 7], 3))  # [5, 6, 7, 1, 2, 3, 4]\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Rotate List\n[4, 5, 1, 2, 3]\n[5, 6, 7, 1, 2, 3, 4]",
-     "numbered": false
+     "numbered": false,
+     "out": "Rotate List\n[4, 5, 1, 2, 3]\n[5, 6, 7, 1, 2, 3, 4]"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -335,17 +264,8 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "\"\"\"\nMerge two already sorted lists into one sorted list.\nTwo-pointer technique.\nTime Complexity: O(n + m)\nSpace Complexity: O(n + m)\n\"\"\"\n\n\ndef merge_sorted_lists(lst1, lst2):\n    \"\"\"Merge two sorted lists using two pointers.\"\"\"\n    result = []\n    i, j = 0, 0\n    while i < len(lst1) and j < len(lst2):\n        if lst1[i] <= lst2[j]:\n            result.append(lst1[i])\n            i += 1\n        else:\n            result.append(lst2[j])\n            j += 1\n    # Append remaining elements\n    result.extend(lst1[i:])\n    result.extend(lst2[j:])\n    return result\n\n\n# Examples\nprint(\"Merge Sorted Lists\")\nprint(merge_sorted_lists([1, 3, 5, 7], [2, 4, 6, 8]))  # [1, 2, 3, 4, 5, 6, 7, 8]\nprint(merge_sorted_lists([1, 2, 3], [4, 5, 6]))  # [1, 2, 3, 4, 5, 6]\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Merge Sorted Lists\n[1, 2, 3, 4, 5, 6, 7, 8]\n[1, 2, 3, 4, 5, 6]",
-     "numbered": false
+     "numbered": false,
+     "out": "Merge Sorted Lists\n[1, 2, 3, 4, 5, 6, 7, 8]\n[1, 2, 3, 4, 5, 6]"
     },
     {
      "t": "p",
@@ -356,7 +276,8 @@ EC.receiveLesson({
      "lang": "python",
      "title": "Alternative — an explicit loop",
      "code": "def merge_sorted(a, b):\n    result = []\n    i = j = 0\n    while i < len(a) and j < len(b):\n        if a[i] <= b[j]:\n            result.append(a[i]); i += 1\n        else:\n            result.append(b[j]); j += 1\n    result.extend(a[i:])\n    result.extend(b[j:])\n    return result\n\nprint(merge_sorted([1, 3, 5, 7], [2, 4, 6, 8]))\n# Output: [1, 2, 3, 4, 5, 6, 7, 8]",
-     "numbered": false
+     "numbered": false,
+     "out": "[1, 2, 3, 4, 5, 6, 7, 8]"
     },
     {
      "t": "code",
@@ -365,7 +286,8 @@ EC.receiveLesson({
      "code": "def merge_lists(l1, l2):\n    dummy = Node(0)\n    current = dummy\n    while l1 and l2:\n        if l1.data <= l2.data:\n            current.next = l1; l1 = l1.next\n        else:\n            current.next = l2; l2 = l2.next\n        current = current.next\n    current.next = l1 or l2\n    return dummy.next",
      "numbered": false
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -376,19 +298,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "\"\"\"\nFind intersection - elements present in both lists.\nTime Complexity: O(n + m) using sets\n\"\"\"\n\n\ndef common_elements(lst1, lst2):\n    \"\"\"Find common elements using set intersection.\"\"\"\n    return list(set(lst1) & set(lst2))\n\n\ndef common_elements_manual(lst1, lst2):\n    \"\"\"Without using set operations.\"\"\"\n    set2 = set(lst2)\n    result = []\n    seen = set()\n    for item in lst1:\n        if item in set2 and item not in seen:\n            result.append(item)\n            seen.add(item)\n    return result\n\n\n# Examples\nprint(\"Common Elements\")\nprint(common_elements([1, 2, 3, 4, 5], [3, 4, 5, 6, 7]))  # [3, 4, 5]\nprint(common_elements_manual([1, 2, 2, 3], [2, 2, 3, 4]))  # [2, 3]\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Common Elements\n[3, 4, 5]\n[2, 3]",
-     "numbered": false
+     "numbered": false,
+     "out": "Common Elements\n[3, 4, 5]\n[2, 3]"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -399,19 +313,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "\"\"\"\nFind elements that are in one list but not the other (symmetric difference).\nTime Complexity: O(n + m)\n\"\"\"\n\n\ndef unique_elements(lst1, lst2):\n    \"\"\"Find elements unique to each list (symmetric difference).\"\"\"\n    set1, set2 = set(lst1), set(lst2)\n    return list(set1 ^ set2)  # Symmetric difference\n\n\ndef elements_only_in_first(lst1, lst2):\n    \"\"\"Find elements only in first list.\"\"\"\n    return list(set(lst1) - set(lst2))\n\n\n# Examples\nprint(\"Unique Elements\")\nprint(unique_elements([1, 2, 3, 4], [3, 4, 5, 6]))  # [1, 2, 5, 6]\nprint(elements_only_in_first([1, 2, 3, 4], [3, 4, 5, 6]))  # [1, 2]\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Unique Elements\n[1, 2, 5, 6]\n[1, 2]",
-     "numbered": false
+     "numbered": false,
+     "out": "Unique Elements\n[1, 2, 5, 6]\n[1, 2]"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -422,17 +328,8 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "\"\"\"\nConvert a nested list (any depth) into a single flat list.\nApproach: Recursion to handle arbitrary nesting.\nTime Complexity: O(n) where n is total number of elements\n\"\"\"\n\n\ndef flatten(lst):\n    \"\"\"Recursively flatten a nested list.\"\"\"\n    result = []\n    for item in lst:\n        if isinstance(item, list):\n            result.extend(flatten(item))\n        else:\n            result.append(item)\n    return result\n\n\ndef flatten_iterative(lst):\n    \"\"\"Iterative flattening using a stack.\"\"\"\n    stack = list(lst)\n    result = []\n    while stack:\n        item = stack.pop(0)\n        if isinstance(item, list):\n            stack = item + stack\n        else:\n            result.append(item)\n    return result\n\n\n# Examples\nprint(\"Flatten Nested List\")\nprint(flatten([1, [2, 3], [4, [5, 6]], 7]))  # [1, 2, 3, 4, 5, 6, 7]\nprint(flatten_iterative([[1, 2], [3, [4, 5]], 6]))  # [1, 2, 3, 4, 5, 6]\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Flatten Nested List\n[1, 2, 3, 4, 5, 6, 7]\n[1, 2, 3, 4, 5, 6]",
-     "numbered": false
+     "numbered": false,
+     "out": "Flatten Nested List\n[1, 2, 3, 4, 5, 6, 7]\n[1, 2, 3, 4, 5, 6]"
     },
     {
      "t": "p",
@@ -443,23 +340,27 @@ EC.receiveLesson({
      "lang": "python",
      "title": "Alternative — recursive",
      "code": "def flatten(lst):\n    result = []\n    for item in lst:\n        if isinstance(item, list):\n            result.extend(flatten(item))\n        else:\n            result.append(item)\n    return result\n\nnested = [1, [2, 3], [4, [5, 6]], [[7, 8], 9]]\nprint(flatten(nested))\n# Output: [1, 2, 3, 4, 5, 6, 7, 8, 9]",
-     "numbered": false
+     "numbered": false,
+     "out": "[1, 2, 3, 4, 5, 6, 7, 8, 9]"
     },
     {
      "t": "code",
      "lang": "python",
      "title": "Alternative — recursive",
      "code": "def flatten(lst):\n    result = []\n    for item in lst:\n        if isinstance(item, list):\n            result.extend(flatten(item))\n        else:\n            result.append(item)\n    return result\n\nprint(flatten([1, [2, [3, [4]], 5], 6]))  # [1, 2, 3, 4, 5, 6]",
-     "numbered": false
+     "numbered": false,
+     "out": "[1, 2, 3, 4, 5, 6]"
     },
     {
      "t": "code",
      "lang": "python",
      "title": "Alternative — a comprehension",
      "code": "nested = [[1, 2], [3, 4], [5, 6]]\nflat = [x for sublist in nested for x in sublist]\nprint(flat)  # Output: [1, 2, 3, 4, 5, 6]",
-     "numbered": false
+     "numbered": false,
+     "out": "[1, 2, 3, 4, 5, 6]"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -470,19 +371,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "\"\"\"\nRemove first occurrence of a value without using the remove() method.\nTime Complexity: O(n)\n\"\"\"\n\n\ndef remove_element(lst, val):\n    \"\"\"Remove first occurrence by index.\"\"\"\n    result = []\n    removed = False\n    for item in lst:\n        if item == val and not removed:\n            removed = True\n            continue\n        result.append(item)\n    return result\n\n\ndef remove_all_occurrences(lst, val):\n    \"\"\"Remove all occurrences.\"\"\"\n    return [item for item in lst if item != val]\n\n\n# Examples\nprint(\"Remove Element Without remove()\")\nprint(remove_element([1, 2, 3, 2, 4], 2))  # [1, 3, 2, 4]\nprint(remove_all_occurrences([1, 2, 3, 2, 4], 2))  # [1, 3, 4]\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Remove Element Without remove()\n[1, 3, 2, 4]\n[1, 3, 4]",
-     "numbered": false
+     "numbered": false,
+     "out": "Remove Element Without remove()\n[1, 3, 2, 4]\n[1, 3, 4]"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -493,19 +386,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "\"\"\"\nSplit a list into sublists of given size.\nTime Complexity: O(n)\n\"\"\"\n\n\ndef split_into_chunks(lst, chunk_size):\n    \"\"\"Split list into chunks of given size.\"\"\"\n    return [lst[i:i + chunk_size] for i in range(0, len(lst), chunk_size)]\n\n\ndef split_into_chunks_generator(lst, chunk_size):\n    \"\"\"Generator version for memory efficiency.\"\"\"\n    for i in range(0, len(lst), chunk_size):\n        yield lst[i:i + chunk_size]\n\n\n# Examples\nprint(\"Split List into Chunks\")\nprint(split_into_chunks([1, 2, 3, 4, 5, 6, 7, 8, 9], 3))\n# [[1, 2, 3], [4, 5, 6], [7, 8, 9]]\nprint(split_into_chunks([1, 2, 3, 4, 5], 2))\n# [[1, 2], [3, 4], [5]]\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Split List into Chunks\n[[1, 2, 3], [4, 5, 6], [7, 8, 9]]\n[[1, 2], [3, 4], [5]]",
-     "numbered": false
+     "numbered": false,
+     "out": "Split List into Chunks\n[[1, 2, 3], [4, 5, 6], [7, 8, 9]]\n[[1, 2], [3, 4], [5]]"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -516,19 +401,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "\"\"\"\nFind elements common to all lists.\nTime Complexity: O(n * m) where n is number of lists, m is average length\n\"\"\"\n\n\ndef intersection_multiple(*lists):\n    \"\"\"Find intersection of multiple lists using set operations.\"\"\"\n    if not lists:\n        return []\n    result = set(lists[0])\n    for lst in lists[1:]:\n        result &= set(lst)\n    return list(result)\n\n\n# Examples\nprint(\"Intersection of Multiple Lists\")\nprint(intersection_multiple([1, 2, 3, 4], [2, 3, 4, 5], [3, 4, 5, 6]))  # [3, 4]\nprint(intersection_multiple([1, 2], [3, 4], [5, 6]))  # []\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Intersection of Multiple Lists\n[3, 4]\n[]",
-     "numbered": false
+     "numbered": false,
+     "out": "Intersection of Multiple Lists\n[3, 4]\n[]"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -539,17 +416,8 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "\"\"\"\nCheck if a list is sorted in ascending or descending order.\nTime Complexity: O(n)\nSpace Complexity: O(1)\n\"\"\"\n\n\ndef is_sorted(lst, ascending=True):\n    \"\"\"Check if list is sorted.\"\"\"\n    if len(lst) <= 1:\n        return True\n    for i in range(len(lst) - 1):\n        if ascending:\n            if lst[i] > lst[i + 1]:\n                return False\n        else:\n            if lst[i] < lst[i + 1]:\n                return False\n    return True\n\n\ndef is_sorted_any(lst):\n    \"\"\"Check if sorted in either direction.\"\"\"\n    return is_sorted(lst, True) or is_sorted(lst, False)\n\n\n# Examples\nprint(\"Check If List is Sorted\")\nprint(is_sorted([1, 2, 3, 4, 5]))  # True\nprint(is_sorted([5, 4, 3, 2, 1]))  # False (not ascending)\nprint(is_sorted([5, 4, 3, 2, 1], ascending=False))  # True\nprint(is_sorted([1, 3, 2, 4]))  # False\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Check If List is Sorted\nTrue\nFalse\nTrue\nFalse",
-     "numbered": false
+     "numbered": false,
+     "out": "Check If List is Sorted\nTrue\nFalse\nTrue\nFalse"
     },
     {
      "t": "p",
@@ -560,9 +428,11 @@ EC.receiveLesson({
      "lang": "python",
      "title": "Alternative — recursive",
      "code": "def is_sorted(lst, ascending=True):\n    if ascending:\n        return all(lst[i] <= lst[i+1] for i in range(len(lst)-1))\n    return all(lst[i] >= lst[i+1] for i in range(len(lst)-1))\n\nprint(is_sorted([1, 2, 3, 4, 5]))         # True\nprint(is_sorted([5, 4, 3, 2, 1]))         # False\nprint(is_sorted([5, 4, 3], ascending=False))  # True",
-     "numbered": false
+     "numbered": false,
+     "out": "True\nFalse\nTrue"
     }
-   ]
+   ],
+   "level": "intermediate"
   }
  ],
  "takeaways": [

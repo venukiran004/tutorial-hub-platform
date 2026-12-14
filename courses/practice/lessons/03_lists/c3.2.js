@@ -26,6 +26,8 @@ EC.receiveLesson({
      "items": [
       "**Answer before you reveal.** Even a wrong attempt makes the answer stick; reading first does not.",
       "**Say the complexity out loud** where the problem has one. Getting it wrong is the useful part.",
+      "**Outputs are real.** Every Output panel is what the program printed on CPython 3.14.6 (64-bit, Windows). A panel marked *one run* holds times, ids or orderings that change from run to run, and paths print with `\\` where macOS and Linux print `/`.",
+      "**Filter by level** in the bar. Levels are assigned by rule (the module, the length of the solution and the techniques it needs), so treat them as a guide to order, not a verdict.",
       "Use the bar above to open or close everything at once, and **Ctrl K** to jump to another set."
      ]
     }
@@ -40,9 +42,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "class NDArray:\n    def __init__(self, shape, fill=0):\n        self.shape = shape\n        total = 1\n        for s in shape:\n            total *= s\n        self.data = [fill] * total\n    \n    def _flat_index(self, indices):\n        idx = 0\n        stride = 1\n        for i in range(len(self.shape) - 1, -1, -1):\n            idx += indices[i] * stride\n            stride *= self.shape[i]\n        return idx\n    \n    def get(self, *indices):\n        return self.data[self._flat_index(indices)]\n    \n    def set(self, *args):\n        indices, val = args[:-1], args[-1]\n        self.data[self._flat_index(indices)] = val\n\narr = NDArray((3, 4))\narr.set(1, 2, 42)\nprint(arr.get(1, 2))  # 42\nprint(arr.get(0, 0))  # 0",
-     "numbered": false
+     "numbered": false,
+     "out": "42\n0"
     }
-   ]
+   ],
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -53,9 +57,12 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import random\n\ndef shuffle(lst):\n    arr = lst.copy()\n    for i in range(len(arr) - 1, 0, -1):\n        j = random.randint(0, i)\n        arr[i], arr[j] = arr[j], arr[i]\n    return arr\n\noriginal = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]\nprint(shuffle(original))  # Random permutation",
-     "numbered": false
+     "numbered": false,
+     "out": "[4, 2, 10, 9, 7, 6, 8, 5, 3, 1]",
+     "outLabel": "Output · one run (times, ids or order differ between runs)"
     }
-   ]
+   ],
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -66,9 +73,12 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import random\nfrom itertools import accumulate\nimport bisect\n\ndef weighted_choice(items, weights):\n    cum = list(accumulate(weights))\n    r = random.uniform(0, cum[-1])\n    idx = bisect.bisect_right(cum, r)\n    return items[idx]\n\nitems = [\"A\", \"B\", \"C\", \"D\"]\nweights = [10, 30, 50, 10]\ncounts = {}\nfor _ in range(1000):\n    pick = weighted_choice(items, weights)\n    counts[pick] = counts.get(pick, 0) + 1\nprint(counts)  # ~A:100, B:300, C:500, D:100",
-     "numbered": false
+     "numbered": false,
+     "out": "{'D': 93, 'B': 300, 'A': 88, 'C': 519}",
+     "outLabel": "Output · one run (times, ids or order differ between runs)"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -79,9 +89,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def rle_encode(lst):\n    if not lst: return []\n    result = []\n    count = 1\n    for i in range(1, len(lst)):\n        if lst[i] == lst[i-1]:\n            count += 1\n        else:\n            result.append((lst[i-1], count))\n            count = 1\n    result.append((lst[-1], count))\n    return result\n\ndef rle_decode(encoded):\n    result = []\n    for val, count in encoded:\n        result.extend([val] * count)\n    return result\n\ndata = [1, 1, 1, 2, 2, 3, 3, 3, 3, 1, 1]\nencoded = rle_encode(data)\nprint(f\"Encoded: {encoded}\")   # [(1,3),(2,2),(3,4),(1,2)]\nprint(f\"Decoded: {rle_decode(encoded)}\")  # Original data",
-     "numbered": false
+     "numbered": false,
+     "out": "Encoded: [(1, 3), (2, 2), (3, 4), (1, 2)]\nDecoded: [1, 1, 1, 2, 2, 3, 3, 3, 3, 1, 1]"
     }
-   ]
+   ],
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -92,9 +104,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def longest_alternating(nums):\n    if len(nums) < 2: return len(nums)\n    up = down = 1\n    for i in range(1, len(nums)):\n        if nums[i] > nums[i-1]:\n            up = down + 1\n        elif nums[i] < nums[i-1]:\n            down = up + 1\n    return max(up, down)\n\nprint(longest_alternating([1, 5, 4, 7, 3, 8]))  # Output: 6\nprint(longest_alternating([1, 2, 3, 4, 5]))      # Output: 2",
-     "numbered": false
+     "numbered": false,
+     "out": "6\n2"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -105,9 +119,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def max_width_ramp(nums):\n    \"\"\"Find max j-i such that nums[i] <= nums[j].\"\"\"\n    stack = []\n    for i, val in enumerate(nums):\n        if not stack or nums[stack[-1]] > val:\n            stack.append(i)\n    max_width = 0\n    for j in range(len(nums)-1, -1, -1):\n        while stack and nums[stack[-1]] <= nums[j]:\n            max_width = max(max_width, j - stack.pop())\n    return max_width\n\nprint(max_width_ramp([6, 0, 8, 2, 1, 5]))  # Output: 4\nprint(max_width_ramp([9, 8, 1, 0, 1, 9, 4, 0, 13, 13]))  # Output: 9",
-     "numbered": false
+     "numbered": false,
+     "out": "4\n9"
     }
-   ]
+   ],
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -118,9 +134,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def count_smaller(nums):\n    result = [0] * len(nums)\n    indices = list(range(len(nums)))\n    \n    def merge_sort(start, end):\n        if end - start <= 1: return\n        mid = (start + end) // 2\n        merge_sort(start, mid)\n        merge_sort(mid, end)\n        temp = []\n        i, j = start, mid\n        while i < mid and j < end:\n            if nums[indices[i]] <= nums[indices[j]]:\n                result[indices[i]] += j - mid\n                temp.append(indices[i]); i += 1\n            else:\n                temp.append(indices[j]); j += 1\n        while i < mid:\n            result[indices[i]] += j - mid\n            temp.append(indices[i]); i += 1\n        while j < end:\n            temp.append(indices[j]); j += 1\n        indices[start:end] = temp\n    \n    merge_sort(0, len(nums))\n    return result\n\nprint(count_smaller([5, 2, 6, 1]))  # [2, 1, 1, 0]",
-     "numbered": false
+     "numbered": false,
+     "out": "[2, 1, 1, 0]"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -131,9 +149,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def erase_overlaps(intervals):\n    intervals.sort(key=lambda x: x[1])\n    count = 0\n    end = float('-inf')\n    for s, e in intervals:\n        if s >= end:\n            end = e\n        else:\n            count += 1\n    return count\n\nprint(erase_overlaps([[1,2],[2,3],[3,4],[1,3]]))  # Output: 1\nprint(erase_overlaps([[1,2],[1,2],[1,2]]))          # Output: 2",
-     "numbered": false
+     "numbered": false,
+     "out": "1\n2"
     }
-   ]
+   ],
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -143,10 +163,12 @@ EC.receiveLesson({
     {
      "t": "code",
      "lang": "python",
-     "code": "def reconstruct_queue(people):\n    people.sort(key=lambda x: (-x[0], x[1]))\n    queue = []\n    for person in people:\n        queue.insert(person[1], person)\n    return queue\n\nprint(reconstruct_queue([[7,0],[4,4],[7,1],[5,0],[6,1],[5,2]]))\n# Output: [[5,0],[7,0],[5,2],[6,1],[4,4],[7,1]]",
-     "numbered": false
+     "code": "def reconstruct_queue(people):\n    people.sort(key=lambda x: (-x[0], x[1]))\n    queue = []\n    for person in people:\n        queue.insert(person[1], person)\n    return queue\n\nprint(reconstruct_queue([[7,0],[4,4],[7,1],[5,0],[6,1],[5,2]]))\n# Output: [[5, 0], [7, 0], [5, 2], [6, 1], [4, 4], [7, 1]]",
+     "numbered": false,
+     "out": "[[5, 0], [7, 0], [5, 2], [6, 1], [4, 4], [7, 1]]"
     }
-   ]
+   ],
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -157,9 +179,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import heapq\n\ndef max_events(events):\n    events.sort()\n    heap = []\n    count = i = 0\n    day = events[0][0]\n    \n    while i < len(events) or heap:\n        if not heap:\n            day = events[i][0]\n        while i < len(events) and events[i][0] <= day:\n            heapq.heappush(heap, events[i][1])\n            i += 1\n        heapq.heappop(heap)\n        count += 1\n        day += 1\n        while heap and heap[0] < day:\n            heapq.heappop(heap)\n    \n    return count\n\nprint(max_events([[1,2],[2,3],[3,4]]))      # Output: 3\nprint(max_events([[1,2],[2,3],[3,4],[1,2]])) # Output: 4",
-     "numbered": false
+     "numbered": false,
+     "out": "3\n4"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -170,9 +194,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def split_array(nums, k):\n    def can_split(max_sum):\n        count = 1\n        current = 0\n        for num in nums:\n            if current + num > max_sum:\n                count += 1\n                current = num\n            else:\n                current += num\n        return count <= k\n    \n    lo, hi = max(nums), sum(nums)\n    while lo < hi:\n        mid = (lo + hi) // 2\n        if can_split(mid):\n            hi = mid\n        else:\n            lo = mid + 1\n    return lo\n\nprint(split_array([7,2,5,10,8], 2))  # Output: 18",
-     "numbered": false
+     "numbered": false,
+     "out": "18"
     }
-   ]
+   ],
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -183,9 +209,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import heapq\n\ndef min_refuels(target, start_fuel, stations):\n    stations.sort()\n    heap = []  # Max heap of fuel amounts (negated)\n    fuel = start_fuel\n    stops = prev = 0\n    \n    for pos, cap in stations + [(target, 0)]:\n        fuel -= pos - prev\n        while fuel < 0 and heap:\n            fuel += -heapq.heappop(heap)\n            stops += 1\n        if fuel < 0:\n            return -1\n        heapq.heappush(heap, -cap)\n        prev = pos\n    \n    return stops\n\nprint(min_refuels(100, 10, [[10,60],[20,30],[30,30],[60,40]]))\n# Output: 2",
-     "numbered": false
+     "numbered": false,
+     "out": "2"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -196,9 +224,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def longest_mountain(arr):\n    n = len(arr)\n    max_len = 0\n    i = 1\n    while i < n - 1:\n        if arr[i-1] < arr[i] > arr[i+1]:\n            left = i - 1\n            while left > 0 and arr[left-1] < arr[left]:\n                left -= 1\n            right = i + 1\n            while right < n-1 and arr[right] > arr[right+1]:\n                right += 1\n            max_len = max(max_len, right - left + 1)\n            i = right\n        else:\n            i += 1\n    return max_len\n\nprint(longest_mountain([2,1,4,7,3,2,5]))  # Output: 5 (1,4,7,3,2)",
-     "numbered": false
+     "numbered": false,
+     "out": "5"
     }
-   ]
+   ],
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -209,9 +239,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def unique_paths_obstacles(grid):\n    m, n = len(grid), len(grid[0])\n    if grid[0][0] == 1 or grid[m-1][n-1] == 1:\n        return 0\n    dp = [[0]*n for _ in range(m)]\n    dp[0][0] = 1\n    for i in range(m):\n        for j in range(n):\n            if grid[i][j] == 1:\n                dp[i][j] = 0\n            else:\n                if i > 0: dp[i][j] += dp[i-1][j]\n                if j > 0: dp[i][j] += dp[i][j-1]\n    return dp[m-1][n-1]\n\ngrid = [[0,0,0],[0,1,0],[0,0,0]]\nprint(unique_paths_obstacles(grid))  # Output: 2",
-     "numbered": false
+     "numbered": false,
+     "out": "2"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -222,9 +254,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import heapq\n\ndef connect_sticks(sticks):\n    heapq.heapify(sticks)\n    total_cost = 0\n    while len(sticks) > 1:\n        a = heapq.heappop(sticks)\n        b = heapq.heappop(sticks)\n        cost = a + b\n        total_cost += cost\n        heapq.heappush(sticks, cost)\n    return total_cost\n\nprint(connect_sticks([2, 4, 3]))     # Output: 14 (5+9)\nprint(connect_sticks([1, 8, 3, 5]))  # Output: 30",
-     "numbered": false
+     "numbered": false,
+     "out": "14\n30"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -235,9 +269,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def max_score(card_points, k):\n    n = len(card_points)\n    total = sum(card_points)\n    window_size = n - k\n    window_sum = sum(card_points[:window_size])\n    min_window = window_sum\n    for i in range(window_size, n):\n        window_sum += card_points[i] - card_points[i - window_size]\n        min_window = min(min_window, window_sum)\n    return total - min_window\n\nprint(max_score([1,2,3,4,5,6,1], 3))  # Output: 12\nprint(max_score([9,7,7,9,7,7,9], 7))  # Output: 55",
-     "numbered": false
+     "numbered": false,
+     "out": "12\n55"
     }
-   ]
+   ],
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -248,7 +284,8 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def next_permutation(nums):\n    n = len(nums)\n    # Find first decreasing from right\n    i = n - 2\n    while i >= 0 and nums[i] >= nums[i+1]:\n        i -= 1\n    if i >= 0:\n        # Find just larger element from right\n        j = n - 1\n        while nums[j] <= nums[i]:\n            j -= 1\n        nums[i], nums[j] = nums[j], nums[i]\n    # Reverse from i+1\n    nums[i+1:] = nums[i+1:][::-1]\n    return nums\n\nprint(next_permutation([1, 2, 3]))  # [1, 3, 2]\nprint(next_permutation([3, 2, 1]))  # [1, 2, 3]\nprint(next_permutation([1, 1, 5]))  # [1, 5, 1]",
-     "numbered": false
+     "numbered": false,
+     "out": "[1, 3, 2]\n[1, 2, 3]\n[1, 5, 1]"
     },
     {
      "t": "p",
@@ -259,9 +296,11 @@ EC.receiveLesson({
      "lang": "python",
      "title": "Alternative — an explicit loop",
      "code": "def next_permutation(nums):\n    n = len(nums)\n    i = n - 2\n    while i >= 0 and nums[i] >= nums[i + 1]:\n        i -= 1\n    if i >= 0:\n        j = n - 1\n        while nums[j] <= nums[i]:\n            j -= 1\n        nums[i], nums[j] = nums[j], nums[i]\n    nums[i+1:] = reversed(nums[i+1:])\n    return nums\n\nprint(next_permutation([1, 2, 3]))    # [1, 3, 2]\nprint(next_permutation([1, 3, 2]))    # [2, 1, 3]\nprint(next_permutation([3, 2, 1]))    # [1, 2, 3]",
-     "numbered": false
+     "numbered": false,
+     "out": "[1, 3, 2]\n[2, 1, 3]\n[1, 2, 3]"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -272,9 +311,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def summary_ranges(nums):\n    if not nums: return []\n    ranges = []\n    start = nums[0]\n    for i in range(1, len(nums)):\n        if nums[i] != nums[i-1] + 1:\n            if start == nums[i-1]:\n                ranges.append(str(start))\n            else:\n                ranges.append(f\"{start}->{nums[i-1]}\")\n            start = nums[i]\n    if start == nums[-1]:\n        ranges.append(str(start))\n    else:\n        ranges.append(f\"{start}->{nums[-1]}\")\n    return ranges\n\nprint(summary_ranges([0,1,2,4,5,7]))\n# Output: ['0->2', '4->5', '7']\nprint(summary_ranges([0,2,3,4,6,8,9]))\n# Output: ['0', '2->4', '6', '8->9']",
-     "numbered": false
+     "numbered": false,
+     "out": "['0->2', '4->5', '7']\n['0', '2->4', '6', '8->9']"
     }
-   ]
+   ],
+   "level": "beginner"
   }
  ],
  "takeaways": [

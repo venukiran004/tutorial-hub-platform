@@ -26,6 +26,8 @@ EC.receiveLesson({
      "items": [
       "**Answer before you reveal.** Even a wrong attempt makes the answer stick; reading first does not.",
       "**Say the complexity out loud** where the problem has one. Getting it wrong is the useful part.",
+      "**Outputs are real.** Every Output panel is what the program printed on CPython 3.14.6 (64-bit, Windows). A panel marked *one run* holds times, ids or orderings that change from run to run, and paths print with `\\` where macOS and Linux print `/`.",
+      "**Filter by level** in the bar. Levels are assigned by rule (the module, the length of the solution and the techniques it needs), so treat them as a guide to order, not a verdict.",
       "Use the bar above to open or close everything at once, and **Ctrl K** to jump to another set."
      ]
     }
@@ -39,10 +41,12 @@ EC.receiveLesson({
     {
      "t": "code",
      "lang": "python",
-     "code": "def power_set(lst):\n    n = len(lst)\n    result = []\n    for mask in range(1 << n):\n        subset = [lst[i] for i in range(n) if mask & (1 << i)]\n        result.append(subset)\n    return result\n\nprint(power_set(['a', 'b', 'c']))\n# Output: [[], ['a'], ['b'], ['a','b'], ['c'], ['a','c'], ['b','c'], ['a','b','c']]",
-     "numbered": false
+     "code": "def power_set(lst):\n    n = len(lst)\n    result = []\n    for mask in range(1 << n):\n        subset = [lst[i] for i in range(n) if mask & (1 << i)]\n        result.append(subset)\n    return result\n\nprint(power_set(['a', 'b', 'c']))\n# Output: [[], ['a'], ['b'], ['a', 'b'], ['c'], ['a', 'c'], ['b', 'c'], ['a', 'b', 'c']]",
+     "numbered": false,
+     "out": "[[], ['a'], ['b'], ['a', 'b'], ['c'], ['a', 'c'], ['b', 'c'], ['a', 'b', 'c']]"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -53,9 +57,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def single_number(nums):\n    result = 0\n    for num in nums:\n        result ^= num\n    return result\n\nprint(single_number([4, 1, 2, 1, 2]))  # Output: 4",
-     "numbered": false
+     "numbered": false,
+     "out": "4"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -66,9 +72,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def reverse_bits(n, bits=32):\n    result = 0\n    for _ in range(bits):\n        result = (result << 1) | (n & 1)\n        n >>= 1\n    return result\n\nprint(bin(reverse_bits(0b00000010100101000001111010011100)))\n# Output: 0b111001011110000010100101000000",
-     "numbered": false
+     "numbered": false,
+     "out": "0b111001011110000010100101000000"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -79,9 +87,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def is_power_of_two(n):\n    return n > 0 and (n & (n - 1)) == 0\n\nprint(is_power_of_two(16))  # Output: True\nprint(is_power_of_two(18))  # Output: False",
-     "numbered": false
+     "numbered": false,
+     "out": "True\nFalse"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -92,9 +102,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def hamming_distance(x, y):\n    return bin(x ^ y).count('1')\n\nprint(hamming_distance(1, 4))  # 001 vs 100 → Output: 2",
-     "numbered": false
+     "numbered": false,
+     "out": "2"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -105,9 +117,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def gray_code(n):\n    return [i ^ (i >> 1) for i in range(1 << n)]\n\nprint(gray_code(3))\n# Output: [0, 1, 3, 2, 6, 7, 5, 4]",
-     "numbered": false
+     "numbered": false,
+     "out": "[0, 1, 3, 2, 6, 7, 5, 4]"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -118,9 +132,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def can_attend_all(intervals):\n    intervals.sort()\n    for i in range(1, len(intervals)):\n        if intervals[i][0] < intervals[i-1][1]:\n            return False\n    return True\n\nprint(can_attend_all([[0,30],[5,10],[15,20]]))  # Output: False\nprint(can_attend_all([[7,10],[2,4]]))            # Output: True",
-     "numbered": false
+     "numbered": false,
+     "out": "False\nTrue"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -131,9 +147,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import heapq\n\ndef min_meeting_rooms(intervals):\n    if not intervals:\n        return 0\n    intervals.sort()\n    rooms = [intervals[0][1]]  # End times\n    for start, end in intervals[1:]:\n        if start >= rooms[0]:\n            heapq.heappop(rooms)\n        heapq.heappush(rooms, end)\n    return len(rooms)\n\nprint(min_meeting_rooms([[0,30],[5,10],[15,20]]))  # Output: 2",
-     "numbered": false
+     "numbered": false,
+     "out": "2"
     }
-   ]
+   ],
+   "level": "expert"
   },
   {
    "t": "drill",
@@ -144,7 +162,8 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def is_valid_sudoku(board):\n    rows = [set() for _ in range(9)]\n    cols = [set() for _ in range(9)]\n    boxes = [set() for _ in range(9)]\n    \n    for i in range(9):\n        for j in range(9):\n            val = board[i][j]\n            if val == '.':\n                continue\n            box_idx = (i // 3) * 3 + j // 3\n            if val in rows[i] or val in cols[j] or val in boxes[box_idx]:\n                return False\n            rows[i].add(val)\n            cols[j].add(val)\n            boxes[box_idx].add(val)\n    return True\n\nprint(\"Valid Sudoku checker implemented\")",
-     "numbered": false
+     "numbered": false,
+     "out": "Valid Sudoku checker implemented"
     },
     {
      "t": "p",
@@ -155,9 +174,11 @@ EC.receiveLesson({
      "lang": "python",
      "title": "Alternative — a comprehension",
      "code": "def is_valid_sudoku(board):\n    rows = [set() for _ in range(9)]\n    cols = [set() for _ in range(9)]\n    boxes = [set() for _ in range(9)]\n    \n    for i in range(9):\n        for j in range(9):\n            num = board[i][j]\n            if num == '.':\n                continue\n            box_idx = (i // 3) * 3 + j // 3\n            if num in rows[i] or num in cols[j] or num in boxes[box_idx]:\n                return False\n            rows[i].add(num)\n            cols[j].add(num)\n            boxes[box_idx].add(num)\n    return True\n\nprint(\"Sudoku validator implemented\")",
-     "numbered": false
+     "numbered": false,
+     "out": "Sudoku validator implemented"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -168,7 +189,8 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def max_area(heights):\n    left, right = 0, len(heights) - 1\n    max_water = 0\n    while left < right:\n        width = right - left\n        height = min(heights[left], heights[right])\n        max_water = max(max_water, width * height)\n        if heights[left] < heights[right]:\n            left += 1\n        else:\n            right -= 1\n    return max_water\n\nprint(max_area([1,8,6,2,5,4,8,3,7]))  # Output: 49",
-     "numbered": false
+     "numbered": false,
+     "out": "49"
     },
     {
      "t": "p",
@@ -179,16 +201,19 @@ EC.receiveLesson({
      "lang": "python",
      "title": "Alternative — an explicit loop",
      "code": "def max_water(heights):\n    left, right = 0, len(heights) - 1\n    max_area = 0\n    while left < right:\n        width = right - left\n        h = min(heights[left], heights[right])\n        max_area = max(max_area, width * h)\n        if heights[left] < heights[right]:\n            left += 1\n        else:\n            right -= 1\n    return max_area\n\nprint(max_water([1, 8, 6, 2, 5, 4, 8, 3, 7]))  # Output: 49",
-     "numbered": false
+     "numbered": false,
+     "out": "49"
     },
     {
      "t": "code",
      "lang": "python",
      "title": "Alternative — an explicit loop",
      "code": "def max_water(height):\n    left, right = 0, len(height) - 1\n    max_area = 0\n    while left < right:\n        area = min(height[left], height[right]) * (right - left)\n        max_area = max(max_area, area)\n        if height[left] < height[right]:\n            left += 1\n        else:\n            right -= 1\n    return max_area\n\nprint(max_water([1,8,6,2,5,4,8,3,7]))  # 49",
-     "numbered": false
+     "numbered": false,
+     "out": "49"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -199,9 +224,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def three_sum(nums):\n    nums.sort()\n    result = []\n    for i in range(len(nums) - 2):\n        if i > 0 and nums[i] == nums[i-1]:\n            continue\n        left, right = i + 1, len(nums) - 1\n        while left < right:\n            total = nums[i] + nums[left] + nums[right]\n            if total == 0:\n                result.append([nums[i], nums[left], nums[right]])\n                while left < right and nums[left] == nums[left+1]: left += 1\n                while left < right and nums[right] == nums[right-1]: right -= 1\n                left += 1; right -= 1\n            elif total < 0:\n                left += 1\n            else:\n                right -= 1\n    return result\n\nprint(three_sum([-1, 0, 1, 2, -1, -4]))\n# Output: [[-1, -1, 2], [-1, 0, 1]]",
-     "numbered": false
+     "numbered": false,
+     "out": "[[-1, -1, 2], [-1, 0, 1]]"
     }
-   ]
+   ],
+   "level": "expert"
   },
   {
    "t": "drill",
@@ -211,10 +238,12 @@ EC.receiveLesson({
     {
      "t": "code",
      "lang": "python",
-     "code": "def rotate(matrix):\n    n = len(matrix)\n    # Transpose\n    for i in range(n):\n        for j in range(i+1, n):\n            matrix[i][j], matrix[j][i] = matrix[j][i], matrix[i][j]\n    # Reverse each row\n    for row in matrix:\n        row.reverse()\n    return matrix\n\nm = [[1,2,3],[4,5,6],[7,8,9]]\nprint(rotate(m))  # Output: [[7,4,1],[8,5,2],[9,6,3]]",
-     "numbered": false
+     "code": "def rotate(matrix):\n    n = len(matrix)\n    # Transpose\n    for i in range(n):\n        for j in range(i+1, n):\n            matrix[i][j], matrix[j][i] = matrix[j][i], matrix[i][j]\n    # Reverse each row\n    for row in matrix:\n        row.reverse()\n    return matrix\n\nm = [[1,2,3],[4,5,6],[7,8,9]]\nprint(rotate(m))  # Output: [[7, 4, 1], [8, 5, 2], [9, 6, 3]]",
+     "numbered": false,
+     "out": "[[7, 4, 1], [8, 5, 2], [9, 6, 3]]"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -227,7 +256,8 @@ EC.receiveLesson({
      "code": "def is_valid_bst(root, min_val=float('-inf'), max_val=float('inf')):\n    if not root:\n        return True\n    if root.val <= min_val or root.val >= max_val:\n        return False\n    return (is_valid_bst(root.left, min_val, root.val) and\n            is_valid_bst(root.right, root.val, max_val))",
      "numbered": false
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -240,7 +270,8 @@ EC.receiveLesson({
      "code": "def lca(root, p, q):\n    if not root or root == p or root == q:\n        return root\n    left = lca(root.left, p, q)\n    right = lca(root.right, p, q)\n    if left and right:\n        return root\n    return left or right",
      "numbered": false
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -253,7 +284,8 @@ EC.receiveLesson({
      "code": "from collections import deque\n\ndef level_order(root):\n    if not root:\n        return []\n    result = []\n    queue = deque([root])\n    while queue:\n        level = []\n        for _ in range(len(queue)):\n            node = queue.popleft()\n            level.append(node.val)\n            if node.left: queue.append(node.left)\n            if node.right: queue.append(node.right)\n        result.append(level)\n    return result",
      "numbered": false
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -266,7 +298,8 @@ EC.receiveLesson({
      "code": "def max_depth(root):\n    if not root:\n        return 0\n    return 1 + max(max_depth(root.left), max_depth(root.right))",
      "numbered": false
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -279,7 +312,8 @@ EC.receiveLesson({
      "code": "def diameter(root):\n    max_d = [0]\n    def depth(node):\n        if not node:\n            return 0\n        left = depth(node.left)\n        right = depth(node.right)\n        max_d[0] = max(max_d[0], left + right)\n        return 1 + max(left, right)\n    depth(root)\n    return max_d[0]",
      "numbered": false
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -292,7 +326,8 @@ EC.receiveLesson({
      "code": "def invert_tree(root):\n    if root:\n        root.left, root.right = invert_tree(root.right), invert_tree(root.left)\n    return root",
      "numbered": false
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -303,9 +338,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "from collections import deque\n\ndef word_ladder(begin, end, word_list):\n    word_set = set(word_list)\n    if end not in word_set:\n        return 0\n    queue = deque([(begin, 1)])\n    visited = {begin}\n    while queue:\n        word, steps = queue.popleft()\n        for i in range(len(word)):\n            for c in 'abcdefghijklmnopqrstuvwxyz':\n                next_word = word[:i] + c + word[i+1:]\n                if next_word == end:\n                    return steps + 1\n                if next_word in word_set and next_word not in visited:\n                    visited.add(next_word)\n                    queue.append((next_word, steps + 1))\n    return 0\n\nprint(word_ladder(\"hit\", \"cog\", [\"hot\",\"dot\",\"dog\",\"lot\",\"log\",\"cog\"]))\n# Output: 5",
-     "numbered": false
+     "numbered": false,
+     "out": "5"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -318,7 +355,8 @@ EC.receiveLesson({
      "code": "def has_cycle(head):\n    slow = fast = head\n    while fast and fast.next:\n        slow = slow.next\n        fast = fast.next.next\n        if slow == fast:\n            return True\n    return False",
      "numbered": false
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -331,7 +369,8 @@ EC.receiveLesson({
      "code": "def reverse_list(head):\n    prev = None\n    current = head\n    while current:\n        next_node = current.next\n        current.next = prev\n        prev = current\n        current = next_node\n    return prev",
      "numbered": false
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -344,7 +383,8 @@ EC.receiveLesson({
      "code": "def remove_nth_from_end(head, n):\n    dummy = Node(0)\n    dummy.next = head\n    fast = slow = dummy\n    for _ in range(n + 1):\n        fast = fast.next\n    while fast:\n        fast = fast.next\n        slow = slow.next\n    slow.next = slow.next.next\n    return dummy.next",
      "numbered": false
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -357,7 +397,8 @@ EC.receiveLesson({
      "code": "def get_intersection(headA, headB):\n    a, b = headA, headB\n    while a != b:\n        a = a.next if a else headB\n        b = b.next if b else headA\n    return a",
      "numbered": false
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -370,7 +411,8 @@ EC.receiveLesson({
      "code": "def copy_random_list(head):\n    if not head:\n        return None\n    old_to_new = {}\n    current = head\n    while current:\n        old_to_new[current] = Node(current.val)\n        current = current.next\n    current = head\n    while current:\n        old_to_new[current].next = old_to_new.get(current.next)\n        old_to_new[current].random = old_to_new.get(current.random)\n        current = current.next\n    return old_to_new[head]",
      "numbered": false
     }
-   ]
+   ],
+   "level": "advanced"
   }
  ],
  "takeaways": [

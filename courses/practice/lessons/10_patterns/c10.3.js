@@ -26,6 +26,8 @@ EC.receiveLesson({
      "items": [
       "**Answer before you reveal.** Even a wrong attempt makes the answer stick; reading first does not.",
       "**Say the complexity out loud** where the problem has one. Getting it wrong is the useful part.",
+      "**Outputs are real.** Every Output panel is what the program printed on CPython 3.14.6 (64-bit, Windows). A panel marked *one run* holds times, ids or orderings that change from run to run, and paths print with `\\` where macOS and Linux print `/`.",
+      "**Filter by level** in the bar. Levels are assigned by rule (the module, the length of the solution and the techniques it needs), so treat them as a guide to order, not a verdict.",
       "Use the bar above to open or close everything at once, and **Ctrl K** to jump to another set."
      ]
     }
@@ -40,9 +42,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "class ExpressionParser:\n    def __init__(self, expression):\n        self.tokens = self._tokenize(expression)\n        self.pos = 0\n    \n    def _tokenize(self, expr):\n        tokens = []\n        i = 0\n        while i < len(expr):\n            if expr[i].isdigit() or expr[i] == '.':\n                j = i\n                while j < len(expr) and (expr[j].isdigit() or expr[j] == '.'):\n                    j += 1\n                tokens.append(float(expr[i:j]))\n                i = j\n            elif expr[i] in '+-*/()':\n                tokens.append(expr[i])\n                i += 1\n            else:\n                i += 1\n        return tokens\n    \n    def parse(self):\n        result = self._expression()\n        return result\n    \n    def _expression(self):\n        result = self._term()\n        while self.pos < len(self.tokens) and self.tokens[self.pos] in '+-':\n            op = self.tokens[self.pos]\n            self.pos += 1\n            right = self._term()\n            result = result + right if op == '+' else result - right\n        return result\n    \n    def _term(self):\n        result = self._factor()\n        while self.pos < len(self.tokens) and self.tokens[self.pos] in '*/':\n            op = self.tokens[self.pos]\n            self.pos += 1\n            right = self._factor()\n            result = result * right if op == '*' else result / right\n        return result\n    \n    def _factor(self):\n        if self.tokens[self.pos] == '(':\n            self.pos += 1\n            result = self._expression()\n            self.pos += 1  # Skip ')'\n            return result\n        result = self.tokens[self.pos]\n        self.pos += 1\n        return result\n\nprint(ExpressionParser(\"3 + 4 * 2\").parse())        # 11.0\nprint(ExpressionParser(\"(3 + 4) * 2\").parse())      # 14.0\nprint(ExpressionParser(\"10 / 2 + 3 * 4\").parse())   # 17.0",
-     "numbered": false
+     "numbered": false,
+     "out": "11.0\n14.0\n17.0"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -53,9 +57,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "from collections import deque\n\ndef shortest_path(graph, start, end):\n    if start == end:\n        return [start]\n    \n    visited = {start}\n    queue = deque([(start, [start])])\n    \n    while queue:\n        node, path = queue.popleft()\n        for neighbor in graph.get(node, []):\n            if neighbor == end:\n                return path + [neighbor]\n            if neighbor not in visited:\n                visited.add(neighbor)\n                queue.append((neighbor, path + [neighbor]))\n    \n    return None  # No path found\n\ngraph = {\n    'A': ['B', 'C'],\n    'B': ['A', 'D', 'E'],\n    'C': ['A', 'F'],\n    'D': ['B'],\n    'E': ['B', 'F'],\n    'F': ['C', 'E']\n}\n\npath = shortest_path(graph, 'A', 'F')\nprint(f\"Shortest path A->F: {' -> '.join(path)}\")\n# Output: Shortest path A->F: A -> C -> F",
-     "numbered": false
+     "numbered": false,
+     "out": "Shortest path A->F: A -> C -> F"
     }
-   ]
+   ],
+   "level": "expert"
   },
   {
    "t": "drill",
@@ -66,7 +72,8 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def bellman_ford(graph, vertices, source):\n    dist = {v: float('inf') for v in vertices}\n    dist[source] = 0\n    \n    for _ in range(len(vertices) - 1):\n        for u, v, w in graph:\n            if dist[u] + w < dist[v]:\n                dist[v] = dist[u] + w\n    \n    # Check negative cycles\n    for u, v, w in graph:\n        if dist[u] + w < dist[v]:\n            raise ValueError(\"Negative cycle detected\")\n    \n    return dist\n\nvertices = ['A', 'B', 'C', 'D', 'E']\nedges = [\n    ('A', 'B', -1), ('A', 'C', 4),\n    ('B', 'C', 3), ('B', 'D', 2), ('B', 'E', 2),\n    ('D', 'B', 1), ('D', 'C', 5), ('E', 'D', -3)\n]\n\ndistances = bellman_ford(edges, vertices, 'A')\nprint(distances)  # {'A': 0, 'B': -1, 'C': 2, 'D': -2, 'E': 1}",
-     "numbered": false
+     "numbered": false,
+     "out": "{'A': 0, 'B': -1, 'C': 2, 'D': -2, 'E': 1}"
     },
     {
      "t": "p",
@@ -77,9 +84,11 @@ EC.receiveLesson({
      "lang": "python",
      "title": "Alternative — recursive",
      "code": "def bellman_ford(edges, n, src):\n    dist = [float('inf')] * n\n    dist[src] = 0\n    for _ in range(n - 1):\n        for u, v, w in edges:\n            if dist[u] != float('inf') and dist[u] + w < dist[v]:\n                dist[v] = dist[u] + w\n    # Check negative cycle\n    for u, v, w in edges:\n        if dist[u] != float('inf') and dist[u] + w < dist[v]:\n            return None  # Negative cycle\n    return dist\n\nedges = [(0,1,4), (0,2,5), (1,2,-3), (2,3,4)]\nprint(bellman_ford(edges, 4, 0))  # Output: [0, 4, 1, 5]",
-     "numbered": false
+     "numbered": false,
+     "out": "[0, 4, 1, 5]"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -90,7 +99,8 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import heapq\n\ndef astar(grid, start, end):\n    rows, cols = len(grid), len(grid[0])\n    \n    def heuristic(a, b):\n        return abs(a[0] - b[0]) + abs(a[1] - b[1])\n    \n    open_set = [(heuristic(start, end), 0, start)]\n    came_from = {}\n    g_score = {start: 0}\n    \n    while open_set:\n        _, cost, current = heapq.heappop(open_set)\n        \n        if current == end:\n            path = []\n            while current in came_from:\n                path.append(current)\n                current = came_from[current]\n            path.append(start)\n            return path[::-1]\n        \n        for dr, dc in [(0,1),(0,-1),(1,0),(-1,0)]:\n            nr, nc = current[0]+dr, current[1]+dc\n            neighbor = (nr, nc)\n            \n            if 0 <= nr < rows and 0 <= nc < cols and grid[nr][nc] == 0:\n                new_g = g_score[current] + 1\n                if new_g < g_score.get(neighbor, float('inf')):\n                    g_score[neighbor] = new_g\n                    f_score = new_g + heuristic(neighbor, end)\n                    heapq.heappush(open_set, (f_score, new_g, neighbor))\n                    came_from[neighbor] = current\n    \n    return None  # No path\n\ngrid = [\n    [0, 0, 0, 0, 0],\n    [0, 1, 1, 0, 0],\n    [0, 0, 0, 0, 0],\n    [0, 0, 1, 1, 0],\n    [0, 0, 0, 0, 0]\n]\n\npath = astar(grid, (0, 0), (4, 4))\nprint(f\"Path: {path}\")",
-     "numbered": false
+     "numbered": false,
+     "out": "Path: [(0, 0), (0, 1), (0, 2), (0, 3), (0, 4), (1, 4), (2, 4), (3, 4), (4, 4)]"
     },
     {
      "t": "p",
@@ -100,10 +110,12 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "title": "Alternative — an explicit loop",
-     "code": "import heapq\n\ndef a_star(grid, start, end):\n    rows, cols = len(grid), len(grid[0])\n    \n    def heuristic(a, b):\n        return abs(a[0]-b[0]) + abs(a[1]-b[1])  # Manhattan distance\n    \n    open_set = [(0, start)]\n    g_score = {start: 0}\n    came_from = {}\n    \n    while open_set:\n        _, current = heapq.heappop(open_set)\n        if current == end:\n            path = []\n            while current in came_from:\n                path.append(current)\n                current = came_from[current]\n            path.append(start)\n            return path[::-1]\n        \n        for dr, dc in [(0,1),(0,-1),(1,0),(-1,0)]:\n            nr, nc = current[0]+dr, current[1]+dc\n            neighbor = (nr, nc)\n            if 0 <= nr < rows and 0 <= nc < cols and grid[nr][nc] != 1:\n                new_g = g_score[current] + 1\n                if new_g < g_score.get(neighbor, float('inf')):\n                    g_score[neighbor] = new_g\n                    f = new_g + heuristic(neighbor, end)\n                    heapq.heappush(open_set, (f, neighbor))\n                    came_from[neighbor] = current\n    return None\n\ngrid = [[0,0,0,0],[0,1,1,0],[0,0,0,0],[0,1,0,0]]\nprint(a_star(grid, (0,0), (3,3)))\n# Output: [(0,0), (1,0), (2,0), (2,1), (2,2), (2,3), (3,3)] or similar",
-     "numbered": false
+     "code": "import heapq\n\ndef a_star(grid, start, end):\n    rows, cols = len(grid), len(grid[0])\n    \n    def heuristic(a, b):\n        return abs(a[0]-b[0]) + abs(a[1]-b[1])  # Manhattan distance\n    \n    open_set = [(0, start)]\n    g_score = {start: 0}\n    came_from = {}\n    \n    while open_set:\n        _, current = heapq.heappop(open_set)\n        if current == end:\n            path = []\n            while current in came_from:\n                path.append(current)\n                current = came_from[current]\n            path.append(start)\n            return path[::-1]\n        \n        for dr, dc in [(0,1),(0,-1),(1,0),(-1,0)]:\n            nr, nc = current[0]+dr, current[1]+dc\n            neighbor = (nr, nc)\n            if 0 <= nr < rows and 0 <= nc < cols and grid[nr][nc] != 1:\n                new_g = g_score[current] + 1\n                if new_g < g_score.get(neighbor, float('inf')):\n                    g_score[neighbor] = new_g\n                    f = new_g + heuristic(neighbor, end)\n                    heapq.heappush(open_set, (f, neighbor))\n                    came_from[neighbor] = current\n    return None\n\ngrid = [[0,0,0,0],[0,1,1,0],[0,0,0,0],[0,1,0,0]]\nprint(a_star(grid, (0,0), (3,3)))\n# Output: [(0, 0), (0, 1), (0, 2), (0, 3), (1, 3), (2, 3), (3, 3)]\n# Another shortest path has the same length; which one A* returns depends on tie-breaking.",
+     "numbered": false,
+     "out": "[(0, 0), (0, 1), (0, 2), (0, 3), (1, 3), (2, 3), (3, 3)]"
     }
-   ]
+   ],
+   "level": "expert"
   },
   {
    "t": "drill",
@@ -114,9 +126,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "class AutocompleteTrie:\n    def __init__(self):\n        self.children = {}\n        self.is_word = False\n        self.frequency = 0\n    \n    def insert(self, word, freq=1):\n        node = self\n        for char in word:\n            if char not in node.children:\n                node.children[char] = AutocompleteTrie()\n            node = node.children[char]\n        node.is_word = True\n        node.frequency += freq\n    \n    def _find_node(self, prefix):\n        node = self\n        for char in prefix:\n            if char not in node.children:\n                return None\n            node = node.children[char]\n        return node\n    \n    def autocomplete(self, prefix, limit=5):\n        node = self._find_node(prefix)\n        if not node:\n            return []\n        \n        results = []\n        def dfs(node, current):\n            if node.is_word:\n                results.append((current, node.frequency))\n            for char, child in node.children.items():\n                dfs(child, current + char)\n        \n        dfs(node, prefix)\n        results.sort(key=lambda x: -x[1])\n        return [word for word, _ in results[:limit]]\n\ntrie = AutocompleteTrie()\nwords = [(\"python\", 100), (\"pytorch\", 80), (\"pandas\", 90),\n         (\"pydantic\", 50), (\"pylint\", 30), (\"pypi\", 60)]\nfor word, freq in words:\n    trie.insert(word, freq)\n\nprint(trie.autocomplete(\"py\"))   # ['python', 'pandas', 'pytorch', 'pypi', 'pydantic']\nprint(trie.autocomplete(\"pyt\"))  # ['python', 'pytorch']",
-     "numbered": false
+     "numbered": false,
+     "out": "['python', 'pytorch', 'pypi', 'pydantic', 'pylint']\n['python', 'pytorch']"
     }
-   ]
+   ],
+   "level": "expert"
   },
   {
    "t": "drill",
@@ -127,9 +141,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "class Interval:\n    def __init__(self, start, end, data=None):\n        self.start = start\n        self.end = end\n        self.data = data\n    \n    def overlaps(self, other):\n        return self.start < other.end and other.start < self.end\n    \n    def __repr__(self):\n        return f\"[{self.start}, {self.end})\"\n\nclass IntervalTree:\n    def __init__(self):\n        self.intervals = []\n    \n    def add(self, start, end, data=None):\n        self.intervals.append(Interval(start, end, data))\n    \n    def query(self, point):\n        return [iv for iv in self.intervals if iv.start <= point < iv.end]\n    \n    def overlapping(self, start, end):\n        query_iv = Interval(start, end)\n        return [iv for iv in self.intervals if iv.overlaps(query_iv)]\n\ntree = IntervalTree()\ntree.add(1, 5, \"meeting\")\ntree.add(3, 7, \"lunch\")\ntree.add(6, 10, \"workshop\")\n\nprint(f\"At time 4: {tree.query(4)}\")           # [[1, 5), [3, 7)]\nprint(f\"Overlap 4-8: {tree.overlapping(4, 8)}\")  # [[1, 5), [3, 7), [6, 10)]",
-     "numbered": false
+     "numbered": false,
+     "out": "At time 4: [[1, 5), [3, 7)]\nOverlap 4-8: [[1, 5), [3, 7), [6, 10)]"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -140,9 +156,12 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import random\n\nclass SkipNode:\n    def __init__(self, key, level):\n        self.key = key\n        self.forward = [None] * (level + 1)\n\nclass SkipList:\n    def __init__(self, max_level=4, p=0.5):\n        self.max_level = max_level\n        self.p = p\n        self.header = SkipNode(-1, max_level)\n        self.level = 0\n    \n    def _random_level(self):\n        level = 0\n        while random.random() < self.p and level < self.max_level:\n            level += 1\n        return level\n    \n    def insert(self, key):\n        update = [None] * (self.max_level + 1)\n        current = self.header\n        for i in range(self.level, -1, -1):\n            while current.forward[i] and current.forward[i].key < key:\n                current = current.forward[i]\n            update[i] = current\n        \n        level = self._random_level()\n        if level > self.level:\n            for i in range(self.level + 1, level + 1):\n                update[i] = self.header\n            self.level = level\n        \n        new_node = SkipNode(key, level)\n        for i in range(level + 1):\n            new_node.forward[i] = update[i].forward[i]\n            update[i].forward[i] = new_node\n    \n    def search(self, key):\n        current = self.header\n        for i in range(self.level, -1, -1):\n            while current.forward[i] and current.forward[i].key < key:\n                current = current.forward[i]\n        current = current.forward[0]\n        return current is not None and current.key == key\n    \n    def display(self):\n        for i in range(self.level + 1):\n            node = self.header.forward[i]\n            keys = []\n            while node:\n                keys.append(str(node.key))\n                node = node.forward[i]\n            print(f\"Level {i}: {' -> '.join(keys)}\")\n\nsl = SkipList()\nfor x in [3, 6, 7, 9, 12, 19, 17, 21]:\n    sl.insert(x)\n\nsl.display()\nprint(f\"Search 9: {sl.search(9)}\")    # True\nprint(f\"Search 10: {sl.search(10)}\")  # False",
-     "numbered": false
+     "numbered": false,
+     "out": "Level 0: 3 -> 6 -> 7 -> 9 -> 12 -> 17 -> 19 -> 21\nLevel 1: 3 -> 7 -> 9 -> 12\nLevel 2: 7\nSearch 9: True\nSearch 10: False",
+     "outLabel": "Output · one run (times, ids or order differ between runs)"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -153,7 +172,8 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import hashlib\nfrom bisect import bisect_right\n\nclass ConsistentHash:\n    def __init__(self, replicas=3):\n        self.replicas = replicas\n        self.ring = []      # Sorted hash positions\n        self.nodes = {}     # hash -> node name\n    \n    def _hash(self, key):\n        return int(hashlib.md5(key.encode()).hexdigest(), 16) % (2**32)\n    \n    def add_node(self, node):\n        for i in range(self.replicas):\n            h = self._hash(f\"{node}:{i}\")\n            self.ring.append(h)\n            self.nodes[h] = node\n        self.ring.sort()\n    \n    def remove_node(self, node):\n        for i in range(self.replicas):\n            h = self._hash(f\"{node}:{i}\")\n            self.ring.remove(h)\n            del self.nodes[h]\n    \n    def get_node(self, key):\n        if not self.ring:\n            return None\n        h = self._hash(key)\n        idx = bisect_right(self.ring, h) % len(self.ring)\n        return self.nodes[self.ring[idx]]\n\nch = ConsistentHash(replicas=3)\nfor node in [\"server1\", \"server2\", \"server3\"]:\n    ch.add_node(node)\n\nkeys = [\"user:1\", \"user:2\", \"user:3\", \"user:4\", \"user:5\"]\nfor key in keys:\n    print(f\"{key} -> {ch.get_node(key)}\")",
-     "numbered": false
+     "numbered": false,
+     "out": "user:1 -> server2\nuser:2 -> server2\nuser:3 -> server1\nuser:4 -> server3\nuser:5 -> server1"
     },
     {
      "t": "p",
@@ -164,9 +184,11 @@ EC.receiveLesson({
      "lang": "python",
      "title": "Alternative — bisect — binary search on a sorted list",
      "code": "import hashlib\nfrom bisect import bisect_right\n\nclass ConsistentHash:\n    def __init__(self, replicas=3):\n        self.replicas = replicas\n        self.ring = []\n        self.nodes = {}\n    \n    def _hash(self, key):\n        return int(hashlib.md5(key.encode()).hexdigest(), 16)\n    \n    def add_node(self, node):\n        for i in range(self.replicas):\n            h = self._hash(f\"{node}:{i}\")\n            self.ring.append(h)\n            self.nodes[h] = node\n        self.ring.sort()\n    \n    def get_node(self, key):\n        if not self.ring:\n            return None\n        h = self._hash(key)\n        idx = bisect_right(self.ring, h) % len(self.ring)\n        return self.nodes[self.ring[idx]]\n\nch = ConsistentHash()\nch.add_node(\"server1\"); ch.add_node(\"server2\"); ch.add_node(\"server3\")\nprint(ch.get_node(\"user_123\"))  # Maps to one of the servers",
-     "numbered": false
+     "numbered": false,
+     "out": "server3"
     }
-   ]
+   ],
+   "level": "expert"
   },
   {
    "t": "drill",
@@ -177,9 +199,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "from typing import TypeVar, Generic, Dict, Optional, List\nfrom dataclasses import dataclass, field\nfrom abc import ABC, abstractmethod\n\nT = TypeVar('T')\n\nclass Repository(ABC, Generic[T]):\n    @abstractmethod\n    def add(self, item: T) -> None: pass\n    @abstractmethod\n    def get(self, id: str) -> Optional[T]: pass\n    @abstractmethod\n    def get_all(self) -> List[T]: pass\n    @abstractmethod\n    def delete(self, id: str) -> bool: pass\n\n@dataclass\nclass User:\n    id: str\n    name: str\n    email: str\n\nclass InMemoryRepository(Repository[T]):\n    def __init__(self):\n        self._store: Dict[str, T] = {}\n    \n    def add(self, item: T) -> None:\n        self._store[item.id] = item\n    \n    def get(self, id: str) -> Optional[T]:\n        return self._store.get(id)\n    \n    def get_all(self) -> List[T]:\n        return list(self._store.values())\n    \n    def delete(self, id: str) -> bool:\n        return self._store.pop(id, None) is not None\n\n# Usage\nrepo = InMemoryRepository[User]()\nrepo.add(User(\"1\", \"Alice\", \"alice@example.com\"))\nrepo.add(User(\"2\", \"Bob\", \"bob@example.com\"))\n\nprint(repo.get(\"1\"))     # User(id='1', name='Alice', ...)\nprint(len(repo.get_all()))  # 2\nrepo.delete(\"1\")\nprint(repo.get(\"1\"))     # None",
-     "numbered": false
+     "numbered": false,
+     "out": "User(id='1', name='Alice', email='alice@example.com')\n2\nNone"
     }
-   ]
+   ],
+   "level": "expert"
   },
   {
    "t": "drill",
@@ -190,9 +214,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "from abc import ABC, abstractmethod\n\nclass Notification(ABC):\n    @abstractmethod\n    def send(self, message): pass\n\nclass EmailNotification(Notification):\n    def send(self, message):\n        return f\"Email: {message}\"\n\nclass SMSNotification(Notification):\n    def send(self, message):\n        return f\"SMS: {message}\"\n\nclass PushNotification(Notification):\n    def send(self, message):\n        return f\"Push: {message}\"\n\nclass NotificationFactory:\n    _creators = {\n        \"email\": EmailNotification,\n        \"sms\": SMSNotification,\n        \"push\": PushNotification\n    }\n    \n    @classmethod\n    def create(cls, channel):\n        creator = cls._creators.get(channel)\n        if not creator:\n            raise ValueError(f\"Unknown channel: {channel}\")\n        return creator()\n\nfor channel in [\"email\", \"sms\", \"push\"]:\n    notif = NotificationFactory.create(channel)\n    print(notif.send(\"Hello!\"))\n# Output: Email: Hello!, SMS: Hello!, Push: Hello!",
-     "numbered": false
+     "numbered": false,
+     "out": "Email: Hello!\nSMS: Hello!\nPush: Hello!"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -203,7 +229,8 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "class DataSource:\n    def write(self, data):\n        return data\n    def read(self):\n        return \"\"\n\nclass FileDataSource(DataSource):\n    def __init__(self):\n        self._data = \"\"\n    def write(self, data):\n        self._data = data\n        return data\n    def read(self):\n        return self._data\n\nclass DataSourceDecorator(DataSource):\n    def __init__(self, source: DataSource):\n        self._source = source\n\nclass EncryptionDecorator(DataSourceDecorator):\n    def write(self, data):\n        encrypted = f\"[ENCRYPTED:{data}]\"\n        return self._source.write(encrypted)\n    def read(self):\n        data = self._source.read()\n        return data.replace(\"[ENCRYPTED:\", \"\").rstrip(\"]\")\n\nclass CompressionDecorator(DataSourceDecorator):\n    def write(self, data):\n        compressed = f\"[COMPRESSED:{data}]\"\n        return self._source.write(compressed)\n    def read(self):\n        data = self._source.read()\n        return data.replace(\"[COMPRESSED:\", \"\").rstrip(\"]\")\n\n# Stack decorators\nsource = FileDataSource()\nencrypted = EncryptionDecorator(source)\ncompressed = CompressionDecorator(encrypted)\n\ncompressed.write(\"Secret Data\")\nprint(f\"Stored: {source.read()}\")\n# Output: Stored: [ENCRYPTED:[COMPRESSED:Secret Data]]",
-     "numbered": false
+     "numbered": false,
+     "out": "Stored: [ENCRYPTED:[COMPRESSED:Secret Data]]"
     },
     {
      "t": "p",
@@ -214,9 +241,11 @@ EC.receiveLesson({
      "lang": "python",
      "title": "Alternative — recursive",
      "code": "from abc import ABC, abstractmethod\n\nclass TextProcessor(ABC):\n    @abstractmethod\n    def process(self, text): pass\n\nclass PlainText(TextProcessor):\n    def process(self, text):\n        return text\n\nclass UpperCaseDecorator(TextProcessor):\n    def __init__(self, wrapped):\n        self.wrapped = wrapped\n    def process(self, text):\n        return self.wrapped.process(text).upper()\n\nclass TrimDecorator(TextProcessor):\n    def __init__(self, wrapped):\n        self.wrapped = wrapped\n    def process(self, text):\n        return self.wrapped.process(text).strip()\n\nclass CensorDecorator(TextProcessor):\n    def __init__(self, wrapped, words):\n        self.wrapped = wrapped\n        self.words = words\n    def process(self, text):\n        result = self.wrapped.process(text)\n        for word in self.words:\n            result = result.replace(word, \"*\" * len(word))\n        return result\n\n# Stack decorators\nprocessor = CensorDecorator(\n    UpperCaseDecorator(\n        TrimDecorator(PlainText())\n    ),\n    words=[\"BAD\", \"UGLY\"]\n)\n\nprint(processor.process(\"  this is bad and ugly  \"))\n# Output: THIS IS *** AND ****",
-     "numbered": false
+     "numbered": false,
+     "out": "THIS IS *** AND ****"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -227,9 +256,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "class State:\n    def __init__(self, name):\n        self.name = name\n        self.transitions = {}\n    \n    def add_transition(self, event, target_state, action=None):\n        self.transitions[event] = (target_state, action)\n    \n    def __repr__(self):\n        return f\"State({self.name})\"\n\nclass StateMachine:\n    def __init__(self, initial_state):\n        self.current = initial_state\n        self.history = [initial_state.name]\n    \n    def trigger(self, event):\n        if event not in self.current.transitions:\n            raise ValueError(f\"No transition '{event}' from state '{self.current.name}'\")\n        target, action = self.current.transitions[event]\n        if action:\n            action()\n        self.current = target\n        self.history.append(target.name)\n        return self.current\n\n# Order state machine\npending = State(\"pending\")\nprocessing = State(\"processing\")\nshipped = State(\"shipped\")\ndelivered = State(\"delivered\")\ncancelled = State(\"cancelled\")\n\npending.add_transition(\"pay\", processing, lambda: print(\"  Payment received\"))\npending.add_transition(\"cancel\", cancelled, lambda: print(\"  Order cancelled\"))\nprocessing.add_transition(\"ship\", shipped, lambda: print(\"  Order shipped\"))\nprocessing.add_transition(\"cancel\", cancelled, lambda: print(\"  Refund issued\"))\nshipped.add_transition(\"deliver\", delivered, lambda: print(\"  Delivered!\"))\n\norder = StateMachine(pending)\nprint(f\"State: {order.current}\")\norder.trigger(\"pay\")\nprint(f\"State: {order.current}\")\norder.trigger(\"ship\")\nprint(f\"State: {order.current}\")\norder.trigger(\"deliver\")\nprint(f\"State: {order.current}\")\nprint(f\"History: {order.history}\")",
-     "numbered": false
+     "numbered": false,
+     "out": "State: State(pending)\n  Payment received\nState: State(processing)\n  Order shipped\nState: State(shipped)\n  Delivered!\nState: State(delivered)\nHistory: ['pending', 'processing', 'shipped', 'delivered']"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -240,9 +271,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "from abc import ABC, abstractmethod\n\nclass DataPipeline(ABC):\n    def run(self, data):\n        \"\"\"Template method — defines the skeleton.\"\"\"\n        validated = self.validate(data)\n        transformed = self.transform(validated)\n        result = self.load(transformed)\n        self.notify(result)\n        return result\n    \n    @abstractmethod\n    def validate(self, data): pass\n    \n    @abstractmethod\n    def transform(self, data): pass\n    \n    @abstractmethod\n    def load(self, data): pass\n    \n    def notify(self, result):\n        print(f\"Pipeline complete: {len(result)} records\")\n\nclass CSVPipeline(DataPipeline):\n    def validate(self, data):\n        return [row for row in data if len(row) > 0]\n    \n    def transform(self, data):\n        return [{\"name\": row[0].upper(), \"value\": int(row[1])} for row in data]\n    \n    def load(self, data):\n        print(f\"Loaded {len(data)} records to database\")\n        return data\n\npipeline = CSVPipeline()\nresult = pipeline.run([[\"alice\", \"100\"], [\"bob\", \"200\"], []])\nprint(result)",
-     "numbered": false
+     "numbered": false,
+     "out": "Loaded 2 records to database\nPipeline complete: 2 records\n[{'name': 'ALICE', 'value': 100}, {'name': 'BOB', 'value': 200}]"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -253,7 +286,8 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import time\nfrom enum import Enum\n\nclass State(Enum):\n    CLOSED = \"closed\"\n    OPEN = \"open\"\n    HALF_OPEN = \"half_open\"\n\nclass CircuitBreaker:\n    def __init__(self, failure_threshold=5, recovery_timeout=30):\n        self.failure_threshold = failure_threshold\n        self.recovery_timeout = recovery_timeout\n        self.state = State.CLOSED\n        self.failure_count = 0\n        self.last_failure_time = None\n    \n    def call(self, func, *args, **kwargs):\n        if self.state == State.OPEN:\n            if time.time() - self.last_failure_time > self.recovery_timeout:\n                self.state = State.HALF_OPEN\n            else:\n                raise Exception(\"Circuit is OPEN — request blocked\")\n        \n        try:\n            result = func(*args, **kwargs)\n            self._on_success()\n            return result\n        except Exception as e:\n            self._on_failure()\n            raise\n    \n    def _on_success(self):\n        self.failure_count = 0\n        self.state = State.CLOSED\n    \n    def _on_failure(self):\n        self.failure_count += 1\n        self.last_failure_time = time.time()\n        if self.failure_count >= self.failure_threshold:\n            self.state = State.OPEN\n            print(f\"Circuit OPENED after {self.failure_count} failures\")\n\ncb = CircuitBreaker(failure_threshold=3, recovery_timeout=5)\n\ndef flaky_service():\n    raise ConnectionError(\"Service down\")\n\nfor i in range(5):\n    try:\n        cb.call(flaky_service)\n    except Exception as e:\n        print(f\"Call {i+1}: {e} (state={cb.state.value})\")",
-     "numbered": false
+     "numbered": false,
+     "out": "Call 1: Service down (state=closed)\nCall 2: Service down (state=closed)\nCircuit OPENED after 3 failures\nCall 3: Service down (state=open)\nCall 4: Circuit is OPEN — request blocked (state=open)\nCall 5: Circuit is OPEN — request blocked (state=open)"
     },
     {
      "t": "p",
@@ -264,26 +298,19 @@ EC.receiveLesson({
      "lang": "python",
      "title": "Alternative — recursive",
      "code": "print(\"Circuit breaker pattern\")\nprint(\"  Prevent cascading failures by stopping calls to failing services.\")\nprint(\"  States: CLOSED (normal) → OPEN (failing) → HALF-OPEN (testing)\")\n\nclass CircuitBreaker:\n    def __init__(self, failure_threshold=3, reset_timeout=10):\n        self.failure_count = 0\n        self.threshold = failure_threshold\n        self.state = \"CLOSED\"\n\n    def call(self, func, *args):\n        if self.state == \"OPEN\":\n            raise RuntimeError(\"Circuit is OPEN\")\n        try:\n            result = func(*args)\n            self.failure_count = 0\n            return result\n        except Exception:\n            self.failure_count += 1\n            if self.failure_count >= self.threshold:\n                self.state = \"OPEN\"\n            raise\n\ncb = CircuitBreaker(failure_threshold=2)\nfor i in range(3):\n    try:\n        cb.call(lambda: 1/0)\n    except (ZeroDivisionError, RuntimeError) as e:\n        print(f\"  Attempt {i+1}: {type(e).__name__} (state={cb.state})\")\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Circuit breaker pattern\n  Prevent cascading failures by stopping calls to failing services.\n  States: CLOSED (normal) → OPEN (failing) → HALF-OPEN (testing)\n  Attempt 1: ZeroDivisionError (state=CLOSED)\n  Attempt 2: ZeroDivisionError (state=OPEN)\n  Attempt 3: RuntimeError (state=OPEN)",
-     "numbered": false
+     "numbered": false,
+     "out": "Circuit breaker pattern\n  Prevent cascading failures by stopping calls to failing services.\n  States: CLOSED (normal) → OPEN (failing) → HALF-OPEN (testing)\n  Attempt 1: ZeroDivisionError (state=CLOSED)\n  Attempt 2: ZeroDivisionError (state=OPEN)\n  Attempt 3: RuntimeError (state=OPEN)"
     },
     {
      "t": "code",
      "lang": "python",
      "title": "Alternative — recursive",
      "code": "import time\n\nclass CircuitBreaker:\n    CLOSED = \"closed\"\n    OPEN = \"open\"\n    HALF_OPEN = \"half_open\"\n    \n    def __init__(self, failure_threshold=3, recovery_timeout=5):\n        self.failure_threshold = failure_threshold\n        self.recovery_timeout = recovery_timeout\n        self.failures = 0\n        self.state = self.CLOSED\n        self.last_failure_time = None\n    \n    def call(self, func, *args):\n        if self.state == self.OPEN:\n            if time.time() - self.last_failure_time > self.recovery_timeout:\n                self.state = self.HALF_OPEN\n            else:\n                raise RuntimeError(\"Circuit is OPEN\")\n        \n        try:\n            result = func(*args)\n            if self.state == self.HALF_OPEN:\n                self.state = self.CLOSED\n                self.failures = 0\n            return result\n        except Exception as e:\n            self.failures += 1\n            self.last_failure_time = time.time()\n            if self.failures >= self.failure_threshold:\n                self.state = self.OPEN\n            raise\n\ncb = CircuitBreaker(failure_threshold=2, recovery_timeout=1)\nfor i in range(4):\n    try:\n        cb.call(lambda: (_ for _ in ()).throw(ConnectionError(\"fail\")))\n    except (ConnectionError, RuntimeError) as e:\n        print(f\"Call {i+1}: {e} (state: {cb.state})\")",
-     "numbered": false
+     "numbered": false,
+     "out": "Call 1: fail (state: closed)\nCall 2: fail (state: open)\nCall 3: Circuit is OPEN (state: open)\nCall 4: Circuit is OPEN (state: open)"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -294,7 +321,8 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "class Pipeline:\n    def __init__(self):\n        self.steps = []\n    \n    def add(self, step):\n        self.steps.append(step)\n        return self\n    \n    def execute(self, data):\n        result = data\n        for step in self.steps:\n            result = step(result)\n        return result\n    \n    def __or__(self, step):\n        \"\"\"Allow pipeline | step syntax.\"\"\"\n        self.add(step)\n        return self\n\ndef clean_text(text):\n    return text.strip().lower()\n\ndef remove_punctuation(text):\n    return ''.join(c for c in text if c.isalnum() or c.isspace())\n\ndef tokenize(text):\n    return text.split()\n\ndef remove_stopwords(tokens):\n    stops = {\"the\", \"a\", \"an\", \"is\", \"in\", \"on\", \"at\", \"to\"}\n    return [t for t in tokens if t not in stops]\n\npipeline = Pipeline()\npipeline | clean_text | remove_punctuation | tokenize | remove_stopwords\n\nresult = pipeline.execute(\"  The Quick Brown Fox, Is Jumping!  \")\nprint(result)  # Output: ['quick', 'brown', 'fox', 'jumping']",
-     "numbered": false
+     "numbered": false,
+     "out": "['quick', 'brown', 'fox', 'jumping']"
     },
     {
      "t": "p",
@@ -305,9 +333,11 @@ EC.receiveLesson({
      "lang": "python",
      "title": "Alternative — recursive",
      "code": "class Pipeline:\n    def __init__(self):\n        self.steps = []\n    \n    def add(self, func):\n        self.steps.append(func)\n        return self\n    \n    def execute(self, data):\n        for step in self.steps:\n            data = step(data)\n        return data\n\n# Text processing pipeline\npipeline = (Pipeline()\n    .add(str.strip)\n    .add(str.lower)\n    .add(lambda s: ' '.join(s.split()))  # Normalize whitespace\n    .add(lambda s: s.replace('  ', ' '))\n    .add(lambda s: s.capitalize()))\n\nresult = pipeline.execute(\"   HELLO    WORLD   FROM   PYTHON   \")\nprint(result)  # Output: Hello world from python",
-     "numbered": false
+     "numbered": false,
+     "out": "Hello world from python"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -318,7 +348,8 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import threading\nimport time\n\nclass ObjectPool:\n    def __init__(self, factory, max_size=10):\n        self.factory = factory\n        self.max_size = max_size\n        self._available = []\n        self._in_use = set()\n        self._lock = threading.Lock()\n    \n    def acquire(self):\n        with self._lock:\n            if self._available:\n                obj = self._available.pop()\n            elif len(self._in_use) < self.max_size:\n                obj = self.factory()\n            else:\n                raise RuntimeError(\"Pool exhausted\")\n            self._in_use.add(id(obj))\n            return obj\n    \n    def release(self, obj):\n        with self._lock:\n            self._in_use.discard(id(obj))\n            self._available.append(obj)\n    \n    @property\n    def stats(self):\n        return {\n            \"available\": len(self._available),\n            \"in_use\": len(self._in_use),\n            \"total\": len(self._available) + len(self._in_use)\n        }\n\nclass DBConnection:\n    _counter = 0\n    def __init__(self):\n        DBConnection._counter += 1\n        self.id = DBConnection._counter\n    def query(self, sql):\n        return f\"Connection-{self.id}: {sql}\"\n\npool = ObjectPool(DBConnection, max_size=3)\n\nc1 = pool.acquire()\nc2 = pool.acquire()\nprint(c1.query(\"SELECT * FROM users\"))\nprint(pool.stats)  # available: 0, in_use: 2\n\npool.release(c1)\nprint(pool.stats)  # available: 1, in_use: 1\n\nc3 = pool.acquire()\nprint(f\"Reused connection: {c3.id}\")  # Reuses c1",
-     "numbered": false
+     "numbered": false,
+     "out": "Connection-1: SELECT * FROM users\n{'available': 0, 'in_use': 2, 'total': 2}\n{'available': 1, 'in_use': 1, 'total': 2}\nReused connection: 1"
     },
     {
      "t": "p",
@@ -329,9 +360,11 @@ EC.receiveLesson({
      "lang": "python",
      "title": "Alternative — recursive",
      "code": "class ObjectPool:\n    def __init__(self, create_func, max_size=5):\n        self._create = create_func\n        self._pool = []\n        self._in_use = []\n        self._max_size = max_size\n    \n    def acquire(self):\n        if self._pool:\n            obj = self._pool.pop()\n        elif len(self._in_use) < self._max_size:\n            obj = self._create()\n        else:\n            raise RuntimeError(\"Pool exhausted\")\n        self._in_use.append(obj)\n        return obj\n    \n    def release(self, obj):\n        self._in_use.remove(obj)\n        self._pool.append(obj)\n    \n    @property\n    def stats(self):\n        return f\"Available: {len(self._pool)}, In use: {len(self._in_use)}\"\n\n# Database connection pool simulation\npool = ObjectPool(lambda: {\"connection\": id(object())}, max_size=3)\nc1 = pool.acquire()\nc2 = pool.acquire()\nprint(pool.stats)  # Available: 0, In use: 2\npool.release(c1)\nprint(pool.stats)  # Available: 1, In use: 1",
-     "numbered": false
+     "numbered": false,
+     "out": "Available: 0, In use: 2\nAvailable: 1, In use: 1"
     }
-   ]
+   ],
+   "level": "expert"
   }
  ],
  "takeaways": [

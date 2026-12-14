@@ -26,6 +26,8 @@ EC.receiveLesson({
      "items": [
       "**Answer before you reveal.** Even a wrong attempt makes the answer stick; reading first does not.",
       "**Say the complexity out loud** where the problem has one. Getting it wrong is the useful part.",
+      "**Outputs are real.** Every Output panel is what the program printed on CPython 3.14.6 (64-bit, Windows). A panel marked *one run* holds times, ids or orderings that change from run to run, and paths print with `\\` where macOS and Linux print `/`.",
+      "**Filter by level** in the bar. Levels are assigned by rule (the module, the length of the solution and the techniques it needs), so treat them as a guide to order, not a verdict.",
       "Use the bar above to open or close everything at once, and **Ctrl K** to jump to another set."
      ]
     }
@@ -54,7 +56,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -74,7 +77,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -94,7 +98,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -124,7 +129,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -144,7 +150,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -164,7 +171,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -184,7 +192,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -204,7 +213,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -224,7 +234,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -254,7 +265,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -274,7 +286,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -294,7 +307,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -324,7 +338,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -344,7 +359,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -364,7 +380,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -377,10 +394,6 @@ EC.receiveLesson({
     },
     {
      "t": "hr"
-    },
-    {
-     "t": "p",
-     "text": "**From the runnable 650-program set.** These were the `file1`…`file13_questions_*.py` files; they now live here, grouped by topic. Every program below was executed and the **Output** shown under it is that run's real stdout — nothing is hand-written."
     }
    ],
    "prompt": [
@@ -391,7 +404,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -402,19 +416,12 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "\"\"\"\nContext managers implement __enter__ and __exit__ methods.\nUsed with 'with' statement for resource management.\n__exit__ receives exception info and can suppress exceptions by returning True.\n\"\"\"\n\n\nimport time\n\nclass FileManager:\n    \"\"\"Custom context manager for file operations.\"\"\"\n\n    def __init__(self, filename, mode):\n        self.filename = filename\n        self.mode = mode\n        self.file = None\n\n    def __enter__(self):\n        self.file = open(self.filename, self.mode)\n        return self.file\n\n    def __exit__(self, exc_type, exc_val, exc_tb):\n        if self.file:\n            self.file.close()\n        # Return False to propagate exceptions (default)\n        return False\n\n\nclass Timer:\n    \"\"\"Context manager that times a block of code.\"\"\"\n\n    def __enter__(self):\n        self.start = time.time()\n        return self\n\n    def __exit__(self, *args):\n        self.elapsed = time.time() - self.start\n        print(f\"Elapsed: {self.elapsed:.4f}s\")\n        return False\n\n\n# Examples\nprint(\"Custom Context Manager\")\nwith Timer() as t:\n    total = sum(range(1000000))\nprint(f\"Sum: {total}\")\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Custom Context Manager\nElapsed: 0.0245s\nSum: 499999500000",
-     "numbered": false
+     "numbered": false,
+     "out": "Custom Context Manager\nElapsed: 0.0286s\nSum: 499999500000",
+     "outLabel": "Output · one run (times, ids or order differ between runs)"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -425,19 +432,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "\"\"\"\ncontextlib.contextmanager decorator converts a generator function into\na context manager. Code before yield = __enter__, code after yield = __exit__.\n\"\"\"\nfrom contextlib import contextmanager\n\n\n@contextmanager\ndef managed_resource(name):\n    \"\"\"Context manager using contextlib.\"\"\"\n    print(f\"Acquiring resource: {name}\")\n    try:\n        yield name  # This is what 'as' receives\n    finally:\n        print(f\"Releasing resource: {name}\")\n\n\n@contextmanager\ndef suppress_errors(*exceptions):\n    \"\"\"Context manager that suppresses specified exceptions.\"\"\"\n    try:\n        yield\n    except exceptions as e:\n        print(f\"Suppressed: {type(e).__name__}: {e}\")\n\n\n# Examples\nprint(\"Context Manager with contextlib\")\nwith managed_resource(\"Database\") as r:\n    print(f\"Using {r}\")\n\nwith suppress_errors(ValueError, TypeError):\n    int(\"not a number\")\nprint(\"Continued after suppressed error\")\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Context Manager with contextlib\nAcquiring resource: Database\nUsing Database\nReleasing resource: Database\nSuppressed: ValueError: invalid literal for int() with base 10: 'not a number'\nContinued after suppressed error",
-     "numbered": false
+     "numbered": false,
+     "out": "Context Manager with contextlib\nAcquiring resource: Database\nUsing Database\nReleasing resource: Database\nSuppressed: ValueError: invalid literal for int() with base 10: 'not a number'\nContinued after suppressed error"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -448,19 +447,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "\"\"\"\nCustom exceptions should inherit from Exception or a specific built-in exception.\nCreate a hierarchy for your application's error handling.\n\"\"\"\n\n\nclass AppError(Exception):\n    \"\"\"Base exception for the application.\"\"\"\n\n    def __init__(self, message, code=None):\n        super().__init__(message)\n        self.code = code\n        self.message = message\n\n\nclass ValidationError(AppError):\n    \"\"\"Raised when input validation fails.\"\"\"\n\n    def __init__(self, field, message):\n        super().__init__(f\"Validation error on '{field}': {message}\", code=400)\n        self.field = field\n\n\nclass NotFoundError(AppError):\n    \"\"\"Raised when a resource is not found.\"\"\"\n\n    def __init__(self, resource, identifier):\n        super().__init__(f\"{resource} with id '{identifier}' not found\", code=404)\n        self.resource = resource\n        self.identifier = identifier\n\n\nclass AuthenticationError(AppError):\n    \"\"\"Raised when authentication fails.\"\"\"\n\n    def __init__(self, message=\"Authentication failed\"):\n        super().__init__(message, code=401)\n\n\nclass AuthorizationError(AppError):\n    \"\"\"Raised when user lacks permission.\"\"\"\n\n    def __init__(self, action, resource):\n        super().__init__(f\"Not authorized to {action} on {resource}\", code=403)\n        self.action = action\n        self.resource = resource\n\n\n# Examples\nprint(\"Custom Exception Hierarchy\")\ntry:\n    raise ValidationError(\"email\", \"Invalid email format\")\nexcept ValidationError as e:\n    print(f\"Caught: {e} (code: {e.code}, field: {e.field})\")\n\ntry:\n    raise NotFoundError(\"User\", \"12345\")\nexcept AppError as e:  # Catches all app errors\n    print(f\"Caught: {e} (code: {e.code})\")\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Custom Exception Hierarchy\nCaught: Validation error on 'email': Invalid email format (code: 400, field: email)\nCaught: User with id '12345' not found (code: 404)",
-     "numbered": false
+     "numbered": false,
+     "out": "Custom Exception Hierarchy\nCaught: Validation error on 'email': Invalid email format (code: 400, field: email)\nCaught: User with id '12345' not found (code: 404)"
     }
-   ]
+   ],
+   "level": "advanced"
   }
  ],
  "takeaways": [

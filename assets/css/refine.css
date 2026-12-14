@@ -802,3 +802,63 @@ details.solution > summary { color: var(--good); }
 
 /* A program drill opens on code; give the summary the mono program number. */
 .drill.program > summary .drill-n { color: var(--accent-ink); }
+
+/* ===================================================== practice record ===== */
+/* The self-assessment row under a revealed answer. Three plain buttons; the
+   chosen one fills with its colour, and the word carries the meaning without
+   colour. */
+.drill-mark {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 6px;
+  margin: 6px 0 12px; padding-top: 10px; border-top: 1px dashed var(--border);
+}
+.drill-mark-l { font-size: 12px; color: var(--ink-3); margin-right: 4px; }
+.mk {
+  font: inherit; font-size: 12px; font-weight: 600; cursor: pointer;
+  padding: 4px 11px; border-radius: 999px;
+  background: var(--bg-elev); border: 1px solid var(--border); color: var(--ink-2);
+}
+.mk:hover { border-color: var(--border-strong); color: var(--ink); }
+.mk[data-mark="s"][aria-pressed="true"] { color: var(--good); border-color: var(--good-line); background: var(--good-soft); }
+.mk[data-mark="k"][aria-pressed="true"] { color: var(--warn); border-color: var(--warn-line); background: var(--warn-soft); }
+.mk[data-mark="m"][aria-pressed="true"] { color: var(--crit); border-color: var(--crit-line); background: var(--crit-soft); }
+
+/* A marked drill shows its mark on the closed row, as a dot before the number. */
+.drill.mk-s > summary .drill-n::before,
+.drill.mk-k > summary .drill-n::before,
+.drill.mk-m > summary .drill-n::before {
+  content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%;
+  margin-right: 6px; vertical-align: middle;
+}
+.drill.mk-s > summary .drill-n::before { background: var(--good); }
+.drill.mk-k > summary .drill-n::before { background: var(--warn); }
+.drill.mk-m > summary .drill-n::before { background: var(--crit); }
+.drill.mk-hidden { display: none; }
+.drill-marks { display: inline-flex; align-items: center; gap: 8px; }
+.drill-marks .drill-btn b { margin-left: 4px; }
+.drill-marks .drill-btn:disabled { opacity: .45; cursor: default; }
+
+/* The course page's "Your practice" panel. */
+.pr-stats { display: flex; flex-wrap: wrap; gap: 10px; margin: 4px 0 16px; }
+.pr-stat {
+  flex: 1 1 110px; padding: 12px 14px; border-radius: 11px;
+  border: 1px solid var(--border); background: var(--surface-2);
+}
+.pr-stat b { display: block; font-size: 24px; font-weight: 700; color: var(--ink); }
+.pr-stat span { font-size: 12px; color: var(--ink-3); }
+.pr-stat.mk-s b { color: var(--good); }
+.pr-stat.mk-k b { color: var(--warn); }
+.pr-stat.mk-m b { color: var(--crit); }
+.pr-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px; margin-bottom: 12px; }
+.pr-card { padding: 14px 16px; border-radius: 11px; border: 1px solid var(--border); background: var(--surface); }
+.pr-card h3 { margin: 0 0 10px; font-size: 14.5px; }
+.pr-tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
+.pr-tbl th, .pr-tbl td { text-align: left; padding: 5px 6px; border-bottom: 1px solid var(--border-soft); }
+.pr-tbl th { color: var(--ink-3); font-weight: 600; font-size: 12px; }
+.pr-list { margin: 0; padding-left: 20px; font-size: 13.4px; }
+.pr-list li { margin: 6px 0; }
+.pr-queue li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.pr-meta { font-size: 12px; color: var(--ink-3); margin-left: 6px; }
+.pr-none, .pr-tip { font-size: 13px; color: var(--ink-3); margin: 6px 0 0; }
+.pr-tag { font-size: 10.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; padding: 2px 8px; border-radius: 999px; border: 1px solid; }
+.pr-tag.mk-k { color: var(--warn); border-color: var(--warn-line); background: var(--warn-soft); }
+.pr-tag.mk-m { color: var(--crit); border-color: var(--crit-line); background: var(--crit-soft); }

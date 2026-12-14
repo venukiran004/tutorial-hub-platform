@@ -26,6 +26,8 @@ EC.receiveLesson({
      "items": [
       "**Answer before you reveal.** Even a wrong attempt makes the answer stick; reading first does not.",
       "**Say the complexity out loud** where the problem has one. Getting it wrong is the useful part.",
+      "**Outputs are real.** Every Output panel is what the program printed on CPython 3.14.6 (64-bit, Windows). A panel marked *one run* holds times, ids or orderings that change from run to run, and paths print with `\\` where macOS and Linux print `/`.",
+      "**Filter by level** in the bar. Levels are assigned by rule (the module, the length of the solution and the techniques it needs), so treat them as a guide to order, not a verdict.",
       "Use the bar above to open or close everything at once, and **Ctrl K** to jump to another set."
      ]
     }
@@ -45,9 +47,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "from urllib.parse import urlparse, parse_qs, urlencode, urlunparse\n\nurl = \"https://api.example.com:8443/v2/search?q=python+async&page=2#results\"\nparts = urlparse(url)\nprint(parts.scheme, parts.hostname, parts.port)      # Output: https api.example.com 8443\nprint(parts.path)                                    # Output: /v2/search\nprint(parse_qs(parts.query))\n# Output: {'q': ['python async'], 'page': ['2']}\n\nquery = urlencode({\"q\": \"a&b\", \"limit\": 10})\nprint(query)                                         # Output: q=a%26b&limit=10\nprint(urlunparse((\"https\", \"example.com\", \"/x\", \"\", query, \"\")))\n# Output: https://example.com/x?q=a%26b&limit=10\n\n# urlencode escapes the & inside the value, which naive string concatenation\n# would turn into a second parameter.",
-     "numbered": false
+     "numbered": false,
+     "out": "https api.example.com 8443\n/v2/search\n{'q': ['python async'], 'page': ['2']}\nq=a%26b&limit=10\nhttps://example.com/x?q=a%26b&limit=10"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -58,9 +62,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import http.server\nimport threading\nimport time\nimport urllib.error\nimport urllib.request\n\nattempts = {\"n\": 0}\n\nclass Flaky(http.server.BaseHTTPRequestHandler):\n    def do_GET(self):\n        attempts[\"n\"] += 1\n        code = 200 if attempts[\"n\"] >= 3 else 503     # fails twice, then works\n        self.send_response(code)\n        self.send_header(\"Content-Length\", \"2\")\n        self.end_headers()\n        self.wfile.write(b\"ok\")\n\n    def log_message(self, *args):\n        pass\n\nserver = http.server.HTTPServer((\"127.0.0.1\", 0), Flaky)\nport = server.server_address[1]\nthreading.Thread(target=server.serve_forever, daemon=True).start()\n\ndef get_with_retry(url, tries=5, base=0.01, cap=0.5):\n    for i in range(tries):\n        try:\n            with urllib.request.urlopen(url) as r:\n                return r.status\n        except urllib.error.HTTPError as e:\n            if e.code < 500 or i == tries - 1:\n                raise                       # 4xx will never succeed on retry\n            time.sleep(min(base * 2 ** i, cap))\n\nprint(get_with_retry(f\"http://127.0.0.1:{port}/\"))    # Output: 200\nprint(\"attempts made:\", attempts[\"n\"])                # Output: attempts made: 3\nserver.shutdown()",
-     "numbered": false
+     "numbered": false,
+     "out": "200\nattempts made: 3"
     }
-   ]
+   ],
+   "level": "expert"
   },
   {
    "t": "drill",
@@ -71,9 +77,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import socket\nimport threading\nimport urllib.error\nimport urllib.request\n\nlistener = socket.socket(socket.AF_INET, socket.SOCK_STREAM)\nlistener.bind((\"127.0.0.1\", 0))\nlistener.listen(1)\nport = listener.getsockname()[1]\n\ndef accept_and_stall():\n    conn, _ = listener.accept()\n    import time; time.sleep(3)      # accept the connection, then never reply\n    conn.close()\n\nthreading.Thread(target=accept_and_stall, daemon=True).start()\n\ntry:\n    urllib.request.urlopen(f\"http://127.0.0.1:{port}/\", timeout=0.3)\nexcept (urllib.error.URLError, TimeoutError, socket.timeout) as e:\n    print(\"timed out rather than hanging\")\n    # Output: timed out rather than hanging\nlistener.close()\n\n# A request with no timeout waits for ever by default. In a request handler that\n# is one hung upstream away from exhausting your whole thread pool.",
-     "numbered": false
+     "numbered": false,
+     "out": "timed out rather than hanging"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -84,9 +92,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import http.server\nimport threading\nimport urllib.request\n\nclass Big(http.server.BaseHTTPRequestHandler):\n    def do_GET(self):\n        self.send_response(200)\n        self.send_header(\"Content-Length\", str(1024 * 200))\n        self.end_headers()\n        for _ in range(200):\n            self.wfile.write(b\"x\" * 1024)\n\n    def log_message(self, *args):\n        pass\n\nserver = http.server.HTTPServer((\"127.0.0.1\", 0), Big)\nport = server.server_address[1]\nthreading.Thread(target=server.serve_forever, daemon=True).start()\n\ntotal = 0\nchunks = 0\nwith urllib.request.urlopen(f\"http://127.0.0.1:{port}/\") as r:\n    while True:\n        chunk = r.read(8192)\n        if not chunk:\n            break\n        total += len(chunk)\n        chunks += 1\n\nprint(total)                       # Output: 204800\nprint(\"read in chunks:\", chunks > 1)     # Output: read in chunks: True\nserver.shutdown()\n\n# r.read() with no argument would put the whole body in memory at once.",
-     "numbered": false
+     "numbered": false,
+     "out": "204800\nread in chunks: True"
     }
-   ]
+   ],
+   "level": "expert"
   },
   {
    "t": "drill",
@@ -97,9 +107,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import http.server\nimport threading\nimport urllib.request\n\nclass Echo(http.server.BaseHTTPRequestHandler):\n    def do_GET(self):\n        agent = self.headers.get(\"User-Agent\", \"\")\n        token = self.headers.get(\"Authorization\", \"\")\n        self.send_response(200)\n        self.send_header(\"X-Saw-Agent\", agent)\n        self.send_header(\"X-Saw-Auth\", token)\n        self.send_header(\"Content-Length\", \"0\")\n        self.end_headers()\n\n    def log_message(self, *args):\n        pass\n\nserver = http.server.HTTPServer((\"127.0.0.1\", 0), Echo)\nport = server.server_address[1]\nthreading.Thread(target=server.serve_forever, daemon=True).start()\n\nreq = urllib.request.Request(f\"http://127.0.0.1:{port}/\", headers={\n    \"User-Agent\": \"practice-client/1.0\",\n    \"Authorization\": \"Bearer secret-token\",\n})\nwith urllib.request.urlopen(req) as r:\n    print(r.headers[\"X-Saw-Agent\"])      # Output: practice-client/1.0\n    print(r.headers[\"X-Saw-Auth\"])       # Output: Bearer secret-token\nserver.shutdown()",
-     "numbered": false
+     "numbered": false,
+     "out": "practice-client/1.0\nBearer secret-token"
     }
-   ]
+   ],
+   "level": "expert"
   },
   {
    "t": "drill",
@@ -110,9 +122,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import http.server\nimport socketserver\nimport threading\nimport time\nimport urllib.request\nfrom concurrent.futures import ThreadPoolExecutor\n\nclass Slow(http.server.BaseHTTPRequestHandler):\n    def do_GET(self):\n        time.sleep(0.2)\n        self.send_response(200)\n        self.send_header(\"Content-Length\", \"2\")\n        self.end_headers()\n        self.wfile.write(b\"ok\")\n\n    def log_message(self, *args):\n        pass\n\nclass Threaded(socketserver.ThreadingMixIn, http.server.HTTPServer):\n    daemon_threads = True\n\nserver = Threaded((\"127.0.0.1\", 0), Slow)\nport = server.server_address[1]\nthreading.Thread(target=server.serve_forever, daemon=True).start()\n\nurl = f\"http://127.0.0.1:{port}/\"\n\nstart = time.perf_counter()\nfor _ in range(5):\n    urllib.request.urlopen(url).read()\nserial = time.perf_counter() - start\n\nstart = time.perf_counter()\nwith ThreadPoolExecutor(5) as pool:\n    list(pool.map(lambda _: urllib.request.urlopen(url).read(), range(5)))\nconcurrent = time.perf_counter() - start\n\nprint(\"serial took longer:\", serial > concurrent * 1.5)\n# Output: serial took longer: True\nserver.shutdown()",
-     "numbered": false
+     "numbered": false,
+     "out": "serial took longer: True"
     }
-   ]
+   ],
+   "level": "expert"
   },
   {
    "t": "drill",
@@ -123,9 +137,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import re\n\nROUTES = []\n\ndef route(pattern):\n    regex = re.compile(\"^\" + re.sub(r\"<(\\w+)>\", r\"(?P<\\1>[^/]+)\", pattern) + \"$\")\n    def register(fn):\n        ROUTES.append((regex, fn))\n        return fn\n    return register\n\n@route(\"/users/<user_id>\")\ndef get_user(user_id):\n    return f\"user {user_id}\"\n\n@route(\"/users/<user_id>/posts/<post_id>\")\ndef get_post(user_id, post_id):\n    return f\"post {post_id} by user {user_id}\"\n\ndef dispatch(path):\n    for regex, fn in ROUTES:\n        m = regex.match(path)\n        if m:\n            return fn(**m.groupdict())\n    return \"404\"\n\nprint(dispatch(\"/users/7\"))                  # Output: user 7\nprint(dispatch(\"/users/7/posts/3\"))          # Output: post 3 by user 7\nprint(dispatch(\"/nope\"))                     # Output: 404",
-     "numbered": false
+     "numbered": false,
+     "out": "user 7\npost 3 by user 7\n404"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -136,9 +152,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import base64\n\ndef build_header(user, password):\n    raw = f\"{user}:{password}\".encode()\n    return \"Basic \" + base64.b64encode(raw).decode()\n\ndef parse_header(header):\n    scheme, _, payload = header.partition(\" \")\n    return base64.b64decode(payload).decode().split(\":\", 1)\n\nheader = build_header(\"ada\", \"hunter2\")\nprint(header)                       # Output: Basic YWRhOmh1bnRlcjI=\nprint(parse_header(header))         # Output: ['ada', 'hunter2']\n\n# base64 is ENCODING, not encryption - anyone on the wire reads the password.\n# Basic auth is only safe inside TLS.",
-     "numbered": false
+     "numbered": false,
+     "out": "Basic YWRhOmh1bnRlcjI=\n['ada', 'hunter2']"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -149,9 +167,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import hashlib\nimport hmac\n\nSECRET = b\"shared-signing-key\"\n\ndef sign(payload):\n    return hmac.new(SECRET, payload, hashlib.sha256).hexdigest()\n\ndef verify(payload, signature):\n    return hmac.compare_digest(sign(payload), signature)   # constant time\n\nbody = b'{\"amount\": 100}'\nsig = sign(body)\nprint(len(sig))                                  # Output: 64\nprint(verify(body, sig))                         # Output: True\nprint(verify(b'{\"amount\": 999}', sig))           # Output: False\n\n# compare_digest, not ==: a normal comparison returns early on the first\n# differing byte, which leaks the correct prefix through timing.",
-     "numbered": false
+     "numbered": false,
+     "out": "64\nTrue\nFalse"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -162,9 +182,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "import time\n\nclass TokenBucket:\n    def __init__(self, capacity, refill_per_second):\n        self.capacity = capacity\n        self.tokens = capacity\n        self.rate = refill_per_second\n        self.last = time.monotonic()\n\n    def allow(self, cost=1):\n        now = time.monotonic()\n        self.tokens = min(self.capacity, self.tokens + (now - self.last) * self.rate)\n        self.last = now\n        if self.tokens >= cost:\n            self.tokens -= cost\n            return True\n        return False\n\nbucket = TokenBucket(capacity=3, refill_per_second=100)\nprint([bucket.allow() for _ in range(5)])\n# Output: [True, True, True, False, False]\ntime.sleep(0.05)                     # 0.05s * 100/s = 5 tokens, capped at 3\nprint(bucket.allow())                # Output: True\n\n# A bucket allows a burst up to capacity, then settles to the refill rate -\n# which is what real APIs mean by \"100 requests per second, burst 300\".",
-     "numbered": false
+     "numbered": false,
+     "out": "[True, True, True, False, False]\nTrue"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -175,9 +197,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "from http.cookies import SimpleCookie\n\njar = SimpleCookie()\njar[\"session\"] = \"abc123\"\njar[\"session\"][\"httponly\"] = True\njar[\"session\"][\"max-age\"] = 3600\njar[\"session\"][\"path\"] = \"/\"\n\nheader = jar.output(header=\"Set-Cookie:\").strip()\nprint(\"session=abc123\" in header)          # Output: True\nprint(\"HttpOnly\" in header)                # Output: True\n\nincoming = SimpleCookie()\nincoming.load(\"session=abc123; theme=dark\")\nprint({k: v.value for k, v in sorted(incoming.items())})\n# Output: {'session': 'abc123', 'theme': 'dark'}\n\n# HttpOnly keeps JavaScript away from the cookie, which is the whole defence\n# against session theft via cross-site scripting.",
-     "numbered": false
+     "numbered": false,
+     "out": "True\nTrue\n{'session': 'abc123', 'theme': 'dark'}"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -188,9 +212,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "def best_match(accept_header, supported):\n    \"\"\"Parse 'type;q=0.8, other' and pick the highest-quality supported type.\"\"\"\n    options = []\n    for part in accept_header.split(\",\"):\n        bits = part.strip().split(\";\")\n        media = bits[0].strip()\n        q = 1.0\n        for b in bits[1:]:\n            if b.strip().startswith(\"q=\"):\n                q = float(b.strip()[2:])\n        options.append((q, media))\n    for _, media in sorted(options, key=lambda x: -x[0]):\n        if media in supported:\n            return media\n        if media == \"*/*\":\n            return supported[0]\n    return None\n\nSUPPORTED = [\"application/json\", \"text/html\"]\nprint(best_match(\"text/html\", SUPPORTED))                        # Output: text/html\nprint(best_match(\"application/xml;q=0.9, application/json;q=0.8\", SUPPORTED))\n# Output: application/json\nprint(best_match(\"*/*\", SUPPORTED))                              # Output: application/json\nprint(best_match(\"image/png\", SUPPORTED))                        # Output: None",
-     "numbered": false
+     "numbered": false,
+     "out": "text/html\napplication/json\napplication/json\nNone"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -201,9 +227,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "processed = {}\n\ndef charge(idempotency_key, amount):\n    if idempotency_key in processed:\n        return processed[idempotency_key], \"replayed\"\n    charge_id = f\"ch_{len(processed) + 1}\"\n    processed[idempotency_key] = charge_id\n    return charge_id, \"created\"\n\nprint(charge(\"key-abc\", 100))       # Output: ('ch_1', 'created')\nprint(charge(\"key-abc\", 100))       # Output: ('ch_1', 'replayed')\nprint(charge(\"key-xyz\", 250))       # Output: ('ch_2', 'created')\nprint(len(processed))               # Output: 2\n\n# The client retries after a timeout with the SAME key, so a lost response\n# cannot become a second charge.",
-     "numbered": false
+     "numbered": false,
+     "out": "('ch_1', 'created')\n('ch_1', 'replayed')\n('ch_2', 'created')\n2"
     }
-   ]
+   ],
+   "level": "expert"
   },
   {
    "t": "drill",
@@ -233,7 +261,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -263,7 +292,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -293,7 +323,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -323,7 +354,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -353,7 +385,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -383,7 +416,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -413,7 +447,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -443,7 +478,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -462,18 +498,19 @@ EC.receiveLesson({
     },
     {
      "t": "p",
-     "text": "**Explanation:** Three sends arrived as one read. TCP preserves byte ORDER, not message boundaries, so every protocol on top needs framing - a length prefix or a delimiter."
+     "text": "**Explanation:** Three sends arrived as one read. (The event only makes the demonstration repeatable: without it the read could return as soon as `AAA` arrived, which is the same lesson, since read sizes have nothing to do with send sizes.) TCP preserves byte ORDER, not message boundaries, so every protocol on top needs framing - a length prefix or a delimiter."
     }
    ],
    "prompt": [
     {
      "t": "code",
      "lang": "python",
-     "code": "import socket, threading\ngot = []\nsrv = socket.socket(); srv.bind((\"127.0.0.1\", 0)); srv.listen(1)\nport = srv.getsockname()[1]\ndef serve():\n    c, _ = srv.accept()\n    got.append(c.recv(4096))\n    c.close()\nt = threading.Thread(target=serve); t.start()\nwith socket.create_connection((\"127.0.0.1\", port)) as c:\n    c.sendall(b\"AAA\"); c.sendall(b\"BBB\"); c.sendall(b\"CCC\")\nt.join(); srv.close()\nprint(got)\nprint(len(got))",
+     "code": "import socket, threading\ngot = []\nsent = threading.Event()\nsrv = socket.socket(); srv.bind((\"127.0.0.1\", 0)); srv.listen(1)\nport = srv.getsockname()[1]\ndef serve():\n    c, _ = srv.accept()\n    sent.wait()                      # read once, after all three sends\n    got.append(c.recv(4096))\n    c.close()\nt = threading.Thread(target=serve); t.start()\nwith socket.create_connection((\"127.0.0.1\", port)) as c:\n    c.sendall(b\"AAA\"); c.sendall(b\"BBB\"); c.sendall(b\"CCC\")\n    sent.set()\nt.join(); srv.close()\nprint(got)\nprint(len(got))",
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -503,7 +540,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -533,7 +571,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -563,7 +602,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -593,7 +633,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -623,7 +664,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -653,7 +695,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -683,7 +726,8 @@ EC.receiveLesson({
      "numbered": false
     }
    ],
-   "kind": "predict"
+   "kind": "predict",
+   "level": "intermediate"
   }
  ],
  "takeaways": [

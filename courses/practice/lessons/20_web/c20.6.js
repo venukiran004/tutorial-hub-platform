@@ -26,6 +26,8 @@ EC.receiveLesson({
      "items": [
       "**Answer before you reveal.** Even a wrong attempt makes the answer stick; reading first does not.",
       "**Say the complexity out loud** where the problem has one. Getting it wrong is the useful part.",
+      "**Outputs are real.** Every Output panel is what the program printed on CPython 3.14.6 (64-bit, Windows). A panel marked *one run* holds times, ids or orderings that change from run to run, and paths print with `\\` where macOS and Linux print `/`.",
+      "**Filter by level** in the bar. Levels are assigned by rule (the module, the length of the solution and the techniques it needs), so treat them as a guide to order, not a verdict.",
       "Use the bar above to open or close everything at once, and **Ctrl K** to jump to another set."
      ]
     }
@@ -40,19 +42,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "print(\"Middleware\")\nprint(\"  Code that runs before/after each request.\")\nprint(\"  Use cases: logging, auth, CORS, timing, error handling\")\nprint(\"  FastAPI: @app.middleware('http')\")\nprint(\"  Django: MIDDLEWARE list in settings.py\")\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Middleware\n  Code that runs before/after each request.\n  Use cases: logging, auth, CORS, timing, error handling\n  FastAPI: @app.middleware('http')\n  Django: MIDDLEWARE list in settings.py",
-     "numbered": false
+     "numbered": false,
+     "out": "Middleware\n  Code that runs before/after each request.\n  Use cases: logging, auth, CORS, timing, error handling\n  FastAPI: @app.middleware('http')\n  Django: MIDDLEWARE list in settings.py"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -63,19 +57,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "print(\"Authentication\")\nprint(\"  Verify identity (who are you?).\")\nprint(\"  Methods: password, token, OAuth, biometric, MFA\")\nprint(\"  Flow: credentials → verify → issue token/session\")\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Authentication\n  Verify identity (who are you?).\n  Methods: password, token, OAuth, biometric, MFA\n  Flow: credentials → verify → issue token/session",
-     "numbered": false
+     "numbered": false,
+     "out": "Authentication\n  Verify identity (who are you?).\n  Methods: password, token, OAuth, biometric, MFA\n  Flow: credentials → verify → issue token/session"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -86,19 +72,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "print(\"Authorization\")\nprint(\"  Verify permissions (what can you do?).\")\nprint(\"  Models: RBAC (Role-Based), ABAC (Attribute-Based), ACL\")\nprint(\"  Check after authentication, before action.\")\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Authorization\n  Verify permissions (what can you do?).\n  Models: RBAC (Role-Based), ABAC (Attribute-Based), ACL\n  Check after authentication, before action.",
-     "numbered": false
+     "numbered": false,
+     "out": "Authorization\n  Verify permissions (what can you do?).\n  Models: RBAC (Role-Based), ABAC (Attribute-Based), ACL\n  Check after authentication, before action."
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -109,19 +87,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "print(\"OAuth2\")\nprint(\"  Authorization framework for third-party access.\")\nprint(\"  Flows: Authorization Code (web), Client Credentials (M2M),\")\nprint(\"         PKCE (SPA/mobile), Implicit (deprecated)\")\nprint(\"  Roles: Resource Owner, Client, Auth Server, Resource Server\")\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "OAuth2\n  Authorization framework for third-party access.\n  Flows: Authorization Code (web), Client Credentials (M2M),\n         PKCE (SPA/mobile), Implicit (deprecated)\n  Roles: Resource Owner, Client, Auth Server, Resource Server",
-     "numbered": false
+     "numbered": false,
+     "out": "OAuth2\n  Authorization framework for third-party access.\n  Flows: Authorization Code (web), Client Credentials (M2M),\n         PKCE (SPA/mobile), Implicit (deprecated)\n  Roles: Resource Owner, Client, Auth Server, Resource Server"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -132,19 +102,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "print(\"JWT\")\nprint(\"  JSON Web Token: self-contained, signed token.\")\nprint(\"  Structure: header.payload.signature (base64url encoded)\")\nprint(\"  Contains: sub, exp, iat, iss + custom claims\")\nprint(\"  Verify signature, check expiration, extract claims\")\nimport json, base64, hmac, hashlib\n\ndef create_simple_jwt(payload, secret):\n    header = base64.urlsafe_b64encode(json.dumps({\"alg\": \"HS256\"}).encode()).decode().rstrip('=')\n    body = base64.urlsafe_b64encode(json.dumps(payload).encode()).decode().rstrip('=')\n    sig = hmac.new(secret.encode(), f\"{header}.{body}\".encode(), hashlib.sha256).hexdigest()[:16]\n    return f\"{header}.{body}.{sig}\"\n\ntoken = create_simple_jwt({\"sub\": \"user123\", \"role\": \"admin\"}, \"secret\")\nprint(f\"  Simple JWT: {token[:50]}...\")\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "JWT\n  JSON Web Token: self-contained, signed token.\n  Structure: header.payload.signature (base64url encoded)\n  Contains: sub, exp, iat, iss + custom claims\n  Verify signature, check expiration, extract claims\n  Simple JWT: eyJhbGciOiAiSFMyNTYifQ.eyJzdWIiOiAidXNlcjEyMyIsICJ...",
-     "numbered": false
+     "numbered": false,
+     "out": "JWT\n  JSON Web Token: self-contained, signed token.\n  Structure: header.payload.signature (base64url encoded)\n  Contains: sub, exp, iat, iss + custom claims\n  Verify signature, check expiration, extract claims\n  Simple JWT: eyJhbGciOiAiSFMyNTYifQ.eyJzdWIiOiAidXNlcjEyMyIsICJ..."
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -155,19 +117,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "print(\"Session-based auth\")\nprint(\"  Server stores session data, client holds session ID cookie.\")\nprint(\"  Flow: Login → server creates session → set cookie → \")\nprint(\"        subsequent requests include cookie → server validates\")\nprint(\"  Pros: server control, easy revocation\")\nprint(\"  Cons: server state, scaling issues (sticky sessions/Redis)\")\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Session-based auth\n  Server stores session data, client holds session ID cookie.\n  Flow: Login → server creates session → set cookie → \n        subsequent requests include cookie → server validates\n  Pros: server control, easy revocation\n  Cons: server state, scaling issues (sticky sessions/Redis)",
-     "numbered": false
+     "numbered": false,
+     "out": "Session-based auth\n  Server stores session data, client holds session ID cookie.\n  Flow: Login → server creates session → set cookie → \n        subsequent requests include cookie → server validates\n  Pros: server control, easy revocation\n  Cons: server state, scaling issues (sticky sessions/Redis)"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -178,19 +132,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "print(\"API keys\")\nprint(\"  Simple auth: include key in header or query param.\")\nprint(\"  X-API-Key: sk_live_abc123\")\nprint(\"  Pros: simple, good for server-to-server\")\nprint(\"  Cons: no user identity, hard to rotate, easily leaked\")\nprint(\"  Best: use for internal/partner APIs, not end-user auth\")\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "API keys\n  Simple auth: include key in header or query param.\n  X-API-Key: sk_live_abc123\n  Pros: simple, good for server-to-server\n  Cons: no user identity, hard to rotate, easily leaked\n  Best: use for internal/partner APIs, not end-user auth",
-     "numbered": false
+     "numbered": false,
+     "out": "API keys\n  Simple auth: include key in header or query param.\n  X-API-Key: sk_live_abc123\n  Pros: simple, good for server-to-server\n  Cons: no user identity, hard to rotate, easily leaked\n  Best: use for internal/partner APIs, not end-user auth"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -201,19 +147,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "print(\"Rate limiting\")\nprint(\"  Limit requests per client per time window.\")\nprint(\"  Algorithms: fixed window, sliding window, token bucket, leaky bucket\")\nprint(\"  Headers: X-RateLimit-Limit, X-RateLimit-Remaining, Retry-After\")\nprint(\"  Implementation: Redis counters with TTL\")\n\nclass TokenBucket:\n    \"\"\"Token bucket rate limiter.\"\"\"\n    def __init__(self, rate, capacity):\n        self.rate = rate\n        self.capacity = capacity\n        self.tokens = capacity\n        import time\n        self.last_refill = time.monotonic()\n\n    def allow(self):\n        import time\n        now = time.monotonic()\n        elapsed = now - self.last_refill\n        self.tokens = min(self.capacity, self.tokens + elapsed * self.rate)\n        self.last_refill = now\n        if self.tokens >= 1:\n            self.tokens -= 1\n            return True\n        return False\n\nlimiter = TokenBucket(rate=10, capacity=10)\nresults = [limiter.allow() for _ in range(12)]\nprint(f\"  12 requests, 10 capacity: {sum(results)} allowed\")\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Rate limiting\n  Limit requests per client per time window.\n  Algorithms: fixed window, sliding window, token bucket, leaky bucket\n  Headers: X-RateLimit-Limit, X-RateLimit-Remaining, Retry-After\n  Implementation: Redis counters with TTL\n  12 requests, 10 capacity: 10 allowed",
-     "numbered": false
+     "numbered": false,
+     "out": "Rate limiting\n  Limit requests per client per time window.\n  Algorithms: fixed window, sliding window, token bucket, leaky bucket\n  Headers: X-RateLimit-Limit, X-RateLimit-Remaining, Retry-After\n  Implementation: Redis counters with TTL\n  12 requests, 10 capacity: 10 allowed"
     }
-   ]
+   ],
+   "level": "expert"
   },
   {
    "t": "drill",
@@ -224,19 +162,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "print(\"CORS\")\nprint(\"  Cross-Origin Resource Sharing: browser security mechanism.\")\nprint(\"  Server headers: Access-Control-Allow-Origin, -Methods, -Headers\")\nprint(\"  Preflight: OPTIONS request for non-simple requests\")\nprint(\"  FastAPI: app.add_middleware(CORSMiddleware, allow_origins=[...])\")\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "CORS\n  Cross-Origin Resource Sharing: browser security mechanism.\n  Server headers: Access-Control-Allow-Origin, -Methods, -Headers\n  Preflight: OPTIONS request for non-simple requests\n  FastAPI: app.add_middleware(CORSMiddleware, allow_origins=[...])",
-     "numbered": false
+     "numbered": false,
+     "out": "CORS\n  Cross-Origin Resource Sharing: browser security mechanism.\n  Server headers: Access-Control-Allow-Origin, -Methods, -Headers\n  Preflight: OPTIONS request for non-simple requests\n  FastAPI: app.add_middleware(CORSMiddleware, allow_origins=[...])"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -247,19 +177,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "print(\"CSRF\")\nprint(\"  Cross-Site Request Forgery: attacker tricks user's browser.\")\nprint(\"  Prevention: CSRF tokens in forms, SameSite cookies,\")\nprint(\"  Origin header validation, double-submit cookie pattern.\")\nprint(\"  APIs with JWT: less vulnerable (no automatic cookie sending)\")\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "CSRF\n  Cross-Site Request Forgery: attacker tricks user's browser.\n  Prevention: CSRF tokens in forms, SameSite cookies,\n  Origin header validation, double-submit cookie pattern.\n  APIs with JWT: less vulnerable (no automatic cookie sending)",
-     "numbered": false
+     "numbered": false,
+     "out": "CSRF\n  Cross-Site Request Forgery: attacker tricks user's browser.\n  Prevention: CSRF tokens in forms, SameSite cookies,\n  Origin header validation, double-submit cookie pattern.\n  APIs with JWT: less vulnerable (no automatic cookie sending)"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -270,19 +192,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "print(\"WebSockets\")\nprint(\"  Full-duplex communication over single TCP connection.\")\nprint(\"  Use cases: chat, live updates, gaming, real-time data\")\nprint(\"  FastAPI: @app.websocket('/ws')\")\nprint(\"  async def ws(websocket: WebSocket):\")\nprint(\"      await websocket.accept()\")\nprint(\"      data = await websocket.receive_text()\")\nprint(\"      await websocket.send_text(f'Echo: {data}')\")\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "WebSockets\n  Full-duplex communication over single TCP connection.\n  Use cases: chat, live updates, gaming, real-time data\n  FastAPI: @app.websocket('/ws')\n  async def ws(websocket: WebSocket):\n      await websocket.accept()\n      data = await websocket.receive_text()\n      await websocket.send_text(f'Echo: {data}')",
-     "numbered": false
+     "numbered": false,
+     "out": "WebSockets\n  Full-duplex communication over single TCP connection.\n  Use cases: chat, live updates, gaming, real-time data\n  FastAPI: @app.websocket('/ws')\n  async def ws(websocket: WebSocket):\n      await websocket.accept()\n      data = await websocket.receive_text()\n      await websocket.send_text(f'Echo: {data}')"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -293,19 +207,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "print(\"Server-Sent Events (SSE)\")\nprint(\"  Server pushes events to client over HTTP (one-directional).\")\nprint(\"  Simpler than WebSockets for server→client streaming.\")\nprint(\"  Content-Type: text/event-stream\")\nprint(\"  data: {\\\"message\\\": \\\"hello\\\"}\\\\n\\\\n\")\nprint(\"  Use cases: notifications, live feeds, progress updates\")\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Server-Sent Events (SSE)\n  Server pushes events to client over HTTP (one-directional).\n  Simpler than WebSockets for server→client streaming.\n  Content-Type: text/event-stream\n  data: {\"message\": \"hello\"}\\n\\n\n  Use cases: notifications, live feeds, progress updates",
-     "numbered": false
+     "numbered": false,
+     "out": "Server-Sent Events (SSE)\n  Server pushes events to client over HTTP (one-directional).\n  Simpler than WebSockets for server→client streaming.\n  Content-Type: text/event-stream\n  data: {\"message\": \"hello\"}\\n\\n\n  Use cases: notifications, live feeds, progress updates"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -316,19 +222,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "print(\"gRPC\")\nprint(\"  High-performance RPC framework using Protocol Buffers.\")\nprint(\"  Features: HTTP/2, streaming, code generation, strong typing\")\nprint(\"  Python: grpcio + grpcio-tools\")\nprint(\"  Define .proto files → generate Python stubs\")\nprint(\"  Best for: internal microservice communication\")\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "gRPC\n  High-performance RPC framework using Protocol Buffers.\n  Features: HTTP/2, streaming, code generation, strong typing\n  Python: grpcio + grpcio-tools\n  Define .proto files → generate Python stubs\n  Best for: internal microservice communication",
-     "numbered": false
+     "numbered": false,
+     "out": "gRPC\n  High-performance RPC framework using Protocol Buffers.\n  Features: HTTP/2, streaming, code generation, strong typing\n  Python: grpcio + grpcio-tools\n  Define .proto files → generate Python stubs\n  Best for: internal microservice communication"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -339,19 +237,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "print(\"REST vs gRPC\")\nprint(\"  REST: HTTP/1.1, JSON, human-readable, browser-friendly\")\nprint(\"  gRPC: HTTP/2, protobuf, binary, efficient, streaming\")\nprint(\"  REST for: public APIs, web frontends\")\nprint(\"  gRPC for: internal services, low-latency, streaming\")\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "REST vs gRPC\n  REST: HTTP/1.1, JSON, human-readable, browser-friendly\n  gRPC: HTTP/2, protobuf, binary, efficient, streaming\n  REST for: public APIs, web frontends\n  gRPC for: internal services, low-latency, streaming",
-     "numbered": false
+     "numbered": false,
+     "out": "REST vs gRPC\n  REST: HTTP/1.1, JSON, human-readable, browser-friendly\n  gRPC: HTTP/2, protobuf, binary, efficient, streaming\n  REST for: public APIs, web frontends\n  gRPC for: internal services, low-latency, streaming"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -362,19 +252,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "print(\"GraphQL basics\")\nprint(\"  Query language for APIs: client specifies exact data needed.\")\nprint(\"  Single endpoint, typed schema, no over/under-fetching.\")\nprint(\"  Python: Strawberry, Ariadne, Graphene\")\nprint(\"  query { user(id: 1) { name email orders { id total } } }\")\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "GraphQL basics\n  Query language for APIs: client specifies exact data needed.\n  Single endpoint, typed schema, no over/under-fetching.\n  Python: Strawberry, Ariadne, Graphene\n  query { user(id: 1) { name email orders { id total } } }",
-     "numbered": false
+     "numbered": false,
+     "out": "GraphQL basics\n  Query language for APIs: client specifies exact data needed.\n  Single endpoint, typed schema, no over/under-fetching.\n  Python: Strawberry, Ariadne, Graphene\n  query { user(id: 1) { name email orders { id total } } }"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -385,19 +267,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "print(\"File uploads\")\nprint(\"  FastAPI: @app.post('/upload')\")\nprint(\"  async def upload(file: UploadFile):\")\nprint(\"      contents = await file.read()\")\nprint(\"  Best: stream large files, validate type/size, use cloud storage\")\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "File uploads\n  FastAPI: @app.post('/upload')\n  async def upload(file: UploadFile):\n      contents = await file.read()\n  Best: stream large files, validate type/size, use cloud storage",
-     "numbered": false
+     "numbered": false,
+     "out": "File uploads\n  FastAPI: @app.post('/upload')\n  async def upload(file: UploadFile):\n      contents = await file.read()\n  Best: stream large files, validate type/size, use cloud storage"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -408,19 +282,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "print(\"Streaming responses\")\nprint(\"  Return data as a stream (large files, real-time data).\")\nprint(\"  FastAPI: StreamingResponse(generator(), media_type='text/csv')\")\nprint(\"  Benefits: low memory usage, fast first byte\")\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Streaming responses\n  Return data as a stream (large files, real-time data).\n  FastAPI: StreamingResponse(generator(), media_type='text/csv')\n  Benefits: low memory usage, fast first byte",
-     "numbered": false
+     "numbered": false,
+     "out": "Streaming responses\n  Return data as a stream (large files, real-time data).\n  FastAPI: StreamingResponse(generator(), media_type='text/csv')\n  Benefits: low memory usage, fast first byte"
     }
-   ]
+   ],
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -431,19 +297,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "print(\"API gateway\")\nprint(\"  Single entry point for multiple backend services.\")\nprint(\"  Features: routing, auth, rate limiting, caching, load balancing\")\nprint(\"  Tools: Kong, AWS API Gateway, Traefik, Nginx\")\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "API gateway\n  Single entry point for multiple backend services.\n  Features: routing, auth, rate limiting, caching, load balancing\n  Tools: Kong, AWS API Gateway, Traefik, Nginx",
-     "numbered": false
+     "numbered": false,
+     "out": "API gateway\n  Single entry point for multiple backend services.\n  Features: routing, auth, rate limiting, caching, load balancing\n  Tools: Kong, AWS API Gateway, Traefik, Nginx"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -454,19 +312,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "print(\"Reverse proxy\")\nprint(\"  Server that forwards client requests to backend servers.\")\nprint(\"  Functions: load balancing, SSL termination, caching, compression\")\nprint(\"  Tools: Nginx, HAProxy, Traefik, Caddy\")\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Reverse proxy\n  Server that forwards client requests to backend servers.\n  Functions: load balancing, SSL termination, caching, compression\n  Tools: Nginx, HAProxy, Traefik, Caddy",
-     "numbered": false
+     "numbered": false,
+     "out": "Reverse proxy\n  Server that forwards client requests to backend servers.\n  Functions: load balancing, SSL termination, caching, compression\n  Tools: Nginx, HAProxy, Traefik, Caddy"
     }
-   ]
+   ],
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -477,19 +327,11 @@ EC.receiveLesson({
      "t": "code",
      "lang": "python",
      "code": "print(\"Nginx basics\")\nprint(\"  High-performance web server / reverse proxy.\")\nprint(\"  Config: /etc/nginx/nginx.conf\")\nprint(\"  server { listen 80; location / { proxy_pass http://app:8000; } }\")\nprint(\"  Features: static files, SSL, load balancing, rate limiting\")\nprint()",
-     "numbered": false
-    },
-    {
-     "t": "p",
-     "text": "**Output**"
-    },
-    {
-     "t": "code",
-     "lang": "text",
-     "code": "Nginx basics\n  High-performance web server / reverse proxy.\n  Config: /etc/nginx/nginx.conf\n  server { listen 80; location / { proxy_pass http://app:8000; } }\n  Features: static files, SSL, load balancing, rate limiting",
-     "numbered": false
+     "numbered": false,
+     "out": "Nginx basics\n  High-performance web server / reverse proxy.\n  Config: /etc/nginx/nginx.conf\n  server { listen 80; location / { proxy_pass http://app:8000; } }\n  Features: static files, SSL, load balancing, rate limiting"
     }
-   ]
+   ],
+   "level": "intermediate"
   }
  ],
  "takeaways": [
