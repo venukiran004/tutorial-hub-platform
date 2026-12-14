@@ -230,6 +230,115 @@
     return { svg: s + aux.svg, w: width, h: y + 4 };
   }
 
+  /* ------------------------------------------------------------- plot -- */
+  /* A function plot whose frames are parameter values or iterations: a
+     density as sigma changes, a sampling distribution as n grows, a descent
+     path step by step. Frames are computed by running the real mathematics.
+
+     { t: "trace", kind: "plot", xlim: [0, 10], ylim: [0, 1], xlabel, ylabel,
+       width: 560, height: 300, frames: [
+         { label: "σ = 1.5",                       // replaces "Step k"
+           series: [{ pts: [[x, y], ...], tone: "accent", fill: true, dash: false, label: "pdf" }],
+           bars:   [{ x0, x1, y, tone }],           // histograms, Riemann sums
+           points: [{ x, y, tone, label }],
+           vlines: [{ x, tone, label }], hlines: [{ y, tone, label }],
+           segs:   [{ x1, y1, x2, y2, tone, arrow }],
+           regions: [{ rings: [[[x, y], ...], ...], tone, opacity, stroke }],  // even-odd fill
+           texts:  [{ x, y, text, tone }],          // centred labels
+           ...  axes: false on the block hides grid, ticks and frame
+           vars, note } ] }                                                   */
+  function niceTicks(lo, hi, n) {
+    var span = hi - lo, raw = span / (n || 5), mag = Math.pow(10, Math.floor(Math.log10(raw)));
+    var step = [1, 2, 2.5, 5, 10].map(function (m) { return m * mag; }).filter(function (s) { return s >= raw; })[0] || mag * 10;
+    var out = [], start = Math.ceil(lo / step - 1e-9) * step;
+    for (var v = start; v <= hi + step * 1e-9; v += step) out.push(Math.abs(v) < step * 1e-9 ? 0 : v);
+    return out;
+  }
+  function tickLabel(v) {
+    var a = Math.abs(v);
+    if (a !== 0 && (a >= 1e5 || a < 1e-3)) return v.toExponential(0);
+    return String(+v.toFixed(4));
+  }
+  function plotFrame(b, f) {
+    var W = b.width || 560, H = b.height || 300;
+    var L = 52, R = 16, T = 14, B = 42;
+    var x0 = b.xlim[0], x1 = b.xlim[1], y0 = b.ylim[0], y1 = b.ylim[1];
+    var sx = function (x) { return L + (x - x0) / (x1 - x0) * (W - L - R); };
+    var sy = function (y) { return T + (1 - (y - y0) / (y1 - y0)) * (H - T - B); };
+    var clipY = function (y) { return Math.max(T, Math.min(H - B, sy(y))); };
+    var col = function (t) { return TONES[t] ? "var(" + TONES[t] + ")" : t === "muted" ? "var(--ink-3)" : "var(--ink-2)"; };
+    var s = "", axes = b.axes !== false;
+    // grid and ticks
+    if (axes) (b.xticks || niceTicks(x0, x1, 6)).forEach(function (v) {
+      var X = sx(v);
+      s += '<line x1="' + X + '" y1="' + T + '" x2="' + X + '" y2="' + (H - B) + '" style="stroke:var(--border)" stroke-width="1" opacity=".5"/>';
+      s += '<text x="' + X + '" y="' + (H - B + 15) + '" text-anchor="middle" class="s-sub">' + esc(tickLabel(v)) + "</text>";
+    });
+    if (axes) (b.yticks || niceTicks(y0, y1, 5)).forEach(function (v) {
+      var Y = sy(v);
+      s += '<line x1="' + L + '" y1="' + Y + '" x2="' + (W - R) + '" y2="' + Y + '" style="stroke:var(--border)" stroke-width="1" opacity=".5"/>';
+      s += '<text x="' + (L - 6) + '" y="' + (Y + 4) + '" text-anchor="end" class="s-sub">' + esc(tickLabel(v)) + "</text>";
+    });
+    if (axes) s += '<rect x="' + L + '" y="' + T + '" width="' + (W - L - R) + '" height="' + (H - T - B) + '" fill="none" style="stroke:var(--border-strong)" stroke-width="1"/>';
+    // regions: closed rings filled with the even-odd rule, so a ring inside
+    // another is a hole (the complement of a set, the tail outside a band)
+    (f.regions || []).forEach(function (rg) {
+      var d = (rg.rings || []).map(function (ring) {
+        return ring.map(function (p, i) { return (i ? "L" : "M") + sx(p[0]).toFixed(1) + " " + sy(p[1]).toFixed(1); }).join(" ") + " Z";
+      }).join(" ");
+      s += '<path d="' + d + '" fill-rule="evenodd" style="fill:' + col(rg.tone || "accent") + ';fill-opacity:' + (rg.opacity || 0.3) + ';stroke:' + (rg.stroke ? col(rg.tone || "accent") : "none") + '" stroke-width="1.5"/>';
+    });
+    if (axes && b.xlabel) s += '<text x="' + (L + (W - L - R) / 2) + '" y="' + (H - 6) + '" text-anchor="middle" class="s-sub">' + esc(b.xlabel) + "</text>";
+    if (axes && b.ylabel) s += '<text x="12" y="' + (T + (H - T - B) / 2) + '" text-anchor="middle" class="s-sub" transform="rotate(-90 12 ' + (T + (H - T - B) / 2) + ')">' + esc(b.ylabel) + "</text>";
+    if (axes && y0 < 0 && y1 > 0) s += '<line x1="' + L + '" y1="' + sy(0) + '" x2="' + (W - R) + '" y2="' + sy(0) + '" style="stroke:var(--border-strong)" stroke-width="1"/>';
+    // bars
+    (f.bars || []).forEach(function (r) {
+      var X = sx(r.x0), Xw = sx(r.x1) - sx(r.x0), Y = clipY(Math.max(r.y, 0)), Yb = clipY(Math.min(r.y, 0));
+      s += '<rect x="' + X + '" y="' + Y + '" width="' + Math.max(0.5, Xw) + '" height="' + Math.max(0, Yb - Y) + '" style="fill:' + col(r.tone || "accent") + ';fill-opacity:.22;stroke:' + col(r.tone || "accent") + '" stroke-width="1"/>';
+    });
+    // series: optional fill down to y = 0, then the line
+    (f.series || []).forEach(function (se) {
+      var pts = (se.pts || []).filter(function (p) { return p[1] !== null && isFinite(p[1]); });
+      if (pts.length < 2) return;
+      var d = pts.map(function (p, i) { return (i ? "L" : "M") + sx(p[0]).toFixed(1) + " " + clipY(p[1]).toFixed(1); }).join(" ");
+      if (se.fill) {
+        var base = clipY(Math.max(y0, 0));
+        s += '<path d="' + d + " L" + sx(pts[pts.length - 1][0]).toFixed(1) + " " + base + " L" + sx(pts[0][0]).toFixed(1) + " " + base + ' Z" style="fill:' + col(se.tone) + ';fill-opacity:.18;stroke:none"/>';
+      }
+      s += '<path d="' + d + '" fill="none" style="stroke:' + col(se.tone) + '" stroke-width="' + (se.width || 2.2) + '"' + (se.dash ? ' stroke-dasharray="5 4"' : "") + "/>";
+    });
+    (f.vlines || []).forEach(function (v) {
+      s += '<line x1="' + sx(v.x) + '" y1="' + T + '" x2="' + sx(v.x) + '" y2="' + (H - B) + '" style="stroke:' + col(v.tone || "warn") + '" stroke-width="1.6" stroke-dasharray="4 3"/>';
+      if (v.label) s += '<text x="' + (sx(v.x) + 4) + '" y="' + (T + 12) + '" class="s-mono" style="fill:' + col(v.tone || "warn") + ';paint-order:stroke;stroke:var(--surface);stroke-width:4px">' + esc(v.label) + "</text>";
+    });
+    (f.hlines || []).forEach(function (v) {
+      s += '<line x1="' + L + '" y1="' + sy(v.y) + '" x2="' + (W - R) + '" y2="' + sy(v.y) + '" style="stroke:' + col(v.tone || "warn") + '" stroke-width="1.6" stroke-dasharray="4 3"/>';
+      if (v.label) s += '<text x="' + (W - R - 4) + '" y="' + (sy(v.y) - 5) + '" text-anchor="end" class="s-mono" style="fill:' + col(v.tone || "warn") + ';paint-order:stroke;stroke:var(--surface);stroke-width:4px">' + esc(v.label) + "</text>";
+    });
+    (f.segs || []).forEach(function (g) {
+      s += '<line x1="' + sx(g.x1) + '" y1="' + clipY(g.y1) + '" x2="' + sx(g.x2) + '" y2="' + clipY(g.y2) + '" style="stroke:' + col(g.tone || "crit") + '" stroke-width="1.8"/>';
+    });
+    (f.points || []).forEach(function (p) {
+      var X = sx(p.x), Y = clipY(p.y);
+      s += '<circle cx="' + X + '" cy="' + Y + '" r="' + (p.r || 4.5) + '" style="fill:' + col(p.tone || "crit") + ';stroke:var(--surface)" stroke-width="1.5"/>';
+      if (p.label) s += '<text x="' + (X + 7) + '" y="' + (Y - 7) + '" class="s-mono" style="fill:' + col(p.tone || "crit") + ';paint-order:stroke;stroke:var(--surface);stroke-width:4px">' + esc(p.label) + "</text>";
+    });
+    (f.texts || []).forEach(function (t) {
+      s += '<text x="' + sx(t.x) + '" y="' + (sy(t.y) + 4) + '" text-anchor="middle" class="s-mono" style="fill:' + col(t.tone) + ';paint-order:stroke;stroke:var(--surface);stroke-width:4px">' + esc(t.text) + "</text>";
+    });
+    // legend for labelled series
+    var leg = (f.series || []).filter(function (se) { return se.label; }), ly = T + 8;
+    leg.forEach(function (se) {
+      var lx = W - R - 8 - textW(se.label, 6.6) - 22;
+      s += '<line x1="' + lx + '" y1="' + (ly + 4) + '" x2="' + (lx + 16) + '" y2="' + (ly + 4) + '" style="stroke:' + col(se.tone) + '" stroke-width="2.4"' + (se.dash ? ' stroke-dasharray="5 4"' : "") + "/>";
+      s += '<text x="' + (lx + 21) + '" y="' + (ly + 8) + '" class="s-sub" style="paint-order:stroke;stroke:var(--surface);stroke-width:4px">' + esc(se.label) + "</text>";
+      ly += 16;
+    });
+    var y = H;
+    if (f.vars) { s += '<text x="8" y="' + (y + 14) + '" class="s-mono">' + esc(f.vars) + "</text>"; y += 24; }
+    return { svg: s, w: W, h: y + 4 };
+  }
+
   function markers(id) {
     var s = "<defs>";
     ["n", "accent", "good", "crit", "warn", "violet", "teal"].forEach(function (t) {
@@ -243,7 +352,7 @@
   EC.trace = function (b) {
     var id = "tr" + (++seq);
     var frames = b.frames || [];
-    var draw = b.kind === "grid" ? gridFrame : b.kind === "graph" ? graphFrame : arrayFrame;
+    var draw = b.kind === "grid" ? gridFrame : b.kind === "graph" ? graphFrame : b.kind === "plot" ? plotFrame : arrayFrame;
     var drawn = frames.map(function (f) { return draw(b, f, id); });
     // One viewBox for every frame, so stepping never makes the page jump.
     var W = Math.max.apply(null, drawn.map(function (d) { return d.w; }).concat([300]));
@@ -253,7 +362,7 @@
       return '<div class="tr-frame" data-k="' + k + '"' + (k ? " hidden" : "") + ">" +
         '<div class="viz-scroll"><svg viewBox="0 0 ' + W + " " + H + '" width="100%" style="max-width:' + Math.round(W * 1.15) + 'px" role="img" aria-label="' + esc((b.title || "Trace") + ", step " + (k + 1)) + '">' +
         d.svg + "</svg></div>" +
-        '<div class="tr-note"><span class="tr-step">Step ' + (k + 1) + "</span>" + inl(f.note || "") + "</div></div>";
+        '<div class="tr-note"><span class="tr-step">' + (f.label ? esc(f.label) : "Step " + (k + 1)) + "</span>" + inl(f.note || "") + "</div></div>";
     }).join("");
     var n = frames.length;
     var controls = '<div class="tr-controls">' +
@@ -265,7 +374,7 @@
       '<input class="tr-range" type="range" min="0" max="' + (n - 1) + '" value="0" aria-label="Step">' +
       '<span class="tr-count"><b>1</b> / ' + n + "</span></div>";
     return '<figure class="viz trace" id="' + id + '" data-trace tabindex="0">' +
-      (b.title ? '<div class="tr-title">' + inl(b.title) + '<span class="tr-hint">step with ◀ ▶ or the arrow keys</span></div>' : "") +
+      (b.title ? '<div class="tr-title">' + inl(b.title) + '<span class="tr-hint">' + (b.hint ? esc(b.hint) : "step with ◀ ▶ or the arrow keys") + "</span></div>" : "") +
       // Arrowheads live outside the frames: a marker defined inside a hidden
       // frame is not drawn by every browser.
       (b.kind === "graph" && b.directed ? '<svg width="0" height="0" style="position:absolute" aria-hidden="true">' + markers(id) + "</svg>" : "") +

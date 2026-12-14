@@ -317,11 +317,15 @@ from sklearn.linear_model import LogisticRegression
 X = np.array([[1.], [2.], [3.], [4.], [5.], [6.]])
 y = np.array([0, 0, 0, 1, 1, 1])                   # perfectly separated
 
-LogisticRegression(penalty=None, max_iter=10_000).fit(X, y).coef_
-# a very large coefficient, growing with max_iter -- it never converges
+# scikit-learn 1.10 sets the penalty with alpha = 1/C (penalty= and C= are
+# gone or deprecated); alpha=0.0 means no penalty, the pure MLE.
+LogisticRegression(alpha=0.0, max_iter=10_000).fit(X, y).coef_
+# [[15.19]] -- large, and it is not an estimate: the solver stopped because
+# the slope of the likelihood became tiny, not because it reached a maximum.
+# The likelihood keeps rising as the coefficient grows; the MLE is infinite.
 #
 # THE FIX IS A PENALTY, which is exactly the shrinkage from section 1:
-LogisticRegression(penalty="l2", C=1.0).fit(X, y).coef_    # ~1.1, stable
+LogisticRegression(alpha=1.0).fit(X, y).coef_    # [[1.12]], stable
 
 # FAILURE 2 -- BOUNDARY ESTIMATES. The MLE of a uniform's upper limit
 # is the sample maximum, which is ALWAYS below the truth.

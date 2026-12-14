@@ -1,8 +1,8 @@
 /* ============================================================================
    MATHEMATICS & STATISTICS — CURRICULUM
    ----------------------------------------------------------------------------
-   Six modules, in the order the ideas depend on each other: the algebra a
-   model is written in, the calculus that trains it, the probability that
+   Seven modules, in the order the ideas depend on each other: the foundations
+   of notation, logs, functions and sets, then the algebra a model is written in, the calculus that trains it, the probability that
    describes its uncertainty, then the statistics that decides whether a
    measured difference is real.
 
@@ -19,20 +19,53 @@
 
     trackLabels: { learn: "Mathematics", practice: "Practice", interview: "Interview" },
     trackBlurbs: {
-      learn: "Six modules, in the order the ideas depend on each other — every formula evaluated on a number.",
+      learn: "Seven modules, from foundations to applied statistics, in the order the ideas depend on each other — every formula evaluated on a number.",
       practice: "Fifty scenarios where the mathematics decides the answer, with the working folded away.",
       interview: "One hundred and eleven questions across linear algebra, calculus, probability, statistics and A/B testing."
     },
 
-    published: ["1.1", "1.2", "1.3", "1.4", "1.5", "1.6", "1.7", "2.1", "2.2", "2.3", "2.4", "2.5", "2.6", "3.1", "3.2", "3.3", "3.4", "3.5", "3.6", "3.7", "3.8", "3.9", "4.1", "4.2", "4.3", "4.4", "4.5", "5.1", "5.2", "5.3", "5.4", "5.5", "5.6", "5.7", "5.8", "5.9", "5.10", "5.11", "5.12", "6.1", "6.2", "6.3", "6.4", "i1.1", "i1.2", "i1.3", "i1.4", "i1.5", "i1.6", "i2.1", "p1.1", "p1.2", "p1.3", "p1.4", "p1.5"],
+    published: ["0.1", "0.2", "0.3", "0.4", "0.5", "1.1", "1.2", "1.3", "1.4", "1.5", "1.6", "1.7", "2.1", "2.2", "2.3", "2.4", "2.5", "2.6", "2.7", "2.8", "2.9", "3.1", "3.2", "3.3", "3.4", "3.5", "3.6", "3.7", "3.8", "3.9", "3.10", "3.11", "4.1", "4.2", "4.3", "4.4", "4.5", "5.1", "5.2", "5.3", "5.4", "5.5", "5.6", "5.7", "5.8", "5.9", "5.10", "5.11", "5.12", "5.13", "5.14", "6.1", "6.2", "6.3", "6.4", "6.5", "6.6", "6.7", "6.8", "i1.1", "i1.2", "i1.3", "i1.4", "i1.5", "i1.6", "i2.1", "p1.1", "p1.2", "p1.3", "p1.4", "p1.5"],
 
     modules: [
+
+      /* ================================================================
+         PHASE 0 · FOUNDATIONS — the vocabulary every later formula uses
+         ================================================================ */
+      {
+        id: "foundations",
+        dir: "00_foundations",
+        numFrom: 0,
+        short: "M0",
+        phase: "Phase 0 · Foundations",
+        title: "Mathematical Foundations",
+        blurb: "Numbers, functions, notation, sets and series: the vocabulary that every formula in the later modules is written in.",
+        outcome: "You can read Σ and Π notation, manipulate logs and exponents, reason with sets, and say when a series converges.",
+        lessons: [
+          { id: "0.1", title: "Numbers, Powers and Logarithms", difficulty: "foundation", minutes: 34, tier: "must",
+            summary: "Floats versus reals, exponent rules derived, percentages that multiply, and why every likelihood is computed as a sum of logs.",
+            keywords: ["logarithm", "exponent", "float", "percentage", "log-sum-exp", "underflow", "scientific notation"] },
+          { id: "0.2", title: "Functions, Graphs and Inverses", difficulty: "foundation", minutes: 34, tier: "must",
+            summary: "Function families and their shapes, why the mean minimises a quadratic, shifting and stretching a density, and inverse functions from logit to the quantile function.",
+            keywords: ["function", "domain", "quadratic", "inverse", "sigmoid", "logit", "quantile", "huber"] },
+          { id: "0.3", title: "Notation: Sums, Products and Summation Algebra", difficulty: "foundation", minutes: 30, tier: "must",
+            summary: "Σ and Π read as loops, the three summation rules, the sum-of-squares shortcut and why it fails in floating point, double sums and statistical shorthand.",
+            keywords: ["sigma", "summation", "product", "double sum", "notation", "argmax", "cancellation"] },
+          { id: "0.4", title: "Sets, Logic and Proof", difficulty: "foundation", minutes: 32, tier: "must",
+            summary: "Set operations on a Venn diagram, inclusion–exclusion and De Morgan, implications and their converses, and the proof patterns later derivations use.",
+            keywords: ["set", "venn", "union", "intersection", "de morgan", "implication", "proof", "induction"] },
+          { id: "0.5", title: "Sequences, Limits and Series", difficulty: "foundation", minutes: 36, tier: "must",
+            summary: "Limits and convergence, the geometric and harmonic series, the series inside discrete distributions, and Taylor approximations with their error.",
+            keywords: ["sequence", "limit", "series", "geometric series", "harmonic", "taylor", "convergence", "approximation"] }
+        ]
+      },
 
       /* ================================================================
          PHASE 1 · THE MATHEMATICS A MODEL IS MADE OF — linear algebra
          ================================================================ */
       {
         id: "linalg",
+        dir: "01_linalg",
+        numFrom: 1,
         short: "M1",
         phase: "Phase 1 · The mathematics a model is made of",
         title: "Linear Algebra",
@@ -68,6 +101,8 @@
          ================================================================ */
       {
         id: "calculus",
+        dir: "02_calculus",
+        numFrom: 2,
         short: "M2",
         phase: "Phase 1 · The mathematics a model is made of",
         title: "Calculus & Optimisation",
@@ -91,7 +126,16 @@
             keywords: ["lagrange", "kkt", "constraint", "duality", "slack"] },
           { id: "2.6", title: "Numerical Methods You Will Actually Meet", difficulty: "advanced", minutes: 34, tier: "should",
             summary: "Newton's method, finite differences, automatic differentiation, and why float arithmetic bites here first.",
-            keywords: ["newton", "finite difference", "autodiff", "root finding", "precision"] }
+            keywords: ["newton", "finite difference", "autodiff", "root finding", "precision"] },
+          { id: "2.7", title: "Differentiation Rules and Curve Analysis", difficulty: "core", minutes: 38, tier: "must",
+            summary: "Every differentiation rule derived from the limit, curve shape from f′ and f″, and a maximum likelihood estimate with its standard error found by calculus.",
+            keywords: ["derivative rules", "product rule", "quotient rule", "critical point", "inflection", "concavity", "mle", "implicit"] },
+          { id: "2.8", title: "Integration: Area, Accumulation and the FTC", difficulty: "core", minutes: 40, tier: "must",
+            summary: "Riemann sums, the fundamental theorem linking a density to its CDF, substitution and parts, improper integrals, and expectations computed three ways.",
+            keywords: ["integral", "riemann sum", "fundamental theorem", "antiderivative", "substitution", "integration by parts", "improper integral", "cdf"] },
+          { id: "2.9", title: "Multiple Integrals and Change of Variables", difficulty: "advanced", minutes: 38, tier: "should",
+            summary: "Double integrals over regions, marginals and covariance from a joint density, the Jacobian behind every transformed density, and integration in high dimensions.",
+            keywords: ["double integral", "joint density", "marginal", "jacobian", "change of variables", "polar", "monte carlo", "curse of dimensionality"] }
         ]
       },
 
@@ -100,6 +144,8 @@
          ================================================================ */
       {
         id: "probability",
+        dir: "03_probability",
+        numFrom: 3,
         short: "M3",
         phase: "Phase 2 · Uncertainty and data",
         title: "Probability",
@@ -132,7 +178,13 @@
             keywords: ["entropy", "cross entropy", "kl divergence", "mutual information", "surprise"] },
           { id: "3.9", title: "Concentration Inequalities", difficulty: "expert", minutes: 34, tier: "adv",
             summary: "Markov, Chebyshev and Hoeffding — how to bound a tail when you refuse to assume a distribution.",
-            keywords: ["markov", "chebyshev", "hoeffding", "bound", "tail", "concentration"] }
+            keywords: ["markov", "chebyshev", "hoeffding", "bound", "tail", "concentration"] },
+          { id: "3.10", title: "The Distribution Family: Beta, Chi-Square, t, F, Weibull", difficulty: "core", minutes: 42, tier: "must",
+            summary: "How the named distributions are built from each other, the beta for proportions, the chi-square, t and F behind inference, the Weibull for lifetimes, and one reference table with SciPy's conventions.",
+            keywords: ["beta", "chi-square", "student t", "f distribution", "weibull", "gamma", "negative binomial", "distribution family", "scipy"] },
+          { id: "3.11", title: "Moments and Moment Generating Functions", difficulty: "advanced", minutes: 36, tier: "should",
+            summary: "Moments from one function by differentiation, sums of independent variables as products of MGFs, cumulants and the central limit theorem, and the distributions with no MGF.",
+            keywords: ["moment", "mgf", "moment generating function", "cumulant", "characteristic function", "sum of random variables", "clt"] }
         ]
       },
 
@@ -141,6 +193,8 @@
          ================================================================ */
       {
         id: "descriptive",
+        dir: "04_descriptive",
+        numFrom: 4,
         short: "M4",
         phase: "Phase 2 · Uncertainty and data",
         title: "Descriptive Statistics",
@@ -170,6 +224,8 @@
          ================================================================ */
       {
         id: "inference",
+        dir: "05_inference",
+        numFrom: 5,
         short: "M5",
         phase: "Phase 3 · Deciding what is real",
         title: "Statistical Inference",
@@ -211,7 +267,13 @@
             keywords: ["bootstrap", "resampling", "permutation test", "jackknife", "percentile"] },
           { id: "5.12", title: "Bayesian Inference", difficulty: "advanced", minutes: 38, tier: "should",
             summary: "Prior, likelihood, posterior — worked numerically, and compared with the frequentist answer on the same data.",
-            keywords: ["bayesian", "prior", "posterior", "credible interval", "conjugate", "beta binomial"] }
+            keywords: ["bayesian", "prior", "posterior", "credible interval", "conjugate", "beta binomial"] },
+          { id: "5.13", title: "Sampling Designs and Sampling Distributions", difficulty: "advanced", minutes: 38, tier: "must",
+            summary: "Simple random, stratified, cluster and systematic samples compared by simulation, the design effect, the sampling distributions of a proportion and a variance, and the finite population correction.",
+            keywords: ["sampling design", "stratified sampling", "cluster sampling", "design effect", "icc", "sampling distribution", "proportion", "finite population correction", "law of large numbers"] },
+          { id: "5.14", title: "Choosing a Test, and the Paired and Repeated Designs", difficulty: "core", minutes: 36, tier: "must",
+            summary: "Test selection as four design questions and two decision trees, why pairing adds power, repeated-measures ANOVA and Friedman, McNemar for two models on one test set, and a master table of tests.",
+            keywords: ["choosing a test", "paired t-test", "wilcoxon", "repeated measures anova", "friedman", "mcnemar", "decision tree", "test selection"] }
         ]
       },
 
@@ -220,6 +282,8 @@
          ================================================================ */
       {
         id: "applied",
+        dir: "06_applied",
+        numFrom: 6,
         short: "M6",
         phase: "Phase 3 · Deciding what is real",
         title: "Applied Statistics",
@@ -237,7 +301,19 @@
             keywords: ["outlier", "leverage", "cook distance", "multicollinearity", "vif", "diagnostics"] },
           { id: "6.4", title: "The Statistical Mistakes That Ship", difficulty: "expert", minutes: 38, tier: "should",
             summary: "Simpson's paradox, survivorship bias, regression to the mean and the rest — each with the shape it takes in a real report.",
-            keywords: ["simpson", "survivorship", "regression to mean", "selection bias", "berkson"] }
+            keywords: ["simpson", "survivorship", "regression to mean", "selection bias", "berkson"] },
+          { id: "6.5", title: "Multiple Regression in Matrix Form", difficulty: "advanced", minutes: 45, tier: "must",
+            summary: "The normal equations, standard errors from σ²(XᵀX)⁻¹, R², adjusted R² and the F-test, each computed by hand and checked against statsmodels; confidence against prediction intervals.",
+            keywords: ["normal equations", "ols", "matrix", "standard error", "adjusted r squared", "f test", "prediction interval"] },
+          { id: "6.6", title: "Logistic Regression and Regularisation", difficulty: "advanced", minutes: 45, tier: "must",
+            summary: "Log-odds, odds ratios, the likelihood's gradient and Hessian, Newton's method (IRLS), perfect separation, and ridge and lasso paths with a cross-validated penalty.",
+            keywords: ["logistic regression", "odds ratio", "irls", "newton", "separation", "ridge", "lasso", "regularisation"] },
+          { id: "6.7", title: "The Multivariate Normal, Mahalanobis Distance and LDA", difficulty: "advanced", minutes: 45, tier: "should",
+            summary: "Covariance matrices, the multivariate normal and its conditionals, Mahalanobis distance for outliers, linear discriminant analysis and factor analysis.",
+            keywords: ["multivariate normal", "covariance matrix", "mahalanobis", "lda", "discriminant", "factor analysis", "cholesky"] },
+          { id: "6.8", title: "Formula Reference and Mixed Revision", difficulty: "core", minutes: 30, tier: "should",
+            summary: "Every essential formula with its symbols, conditions and source lesson, the reference critical values recomputed, and a mixed problem set across all modules.",
+            keywords: ["formula sheet", "revision", "cheat sheet", "critical values", "reference"] }
         ]
       }
 ,

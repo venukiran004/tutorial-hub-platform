@@ -225,32 +225,35 @@ pct = lambda x, s: percentile_ci(bootstrap(x, s, 2000))
 bas = lambda x, s: basic_ci(bootstrap(x, s, 2000), s(x))
 bca = lambda x, s: bca_ci(x, s, 2000)
 
-# SYMMETRIC DATA, MEAN -- all three should be fine:
+# SYMMETRIC DATA, MEAN -- the easy case:
 normal = lambda r, n: r.normal(10, 2, n)
 [round(coverage(m, normal, 10.0, np.mean), 3) for m in (pct, bas, bca)]
-# [0.937, 0.939, 0.945]
+# [0.925, 0.92, 0.927]
 
-# SKEWED DATA, MEAN -- the percentile method starts to slip:
+# SKEWED DATA, MEAN -- all three slip, basic the most:
 logn = lambda r, n: r.lognormal(0, 1, n)
 true_mean = np.exp(0.5)
 [round(coverage(m, logn, true_mean, np.mean), 3) for m in (pct, bas, bca)]
-# [0.892, 0.879, 0.926]
+# [0.876, 0.856, 0.896]
 
-# SKEWED DATA, A QUANTILE -- where the difference matters:
+# SKEWED DATA, A QUANTILE -- where the choice matters most:
 true_p90 = np.exp(stats.norm.ppf(0.90))
 q90 = lambda v: np.percentile(v, 90)
 [round(coverage(m, logn, true_p90, q90), 3) for m in (pct, bas, bca)]
-# [0.874, 0.851, 0.918]
+# [0.907, 0.762, 0.909]
 #
-# BCa RECOVERS 4-7 POINTS OF COVERAGE on skewed data. The percentile
-# method is not wrong, it is optimistic -- and it is optimistic in
-# exactly the situations you reached for a bootstrap to handle.
+# BCa IS THE BEST OR TIED-BEST EVERY TIME, recovering about 2 points
+# over the percentile method on the skewed mean. The BASIC interval
+# collapses to 76% for the 90th percentile: reflecting around a skewed,
+# bounded statistic puts the interval on the wrong side of the truth.
 #
-# NOTE ALSO THAT NONE OF THEM REACHES 95% AT n = 40. The bootstrap is
-# asymptotic, and 40 observations of a skewed variable is not enough.
+# NOTE ALSO THAT NONE OF THEM REACHES 95% AT n = 40, not even on normal
+# data. The bootstrap is asymptotic: it treats the sample as if it were
+# the population, which makes every interval a little too narrow when
+# n is small, and much too narrow when the data is also skewed.
 `,
-      hl: [14, 34, 76, 86],
-      caption: "**BCa recovers 4–7 points of coverage on skewed data**, and none of the three reaches 95% at `n = 40`. The bootstrap is asymptotic — small samples of skewed data defeat all of them."
+      hl: [2, 7, 13, 50, 81, 86],
+      caption: "**BCa is best or tied-best in every case, about 2 points above the percentile method on the skewed mean, while the basic interval collapses to 76% for a skewed quantile.** None of the three reaches 95% at `n = 40`, even on normal data: the bootstrap is asymptotic, and small samples of skewed data defeat all of them."
     },
 
     { t: "callout", kind: "insight", title: "Bootstrap and permutation answer different questions", body: [
@@ -268,7 +271,7 @@ null = np.empty(10_000)
 for i in range(10_000):
     rng.shuffle(pooled)
     null[i] = pooled[60:].mean() - pooled[:60].mean()
-p = ((np.abs(null) >= abs(obs)).sum() + 1) / 10_001      # 0.0063
+p = ((np.abs(null) >= abs(obs)).sum() + 1) / 10_001      # 0.0064
 
 # BOOTSTRAP -- for an interval. It preserves the group structure and
 # resamples WITHIN each group, so it estimates how much the observed
@@ -285,8 +288,8 @@ np.percentile(diffs, [2.5, 97.5])                        # (0.16, 0.84)
 #   rough posterior probability, and it does not control type I error.
 (diffs < 0).mean()                                       # 0.0024
 #
-#   Compare with the permutation's 0.0063 -- roughly a factor of two,
-#   which is the usual relationship (one is a one-sided posterior-like
+#   Compare with the permutation's 0.0064 -- between two and three
+#   times smaller, a typical gap (one is a one-sided posterior-like
 #   quantity, the other a two-sided tail probability).
 
 # THE RULE:
@@ -749,7 +752,7 @@ def test_gini_is_more_stable_than_top_share():
     "**It matches the analytic standard error where one exists**, which is the reassurance that it is right where one does not.",
     "**Each resample contains about 63.2% of the distinct points** — `1 − 1/e`, and the remaining 36.8% is the out-of-bag set.",
     "**`B = 2,000` suffices for a standard error and 10,000 for a 95% interval**; Monte Carlo noise falls as `1/√B`.",
-    "**BCa recovers 4–7 points of coverage on skewed data** over the percentile method, which is optimistic exactly where you needed the bootstrap.",
+    "**Check coverage by simulation.** On skewed data at n = 40 every bootstrap interval undercovers; BCa does best, and the basic interval can fail badly for quantiles.",
     "**The bootstrap is asymptotic** — at `n = 40` on skewed data, no interval method reaches its nominal coverage.",
     "**Bootstrap for intervals, permutation for p-values.** A \"bootstrap p-value\" is a posterior-like quantity that controls no error rate.",
     "**It fails silently on extremes and boundaries** — a bootstrapped maximum cannot exceed the sample maximum.",

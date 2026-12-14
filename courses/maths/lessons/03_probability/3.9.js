@@ -332,11 +332,11 @@ cantelli_quantile_bound(94.2, 142.8) / observed_p99      # 2.48
 
     { t: "p", text: "The condition is **bounded differences**. A function of independent variables satisfies it with constants cᵢ when changing the i-th argument alone, with everything else held fixed, cannot move the output by more than cᵢ:" },
 
-    { t: "math", tex: "\bigl|f(x_1,\dots,x_i,\dots,x_n) - f(x_1,\dots,x_i',\dots,x_n)\bigr| \;\le\; c_i" },
+    { t: "math", tex: "\\bigl|f(x_1,\\dots,x_i,\\dots,x_n) - f(x_1,\\dots,x_i',\\dots,x_n)\\bigr| \\;\\le\\; c_i" },
 
     { t: "p", text: "Given that, the function concentrates around its own expectation:" },
 
-    { t: "math", tex: "P\bigl(f - \mathbb{E}[f] \ge t\bigr) \;\le\; \exp\!\left(-\frac{2t^{2}}{\sum_i c_i^{2}}\right)" },
+    { t: "math", tex: "P\\bigl(f - \\mathbb{E}[f] \\ge t\\bigr) \\;\\le\\; \\exp\\!\\left(-\\frac{2t^{2}}{\\sum_i c_i^{2}}\\right)" },
 
     { t: "p", text: "**Hoeffding is the special case.** Put f equal to the mean of n variables in `[0, 1]`: changing one of them moves the mean by at most `1/n`, so every cᵢ is `1/n`, the sum of squares is `1/n`, and the exponent collapses to `-2nt²` — which is the Hoeffding bound from section 02. Nothing new has been assumed; the statement has simply stopped insisting the quantity be an average." },
 

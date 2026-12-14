@@ -461,6 +461,8 @@ stats.kruskal(*groups).pvalue`},
       code: `from scipy import stats
 from statsmodels.stats.multicomp import pairwise_tukeyhsd
 
+a, b, c = groups              # the three groups from the ANOVA above
+
 # BEFORE: ANOVA assumes equal variances. Two tests, and they are not
 # interchangeable.
 stats.bartlett(a, b, c)       # more powerful, and ASSUMES NORMALITY
@@ -475,15 +477,17 @@ res = pairwise_tukeyhsd(np.concatenate([a, b, c]),
                         groups=np.repeat(["a", "b", "c"], [len(a), len(b), len(c)]),
                         alpha=0.05)
 print(res)
-#   group1 group2 meandiff p-adj  lower  upper  reject
-#   a      b      2.140    0.031  0.182  4.098  True
-#   a      c      0.420    0.861 -1.538  2.378  False
+# group1 group2 meandiff p-adj   lower   upper  reject
+# ----------------------------------------------------
+#      a      b  10.2859 0.0016  3.4243 17.1476   True
+#      a      c   8.0838  0.025  0.8371 15.3305   True
+#      b      c  -2.2021 0.7341 -9.1945  4.7902  False
 #
 # p-adj IS ALREADY CORRECTED for the number of comparisons, so these p-values
 # are read directly against 0.05. The interval is the useful output: it says
 # how large the difference might be, which the F test never does.`,
       caption: "**`levene` with `center=\"median\"` is the one to default to**, because `bartlett` is more powerful only when normality holds and badly misleading when it does not \u2014 and if you were confident about normality you would not be testing the variances. The practical risk is the usual one with assumption tests: at large n both reject departures too small to matter." },
-    { t: "p", text: "**Tukey's `p-adj` is already corrected for the number of comparisons**, which is what distinguishes it from running the pairwise t-tests yourself and the reason it is the standard post-hoc after a significant F. Read the interval rather than the flag: `reject=True` with an interval from 0.18 to 4.10 is a difference that might be trivial, and the F test offered no such information at all." },
+    { t: "p", text: "**Tukey's `p-adj` is already corrected for the number of comparisons**, which is what distinguishes it from running the pairwise t-tests yourself and the reason it is the standard post-hoc after a significant F. Read the interval rather than the flag: `reject=True` for a against c comes with an interval from 0.84 to 15.33: the difference might be under one point or over fifteen, and the F test offered no such information at all." },
 
     { t: "h2", n: "05", text: "Practice", id: "practice" },
 

@@ -266,8 +266,8 @@ def dispersions(x):
         "mad": float(1.4826 * np.median(np.abs(x - med))),
     }
 
-dispersions(clean)   # {'sd': 15.06, 'iqr': 20.13, 'mad': 14.98}
-dispersions(dirty)   # {'sd': 313.5, 'iqr': 20.15, 'mad': 14.99}
+dispersions(clean)   # {'sd': 14.69, 'iqr': 19.48, 'mad': 14.52}
+dispersions(dirty)   # {'sd': 313.26, 'iqr': 19.51, 'mad': 14.53}
 #
 # ONE BAD READING IN A THOUSAND MULTIPLIES THE STANDARD DEVIATION BY
 # TWENTY-ONE. The IQR and MAD do not move at all.

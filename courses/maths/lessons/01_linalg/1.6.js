@@ -238,17 +238,17 @@ y = (signal > 0).astype(int)
 X = np.column_stack([noise, signal])
 _, vals, comps = pca(X, 2)
 
-(vals / vals.sum()).round(4)      # [0.9977, 0.0023]
+(vals / vals.sum()).round(4)      # [0.9975, 0.0025]
 
 # PC1 holds 99.75% of the variance -- and it is the pure noise column.
-np.abs(comps[:, 0]).round(3)      # [1., 0.]
+np.abs(comps[:, 0]).round(3)      # [1., 0.001]
 
 # Reduce to one component "keeping 99.75% of the information" and you
 # have thrown away the only thing that predicts y:
 Xc = X - X.mean(0)
 pc1 = Xc @ comps[:, 0]
-np.corrcoef(pc1, y)[0, 1].round(3)        # ~-0.02  -- useless
-np.corrcoef(Xc @ comps[:, 1], y)[0, 1].round(3)   # ~-0.81 -- the answer
+np.corrcoef(pc1, y)[0, 1].round(3)        # -0.045 -- useless
+np.corrcoef(Xc @ comps[:, 1], y)[0, 1].round(3)   # -0.802 -- the answer
 
 # THE LESSON: "explained variance" is explained VARIANCE, not explained
 # TARGET. If you need a supervised reduction, use one -- LDA, or feature

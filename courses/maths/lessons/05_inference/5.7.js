@@ -84,7 +84,7 @@ p = (np.abs(null) >= abs(obs_diff)).mean()            # 0.0400
 # assumption.
 
 # THE NULL DISTRIBUTION IS CENTRED ON ZERO, which is the whole point:
-null.mean(), null.std()                               # ~0.000, 0.0627
+null.mean(), null.std()                               # ~0.000, 0.0648
 #
 # A p-value asks where your observation sits in THAT distribution.
 
