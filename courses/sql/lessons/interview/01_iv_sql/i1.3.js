@@ -54,7 +54,7 @@ EC.receiveLesson({
     },
     {
      "t": "code",
-     "lang": "sql",
+     "lang": "sql", "run": false, "run": false, "run": false,
      "code": "SELECT region, product, SUM(sales)\nFROM sales_data\nGROUP BY ROLLUP(region, product);  -- totals by region, grand total"
     }
    ],
@@ -67,7 +67,7 @@ EC.receiveLesson({
    "body": [
     {
      "t": "code",
-     "lang": "sql",
+     "lang": "sql", "run": false, "run": false, "run": false,
      "code": "SELECT MAX(salary) FROM employees\nWHERE salary < (SELECT MAX(salary) FROM employees);\n-- OR using DENSE_RANK:\nSELECT salary FROM (\n    SELECT salary, DENSE_RANK() OVER (ORDER BY salary DESC) AS rk\n    FROM employees\n) t WHERE rk = 2;"
     }
    ],
@@ -80,7 +80,7 @@ EC.receiveLesson({
    "body": [
     {
      "t": "code",
-     "lang": "sql",
+     "lang": "sql", "run": false, "run": false, "run": false,
      "code": "SELECT department, COUNT(*) AS emp_count\nFROM employees\nGROUP BY department\nHAVING COUNT(*) > 5\nORDER BY emp_count DESC;"
     }
    ],
@@ -93,7 +93,7 @@ EC.receiveLesson({
    "body": [
     {
      "t": "code",
-     "lang": "sql",
+     "lang": "sql", "run": false, "run": false, "run": false,
      "code": "SELECT email, COUNT(*) as cnt\nFROM users\nGROUP BY email\nHAVING COUNT(*) > 1;"
     }
    ],
@@ -118,7 +118,7 @@ EC.receiveLesson({
    "body": [
     {
      "t": "code",
-     "lang": "sql",
+     "lang": "sql", "run": false, "run": false, "run": false,
      "code": "SELECT a.date, a.amount,\n       (SELECT SUM(b.amount) FROM sales b WHERE b.date <= a.date) AS running_total\nFROM sales a ORDER BY a.date;"
     },
     {
@@ -135,7 +135,7 @@ EC.receiveLesson({
    "body": [
     {
      "t": "code",
-     "lang": "sql",
+     "lang": "sql", "run": false, "run": false, "run": false,
      "code": "-- Using PERCENTILE_CONT (PostgreSQL/SQL Server):\nSELECT PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY salary) AS median_salary\nFROM employees;"
     }
    ],
@@ -148,7 +148,7 @@ EC.receiveLesson({
    "body": [
     {
      "t": "code",
-     "lang": "sql",
+     "lang": "sql", "run": false, "run": false, "run": false,
      "code": "SELECT customer_id,\n       SUM(CASE WHEN product = 'A' THEN amount ELSE 0 END) AS product_a,\n       SUM(CASE WHEN product = 'B' THEN amount ELSE 0 END) AS product_b,\n       SUM(CASE WHEN product = 'C' THEN amount ELSE 0 END) AS product_c\nFROM orders GROUP BY customer_id;"
     }
    ],

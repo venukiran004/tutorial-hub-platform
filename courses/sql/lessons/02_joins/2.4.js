@@ -282,10 +282,10 @@ LIMIT  1;
         {
           stem: "`SELECT department, name, MAX(salary) FROM employees GROUP BY department` — what does PostgreSQL do?",
           options: [
-            "Returns the highest-paid employee's name per department",
-            "Raises an error: `name` must appear in GROUP BY or in an aggregate, because a department has many names and none is 'the' name",
-            "Returns the first name alphabetically",
-            "Returns NULL for name"
+            "It returns each top earner's name per department",
+            "It raises an error: name is not grouped",
+            "It returns the first name alphabetically per group",
+            "It returns NULL for name in every department"
           ],
           answer: 1,
           why: "After grouping, only grouping columns and aggregates have one value per group. The highest-paid employee per department is a one-whole-row-per-group question: DISTINCT ON, or ROW_NUMBER over the partition."

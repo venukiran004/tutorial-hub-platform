@@ -31,7 +31,7 @@ EC.receiveLesson({
 
     { t: "p", text: "The slowest query is rarely the one to fix. A report that takes 40 seconds once a night costs 40 seconds a day; a 30-millisecond lookup that runs 2,000 times a minute costs 60 seconds a minute. **Rank by total time — calls × mean — not by the worst single duration**, and the list is short: a handful of statements account for most of the load. `pg_stat_statements` keeps that ranking for you; MySQL's performance schema and SQL Server's Query Store do the same." },
 
-    { t: "code", lang: "sql", title: "The ranking that finds the real cost (PostgreSQL)",
+    { t: "code", lang: "sql", run: false, title: "The ranking that finds the real cost (PostgreSQL)",
       hl: [1, 2, 3],
       code: `SELECT LEFT(query, 70) AS query, calls, ROUND(total_exec_time / 1000) AS total_s, ROUND(mean_exec_time) AS mean_ms,
        ROUND(100 * total_exec_time / SUM(total_exec_time) OVER (), 1) AS pct_of_load, rows / GREATEST(calls, 1) AS rows_per_call
@@ -154,7 +154,7 @@ ROLLBACK;
       ]
     },
 
-    { t: "code", lang: "sql", title: "Step 6: one fix, matched to the signature",
+    { t: "code", lang: "sql", run: false, title: "Step 6: one fix, matched to the signature",
       hl: [3, 8, 13],
       code: `-- signature: Seq Scan on orders, Rows Removed by Filter: 3,999,982, Filter: (customer_id = 4242)   ->  missing index
 CREATE INDEX CONCURRENTLY orders_customer_placed ON orders (customer_id, placed_at DESC);
@@ -177,7 +177,7 @@ ANALYZE events;
 
     { t: "p", text: "Sometimes the plan is fine, the estimates match, nothing spilled — and the query still takes seconds. Then the time is not in execution. **Lock waits**: the statement is blocked behind a transaction holding a row or table lock; `pg_stat_activity` shows `wait_event_type = Lock`. **Bloat**: a table with millions of dead rows from updates that VACUUM has not reclaimed, so a scan reads three times the live data. **Cold cache** after a restart or a large scan evicted the working set. **Connection storms**: hundreds of connections each planning and executing, contending for CPU — the fix is a pool (7.1), not a query change." },
 
-    { t: "code", lang: "sql", title: "The checks that separate a slow query from a slow database (PostgreSQL)",
+    { t: "code", lang: "sql", run: false, title: "The checks that separate a slow query from a slow database (PostgreSQL)",
       hl: [2, 7, 12],
       code: `-- is it waiting rather than working?
 SELECT pid, wait_event_type, wait_event, state, LEFT(query, 60) FROM pg_stat_activity WHERE state <> 'idle' AND wait_event_type = 'Lock';
@@ -291,10 +291,10 @@ SELECT COUNT(*), state FROM pg_stat_activity GROUP BY state;    -- 480 active on
         {
           stem: "`pg_stat_statements` shows query A at mean 40,000 ms, 31 calls, and query B at mean 30 ms, 2.1 million calls. Which do you fix first?",
           options: [
-            "A — it is a thousand times slower",
-            "B — total time is calls × mean: B is 63,000 seconds of load against A's 1,240; B is where the database's time goes",
-            "Both equally",
-            "Neither; add an index to both"
+            "A, because each call is a thousand times slower",
+            "B, because calls × mean is far larger for B",
+            "Both equally, since both are in the top list",
+            "Neither; add an index for both of them first"
           ],
           answer: 1,
           why: "Priority is total time, which is what the server spends, not the duration a single user notices. A 30 ms query at two million calls is the load; the 40-second report is a nightly footnote."

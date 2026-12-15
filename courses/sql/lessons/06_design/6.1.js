@@ -121,7 +121,7 @@ SELECT COUNT(*) FROM orders;                                        -- 12: nobod
 
     { t: "p", text: "COMMIT does not return until the transaction's log records are on durable storage — an `fsync`, which on a spinning disk is milliseconds and on an SSD is still far slower than memory. **That is why ten thousand single-row inserts in autocommit take minutes and the same rows in one transaction take seconds**: one flush per commit against one flush in total. It is also the dial that trades safety for speed: `synchronous_commit = off` acknowledges before the flush and can lose the last few hundred milliseconds of commits in a crash — acceptable for a metrics table, not for an order." },
 
-    { t: "code", lang: "sql", title: "One transaction versus ten thousand, and the dial",
+    { t: "code", lang: "sql", run: false, title: "One transaction versus ten thousand, and the dial",
       hl: [1, 5, 10],
       code: `-- autocommit: 10,000 INSERTs, 10,000 commits, 10,000 log flushes                  ~ 40-120 s on a network disk
 INSERT INTO events VALUES (...);   -- x 10,000
@@ -148,7 +148,7 @@ SET synchronous_commit = off;      -- per session or per transaction: fine for l
 
     { t: "p", text: "A pipeline step fails halfway — network, timeout, a bad row — and is re-run. If the step was 'INSERT today's rows', the re-run inserts today's rows again. **Atomicity inside one transaction does not help across two runs; what helps is making the step idempotent**: delete-then-insert the day's partition inside one transaction, or upsert on a natural key (6.3), or insert only rows not already present. Then re-running is safe by construction, and 'did it run twice' stops being a question anyone has to ask." },
 
-    { t: "code", lang: "sql", title: "Three idempotent load steps",
+    { t: "code", lang: "sql", run: false, title: "Three idempotent load steps",
       hl: [2, 3, 8, 13, 14],
       code: `-- 1. replace the period: delete then insert, in one transaction, so a failure leaves the old rows or the new rows, never neither
 BEGIN;
@@ -221,7 +221,7 @@ INSERT INTO load_runs (step, period, finished_at) VALUES ('daily_summary', :d, n
       ],
       hint: "Select the batch of order ids first. Insert into the archives with ON CONFLICT DO NOTHING so a re-run of a half-done batch is harmless. Delete items, then orders, WHERE order_id IN the batch. Loop until the batch is empty.",
       solution: {
-        lang: "sql",
+        lang: "sql", run: false,
         title: "archive_orders.sql",
         code: `-- one batch; the caller loops until it moves zero rows
 BEGIN;
@@ -262,10 +262,10 @@ COMMIT;
         {
           stem: "A pipeline step inserts a day's rows in one transaction. It succeeded yesterday and is accidentally re-run today. What happens, and what property was missing?",
           options: [
-            "Nothing — the transaction protects it",
-            "The day's rows are inserted again: atomicity makes one run all-or-nothing but says nothing about two runs; the step needed to be idempotent — replace the period, upsert, or insert only missing rows",
-            "It fails on the primary key, so it is safe",
-            "The second run rolls back the first"
+            "Nothing; the transaction protects it",
+            "The rows go in again; the step isn't idempotent",
+            "It fails on the primary key, so nothing is duplicated",
+            "The second run rolls back the first one"
           ],
           answer: 1,
           why: "A transaction guarantees the unit of work; idempotency guarantees the unit of work can be repeated. Both are needed for a load step that will, sooner or later, be run twice."

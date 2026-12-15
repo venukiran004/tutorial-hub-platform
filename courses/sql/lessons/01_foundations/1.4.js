@@ -285,9 +285,9 @@ ORDER  BY paid_revenue DESC;
           stem: "`SELECT SUM(CASE WHEN status = 'paid' THEN 1 END) / COUNT(*) FROM orders` returns 0 in PostgreSQL though 10 of 12 orders are paid. Why?",
           options: [
             "The CASE has no ELSE, so the SUM is NULL",
-            "Both sides are integers, so the division is integer division: 10 / 12 truncates to 0. Multiply by 1.0, cast, or use AVG of a 0/1 CASE",
-            "COUNT(*) is 0",
-            "SUM cannot be divided"
+            "Integer division truncates 10 / 12 to 0",
+            "COUNT(*) counts NULLs as zero rows",
+            "SUM over a CASE needs GROUP BY to divide"
           ],
           answer: 1,
           why: "The missing ELSE does not matter here — SUM skips the NULLs and still gives 10. The problem is integer arithmetic on the result. `AVG(CASE WHEN status = 'paid' THEN 1.0 ELSE 0 END)` gives 0.8333 on every engine."

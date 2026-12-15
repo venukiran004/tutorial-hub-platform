@@ -34,7 +34,11 @@ EC.receiveLesson({
 
     { t: "code", lang: "sql", title: "Previous amount, change, time since the last order and until the next",
       hl: [3, 4, 5, 6, 7],
-      code: `WITH ot AS ( ... one row per paid order with its amount ... )
+      code: `WITH ot AS (                  -- one row per paid order, with its amount
+  SELECT o.order_id, o.customer_id, o.placed_at, SUM(oi.qty * oi.unit_price) AS amount
+  FROM   orders o JOIN order_items oi ON oi.order_id = o.order_id
+  WHERE  o.status = 'paid' GROUP BY 1, 2, 3
+)
 SELECT customer_id, order_id, placed_at::DATE AS day, amount,
        LAG(amount)        OVER w AS prev_amount,
        amount - LAG(amount) OVER w AS change,
@@ -45,12 +49,12 @@ FROM   ot
 WINDOW w AS (PARTITION BY customer_id ORDER BY placed_at)
 ORDER  BY customer_id, placed_at;
 -- customer_id | order_id | day        | amount | prev_amount | change | prev_or_zero | since_prev        | until_next
--- 1           | 100      | 2025-01-05 | 42.00  | NULL        | NULL   | 0.00         | NULL              | 15 days 09:28
+-- 1           | 100      | 2025-01-05 | 42.00  | NULL        | NULL   | 0            | NULL              | 15 days 09:28
 -- 1           | 102      | 2025-01-20 | 76.00  | 42.00       | 34.00  | 42.00        | 15 days 09:28     | 53 days 19:05
 -- 1           | 108      | 2025-03-15 | 116.50 | 76.00       | 40.50  | 76.00        | 53 days 19:05     | NULL
--- 2           | 101      | 2025-01-06 | 85.00  | NULL        | NULL   | 0.00         | NULL              | 36 days 02:17
+-- 2           | 101      | 2025-01-06 | 85.00  | NULL        | NULL   | 0            | NULL              | 36 days 02:17
 -- 2           | 105      | 2025-02-11 | 27.50  | 85.00       | -57.50 | 85.00        | 36 days 02:17     | NULL
--- 3           | 110      | 2025-03-27 | 32.00  | NULL        | NULL   | 0.00         | NULL              | NULL
+-- 3           | 110      | 2025-03-27 | 32.00  | NULL        | NULL   | 0            | NULL              | NULL
 -- ...                                                                                                       (10 rows)`,
       caption: "`since_prev` is a feature: it is known at the moment of the order. `until_next` is a *label*: it is only known once the next order happens, and a row's value of it is NULL until then — which is exactly how a time-to-next-purchase target is built (7.2). Same function family, opposite sides of the prediction line."
     },
@@ -79,7 +83,7 @@ ORDER  BY customer_id, placed_at;
 
     { t: "p", text: "`FIRST_VALUE(amount) OVER (PARTITION BY customer_id ORDER BY placed_at)` returns each customer's first order amount on every row, as expected. `LAST_VALUE` with the same window returns **the current row's amount**, on every row — because the default frame runs from the start of the partition to the current row, and the last row of that frame is the current one. It is not wrong; it is the frame. The fix is to name a frame that reaches the end of the partition." },
 
-    { t: "code", lang: "sql", title: "FIRST_VALUE works by accident; LAST_VALUE needs the frame",
+    { t: "code", lang: "sql", run: false, title: "FIRST_VALUE works by accident; LAST_VALUE needs the frame",
       hl: [3, 4, 5],
       code: `SELECT customer_id, order_id, amount,
        FIRST_VALUE(amount) OVER w                                                        AS first_amount,
@@ -173,7 +177,7 @@ FROM   m ORDER BY month;
 
     { t: "p", text: "The minutes since a customer's previous event is `occurred_at − LAG(occurred_at)` partitioned by customer — the raw material of sessionisation (3.5), where a gap over some threshold starts a new session. `LAG … IGNORE NULLS` reads back to the most recent *non-null* value, which is the forward-fill of a sparse series: the last known price, the last recorded reading." },
 
-    { t: "code", lang: "sql", title: "Minutes since the previous event, and a forward fill with IGNORE NULLS",
+    { t: "code", lang: "sql", run: false, title: "Minutes since the previous event, and a forward fill with IGNORE NULLS",
       hl: [2, 3, 11],
       code: `SELECT event_id, customer_id, event_type, occurred_at,
        EXTRACT(epoch FROM (occurred_at - LAG(occurred_at) OVER (PARTITION BY customer_id ORDER BY occurred_at))) / 60
@@ -293,9 +297,9 @@ ORDER  BY customer_id, occurred_at;
           stem: "`LAST_VALUE(amount) OVER (PARTITION BY customer_id ORDER BY placed_at)` returns each row's own amount. Why?",
           options: [
             "LAST_VALUE is broken in most engines",
-            "With ORDER BY the default frame ends at CURRENT ROW, so the frame's last row is the current row; extend the frame to UNBOUNDED FOLLOWING or use FIRST_VALUE with a descending order",
-            "PARTITION BY resets it",
-            "It needs DISTINCT"
+            "The default frame ends at the current row",
+            "PARTITION BY resets it on every row",
+            "It needs DISTINCT to skip repeated amounts"
           ],
           answer: 1,
           why: "Value functions read an edge of the frame, and the default frame's right edge is the current row. FIRST_VALUE escapes the trap only because the default frame's left edge is always the partition's first row."

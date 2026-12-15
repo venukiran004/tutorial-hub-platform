@@ -156,7 +156,7 @@ SELECT c.country, COUNT(*) FROM orders o JOIN customers c ON c.customer_id = o.c
 
     { t: "p", text: "The vocabulary differs; the reading does not. SQLite's `EXPLAIN QUERY PLAN` prints `SCAN table` for a full scan and `SEARCH table USING INDEX name (col=?)` for an index lookup — no costs, no actuals, but the distinction that matters. MySQL's `EXPLAIN` gives a row per table with `type` (ALL = full scan, ref = index lookup), `key`, and estimated `rows`; `EXPLAIN ANALYZE` adds actuals from 8.0.18. DuckDB's `EXPLAIN ANALYZE` draws the tree as boxes with per-operator time. **In every one of them: find the full scans, find the estimate that was wrong, find the spill.**" },
 
-    { t: "code", lang: "sql", title: "SQLite: the plan lines that decide everything (measured on 400,000 orders)",
+    { t: "code", lang: "sql", run: false, title: "SQLite: the plan lines that decide everything (measured on 400,000 orders)",
       hl: [2, 5, 9],
       code: `EXPLAIN QUERY PLAN SELECT order_id FROM orders WHERE customer_id = 4242;
 -- SCAN orders                                                           15.1 ms   -- no index: every row examined
@@ -269,10 +269,10 @@ EXPLAIN QUERY PLAN SELECT order_id, placed_at FROM orders ORDER BY placed_at, or
         {
           stem: "An inner Index Scan shows `actual time=0.041..0.041 rows=1 loops=2140000`. How much time does that node account for?",
           options: [
-            "41 microseconds",
-            "About 88 seconds — actual time is per loop, and the node ran 2.14 million times",
-            "It cannot be determined",
-            "0.041 × 1 = 0.041 ms"
+            "41 microseconds, the time for a single loop",
+            "About 88 seconds: 0.041 ms × 2.14M loops",
+            "It cannot be determined from the plan",
+            "0.041 ms, since only one row came back"
           ],
           answer: 1,
           why: "Everything under a Nested Loop reports per-loop figures. Multiply by loops before judging the node; a cheap operation repeated millions of times is the most common slow query there is."

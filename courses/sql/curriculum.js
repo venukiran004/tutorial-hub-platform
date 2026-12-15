@@ -1,10 +1,12 @@
 /* ============================================================================
    SQL — CURRICULUM
    ----------------------------------------------------------------------------
-   Seven modules, in the order a query is understood: what the engine does
-   with the text, joins and grouping, windows and CTEs, then what happens
+   A start-here module, then seven modules in the order a query is understood:
+   what the engine does with the text, joins and grouping, windows and CTEs, then what happens
    under the hood — plans, indexes, transactions, schema — and finally the
-   query patterns an ML engineer writes every week.
+   query patterns an ML engineer writes every week, then projects and a final
+   assessment. SQL blocks written for PostgreSQL run in the page (assets/js/sqlrun.js);
+   blocks in another engine's dialect are marked run: false.
 
    Every lesson runs against the same six-table shop, built so the traps
    exist: a customer who never ordered, an order that was cancelled, a NULL
@@ -20,13 +22,38 @@
 
     trackLabels: { learn: "SQL", interview: "Interview" },
     trackBlurbs: {
-      learn: "Seven modules, in the order the engine itself works — every result table produced by running the query.",
+      learn: "A start-here module, seven modules in the order the engine itself works, then projects and a final assessment — every result produced by running the query, and every query runnable in the page.",
       interview: "A hundred and one questions, from the execution order to the tie-breaking window frame."
     },
 
-    published: ["1.1", "1.2", "1.3", "1.4", "1.5", "2.1", "2.2", "2.3", "2.4", "2.5", "2.6", "3.1", "3.2", "3.3", "3.4", "3.5", "4.1", "4.2", "4.3", "4.4", "4.5", "5.1", "5.2", "5.3", "5.4", "5.5", "5.6", "6.1", "6.2", "6.3", "6.4", "6.5", "6.6", "6.7", "7.1", "7.2", "7.3", "7.4", "7.5", "i1.1", "i1.2", "i1.3", "i1.4", "i1.5", "i1.6", "i1.7"],
+    published: ["0.1", "0.2", "0.3", "1.1", "1.2", "1.3", "1.4", "1.5", "2.1", "2.2", "2.3", "2.4", "2.5", "2.6", "3.1", "3.2", "3.3", "3.4", "3.5", "4.1", "4.2", "4.3", "4.4", "4.5", "5.1", "5.2", "5.3", "5.4", "5.5", "5.6", "6.1", "6.2", "6.3", "6.4", "6.5", "6.6", "6.7", "6.8", "7.1", "7.2", "7.3", "7.4", "7.5", "7.6", "8.1", "8.2", "8.3", "8.4", "8.5", "i1.1", "i1.2", "i1.3", "i1.4", "i1.5", "i1.6", "i1.7"],
 
     modules: [
+
+      /* ================================================================
+         PHASE 0 · START HERE
+         ================================================================ */
+      {
+        id: "start",
+        short: "M0",
+        dir: "00_start",
+        numFrom: 0,
+        phase: "Phase 0 · Start here",
+        title: "Start Here: Tables, Queries and Changes",
+        blurb: "What a relational database is, how to run every query in this course, reading one table with SELECT, and creating and changing data safely.",
+        outcome: "You can read any single table with filters, sorting and summaries, create a table with its rules, and change rows inside a transaction without fear.",
+        lessons: [
+          { id: "0.1", title: "Databases, Tables and Keys", difficulty: "foundation", minutes: 30, tier: "must",
+            summary: "What a DBMS adds to a file, rows and columns, primary and foreign keys, the catalog, the five command families, and running the course's SQL in the browser or locally.",
+            keywords: ["database", "dbms", "rdbms", "primary key", "foreign key", "schema", "ddl", "dml", "dcl", "tcl", "postgresql", "setup"] },
+          { id: "0.2", title: "Your First Queries: Reading One Table", difficulty: "foundation", minutes: 34, tier: "must",
+            summary: "SELECT, FROM, WHERE with AND/OR and their precedence, IN, BETWEEN, LIKE, IS NULL, ORDER BY, LIMIT, DISTINCT, CASE, and the first aggregates with GROUP BY and HAVING.",
+            keywords: ["select", "where", "and", "or", "in", "between", "like", "is null", "order by", "limit", "distinct", "case", "count", "group by"] },
+          { id: "0.3", title: "Creating Tables and Changing Data", difficulty: "foundation", minutes: 36, tier: "must",
+            summary: "Column types, CREATE TABLE with constraints and identity, INSERT, UPDATE, DELETE and RETURNING, the safe-change routine, upsert with ON CONFLICT, and ALTER, TRUNCATE and DROP.",
+            keywords: ["data types", "create table", "constraint", "identity", "insert", "update", "delete", "returning", "transaction", "upsert", "alter", "truncate", "drop"] }
+        ]
+      },
 
       /* ================================================================
          PHASE 1 · READING AND WRITING QUERIES
@@ -35,6 +62,7 @@
         id: "foundations",
         short: "M1",
         dir: "01_foundations",
+        numFrom: 1,
         phase: "Phase 1 · Reading and writing queries",
         title: "What a Query Means",
         blurb: "The logical order the engine follows, the three-valued logic that NULL brings, and the predicates and functions that shape a result.",
@@ -62,6 +90,7 @@
         id: "joins",
         short: "M2",
         dir: "02_joins",
+        numFrom: 2,
         phase: "Phase 1 · Reading and writing queries",
         title: "Joins and Grouping",
         blurb: "Every join is a row multiplication followed by a filter; every aggregate is a collapse. The surprises come from forgetting which happened first.",
@@ -95,6 +124,7 @@
         id: "windows",
         short: "M3",
         dir: "03_windows",
+        numFrom: 3,
         phase: "Phase 2 · Windows and CTEs",
         title: "Window Functions",
         blurb: "Aggregates that keep every row, rankings that respect ties, frames that define 'the last three', and the offsets that replace a self-join.",
@@ -122,6 +152,7 @@
         id: "ctes",
         short: "M4",
         dir: "04_ctes",
+        numFrom: 4,
         phase: "Phase 2 · Windows and CTEs",
         title: "Subqueries, CTEs and Reshaping",
         blurb: "Queries inside queries — where they are allowed, what they cost, when they recurse — and the reshaping of rows into columns and JSON into rows.",
@@ -152,6 +183,7 @@
         id: "performance",
         short: "M5",
         dir: "05_performance",
+        numFrom: 5,
         phase: "Phase 3 · Under the hood",
         title: "Plans, Indexes and Speed",
         blurb: "What the planner does with your text, how to read what it chose, the index structures it can use, and the predicates that stop it using them.",
@@ -182,6 +214,7 @@
         id: "design",
         short: "M6",
         dir: "06_design",
+        numFrom: 6,
         phase: "Phase 3 · Under the hood",
         title: "Transactions and Schema",
         blurb: "Correctness when many writers share a table, the statements that change data, and the shapes a schema takes for transactions and for analytics.",
@@ -207,7 +240,10 @@
             keywords: ["ddl", "alter table", "view", "materialized view", "stored procedure", "trigger", "migration", "expand contract"] },
           { id: "6.7", title: "Dialects and the Wider Ecosystem", difficulty: "core", minutes: 30, tier: "should",
             summary: "Where PostgreSQL, MySQL, SQLite, SQL Server, BigQuery, Snowflake and DuckDB differ; SQL against NoSQL; CAP in one paragraph; and how to choose.",
-            keywords: ["dialect", "postgresql", "mysql", "sqlite", "bigquery", "snowflake", "duckdb", "nosql", "cap"] }
+            keywords: ["dialect", "postgresql", "mysql", "sqlite", "bigquery", "snowflake", "duckdb", "nosql", "cap"] },
+          { id: "6.8", title: "Users, Roles and Row-Level Security", difficulty: "advanced", minutes: 34, tier: "should",
+            summary: "Login and group roles, GRANT and REVOKE on tables and columns, default privileges, views as a boundary, row-level security policies, and SQL injection.",
+            keywords: ["role", "grant", "revoke", "privilege", "least privilege", "view", "row level security", "policy", "sql injection"] }
         ]
       },
 
@@ -218,6 +254,7 @@
         id: "patterns",
         short: "M7",
         dir: "07_patterns",
+        numFrom: 7,
         phase: "Phase 4 · SQL for the ML engineer",
         title: "Patterns for Data Work",
         blurb: "The queries a data scientist writes every week — from Python, for features, for cohorts, for checks — and the classics every interview asks.",
@@ -237,9 +274,43 @@
             keywords: ["hash split", "random", "stratified sample", "tablesample", "reconciliation", "data checks"] },
           { id: "7.5", title: "The Interview Classics", difficulty: "advanced", minutes: 40, tier: "must",
             summary: "Second-highest salary, top three per department, employees paid more than their manager, consecutive logins, running totals, gaps, medians — every one verified against the shop.",
-            keywords: ["interview", "second highest", "top n per department", "consecutive days", "median", "running total", "classics"] }
+            keywords: ["interview", "second highest", "top n per department", "consecutive days", "median", "running total", "classics"] },
+          { id: "7.6", title: "Cleaning Data in SQL", difficulty: "core", minutes: 36, tier: "must",
+            summary: "Profiling, standardising text with a mapping table, safe parsing with pg_input_is_valid, survivor-rule deduplication, imputation with a flag, IQR outliers, and loading with a quarantine.",
+            keywords: ["data cleaning", "profiling", "trim", "regexp_replace", "pg_input_is_valid", "deduplication", "imputation", "outlier", "iqr", "quarantine"] }
+        ]
+      },
+      /* ================================================================
+         PHASE 5 · PROJECTS AND ASSESSMENT
+         ================================================================ */
+      {
+        id: "projects",
+        short: "M8",
+        dir: "08_projects",
+        numFrom: 8,
+        phase: "Phase 5 · Projects and assessment",
+        title: "Projects and Final Assessment",
+        blurb: "Four projects that combine the course into real jobs, each with its own dataset, tasks you check in the page, and a rubric, then a timed final assessment.",
+        outcome: "You can take a brief to a schema, a set of verified reports and a set of data checks, and solve unseen interview problems against the clock.",
+        lessons: [
+          { id: "8.1", title: "Project: An Employee Database", difficulty: "core", minutes: 60, tier: "must",
+            summary: "From a brief to five constrained tables, HR events as transactions with history, payroll and org-chart reports, and invariant checks that return nothing.",
+            keywords: ["project", "schema design", "self join", "recursive cte", "transaction", "data checks", "hr"] },
+          { id: "8.2", title: "Project: E-commerce Analytics", difficulty: "advanced", minutes: 60, tier: "must",
+            summary: "Revenue, average order value and category mix, top products per category, customer segments, a funnel, cohort retention, and running totals with moving averages, all on PostgreSQL.",
+            keywords: ["project", "kpi", "aov", "cohort", "retention", "funnel", "running total", "moving average", "segmentation"] },
+          { id: "8.3", title: "Project: Banking Transactions", difficulty: "advanced", minutes: 60, tier: "should",
+            summary: "Running balances and monthly statements from a signed ledger, five risk rules (velocity, impossible travel, structuring, dormancy, overdraft) as window queries, ledger checks, and a locked transfer function.",
+            keywords: ["project", "running balance", "window functions", "fraud", "velocity", "structuring", "statement", "plpgsql", "ledger"] },
+          { id: "8.4", title: "Project: A Small Warehouse", difficulty: "advanced", minutes: 60, tier: "should",
+            summary: "A star schema built from the shop, a generated date dimension, type 1 and type 2 dimensions, an idempotent incremental load with MERGE and a look-back, as-was and as-is reports, and reconciliation.",
+            keywords: ["project", "star schema", "fact table", "dimension", "scd type 2", "incremental load", "merge", "materialized view", "warehouse"] },
+          { id: "8.5", title: "Final Assessment: Twelve Problems", difficulty: "advanced", minutes: 60, tier: "must",
+            summary: "A mock interview: twelve problems from beginner to advanced (Nth salary, anti-joins, top-N per group, streaks, gaps, duplicates), each checked in the page, with hints and worked solutions kept separate.",
+            keywords: ["assessment", "mock interview", "nth highest salary", "gaps and islands", "duplicates", "top n per group", "capstone"] }
         ]
       }
+
 ,
 
       {

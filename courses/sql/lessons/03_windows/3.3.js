@@ -45,7 +45,7 @@ EC.receiveLesson({
       hl: [2, 3, 4, 12, 13],
       code: `SELECT name, salary,
        SUM(salary) OVER (ORDER BY salary)                                                         AS default_frame,
-       SUM(salary) OVER (ORDER BY salary ROWS  BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW)       AS rows_frame,
+       SUM(salary) OVER (ORDER BY salary, employee_id ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS rows_frame,
        SUM(salary) OVER (ORDER BY salary RANGE BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW)       AS range_frame
 FROM   employees ORDER BY salary, employee_id;
 -- name    | salary | default_frame | rows_frame | range_frame
@@ -110,7 +110,11 @@ FROM   employees ORDER BY salary, employee_id;
 
     { t: "code", lang: "sql", title: "Trailing, centred, remaining — and the count that says how full the window was",
       hl: [3, 4, 6, 7],
-      code: `WITH ot AS ( ... one row per paid order with its amount ... )
+      code: `WITH ot AS (                  -- one row per paid order, with its amount
+  SELECT o.order_id, o.customer_id, o.placed_at, SUM(oi.qty * oi.unit_price) AS amount
+  FROM   orders o JOIN order_items oi ON oi.order_id = o.order_id
+  WHERE  o.status = 'paid' GROUP BY 1, 2, 3
+)
 SELECT order_id, placed_at::DATE AS day, amount,
        ROUND(AVG(amount) OVER (ORDER BY placed_at ROWS BETWEEN 2 PRECEDING AND CURRENT ROW), 2)   AS ma3,        -- trailing: safe
        ROUND(AVG(amount) OVER (ORDER BY placed_at ROWS BETWEEN 1 PRECEDING AND 1 FOLLOWING), 2)   AS centred3,   -- uses the next row
@@ -145,7 +149,11 @@ FROM   ot ORDER BY placed_at;
 
     { t: "code", lang: "sql", title: "A 30-day rolling revenue, a salary band, and one-back in three frame modes",
       hl: [2, 12, 22, 23, 24],
-      code: `WITH ot AS ( ... )
+      code: `WITH ot AS (                  -- one row per paid order, with its amount
+  SELECT o.order_id, o.customer_id, o.placed_at, SUM(oi.qty * oi.unit_price) AS amount
+  FROM   orders o JOIN order_items oi ON oi.order_id = o.order_id
+  WHERE  o.status = 'paid' GROUP BY 1, 2, 3
+)
 SELECT order_id, placed_at::DATE AS day, amount,
        SUM(amount) OVER (ORDER BY placed_at RANGE BETWEEN INTERVAL '30 days' PRECEDING AND CURRENT ROW) AS rev_30d
 FROM   ot ORDER BY placed_at;
@@ -165,13 +173,15 @@ FROM   employees ORDER BY salary;
 -- a value band around each row: neighbours by proximity, not by position
 
 SELECT name, salary,
-       SUM(salary) OVER (ORDER BY salary ROWS   BETWEEN 1 PRECEDING AND CURRENT ROW) AS rows_prev1,
+       SUM(salary) OVER (ORDER BY salary, employee_id ROWS BETWEEN 1 PRECEDING AND CURRENT ROW) AS rows_prev1,   -- tie-breaker: see below
        SUM(salary) OVER (ORDER BY salary RANGE  BETWEEN 1 PRECEDING AND CURRENT ROW) AS range_prev1,
        SUM(salary) OVER (ORDER BY salary GROUPS BETWEEN 1 PRECEDING AND CURRENT ROW) AS groups_prev1
 FROM   employees ORDER BY salary, employee_id;
 -- Quentin | 125000 | 245000 | 250000 | 370000    ROWS: Priya + Quentin. RANGE: salary >= 124999 -> Quentin + Rosa. GROUPS: Priya's group + the 125k group.
 -- Rosa    | 125000 | 250000 | 250000 | 370000
--- Tomas   | 131000 | 256000 | 131000 | 381000    RANGE 1 PRECEDING over integer salaries is "within 1 pound": just himself`,
+-- Tomas   | 131000 | 256000 | 131000 | 381000    RANGE 1 PRECEDING over integer salaries is "within 1 pound": just himself
+-- ROWS counts positions, so without employee_id in its ORDER BY the order of the two 125k rows is undefined:
+-- PostgreSQL 16 and the in-browser engine put them in opposite orders and swap Quentin's and Rosa's rows_prev1.`,
       caption: "`RANGE … PRECEDING` needs a single ORDER BY column of a type the offset can be subtracted from — a timestamp with an interval, a number with a number. With ties, RANGE and GROUPS look back by value and by peer group; only ROWS looks back by position, and only ROWS gives tied rows different frames."
     },
 
@@ -291,10 +301,10 @@ FROM   employees WHERE salary IN (120000, 125000, 131000) ORDER BY salary, emplo
         {
           stem: "`SUM(salary) OVER (ORDER BY salary)` gives two employees with the same salary the same running total. Why?",
           options: [
-            "A bug in the engine",
-            "The default frame with ORDER BY is RANGE BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW, and RANGE includes all rows tied with the current one; write ROWS for a row-by-row running total",
-            "SUM ignores duplicates",
-            "The ORDER BY should be DESC"
+            "A known bug in how engines sort ties",
+            "The default frame is RANGE, which includes ties",
+            "SUM skips duplicate values inside a window frame",
+            "A window's ORDER BY must be descending"
           ],
           answer: 1,
           why: "RANGE frames are defined by the sort value, so peers share a frame. ROWS frames are positional and give each tied row its own frame — which then needs a tie-breaker in the ORDER BY to be deterministic."

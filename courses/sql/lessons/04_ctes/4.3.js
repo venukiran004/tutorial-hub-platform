@@ -146,7 +146,7 @@ GROUP  BY m.name HAVING COUNT(*) > 1 ORDER BY subtree_payroll DESC;
 
     { t: "p", text: "A recursive CTE can produce rows that exist in no table: start with one date, add a day each round, stop at the end date. It is the date spine of 1.5 on engines without `generate_series` — MySQL, SQLite, SQL Server — and it generates integers, months or any arithmetic sequence the same way. **The termination condition lives in the recursive member's WHERE; forget it and the series never ends.**" },
 
-    { t: "code", lang: "sql", title: "A week of dates from a single literal",
+    { t: "code", lang: "sql", run: false, title: "A week of dates from a single literal",
       hl: [2, 4],
       code: `WITH RECURSIVE days AS (
   SELECT DATE '2025-03-01' AS d
@@ -326,10 +326,10 @@ SELECT path FROM walk WHERE is_cycle;
         {
           stem: "In the recursive member, what does the CTE's own name refer to?",
           options: [
-            "All rows produced so far",
-            "Only the rows produced by the previous round — which is why each round descends exactly one level and why the recursion ends when a round produces nothing",
-            "The anchor's rows",
-            "The base table"
+            "All the rows produced so far",
+            "Only the previous round's rows",
+            "Only the anchor's rows, every round",
+            "The base table the anchor reads"
           ],
           answer: 1,
           why: "The working set is the last round's output. If the name referred to the accumulated result, every round would re-derive every earlier level and the recursion would never produce an empty round."

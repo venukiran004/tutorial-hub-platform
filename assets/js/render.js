@@ -131,7 +131,9 @@
         "</div>";
     }
     var cls = "codeblock" + (b.numbered === false ? "" : " numbered") + (b.flush ? " flush" : "");
-    var html = '<div class="' + cls + '">' + head +
+    // run: false marks a block that is not meant to execute as written (another
+    // engine's syntax, plan output, a fragment): the SQL runner skips it.
+    var html = '<div class="' + cls + '"' + (b.run === false ? ' data-run="0"' : "") + ">" + head +
       '<pre><code id="' + id + '" data-raw="' + esc(raw) + '">' + body + "</code></pre></div>";
     if (b.out) html += outBlock({ text: b.out, label: b.outLabel });
     if (b.caption) html += '<p class="cb-caption">' + inline(b.caption) + "</p>";
@@ -252,7 +254,7 @@
         // solution.out, and 518 solutions carried one that never reached the
         // page because only code, lang and title were forwarded.
         (s.code ? codeBlock({ code: s.code, lang: s.lang || "python", title: s.title || "solution.py",
-                              out: s.out, outLabel: s.outLabel, caption: s.caption, hl: s.hl })
+                              out: s.out, outLabel: s.outLabel, caption: s.caption, hl: s.hl, run: s.run })
                 : (s.out ? outBlock({ text: s.out, label: s.outLabel }) : "")) +
         (s.notes ? '<div class="sol-notes">' + body({ body: s.notes }) + "</div>" : "") +
         "</div>";

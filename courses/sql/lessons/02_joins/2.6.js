@@ -98,7 +98,7 @@ SELECT 'employee' AS source, employee_id AS id, name FROM employees;`,
 
     { t: "p", text: "A staging table after a re-run of the loader holds every customer once, two of them twice, and one of them a third time under a fresh id. **Three counts describe the damage — rows, distinct ids, distinct entities by business key — and they are three different numbers.** The GROUP BY … HAVING COUNT(*) > 1 over the business key lists the offenders; the counts say how many rows will go when they are removed." },
 
-    { t: "code", lang: "sql", title: "A staging table with three kinds of duplicate, and the three counts",
+    { t: "code", lang: "sql", run: false, title: "A staging table with three kinds of duplicate, and the three counts",
       hl: [7, 11, 12],
       code: `WITH staged AS (                                                 -- the loader ran twice for two customers,
   SELECT * FROM customers                                        -- and once more with a new surrogate id
@@ -143,7 +143,7 @@ FROM   staged;
 
     { t: "p", text: "Removing duplicates needs a rule for which copy survives — the lowest id, the most recent load, the one with the fewest NULLs. `DISTINCT` has no rule; it keeps one arbitrary exact copy and cannot see business-key duplicates at all. **`ROW_NUMBER() OVER (PARTITION BY key ORDER BY preference)` numbers the copies in preference order, and keeping `rn = 1` is a de-duplication with the survivor named.** 3.2 covers ROW_NUMBER properly; here it is the tool for the job, and the DELETE form is how the same rule is applied in place." },
 
-    { t: "code", lang: "sql", title: "One survivor per person, chosen by rule",
+    { t: "code", lang: "sql", run: false, title: "One survivor per person, chosen by rule",
       hl: [7, 8, 14, 15],
       code: `WITH staged AS (
   SELECT * FROM customers
@@ -217,7 +217,7 @@ ON CONFLICT (name, country, signed_up) DO UPDATE SET tier = EXCLUDED.tier;`,
       ],
       hint: "INTERSECT/EXCEPT give ids; wrap them in `WHERE customer_id IN (...)` to get names. The staging union must be UNION ALL — a UNION would remove the exact copies you are trying to detect. Event 99 differs only in id, so whole-row DISTINCT will not catch it.",
       solution: {
-        lang: "sql",
+        lang: "sql", run: false,
         title: "sets_and_dupes.sql",
         code: `-- (1) three lists
 SELECT name FROM customers WHERE customer_id IN (SELECT customer_id FROM orders INTERSECT SELECT customer_id FROM events) ORDER BY 1;
@@ -265,10 +265,10 @@ FROM   staged;
         {
           stem: "A report unions January's `(product, qty_sold)` with February's and some products vanish. Why?",
           options: [
-            "February had no sales for them",
-            "UNION removes rows identical across every column, so a product that sold the same quantity in both months collapses to one row; use UNION ALL, and tag the month",
-            "The columns are in the wrong order",
-            "NULLs in qty_sold"
+            "February had no sales for those products",
+            "UNION removed rows identical in both months",
+            "The two SELECTs list columns in different orders",
+            "UNION drops rows whose quantity is NULL"
           ],
           answer: 1,
           why: "UNION is concatenate-then-DISTINCT. Rows that are legitimately equal are deleted with no warning. UNION ALL keeps everything; a month column makes the rows distinct even under UNION."

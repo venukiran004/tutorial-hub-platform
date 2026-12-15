@@ -288,10 +288,10 @@ def fetch_orders(conn, *, customer_ids=None, statuses=None, since=None, sort="pl
         {
           stem: "Why does `cur.execute(\"... WHERE name = ?\", (name,))` prevent injection when escaping quotes does not?",
           options: [
-            "It escapes better",
-            "The value never becomes part of the SQL text: it is sent or bound separately, so the database parses only the program's SQL and treats the value purely as data whatever characters it contains",
+            "It escapes quotes more thoroughly",
+            "The value is sent apart from the SQL text",
             "The driver rejects dangerous strings",
-            "It runs in a transaction"
+            "It always runs the query inside a transaction"
           ],
           answer: 1,
           why: "Escaping tries to make data safe inside code; parameters keep data out of the code. Only the second is complete."

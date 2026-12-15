@@ -27,7 +27,7 @@ EC.receiveLesson({
 
     { t: "p", text: "`random()` gives a different split every run and every engine; a seed fixes the run but not the engine, and adding one row shifts everyone else's draw. **A hash of the entity key does not depend on anything but the key**: customer 3 is in the validation set today, next month, in PostgreSQL and in DuckDB, whether the table has eight rows or eight million. The bucket is the hash modulo 100; the split is a CASE over the bucket." },
 
-    { t: "code", lang: "sql", title: "70 / 15 / 15 by hash of customer_id (executed on DuckDB)",
+    { t: "code", lang: "sql", run: false, title: "70 / 15 / 15 by hash of customer_id (executed on DuckDB)",
       hl: [1, 2, 3, 8, 9],
       code: `SELECT customer_id, name, hash(customer_id) % 100 AS bucket,
        CASE WHEN hash(customer_id) % 100 < 70 THEN 'train'
@@ -56,7 +56,7 @@ SELECT customer_id, ('0x' || substr(md5(customer_id::VARCHAR), 1, 8))::BIGINT % 
 
     {"kind": "trace", "title": "Three samples, and only one of them is reproducible anywhere", "caption": "**A seeded random is reproducible within one engine and one session, and nowhere else** — the draw depends on row order and row count, so it changes the day a row is inserted and differs between engines. That is fine for a one-off look and wrong for a train/test split somebody must reproduce. **The hash-of-the-key method is the one that survives everything:** the same key always lands in the same bucket, on any engine, however the table grows. Stratifying is a different concern — row-number within each stratum — and TABLESAMPLE samples pages rather than rows, so it is fast and only approximately proportional.", "left": "method", "codeW": 190, "vars": ["reproducible?", "use for"], "steps": [{"code": "random() with a seed", "state": ["one engine, one session only", "a quick look"], "tone": "warn"}, {"code": "random() unseeded", "state": ["no - a new set every run", "nothing you must defend"], "changed": [0, 1], "tone": "crit"}, {"code": "ROW_NUMBER within each tier", "state": ["yes, given a deterministic order", "a stratified sample"], "changed": [0, 1], "tone": "good"}, {"code": "hash the key, keep a bucket range", "state": ["YES - anywhere, as the table grows", "a train/test split"], "changed": [0, 1], "tone": "violet"}, {"code": "TABLESAMPLE", "state": ["samples pages, not rows", "fast, approximate scans"], "changed": [0, 1], "tone": "accent"}], "t": "diagram", "id": "dg-7_4-02-0"},
 
-    { t: "code", lang: "sql", title: "Three ways to take a sample (executed)",
+    { t: "code", lang: "sql", run: false, title: "Three ways to take a sample (executed)",
       hl: [2, 3, 7, 8, 9, 13, 14],
       code: `-- 1. seeded random: reproducible within one engine and one session; the draw depends on row order and count
 SELECT setseed(0.42);
@@ -84,7 +84,7 @@ SELECT COUNT(*) FROM orders USING SAMPLE 50% (bernoulli, 1);              -- 8 o
 
 
 
-    { t: "code", lang: "sql", title: "Row-level split versus entity-level split (executed)",
+    { t: "code", lang: "sql", run: false, title: "Row-level split versus entity-level split (executed)",
       hl: [2, 3, 5, 6, 7, 11, 12, 16, 17],
       code: `-- split each ORDER at random: the same customer lands in both sides
 WITH s AS (SELECT o.order_id, o.customer_id, CASE WHEN hash(o.order_id) % 100 < 70 THEN 'train' ELSE 'test' END AS split FROM orders o)
@@ -231,7 +231,7 @@ FROM feature_table
       ],
       hint: "Wrap the UNION ALL in a CTE, LEFT JOIN the exceptions on chk, and filter with `bad IS DISTINCT FROM COALESCE(expected_bad, 0)`. For the reconciliation, COALESCE both sides to 0 after the FULL JOIN.",
       solution: {
-        lang: "sql",
+        lang: "sql", run: false,
         title: "checks.sql",
         code: `CREATE TABLE check_exceptions (chk TEXT PRIMARY KEY, expected_bad INTEGER NOT NULL, reason TEXT NOT NULL);
 INSERT INTO check_exceptions VALUES
@@ -277,10 +277,10 @@ ORDER BY d;`,
         {
           stem: "Why split on `hash(customer_id)` rather than `random()`?",
           options: [
-            "Hashes are more random",
-            "The hash depends only on the key: the same customer lands in the same fold on every run, on every engine, and with all their rows together — reproducible and grouped, which random() is neither",
-            "random() is slower",
-            "Hashes give exact proportions"
+            "Hashes are more random than random()",
+            "Each customer always lands in the same fold",
+            "random() is much slower on very large tables",
+            "Hashes give exactly the requested split"
           ],
           answer: 1,
           why: "A seed makes random() repeatable within one engine and row order; a hash makes the assignment a property of the entity."

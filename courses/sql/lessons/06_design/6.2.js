@@ -79,7 +79,7 @@ b.execute("UPDATE stock SET qty = ? WHERE product_id = 1", (qb - 4,))         # 
 
     { t: "p", text: "Raising the isolation level is one answer, but it is rarely the first one: it costs throughput, MySQL's REPEATABLE READ still permits the lost update, and SERIALIZABLE turns the bug into retries the code must handle. **The read-modify-write pattern itself is the problem, and there are three ways to remove it.**" },
 
-    { t: "code", lang: "sql", title: "Atomic, conditional, locked — all three executed against the same two-connection setup",
+    { t: "code", lang: "sql", run: false, title: "Atomic, conditional, locked — all three executed against the same two-connection setup",
       hl: [2, 3, 8, 9, 15, 16],
       code: `-- 1. atomic: let the database do the arithmetic. No read, so nothing to lose. The row lock serialises the two updates.
 UPDATE stock SET qty = qty - 3 WHERE product_id = 1;     -- A
@@ -149,7 +149,7 @@ UPDATE stock SET qty = 7 WHERE product_id = 1; COMMIT;
 
     { t: "h2", n: "04", text: "Write skew and the doctor problem", id: "skew" },
 
-    { t: "code", lang: "sql", title: "Two transactions each check the rule; together they break it (executed)",
+    { t: "code", lang: "sql", run: false, title: "Two transactions each check the rule; together they break it (executed)",
       hl: [3, 4, 5, 6, 12, 15],
       code: `-- rule: at least one doctor must be on call. Alice and Bob both are; each asks to go off call.
 -- A                                                   -- B
@@ -236,10 +236,10 @@ INSERT INTO bookings ... ;   -- only if the update hit`,
         {
           stem: "Why does `UPDATE stock SET qty = qty - 3` prevent the lost update when `SELECT qty` followed by `UPDATE stock SET qty = 7` does not?",
           options: [
-            "It is faster",
-            "There is no read for a concurrent write to invalidate: the database reads the current value under the row lock and writes the result in one step, so two such updates serialise correctly",
-            "It uses a higher isolation level",
-            "It bypasses MVCC"
+            "It is faster, so the race window is much smaller",
+            "The read and write happen in one locked step",
+            "It runs at a higher isolation level",
+            "It bypasses MVCC and writes in place"
           ],
           answer: 1,
           why: "The anomaly lives in the gap between the application's read and its write. Remove the gap and there is nothing to lose."

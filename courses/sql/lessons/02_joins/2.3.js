@@ -298,10 +298,10 @@ ORDER  BY 1;
         {
           stem: "`SELECT c.name FROM customers c JOIN orders o ON o.customer_id = c.customer_id` is meant to list customers who have ordered. What is wrong?",
           options: [
-            "Nothing — it lists exactly those customers",
-            "It returns one row per order, so Asha appears three times; the question is a yes/no per customer and should be EXISTS, or at least DISTINCT",
-            "It needs a LEFT JOIN",
-            "It should use IN"
+            "Nothing; it lists exactly those customers",
+            "Customers repeat, once per order they placed",
+            "It needs a LEFT JOIN to include every customer",
+            "An inner join drops customers with NULL ids"
           ],
           answer: 1,
           why: "A join multiplies. The SELECT list uses no column from orders, which is the sign that orders' rows are not wanted — only whether any exist. EXISTS answers that once per customer and stops at the first match."

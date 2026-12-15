@@ -30,7 +30,7 @@ EC.receiveLesson({
 
     { t: "p", text: "An index stores the column's values in sorted order. A predicate can use that order only if it compares **the stored value itself** — not a function of it, not a cast of it, not the result of arithmetic on it — against something that can be computed before the scan begins. **Column on one side, bare; a constant, parameter or other table's column on the other; and an operator the B-tree understands: `=`, `<`, `>`, `BETWEEN`, `IN`, `IS NULL`, prefix `LIKE`.** Everything that breaks this rule forces the engine to compute the left side for every row, which is a scan." },
 
-    { t: "code", lang: "sql", title: "The same rows, sargable and not (SQLite, 400,000 orders, index on placed_at, measured)",
+    { t: "code", lang: "sql", run: false, title: "The same rows, sargable and not (SQLite, 400,000 orders, index on placed_at, measured)",
       hl: [2, 5, 8, 11, 14],
       code: `SELECT COUNT(*) FROM orders WHERE substr(placed_at, 1, 7) = '2025-03';
 --   SCAN orders                                                                          22.8 ms   function on the column
@@ -210,7 +210,7 @@ ORDER  BY placed_at, order_id LIMIT 20;
       ],
       hint: "1 and 7 are ranges in disguise. 2 depends on whether the data can be normalised. 4 is already fine. 5 has no B-tree rewrite. 6 is the implicit cast. 8 is keyset.",
       solution: {
-        lang: "sql",
+        lang: "sql", run: false,
         title: "sargable_rewrites.sql",
         code: `-- 1  Not sargable: functions on placed_at. Rewrite as a half-open range on the bare column:
       WHERE placed_at >= '2025-03-01' AND placed_at < '2025-04-01'
@@ -256,9 +256,9 @@ ORDER  BY placed_at, order_id LIMIT 20;
           stem: "`WHERE placed_at::DATE = '2025-03-15'` scans a table that has an index on placed_at. Why, and what is the fix?",
           options: [
             "The index is on the wrong column",
-            "The cast is applied to the column, so every row's value must be computed before comparison and the sorted index order cannot be used; rewrite as `placed_at >= '2025-03-15' AND placed_at < '2025-03-16'`",
-            "DATE comparisons are never indexed",
-            "Add DISTINCT"
+            "The cast on the column hides it from the index",
+            "DATE comparisons can never use an index",
+            "The string literal must be cast to TIMESTAMP first"
           ],
           answer: 1,
           why: "Sargability is about the column being bare. The half-open range compares the stored timestamps directly against two constants, which is a contiguous slice of the index."

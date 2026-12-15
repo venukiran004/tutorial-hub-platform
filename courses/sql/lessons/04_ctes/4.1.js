@@ -275,10 +275,10 @@ ORDER  BY 1;
         {
           stem: "`WHERE customer_id = (SELECT customer_id FROM orders WHERE status = 'refunded')` works today and fails next month. Why?",
           options: [
-            "The subquery is too slow",
-            "It is a scalar subquery, so it must return one row; when a second refund appears it returns two and the comparison raises an error — the intent was membership, so write IN or EXISTS",
-            "status cannot be compared",
-            "refunded orders cannot be selected"
+            "The subquery becomes too slow as data grows",
+            "A second refund makes it return two rows",
+            "status cannot be compared inside a subquery",
+            "Refunded orders are archived every month"
           ],
           answer: 1,
           why: "A subquery in a comparison plays the scalar role and is held to one row. Data that happens to satisfy that today does not make the query correct; the shape of the question — 'any of' — asks for IN."

@@ -27,7 +27,7 @@ EC.receiveLesson({
 
     { t: "p", text: "Asha was `standard` until 1 February and `plus` afterwards; Dalia upgraded on 20 February. The customers table holds only the current value. **Join it onto orders and every January order is labelled `plus`** — a feature that did not exist when the order was placed, and one that, for a model predicting refunds or churn, quietly encodes 'this customer stayed long enough to upgrade'." },
 
-    { t: "code", lang: "sql", title: "Today's value on yesterday's rows, and the same join done as-of (executed on DuckDB)",
+    { t: "code", lang: "sql", run: false, title: "Today's value on yesterday's rows, and the same join done as-of (executed on DuckDB)",
       hl: [2, 8, 9, 10, 11],
       code: `-- leaky: the current tier on every order
 SELECT o.order_id, o.customer_id, o.placed_at::DATE AS d, c.tier AS tier_today
@@ -71,7 +71,7 @@ WHERE  o.customer_id IN (1, 4) ORDER BY o.order_id;`,
 
 
 
-    { t: "code", lang: "sql", title: "LATERAL, ranked window, native ASOF — same result (executed)",
+    { t: "code", lang: "sql", run: false, title: "LATERAL, ranked window, native ASOF — same result (executed)",
       hl: [2, 3, 4, 8, 9, 10, 15, 16],
       code: `-- 1. LATERAL with LIMIT 1: PostgreSQL, DuckDB; clearest, and uses an index on (customer_id, valid_from) per row
 LEFT JOIN LATERAL (SELECT tier FROM tier_history h
@@ -100,7 +100,7 @@ WHERE  o.customer_id IN (1, 4) ORDER BY o.order_id;
 
     { t: "p", text: "One row per order, features from the customer's history strictly before `placed_at`, and a label from the order itself. **Every join condition carries `b.placed_at < a.placed_at` or `e.occurred_at < a.placed_at`** — strictly less than, because the events at the exact moment of the order (the checkout event has the same timestamp) are part of the outcome, not the history." },
 
-    { t: "code", lang: "sql", title: "Order-level features and label (executed)",
+    { t: "code", lang: "sql", run: false, title: "Order-level features and label (executed)",
       hl: [6, 7, 8, 9, 10, 11, 15, 16, 19, 20, 21],
       code: `WITH ord AS (
   SELECT o.order_id, o.customer_id, o.placed_at, SUM(oi.qty * oi.unit_price) AS amount, o.status
@@ -144,7 +144,7 @@ WHERE  a.status <> 'cancelled' ORDER BY a.order_id;`,
       ]
     },
 
-    { t: "code", lang: "sql", title: "What the strict inequality excludes (executed)",
+    { t: "code", lang: "sql", run: false, title: "What the strict inequality excludes (executed)",
       hl: [1, 2],
       code: `SELECT o.order_id, o.placed_at, COUNT(e.event_id) FILTER (WHERE e.occurred_at <  o.placed_at) AS before_ok,
                                 COUNT(e.event_id) FILTER (WHERE e.occurred_at >= o.placed_at) AS leaked
@@ -155,7 +155,7 @@ WHERE  o.order_id IN (108, 110) GROUP BY ALL;
       caption: "A `<=` here would count the checkout event that *is* the order — a feature that equals the label. Same-day joins on dates rather than timestamps have the same problem: `e.occurred_at::DATE < o.placed_at::DATE` throws away the morning's events, and `<=` includes the afternoon's. Compare timestamps, strictly."
     },
 
-    { t: "code", lang: "sql", title: "The same features with window frames instead of a self-join (executed)",
+    { t: "code", lang: "sql", run: false, title: "The same features with window frames instead of a self-join (executed)",
       hl: [6, 7, 8, 10, 11],
       code: `WITH ord AS (
   SELECT o.order_id, o.customer_id, o.placed_at, SUM(oi.qty * oi.unit_price) AS amount
@@ -177,7 +177,7 @@ ORDER BY order_id;
 
     { t: "p", text: "Order-grain features exist only when an order happens. A churn model, a next-30-day-spend model, or anything scored on a schedule needs **features for every customer on every scoring date**, whether or not they did anything. That is a grid — customers × dates — with the same strictly-before aggregates computed against each grid date, and the label looked up in the window after it." },
 
-    { t: "code", lang: "sql", title: "Features on a fortnightly grid, and the forward-looking label (executed)",
+    { t: "code", lang: "sql", run: false, title: "Features on a fortnightly grid, and the forward-looking label (executed)",
       hl: [5, 6, 7, 12, 13, 18, 19],
       code: `WITH ord AS (
   SELECT o.order_id, o.customer_id, o.placed_at, SUM(oi.qty * oi.unit_price) AS amount
@@ -298,7 +298,7 @@ FROM   grid g ORDER BY 1, 2;`,
       ],
       hint: "The line key is (order_id, product_id). The product-wide 30-day units feature must exclude the current line and any other line at the same instant — strictly before covers both.",
       solution: {
-        lang: "sql",
+        lang: "sql", run: false,
         title: "line_features.sql",
         code: `WITH line AS (
   SELECT oi.order_id, oi.product_id, o.customer_id, o.placed_at, oi.qty, oi.unit_price AS paid_price
@@ -354,10 +354,10 @@ ORDER BY l.order_id, l.product_id;`,
         {
           stem: "A feature counts a customer's events with `e.occurred_at <= o.placed_at`. What is wrong?",
           options: [
-            "Nothing; the order's own events are history",
-            "Events at exactly placed_at — the checkout that is the order — are included, so the feature contains the outcome; use strictly less than",
-            "It should use dates, not timestamps",
-            "It needs a LATERAL"
+            "Nothing; the order's own events are part of history",
+            "It counts the checkout that is the order itself",
+            "It should compare dates, not timestamps",
+            "It needs a LATERAL join to be correct"
           ],
           answer: 1,
           why: "The executed check showed 2 events at or after order 108's timestamp, one of them the checkout event itself. Half-open windows, strictly before the as-of time."

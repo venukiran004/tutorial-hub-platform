@@ -22,7 +22,7 @@ EC.receiveLesson({
 
     { t: "p", text: "A B-tree index stores the indexed values in sorted order across pages, with a small tree of guide pages on top; finding a value is three or four page reads however large the table. Because the leaves are sorted, **everything that is contiguous in sort order is cheap: one value, a range, a prefix of a string, the minimum or maximum, and rows in that order for an ORDER BY.** Everything that is scattered in sort order is not: a suffix match, a value transformed by a function, or a condition on a column that is not the first in the index." },
 
-    { t: "code", lang: "sql", title: "What one index on placed_at serves (SQLite, 400,000 orders, measured)",
+    { t: "code", lang: "sql", run: false, title: "What one index on placed_at serves (SQLite, 400,000 orders, measured)",
       hl: [3, 6, 9, 12],
       code: `CREATE INDEX orders_placed ON orders (placed_at);
 
@@ -134,7 +134,7 @@ SELECT order_id, placed_at FROM orders WHERE customer_id = 4242 ORDER BY placed_
 
     { t: "p", text: "Three refinements, each for a specific shape of query. **A covering index** holds every column the query touches, so the engine answers from the index and never visits the table — PostgreSQL's `INCLUDE (col)` adds payload columns to the leaves without putting them in the sort. **A partial index** covers only the rows a WHERE clause selects — the 5 % of refunded orders — and is a fraction of the size, maintained only when those rows change. **An expression index** stores a computed value so a predicate written with that expression becomes sargable (5.4)." },
 
-    { t: "code", lang: "sql", title: "Covering, partial, expression — and the unique index that is a constraint (measured)",
+    { t: "code", lang: "sql", run: false, title: "Covering, partial, expression — and the unique index that is a constraint (measured)",
       hl: [2, 4, 8, 12, 16],
       code: `SELECT placed_at FROM orders WHERE customer_id = 4242;
 --   SEARCH orders USING COVERING INDEX orders_cust_placed (customer_id=?)     -- every column needed is in the index: no table visit
@@ -260,7 +260,7 @@ CREATE INDEX CONCURRENTLY orders_placed_brin ON orders USING BRIN (placed_at);  
       ],
       hint: "Q1 is (customer_id, occurred_at DESC). Q2 is a small subset by time: partial. Q3 is containment: GIN with jsonb_path_ops. Q4 is a range on an append-only time column: BRIN, or the B-tree from Q2 if it existed unfiltered. Q5 has a function on the column that a CHECK constraint could make unnecessary.",
       solution: {
-        lang: "sql",
+        lang: "sql", run: false,
         title: "events_indexes.sql",
         code: `-- Q1: the hot path. Equality on customer, order by time descending, LIMIT: one composite, DESC to match the read direction.
 CREATE INDEX CONCURRENTLY events_customer_time ON events (customer_id, occurred_at DESC);
@@ -304,7 +304,7 @@ ALTER TABLE events ADD CONSTRAINT events_type_lower CHECK (event_type = LOWER(ev
           options: [
             "`WHERE customer_id = 5`",
             "`WHERE customer_id = 5 AND placed_at > '2025-06-01'`",
-            "`WHERE placed_at > '2025-06-01'` — the leading column is absent, and the dates of all customers are scattered through the index",
+            "`WHERE placed_at > '2025-06-01'`",
             "`WHERE customer_id = 5 ORDER BY placed_at DESC LIMIT 5`"
           ],
           answer: 2,

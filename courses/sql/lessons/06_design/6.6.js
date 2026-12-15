@@ -25,7 +25,7 @@ EC.receiveLesson({
 
 
 
-    { t: "code", lang: "sql", title: "The everyday ALTERs (executed on DuckDB and SQLite)",
+    { t: "code", lang: "sql", run: false, title: "The everyday ALTERs (executed on DuckDB and SQLite)",
       hl: [1, 3, 5, 8, 11, 14],
       code: `ALTER TABLE customers ADD COLUMN email TEXT;                          -- cheap: metadata only, NULL for existing rows
 ALTER TABLE customers ADD COLUMN first_name TEXT;
@@ -60,7 +60,7 @@ ALTER TABLE orders ALTER COLUMN order_id TYPE BIGINT;                  -- expens
     {"kind": "trace", "title": "A view is a name; a materialised view is a table", "caption": "**A plain view saves nothing — its query runs every time — so it is a naming and access-control tool, not a performance one.** The failure that follows is specific and common: a view containing GROUP BY or DISTINCT may not let the planner push an outer WHERE through it, so filtering one customer out of a big view aggregates the whole table and then discards almost all of it. **Materialising it changes the kind of object: it is stored, it can be indexed, and it is stale until refreshed.** Freshness is the price, and it is the whole decision.", "left": "object", "codeW": 190, "vars": ["stored?", "indexable", "cost"], "steps": [{"code": "VIEW", "state": ["no - the query reruns", "no", "names a concept, hides a rule"], "tone": "accent"}, {"code": "...with GROUP BY or DISTINCT", "state": ["no", "no", "an outer WHERE may not push down"], "changed": [2], "tone": "crit"}, {"code": "MATERIALIZED VIEW", "state": ["yes - it is a table", "yes", "stale until refreshed"], "changed": [0, 1, 2], "tone": "good"}, {"code": "a view on a view on a view", "state": ["no", "no", "a query nobody can EXPLAIN"], "changed": [0, 1, 2], "tone": "crit"}], "t": "diagram", "id": "dg-6_6-02-0"},
 
 
-    { t: "code", lang: "sql", title: "A view that names a business concept, and the queries that use it (executed)",
+    { t: "code", lang: "sql", run: false, title: "A view that names a business concept, and the queries that use it (executed)",
       hl: [1, 2, 3, 6, 10, 11],
       code: `CREATE VIEW paid_orders AS
 SELECT o.order_id, o.customer_id, o.placed_at, SUM(oi.qty * oi.unit_price) AS amount
@@ -102,7 +102,7 @@ REFRESH MATERIALIZED VIEW CONCURRENTLY customer_revenue;                     -- 
     {"kind": "flow", "title": "The WHEN clause is what stops an audit trigger lying", "caption": "**Without it the trigger fires on every UPDATE of the column, including the ones that set it to the value it already had** — so the audit log fills with changes that did not happen, and “who changed this” becomes unanswerable. One line comparing old to new makes the log mean something. **The general caution about triggers is that they are invisible at the call site:** the application sees one UPDATE and the database does three things, so a slow write has a cause that is not in any query the application wrote. Which is also why a function is the safer default: it computes, and changes nothing.", "cols": 3, "nodes": [{"id": "t", "label": "AFTER UPDATE OF tier, FOR EACH ROW", "sub": "four updates arrive", "tone": "accent"}, {"id": "w", "label": "WHEN OLD.tier IS NOT NEW.tier", "sub": "only real changes pass", "tone": "violet"}, {"id": "a", "label": "Two audit rows, not four", "sub": "the log now means something", "tone": "good"}, {"id": "i", "label": "But a trigger is invisible at the call site", "sub": "one UPDATE, three things happen", "tone": "crit"}, {"id": "f", "label": "A function computes and changes nothing", "sub": "callable in any SELECT - the safer default", "tone": "good"}, {"id": "p", "label": "A procedure owns its own transaction", "sub": "for a job, not for a query", "tone": "accent"}], "edges": [["t", "w"], ["w", "a"], ["a", "i"], ["i", "f"], ["f", "p"]], "t": "diagram", "id": "dg-6_6-03-1"},
 
 
-    { t: "code", lang: "sql", title: "An audit trigger that fires only on a real change (executed on SQLite; PostgreSQL uses a trigger function)",
+    { t: "code", lang: "sql", run: false, title: "An audit trigger that fires only on a real change (executed on SQLite; PostgreSQL uses a trigger function)",
       hl: [2, 3, 4, 7, 8, 9, 10],
       code: `CREATE TABLE customers_audit (audit_id INTEGER PRIMARY KEY AUTOINCREMENT, customer_id INTEGER, old_tier TEXT, new_tier TEXT, changed_at TEXT DEFAULT CURRENT_TIMESTAMP);
 CREATE TRIGGER customers_tier_audit AFTER UPDATE OF tier ON customers FOR EACH ROW
@@ -122,7 +122,7 @@ SELECT audit_id, customer_id, old_tier, new_tier FROM customers_audit;
       caption: "Triggers are right for two things: audit, because they see every path including the console; and invariants that a constraint cannot express, such as 'a closed order cannot gain items'. They are wrong for business logic — hidden, hard to test, and a surprise to the next person's UPDATE."
     },
 
-    { t: "code", lang: "sql", title: "A function used in queries, a procedure that owns a transaction (PostgreSQL)",
+    { t: "code", lang: "sql", run: false, title: "A function used in queries, a procedure that owns a transaction (PostgreSQL)",
       hl: [1, 2, 6, 9, 10, 15],
       code: `-- a function: reusable expression, callable in any SELECT
 CREATE FUNCTION order_amount(p_order_id BIGINT) RETURNS NUMERIC LANGUAGE sql STABLE AS $$
@@ -158,7 +158,7 @@ CALL archive_old_orders(DATE '2024-07-01', 1000);`,
 
     { t: "p", text: "A migration is a script that moves the schema from one version to the next, kept in version control beside the code, applied by a tool (Alembic, Flyway, Liquibase, dbmate, Django, Rails) that records which have run in a `schema_migrations` table. **Every environment reaches the same schema by the same path**, and the diff between production and a laptop is a list of unapplied files, not an archaeology project." },
 
-    { t: "code", lang: "sql", title: "Two migrations, and what makes them safe",
+    { t: "code", lang: "sql", run: false, title: "Two migrations, and what makes them safe",
       hl: [2, 3, 5, 9, 10, 11],
       code: `-- 0042_add_customer_email.sql
 ALTER TABLE customers ADD COLUMN email TEXT;                                    -- nullable: no rewrite, no lock of note
@@ -218,7 +218,7 @@ UPDATE customers SET email = ... WHERE email IS NULL AND customer_id BETWEEN :lo
 </svg>`
     },
 
-    { t: "code", lang: "sql", title: "What the rename does without expand–contract (executed on SQLite)",
+    { t: "code", lang: "sql", run: false, title: "What the rename does without expand–contract (executed on SQLite)",
       hl: [1, 4],
       code: `ALTER TABLE orders RENAME COLUMN placed_at TO ordered_at;
 -- SQLite rewrites the view definition to match; PostgreSQL does the same for views it knows about.
@@ -260,7 +260,7 @@ order_id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY`,
       ],
       hint: "Add the two columns nullable. Dual-write. Backfill in batches with a split rule and a fallback. Switch readers. Then, and only then, drop `name` — or keep it, generated from the two.",
       solution: {
-        lang: "sql",
+        lang: "sql", run: false,
         title: "migrations/",
         code: `-- 0051_expand_customer_name.sql              (deploy 1: schema only; old code untouched)
 ALTER TABLE customers ADD COLUMN first_name TEXT, ADD COLUMN last_name TEXT;      -- nullable: metadata only
@@ -307,10 +307,10 @@ CREATE VIEW customers_legacy AS SELECT *, concat_ws(' ', first_name, last_name) 
         {
           stem: "Why is renaming a column on a live table done in three deploys rather than one ALTER?",
           options: [
-            "ALTER RENAME is slow",
-            "Because code that names the old column is running and cannot be redeployed in the same instant; expand–contract keeps both names valid until every consumer has moved, so each deploy is compatible with the one before it",
-            "Views would break",
-            "It is a PostgreSQL limitation"
+            "ALTER ... RENAME locks the table for hours",
+            "Running code still uses the old name",
+            "Views on the table would stop working",
+            "PostgreSQL cannot rename a column in place"
           ],
           answer: 1,
           why: "The rename itself is instant. The problem is the contract with every consumer, and the database only knows about the ones inside it."

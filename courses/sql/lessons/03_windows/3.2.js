@@ -109,7 +109,7 @@ FROM   employees ORDER BY salary DESC, name;
 
     { t: "p", text: "'The three best-paid people in each department' is a ranking partitioned by department, filtered to rank ≤ 3. Because a window cannot be filtered in its own WHERE (3.1), the ranking goes in a subquery and the filter outside — or in QUALIFY. **Which ranking function you use decides what happens in engineering, where the third and fourth salaries tie**: ROW_NUMBER returns exactly three, RANK and DENSE_RANK return four, and only the question can tell you which is right." },
 
-    { t: "code", lang: "sql", title: "Top three per department, and what the tie does to it",
+    { t: "code", lang: "sql", run: false, title: "Top three per department, and what the tie does to it",
       hl: [3, 4, 5, 15],
       code: `SELECT department, name, salary, rn, rnk, dr
 FROM   (SELECT *,
@@ -290,7 +290,7 @@ WHERE  rn = 1 AND status <> 'paid';
           stem: "Salaries in a department are 150, 131, 125, 125, 98. What does 'top 3 by salary' return under ROW_NUMBER, RANK and DENSE_RANK?",
           options: [
             "3, 3 and 3 rows",
-            "3 rows, 4 rows and 4 rows — ROW_NUMBER cuts one of the tied 125s arbitrarily; RANK and DENSE_RANK both rank them 3 and keep both",
+            "3, 4 and 4 rows",
             "3, 4 and 5 rows",
             "4, 4 and 4 rows"
           ],

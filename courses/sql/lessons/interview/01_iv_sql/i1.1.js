@@ -146,7 +146,7 @@ EC.receiveLesson({
    "body": [
     {
      "t": "code",
-     "lang": "sql",
+     "lang": "sql", "run": false, "run": false, "run": false,
      "code": "SELECT name,\n       CASE WHEN score >= 90 THEN 'A'\n            WHEN score >= 80 THEN 'B'\n            WHEN score >= 70 THEN 'C'\n            ELSE 'F'\n       END AS grade\nFROM students;"
     }
    ],

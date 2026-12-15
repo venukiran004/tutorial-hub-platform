@@ -112,7 +112,11 @@ FROM   ot ORDER BY placed_at;
 
     { t: "code", lang: "sql", title: "Per-customer total, count, running total and share on every order",
       hl: [3, 4, 5, 6],
-      code: `WITH ot AS ( ... one row per paid order, as above ... )
+      code: `WITH ot AS (                  -- one row per paid order, with its amount
+  SELECT o.order_id, o.customer_id, o.placed_at, SUM(oi.qty * oi.unit_price) AS amount
+  FROM   orders o JOIN order_items oi ON oi.order_id = o.order_id
+  WHERE  o.status = 'paid' GROUP BY 1, 2, 3
+)
 SELECT c.name, order_id, amount,
        SUM(amount)   OVER (PARTITION BY customer_id)                    AS customer_total,
        COUNT(*)      OVER (PARTITION BY customer_id)                    AS customer_orders,
@@ -179,7 +183,7 @@ ORDER  BY department, salary DESC;
 
     { t: "p", text: "A window function is evaluated at the SELECT step, after WHERE, GROUP BY and HAVING have finished (1.1). So it can appear in SELECT and in ORDER BY, and nowhere earlier: **`WHERE salary > AVG(salary) OVER (…)` is an error on every engine**, because the window has not been computed when WHERE runs. To filter on a window value, compute it in a subquery or CTE and filter outside — or use QUALIFY on the engines that have it. It also runs *after* GROUP BY, so a window over an aggregate — `SUM(SUM(amount)) OVER ()` — is legal and common: the outer SUM is the window, the inner one the group aggregate." },
 
-    { t: "code", lang: "sql", title: "Filtering on a window value: wrap it",
+    { t: "code", lang: "sql", run: false, title: "Filtering on a window value: wrap it",
       hl: [1, 5, 6, 7, 12],
       code: `SELECT name, salary FROM employees WHERE salary > AVG(salary) OVER (PARTITION BY department);
 -- ERROR: window functions are not allowed in WHERE
@@ -248,7 +252,7 @@ FROM   ot GROUP BY customer_id ORDER BY total DESC;
       ],
       hint: "The tier share needs the tier on the order row — join customers in the CTE — and then `SUM(amount) OVER (PARTITION BY tier) / SUM(amount) OVER ()`. For 'larger than the customer's average', the comparison column is `AVG(amount) OVER (PARTITION BY customer_id)`; filter it in an outer query.",
       solution: {
-        lang: "sql",
+        lang: "sql", run: false,
         title: "orders_in_context.sql",
         code: `WITH ot AS (
   SELECT o.order_id, o.customer_id, c.name, c.tier, o.placed_at, SUM(oi.qty * oi.unit_price) AS amount
@@ -298,10 +302,10 @@ WHERE  amount > cust_avg ORDER BY order_id;
         {
           stem: "What is the difference between `SUM(amount) OVER (PARTITION BY customer_id)` and `SUM(amount) … GROUP BY customer_id`?",
           options: [
-            "None — they return the same rows",
-            "Both compute the per-customer sum, but the window version keeps every input row and writes the sum on each, while GROUP BY collapses each customer to one row",
-            "The window version ignores NULLs",
-            "GROUP BY is a window with an empty frame"
+            "None; they return exactly the same rows",
+            "The window keeps every row; GROUP BY collapses",
+            "The window version ignores NULL amounts",
+            "GROUP BY is simply a window with an empty frame"
           ],
           answer: 1,
           why: "OVER annotates; GROUP BY reduces. The window form is what you need when a per-row value must be compared with its group's value — a share, a difference, a rank."

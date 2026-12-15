@@ -70,7 +70,7 @@ SELECT (NULL > 5) IS NOT TRUE AS not_true, (NULL > 5) IS FALSE AS is_false, (NUL
 
     { t: "p", text: "The filter `country <> 'GB'` reads as 'everyone outside the UK'. It is not. For Dalia, whose country is NULL, the comparison is unknown, the gate treats unknown as false, and she is gone — **from both sides**: she is not in `= 'GB'` and not in `<> 'GB'`, and the two together do not add up to everyone." },
 
-    { t: "code", lang: "sql", title: "A filter and its complement do not cover the table",
+    { t: "code", lang: "sql", run: false, title: "A filter and its complement do not cover the table",
       hl: [1, 8, 12],
       code: `SELECT name, country FROM customers WHERE country <> 'GB' ORDER BY name;
 -- name  | country
@@ -133,7 +133,7 @@ WHERE NOT country <=> 'GB'                        -- MySQL`,
 
     { t: "p", text: "`x NOT IN (a, b, c)` is shorthand for `x <> a AND x <> b AND x <> c`. **If any element of the list is NULL, one term is unknown, the AND is at best unknown, and no row passes — the query returns nothing.** And the trap has a second side: if `x` itself is NULL, every term is unknown and that row is dropped, whatever the list holds. A subquery in the list can contain a NULL you never wrote, which is how a query that worked for a year returns zero rows the first time a lookup table gains a null." },
 
-    { t: "code", lang: "sql", title: "Both sides of NOT IN, and the form that means what you meant",
+    { t: "code", lang: "sql", run: false, title: "Both sides of NOT IN, and the form that means what you meant",
       hl: [1, 4, 8, 16],
       code: `SELECT name FROM customers WHERE country NOT IN ('GB');            -- Bruno, Emeka, Fatou, Iker, Mara (5 rows)
 --   Dalia is dropped: NULL <> 'GB' is unknown. The NULL is on the LEFT.
@@ -304,10 +304,10 @@ SELECT name, CASE WHEN country IS NULL THEN 'unknown' ELSE country END FROM cust
         {
           stem: "`SELECT name FROM products WHERE category NOT IN (SELECT category FROM products WHERE unit_price < 30)` returns zero rows. Why?",
           options: [
-            "No product costs less than 30",
-            "The subquery returns a NULL (the gift card's category); `x NOT IN (…, NULL)` expands to `… AND x <> NULL`, which is unknown for every row, so nothing passes",
-            "NOT IN is not allowed with subqueries",
-            "The products table is empty"
+            "No product costs under 30, so the subquery is empty",
+            "The subquery yields a NULL, so NOT IN is never true",
+            "NOT IN cannot be combined with a subquery",
+            "Both queries read the same table at once"
           ],
           answer: 1,
           why: "One NULL in a NOT IN list makes the whole predicate unknown for every row. Add `AND category IS NOT NULL` inside the subquery, or rewrite as NOT EXISTS, which compares nothing with NULL."

@@ -71,7 +71,7 @@ EC.receiveLesson({
 </svg>`
     },
 
-    { t: "code", lang: "sql", title: "shop.sql — the whole dataset, runnable in PostgreSQL, DuckDB or SQLite",
+    { t: "code", lang: "sql", run: false, title: "shop.sql — the whole dataset, runnable in PostgreSQL, DuckDB or SQLite",
       code: `CREATE TABLE customers (
     customer_id  INTEGER PRIMARY KEY,
     name         TEXT NOT NULL,
@@ -460,10 +460,10 @@ SELECT DISTINCT e.department FROM employees e ORDER BY e.department DESC LIMIT 2
         {
           stem: "`SELECT name, salary * 12 AS annual FROM employees WHERE annual > 1500000` fails in PostgreSQL. Why?",
           options: [
-            "Multiplication is not allowed in SELECT",
-            "WHERE is evaluated before SELECT, so the alias `annual` does not exist yet; repeat the expression in WHERE or wrap the query",
-            "The alias needs double quotes",
-            "salary is an INTEGER"
+            "Multiplication is not allowed in a WHERE clause",
+            "WHERE runs before SELECT, so `annual` is undefined",
+            "An alias must be double-quoted to be used in WHERE",
+            "salary * 12 overflows the INTEGER type"
           ],
           answer: 1,
           why: "The logical order is FROM, WHERE, GROUP BY, HAVING, SELECT, DISTINCT, ORDER BY, LIMIT. Aliases are created at the SELECT step and are visible to ORDER BY, which runs later — and not to WHERE, which runs earlier."

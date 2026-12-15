@@ -57,7 +57,7 @@ GROUP  BY 1 ORDER BY 1;
       ["Crosstab", "PostgreSQL's pivot, from the `tablefunc` extension: `crosstab(sql, categories_sql)` with the output columns still declared in the call."]
     ]},
 
-    { t: "code", lang: "sql", title: "Native pivots, where they exist — and the column list they still need",
+    { t: "code", lang: "sql", run: false, title: "Native pivots, where they exist — and the column list they still need",
       hl: [2, 8, 15],
       code: `-- DuckDB: PIVOT discovers the values, which is convenient in a notebook and unstable in production
 PIVOT (SELECT DATE_TRUNC('month', o.placed_at)::DATE AS month, COALESCE(p.category, 'uncategorised') AS category, oi.qty * oi.unit_price AS amount
@@ -85,7 +85,7 @@ SELECT * FROM crosstab(
 
     { t: "p", text: "Unpivoting a wide table means emitting one row per named column, with the column's name as a value. **UNION ALL is the portable form** — one SELECT per column, each tagging its name — and it reads the source table once per column. **A VALUES list in a LATERAL join reads the table once**: for each wide row, a three-row VALUES referencing that row's columns produces the three long rows. Native UNPIVOT in SQL Server, Oracle, DuckDB and Snowflake compiles to the same thing." },
 
-    { t: "code", lang: "sql", title: "Three unpivots of the same wide table",
+    { t: "code", lang: "sql", run: false, title: "Three unpivots of the same wide table",
       hl: [3, 4, 5, 10, 11],
       code: `WITH wide AS ( ... month, kitchen, office, audio -- the pivot above with COALESCE(…, 0) ... )
 -- 1. UNION ALL: one branch per column, portable everywhere
@@ -154,7 +154,7 @@ ORDER  BY w.month, v.category;
 
     { t: "p", text: "A pivot over 'whatever categories exist' cannot be one static SQL statement, because the statement's columns would depend on the data it reads. The options are honest about that. **Generate the SQL**: query the distinct values, build the FILTER list in Python or a stored procedure, run the generated statement — the columns are fixed at the moment the text is built. **Pivot on the client**: fetch the long form and let `pandas.pivot_table` make the columns, which is what it is for. **Or keep it long and let the presentation layer pivot**, which is what most BI tools do." },
 
-    { t: "code", lang: "sql", title: "A pivot whose column list comes from the data — built, not written",
+    { t: "code", lang: "sql", run: false, title: "A pivot whose column list comes from the data — built, not written",
       code: `-- PostgreSQL: build the statement from the distinct values, then execute it
 DO $$
 DECLARE cols TEXT; sql TEXT;
@@ -240,7 +240,7 @@ GROUP  BY c.name ORDER BY c.name;
       ],
       hint: "The LEFT JOIN chain must carry `status = 'paid'` in the ON clause (2.2). For the round-trip check, `long_original EXCEPT unpivoted` and `unpivoted EXCEPT long_original` should both be empty once zero cells are dropped.",
       solution: {
-        lang: "sql",
+        lang: "sql", run: false,
         title: "pivot_roundtrip.sql",
         code: `-- (1) wide, every customer, zeros, total
 WITH wide AS (
@@ -303,10 +303,10 @@ SELECT 'invented by round trip', * FROM (SELECT * FROM unpivoted EXCEPT SELECT *
         {
           stem: "Why can a standard SQL query not pivot on 'whatever categories exist in the data'?",
           options: [
-            "Because pivots require an extension",
-            "Because a query's output columns are fixed when it is parsed, before any data is read; the category list must be written into the query, generated into it, or the pivot done on the client",
-            "Because GROUP BY cannot use FILTER",
-            "Because categories can be NULL"
+            "Pivots require a database extension",
+            "Output columns are fixed before data is read",
+            "GROUP BY cannot be combined with an aggregate FILTER",
+            "Categories might contain NULL values"
           ],
           answer: 1,
           why: "Result shape is a contract the planner and the caller rely on. DuckDB's PIVOT relaxes it for exploration; everywhere else the columns are named in the statement or in the code that generates it."

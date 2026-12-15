@@ -79,7 +79,7 @@ EC.receiveLesson({
     },
     {
      "t": "code",
-     "lang": "sql",
+     "lang": "sql", "run": false, "run": false, "run": false,
      "code": "SELECT date, revenue,\n       revenue - LAG(revenue, 1) OVER (ORDER BY date) AS daily_change,\n       LEAD(revenue, 1) OVER (ORDER BY date) AS next_day_revenue\nFROM daily_sales;"
     }
    ],
@@ -92,7 +92,7 @@ EC.receiveLesson({
    "body": [
     {
      "t": "code",
-     "lang": "sql",
+     "lang": "sql", "run": false, "run": false, "run": false,
      "code": "SELECT date, amount,\n       AVG(amount) OVER (ORDER BY date ROWS BETWEEN 6 PRECEDING AND CURRENT ROW) AS avg_7d\nFROM daily_sales;"
     }
    ],
@@ -117,7 +117,7 @@ EC.receiveLesson({
    "body": [
     {
      "t": "code",
-     "lang": "sql",
+     "lang": "sql", "run": false, "run": false, "run": false,
      "code": "SELECT * FROM (\n    SELECT *, DENSE_RANK() OVER (PARTITION BY dept ORDER BY salary DESC) AS rk\n    FROM employees\n) t WHERE rk <= 3;"
     }
    ],
@@ -130,7 +130,7 @@ EC.receiveLesson({
    "body": [
     {
      "t": "code",
-     "lang": "sql",
+     "lang": "sql", "run": false, "run": false, "run": false,
      "code": "SELECT name, salary,\n       CUME_DIST() OVER (ORDER BY salary) AS cumulative_pct,\n       PERCENT_RANK() OVER (ORDER BY salary) AS percent_rank\nFROM employees;"
     }
    ],
@@ -143,7 +143,7 @@ EC.receiveLesson({
    "body": [
     {
      "t": "code",
-     "lang": "sql",
+     "lang": "sql", "run": false, "run": false, "run": false,
      "code": "SELECT month, revenue,\n       ROUND(100.0 * (revenue - LAG(revenue) OVER (ORDER BY month))\n             / LAG(revenue) OVER (ORDER BY month), 2) AS mom_growth_pct\nFROM monthly_revenue;"
     }
    ],
@@ -168,7 +168,7 @@ EC.receiveLesson({
    "body": [
     {
      "t": "code",
-     "lang": "sql",
+     "lang": "sql", "run": false, "run": false, "run": false,
      "code": "WITH flagged AS (\n    SELECT date, sales,\n           date - ROW_NUMBER() OVER (ORDER BY date)::int AS grp\n    FROM daily_sales WHERE sales > 1000\n)\nSELECT MIN(date) AS start_date, MAX(date) AS end_date, COUNT(*) AS streak_days\nFROM flagged GROUP BY grp ORDER BY streak_days DESC;"
     }
    ],

@@ -34,7 +34,7 @@ EC.receiveLesson({
 
     { t: "p", text: "A cast converts a value from one type to another, and fails when it cannot: `CAST('4.2x' AS INTEGER)` is an error, not a NULL. **Every engine has a lenient form** — `TRY_CAST` in DuckDB and SQL Server, `SAFE_CAST` in BigQuery, a `CASE` with a regex check in PostgreSQL before 16 — that returns NULL instead, which is the one to use on data you did not produce. The numeric types promise different things: INTEGER is exact and divides as integers; NUMERIC(p, s) is exact decimal and slow; FLOAT is a binary approximation that is fast and cannot represent 0.1." },
 
-    { t: "code", lang: "sql", title: "Casts that fail, casts that return NULL, and the float that is not 0.3",
+    { t: "code", lang: "sql", run: false, title: "Casts that fail, casts that return NULL, and the float that is not 0.3",
       hl: [1, 4, 8, 12],
       code: `SELECT CAST('42' AS INTEGER) AS a, '42'::INTEGER + 1 AS b;               -- 42 | 43   (:: is PostgreSQL and DuckDB shorthand)
 SELECT CAST('4.2x' AS INTEGER);                                             -- ERROR: invalid input syntax for type integer
@@ -136,7 +136,7 @@ SELECT DATE '2025-01-31' + INTERVAL '1 month' AS a, DATE '2025-03-31' - INTERVAL
       caption: "`DATE_TRUNC` gives the bucket, `EXTRACT` gives the feature, the subtraction gives the duration. Month arithmetic clamping means `d + 1 month - 1 month` is not always `d`; when the day of month matters, do the arithmetic on the truncated first-of-month and add the offset back."
     },
 
-    { t: "code", lang: "sql", title: "Differences between dates: days, boundaries crossed, and a person's age (executed on DuckDB)",
+    { t: "code", lang: "sql", run: false, title: "Differences between dates: days, boundaries crossed, and a person's age (executed on DuckDB)",
       hl: [2, 3, 4, 10, 11, 12],
       code: `SELECT customer_id, signed_up,
        DATE '2025-04-30' - signed_up                        AS tenure_days,        -- 178 | 132 | 52     exact days
@@ -312,10 +312,10 @@ SELECT name, LOWER(TRIM(name)) || '-' || LOWER(COALESCE(country, 'xx')) AS key F
         {
           stem: "A monthly revenue query using `GROUP BY DATE_TRUNC('month', placed_at)` returns four rows for a six-month period. What is missing and how do you fix it?",
           options: [
-            "Two months were deleted",
-            "Months with no rows produce no group; build the calendar with generate_series and LEFT JOIN the orders onto it, keeping the order filters in ON",
-            "DATE_TRUNC skips empty months by design and cannot be changed",
-            "Use EXTRACT(month) instead"
+            "Two months were deleted; restore them",
+            "Empty months have no rows; LEFT JOIN a calendar",
+            "DATE_TRUNC skips empty months; use EXTRACT instead",
+            "NULL months are hidden; wrap in COALESCE"
           ],
           answer: 1,
           why: "GROUP BY can only group rows that exist. A spine supplies the periods; the LEFT JOIN keeps them; COALESCE(SUM(…), 0) turns the absence into a zero. Filters on the joined table go in ON so the empty periods survive."

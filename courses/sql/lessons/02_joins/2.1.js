@@ -255,10 +255,10 @@ SELECT COUNT(*) FROM customers c CROSS JOIN (SELECT DISTINCT status FROM orders)
         {
           stem: "`customers` has 8 rows, `orders` has 12, every order has exactly one customer, and one customer has no orders. How many rows does `customers LEFT JOIN orders` return?",
           options: [
-            "8",
-            "12",
-            "13 — one per order, plus one NULL-padded row for the customer with no orders",
-            "96"
+            "8, since a LEFT JOIN keeps exactly one row per customer",
+            "12, since each order matches one customer",
+            "13: each order, plus a row for the one with none",
+            "96, since a join pairs every row with every row"
           ],
           answer: 2,
           why: "Each customer contributes as many rows as they have orders, and one row if they have none. 12 order rows plus Mara's single padded row."

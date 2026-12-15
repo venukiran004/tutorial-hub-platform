@@ -25,7 +25,7 @@ EC.receiveLesson({
 
     { t: "p", text: "A cohort is a group that shares an anchor: the month of first order, the week of sign-up, the day of first login. Retention asks, for each cohort, what fraction was active in each period after the anchor. **The three definitions to fix before writing SQL**: what the anchor is (first non-cancelled order here), what counts as active (any non-cancelled order in the month), and the period (calendar month). Change any one and the triangle changes." },
 
-    { t: "code", lang: "sql", title: "Acquisition cohorts and monthly retention (executed on DuckDB)",
+    { t: "code", lang: "sql", run: false, title: "Acquisition cohorts and monthly retention (executed on DuckDB)",
       hl: [2, 3, 5, 6, 8, 9],
       code: `WITH o AS (SELECT customer_id, date_trunc('month', placed_at)::DATE AS m FROM orders WHERE status <> 'cancelled'),
 c  AS (SELECT customer_id, MIN(m) AS cohort FROM o GROUP BY customer_id),                       -- anchor: first active month
@@ -50,7 +50,7 @@ FROM   r JOIN sz USING (cohort) ORDER BY r.cohort, r.month_n;`,
       ]
     },
 
-    { t: "code", lang: "sql", title: "The triangle: observed zeros as 0, unobservable months as NULL (executed)",
+    { t: "code", lang: "sql", run: false, title: "The triangle: observed zeros as 0, unobservable months as NULL (executed)",
       hl: [6, 8, 9, 10],
       code: `-- ... same o, c, sz, r ...
 last AS (SELECT DATE '2025-04-01' AS last_m)                                                    -- the last complete month of data
@@ -115,7 +115,7 @@ FROM   f WHERE t_view IS NOT NULL;
       caption: "A comparison with NULL is NULL, so a customer with no cart timestamp fails `t_cart > t_view` and drops out — the right behaviour, obtained for free from three-valued logic (1.3). The 3.5 funnel counted steps without ordering; this one is stricter and smaller."
     },
 
-    { t: "code", lang: "sql", title: "Time-boxed: checkout within 60 minutes of first view (executed)",
+    { t: "code", lang: "sql", run: false, title: "Time-boxed: checkout within 60 minutes of first view (executed)",
       hl: [2],
       code: `SELECT customer_id, t_view, t_checkout, DATE_DIFF('minute', t_view, t_checkout) AS mins,
        (t_checkout <= t_view + INTERVAL 60 MINUTE) AS within_60
@@ -128,7 +128,7 @@ FROM   f WHERE t_checkout IS NOT NULL ORDER BY 1;
 
     { t: "h2", n: "03", text: "RFM scoring and segments", id: "rfm" },
 
-    { t: "code", lang: "sql", title: "Recency, frequency, monetary — scored with NTILE and named (executed)",
+    { t: "code", lang: "sql", run: false, title: "Recency, frequency, monetary — scored with NTILE and named (executed)",
       hl: [5, 6, 7, 8, 12, 13, 14, 18, 19, 20, 21],
       code: `WITH o AS (
   SELECT o.customer_id, o.placed_at, SUM(oi.qty * oi.unit_price) AS amount
@@ -246,7 +246,7 @@ FROM o JOIN feb USING (customer_id) WHERE o.m = '2025-03-01'`,
       ],
       hint: "Compute each customer's maximum week offset once; then a customer contributes to every n <= that maximum. A CROSS JOIN with generate_series(0, 8) turns that into rows, and the pivot is conditional aggregation.",
       solution: {
-        lang: "sql",
+        lang: "sql", run: false,
         title: "weekly_unbounded.sql",
         code: `WITH c AS (SELECT customer_id, date_trunc('week', signed_up)::DATE AS cohort FROM customers),
 o AS (SELECT DISTINCT customer_id, date_trunc('week', placed_at)::DATE AS w FROM orders WHERE status <> 'cancelled'),
@@ -293,10 +293,10 @@ GROUP BY r.cohort, sz.n ORDER BY r.cohort;
         {
           stem: "In the retention triangle, why is the January cohort's m3 shown as 0.00 while the February cohort's m3 is NULL?",
           options: [
-            "A rendering bug",
-            "January + 3 months is April, which is in the data and had no January-cohort orders — an observed zero; February + 3 months is May, which is after the data — unobservable, so NULL",
-            "February's cohort was larger",
-            "NULL means 0"
+            "A rendering bug in the triangle",
+            "April was observed (zero); May is the future",
+            "February's cohort was much larger than January's",
+            "NULL and 0.00 mean the same thing here"
           ],
           answer: 1,
           why: "Conflating 'nobody came back' with 'we cannot know yet' makes the newest cohorts look like they collapsed. The horizon check is part of the query."

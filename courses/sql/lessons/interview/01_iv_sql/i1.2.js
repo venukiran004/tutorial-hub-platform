@@ -42,7 +42,7 @@ EC.receiveLesson({
     },
     {
      "t": "code",
-     "lang": "sql",
+     "lang": "sql", "run": false, "run": false, "run": false,
      "code": "SELECT e.name AS employee, m.name AS manager\nFROM employees e LEFT JOIN employees m ON e.manager_id = m.id;"
     }
    ],
@@ -79,7 +79,7 @@ EC.receiveLesson({
    "body": [
     {
      "t": "code",
-     "lang": "sql",
+     "lang": "sql", "run": false, "run": false, "run": false,
      "code": "SELECT a.* FROM table_a a\nLEFT JOIN table_b b ON a.id = b.id\nWHERE b.id IS NULL;"
     },
     {
@@ -180,7 +180,7 @@ EC.receiveLesson({
    "body": [
     {
      "t": "code",
-     "lang": "sql",
+     "lang": "sql", "run": false, "run": false, "run": false,
      "code": "SELECT customer_id\nFROM orders\nGROUP BY customer_id\nHAVING COUNT(DISTINCT product_id) = (SELECT COUNT(*) FROM products);"
     }
    ],
@@ -193,7 +193,7 @@ EC.receiveLesson({
    "body": [
     {
      "t": "code",
-     "lang": "sql",
+     "lang": "sql", "run": false, "run": false, "run": false,
      "code": "SELECT e.name, s.level\nFROM employees e JOIN salary_bands s\nON e.salary BETWEEN s.min_salary AND s.max_salary;"
     }
    ],

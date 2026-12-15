@@ -38,7 +38,7 @@ EC.receiveLesson({
    "body": [
     {
      "t": "code",
-     "lang": "sql",
+     "lang": "sql", "run": false, "run": false, "run": false,
      "code": "WITH RECURSIVE org_tree AS (\n    SELECT id, name, manager_id, 1 AS level\n    FROM employees WHERE manager_id IS NULL  -- anchor\n    UNION ALL\n    SELECT e.id, e.name, e.manager_id, t.level + 1\n    FROM employees e JOIN org_tree t ON e.manager_id = t.id  -- recursive\n)\nSELECT * FROM org_tree ORDER BY level;"
     }
    ],
@@ -75,7 +75,7 @@ EC.receiveLesson({
    "body": [
     {
      "t": "code",
-     "lang": "sql",
+     "lang": "sql", "run": false, "run": false, "run": false,
      "code": "WITH RECURSIVE dates AS (\n    SELECT '2024-01-01'::date AS dt\n    UNION ALL\n    SELECT (dt + INTERVAL '1 day')::date FROM dates WHERE dt < '2024-12-31'\n)\nSELECT dt FROM dates;"
     }
    ],
@@ -88,7 +88,7 @@ EC.receiveLesson({
    "body": [
     {
      "t": "code",
-     "lang": "sql",
+     "lang": "sql", "run": false, "run": false, "run": false,
      "code": "LENGTH/LEN(str)\nUPPER(str), LOWER(str)\nTRIM/LTRIM/RTRIM(str)\nSUBSTRING(str, start, length) / SUBSTR\nCONCAT(str1, str2) / str1 || str2\nREPLACE(str, old, new)\nSPLIT_PART(str, delimiter, part_number)  -- PostgreSQL\nREGEXP_REPLACE(str, pattern, replacement)"
     }
    ],
@@ -101,7 +101,7 @@ EC.receiveLesson({
    "body": [
     {
      "t": "code",
-     "lang": "sql",
+     "lang": "sql", "run": false, "run": false, "run": false,
      "code": "CURRENT_DATE, CURRENT_TIMESTAMP, NOW()\nDATE_TRUNC('month', date_col)  -- PostgreSQL\nEXTRACT(YEAR FROM date_col)\nDATEDIFF(end_date, start_date)  -- MySQL/SQL Server\nDATE_ADD(date, INTERVAL 7 DAY)\nTO_CHAR(date, 'YYYY-MM-DD')  -- PostgreSQL\nFORMAT(date, 'yyyy-MM-dd')   -- SQL Server"
     }
    ],
@@ -114,7 +114,7 @@ EC.receiveLesson({
    "body": [
     {
      "t": "code",
-     "lang": "sql",
+     "lang": "sql", "run": false, "run": false, "run": false,
      "code": "SELECT DATE_PART('year', AGE(CURRENT_DATE, birth_date)) AS age FROM persons;\n-- MySQL: TIMESTAMPDIFF(YEAR, birth_date, CURDATE())"
     }
    ],

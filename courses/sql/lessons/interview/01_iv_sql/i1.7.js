@@ -26,7 +26,7 @@ EC.receiveLesson({
    "body": [
     {
      "t": "code",
-     "lang": "sql",
+     "lang": "sql", "run": false, "run": false, "run": false,
      "code": "SELECT\n    AVG(feature_1) AS mean_f1,\n    STDDEV(feature_1) AS std_f1,\n    PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY feature_1) AS median_f1,\n    MIN(feature_1) AS min_f1,\n    MAX(feature_1) AS max_f1,\n    COUNT(*) - COUNT(feature_1) AS nulls_f1\nFROM ml_dataset;"
     }
    ],
@@ -39,7 +39,7 @@ EC.receiveLesson({
    "body": [
     {
      "t": "code",
-     "lang": "sql",
+     "lang": "sql", "run": false, "run": false, "run": false,
      "code": "WITH numbered AS (\n    SELECT *, ROW_NUMBER() OVER (ORDER BY RANDOM()) AS rn,\n           COUNT(*) OVER () AS total\n    FROM dataset\n)\nSELECT *, CASE WHEN rn <= total * 0.8 THEN 'train' ELSE 'test' END AS split\nFROM numbered;\n-- Not reproducible, and it splits rows, not entities.\n-- Lesson 7.4 hashes the entity id, which fixes both."
     }
    ],
@@ -52,7 +52,7 @@ EC.receiveLesson({
    "body": [
     {
      "t": "code",
-     "lang": "sql",
+     "lang": "sql", "run": false, "run": false, "run": false,
      "code": "-- Features shouldn't have near-perfect correlation with target\nSELECT feature_name,\n       CORR(feature_value, target) AS correlation\nFROM features_unpivoted\nGROUP BY feature_name\nHAVING ABS(CORR(feature_value, target)) > 0.95\nORDER BY ABS(CORR(feature_value, target)) DESC;"
     }
    ],
@@ -65,7 +65,7 @@ EC.receiveLesson({
    "body": [
     {
      "t": "code",
-     "lang": "sql",
+     "lang": "sql", "run": false, "run": false, "run": false,
      "code": "SELECT user_id,\n       COUNT(*) OVER (PARTITION BY user_id ORDER BY event_time\n                      RANGE BETWEEN INTERVAL '7 days' PRECEDING AND CURRENT ROW) AS events_7d,\n       AVG(amount) OVER (PARTITION BY user_id ORDER BY event_time\n                         RANGE BETWEEN INTERVAL '30 days' PRECEDING AND CURRENT ROW) AS avg_amount_30d,\n       EXTRACT(EPOCH FROM event_time - LAG(event_time) OVER (PARTITION BY user_id ORDER BY event_time)) AS time_since_last\nFROM events;"
     }
    ],
@@ -78,7 +78,7 @@ EC.receiveLesson({
    "body": [
     {
      "t": "code",
-     "lang": "sql",
+     "lang": "sql", "run": false, "run": false, "run": false,
      "code": "SELECT target_class,\n       COUNT(*) AS count,\n       ROUND(100.0 * COUNT(*) / SUM(COUNT(*)) OVER (), 2) AS percentage\nFROM dataset\nGROUP BY target_class\nORDER BY count DESC;"
     }
    ],
@@ -91,7 +91,7 @@ EC.receiveLesson({
    "body": [
     {
      "t": "code",
-     "lang": "sql",
+     "lang": "sql", "run": false, "run": false, "run": false,
      "code": "WITH ranked AS (\n    SELECT *,\n           ROW_NUMBER() OVER (PARTITION BY target_class ORDER BY RANDOM()) AS rn,\n           COUNT(*) OVER (PARTITION BY target_class) AS class_count\n    FROM dataset\n)\nSELECT * FROM ranked WHERE rn <= class_count * 0.2;  -- 20% sample per class"
     }
    ],
@@ -104,7 +104,7 @@ EC.receiveLesson({
    "body": [
     {
      "t": "code",
-     "lang": "sql",
+     "lang": "sql", "run": false, "run": false, "run": false,
      "code": "SELECT CORR(feature_a, feature_b) AS correlation,\n       REGR_SLOPE(feature_a, feature_b) AS slope,\n       REGR_R2(feature_a, feature_b) AS r_squared\nFROM dataset;"
     }
    ],
@@ -117,7 +117,7 @@ EC.receiveLesson({
    "body": [
     {
      "t": "code",
-     "lang": "sql",
+     "lang": "sql", "run": false, "run": false, "run": false,
      "code": "SELECT date, value,\n       LAG(value, 1) OVER (ORDER BY date) AS lag_1,\n       LAG(value, 7) OVER (ORDER BY date) AS lag_7,\n       AVG(value) OVER (ORDER BY date ROWS BETWEEN 6 PRECEDING AND CURRENT ROW) AS rolling_avg_7,\n       value - LAG(value, 1) OVER (ORDER BY date) AS diff_1\nFROM time_series_data;"
     }
    ],
@@ -130,7 +130,7 @@ EC.receiveLesson({
    "body": [
     {
      "t": "code",
-     "lang": "sql",
+     "lang": "sql", "run": false, "run": false, "run": false,
      "code": "SELECT\n    SUM(CASE WHEN actual = 1 AND predicted = 1 THEN 1 ELSE 0 END) AS true_positive,\n    SUM(CASE WHEN actual = 0 AND predicted = 1 THEN 1 ELSE 0 END) AS false_positive,\n    SUM(CASE WHEN actual = 1 AND predicted = 0 THEN 1 ELSE 0 END) AS false_negative,\n    SUM(CASE WHEN actual = 0 AND predicted = 0 THEN 1 ELSE 0 END) AS true_negative\nFROM predictions;"
     }
    ],
@@ -143,7 +143,7 @@ EC.receiveLesson({
    "body": [
     {
      "t": "code",
-     "lang": "sql",
+     "lang": "sql", "run": false, "run": false, "run": false,
      "code": "-- Compare distribution of a feature between two time periods\nWITH current_stats AS (\n    SELECT AVG(feature) AS mean, STDDEV(feature) AS std\n    FROM data WHERE date >= CURRENT_DATE - 7\n),\nhistorical_stats AS (\n    SELECT AVG(feature) AS mean, STDDEV(feature) AS std\n    FROM data WHERE date >= CURRENT_DATE - 37 AND date < CURRENT_DATE - 7\n)\nSELECT\n    ABS(c.mean - h.mean) / NULLIF(h.std, 0) AS z_score_drift,\n    CASE WHEN ABS(c.mean - h.mean) / NULLIF(h.std, 0) > 2 THEN 'DRIFT' ELSE 'OK' END AS status\nFROM current_stats c, historical_stats h;"
     }
    ],
@@ -156,7 +156,7 @@ EC.receiveLesson({
    "body": [
     {
      "t": "code",
-     "lang": "sql",
+     "lang": "sql", "run": false, "run": false, "run": false,
      "code": "SELECT\n    COUNT(*) AS total_rows,\n    SUM(CASE WHEN col1 IS NULL THEN 1 ELSE 0 END) AS col1_nulls,\n    ROUND(100.0 * SUM(CASE WHEN col1 IS NULL THEN 1 ELSE 0 END) / COUNT(*), 2) AS col1_null_pct,\n    SUM(CASE WHEN col2 IS NULL THEN 1 ELSE 0 END) AS col2_nulls,\n    ROUND(100.0 * SUM(CASE WHEN col2 IS NULL THEN 1 ELSE 0 END) / COUNT(*), 2) AS col2_null_pct\nFROM dataset;"
     }
    ],
@@ -181,7 +181,7 @@ EC.receiveLesson({
    "body": [
     {
      "t": "code",
-     "lang": "sql",
+     "lang": "sql", "run": false, "run": false, "run": false,
      "code": "SELECT customer_id,\n       DATEDIFF(CURRENT_DATE, MAX(order_date)) AS recency_days,\n       COUNT(*) AS frequency,\n       SUM(amount) AS monetary,\n       NTILE(5) OVER (ORDER BY DATEDIFF(CURRENT_DATE, MAX(order_date)) DESC) AS r_score,\n       NTILE(5) OVER (ORDER BY COUNT(*)) AS f_score,\n       NTILE(5) OVER (ORDER BY SUM(amount)) AS m_score\nFROM orders\nGROUP BY customer_id;"
     }
    ],
@@ -194,7 +194,7 @@ EC.receiveLesson({
    "body": [
     {
      "t": "code",
-     "lang": "sql",
+     "lang": "sql", "run": false, "run": false, "run": false,
      "code": "-- Calculate TPR and FPR at different thresholds\nWITH thresholds AS (\n    SELECT DISTINCT prediction_score AS threshold FROM predictions\n),\nmetrics AS (\n    SELECT t.threshold,\n           SUM(CASE WHEN p.actual = 1 AND p.prediction_score >= t.threshold THEN 1 ELSE 0 END)::float\n           / NULLIF(SUM(CASE WHEN p.actual = 1 THEN 1 ELSE 0 END), 0) AS tpr,\n           SUM(CASE WHEN p.actual = 0 AND p.prediction_score >= t.threshold THEN 1 ELSE 0 END)::float\n           / NULLIF(SUM(CASE WHEN p.actual = 0 THEN 1 ELSE 0 END), 0) AS fpr\n    FROM thresholds t CROSS JOIN predictions p\n    GROUP BY t.threshold\n)\nSELECT * FROM metrics ORDER BY threshold;"
     }
    ],

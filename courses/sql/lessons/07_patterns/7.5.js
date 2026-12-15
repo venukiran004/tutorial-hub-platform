@@ -62,7 +62,7 @@ WHERE r <= 2 ORDER BY department, salary DESC, name;
 
     {"kind": "trace", "title": "Three interview questions whose whole difficulty is the edge case", "caption": "**In each one the obvious query is right and the follow-up is about the row that is missing from it.** The inner self-join correctly excludes the CEO, whose manager is NULL — and the interviewer's next question is how to include them, which is a LEFT JOIN. **The anti-join has the trap worth saying out loud: NOT IN against a nullable column returns nothing at all**, which is lesson 1.2 arriving in an interview. Say which spelling you are using and why, because the reason is the answer they are listening for.", "left": "question", "codeW": 190, "vars": ["the query", "the edge case they are holding"], "steps": [{"code": "earns more than their manager", "state": ["self-join, m.id = e.manager_id", "the CEO: manager_id is NULL"], "tone": "accent"}, {"code": "customers who never ordered", "state": ["NOT EXISTS, or LEFT JOIN IS NULL", "NOT IN returns zero rows on a NULL"], "changed": [0, 1], "tone": "crit"}, {"code": "find the duplicates", "state": ["GROUP BY the key HAVING COUNT(*) > 1", "which copy to keep"], "changed": [0, 1], "tone": "good"}, {"code": "second highest salary", "state": ["DENSE_RANK = 2", "ties, and only one salary existing"], "changed": [0, 1], "tone": "violet"}], "t": "diagram", "id": "dg-7_5-02-0"},
 
-    { t: "code", lang: "sql", title: "More than their manager; never ordered; duplicates (executed)",
+    { t: "code", lang: "sql", run: false, title: "More than their manager; never ordered; duplicates (executed)",
       hl: [2, 3, 8, 10, 15, 18],
       code: `-- employees earning more than their manager: the table joined to itself, once as employee and once as manager
 SELECT e.name AS employee, e.salary, m.name AS manager, m.salary AS manager_salary
@@ -96,7 +96,7 @@ DELETE FROM emails WHERE id NOT IN (SELECT MIN(id) FROM emails GROUP BY email); 
 
     {"kind": "trace", "title": "Consecutive dates and consecutive row numbers advance together", "caption": "**That is the entire gaps-and-islands trick: subtract the row number from the date and the result is constant inside a streak**, so grouping by that constant gives one group per streak. Nothing else in SQL does this as cheaply, and the same shape answers consecutive logins, sessionisation and uptime runs. **The DISTINCT on the first line is not tidiness — it is load-bearing:** a duplicate login on one date advances the row number without advancing the date, which breaks the arithmetic and splits one streak into two.", "left": "step", "codeW": 190, "vars": ["what it produces"], "steps": [{"code": "SELECT DISTINCT user_id, login_date", "state": ["one row per user per day - REQUIRED"], "tone": "crit"}, {"code": "ROW_NUMBER() OVER (PARTITION BY user, ORDER BY date)", "state": ["1, 2, 3 ... within each user"], "changed": [0], "tone": "accent"}, {"code": "login_date minus that many days", "state": ["constant inside a streak"], "changed": [0], "tone": "violet"}, {"code": "GROUP BY user, that constant", "state": ["one group per streak"], "changed": [0], "tone": "good"}, {"code": "MIN, MAX, COUNT per group", "state": ["start, end and length of each streak"], "changed": [0], "tone": "good"}], "t": "diagram", "id": "dg-7_5-03-1"},
 
-    { t: "code", lang: "sql", title: "Consecutive login days — the gaps-and-islands trick (executed)",
+    { t: "code", lang: "sql", run: false, title: "Consecutive login days — the gaps-and-islands trick (executed)",
       hl: [2, 3, 5, 6, 10, 11],
       code: `-- logins (user_id, login_date), with a duplicate row for user 2 on 05-04
 WITH d AS (SELECT DISTINCT user_id, login_date FROM logins),                             -- duplicates would break the arithmetic
@@ -112,7 +112,7 @@ FROM   g GROUP BY user_id, grp HAVING COUNT(*) >= 2 ORDER BY user_id, streak_sta
       caption: "The DISTINCT is the part candidates forget: a duplicate date shifts ROW_NUMBER without shifting the date, and the run splits. PostgreSQL: `login_date - ROW_NUMBER() OVER (...)::INTEGER` subtracts days directly; MySQL: `DATE_SUB(login_date, INTERVAL rn DAY)`."
     },
 
-    { t: "code", lang: "sql", title: "Gaps in a sequence, running total with share, month-over-month growth (executed)",
+    { t: "code", lang: "sql", run: false, title: "Gaps in a sequence, running total with share, month-over-month growth (executed)",
       hl: [2, 6, 7, 12, 13],
       code: `-- gaps in ids 1, 2, 4, 5, 8: where the next id is more than one away
 SELECT id + 1 AS gap_start, next_id - 1 AS gap_end
@@ -138,7 +138,7 @@ SELECT month, rev, LAG(rev) OVER (ORDER BY month) AS prev,
 
     {"kind": "trace", "title": "Four shapes that answer most reporting questions", "caption": "**Conditional aggregation is the one to internalise: a FILTER clause, or a CASE inside a SUM, pivots rows into columns without any pivot syntax** — and it is portable to every engine, which the dedicated PIVOT keywords are not. Median has a portable spelling and a short native one, and knowing both is the point: the native function is clearer where it exists. **And the last row is the shape people reach for a self-join to do** — first and last value per group, in one row, from two window functions rather than two joins.", "left": "what you need", "codeW": 190, "vars": ["how", "note"], "steps": [{"code": "a median", "state": ["ROW_NUMBER, take the middle one or two", "portable; 122500 here"], "tone": "good"}, {"code": "...natively", "state": ["percentile_cont, or median()", "clearer where it exists"], "changed": [0, 1], "tone": "good"}, {"code": "a pivot", "state": ["COUNT(*) FILTER, or SUM(CASE WHEN)", "portable - unlike PIVOT syntax"], "changed": [0, 1], "tone": "violet"}, {"code": "first and last per group", "state": ["FIRST_VALUE and LAST_VALUE over a frame", "one row, no self-join"], "changed": [0, 1], "tone": "accent"}, {"code": "group against company total", "state": ["an aggregate beside a window over ()", "both grains in one pass"], "changed": [0, 1], "tone": "accent"}], "t": "diagram", "id": "dg-7_5-04-2"},
 
-    { t: "code", lang: "sql", title: "Median, conditional pivot, first-and-last in one row, group versus company (executed)",
+    { t: "code", lang: "sql", run: false, title: "Median, conditional pivot, first-and-last in one row, group versus company (executed)",
       hl: [2, 3, 7, 8, 12, 13, 17],
       code: `-- median salary, portable (3.4): the middle one or two rows by ROW_NUMBER
 WITH r AS (SELECT salary, ROW_NUMBER() OVER (ORDER BY salary) AS rn, COUNT(*) OVER () AS n FROM employees)
@@ -238,7 +238,7 @@ HAVING COUNT(DISTINCT date_trunc('month', placed_at)) =
       ],
       hint: "3: LEFT JOIN. 4: HAVING with a conditional count equal to COUNT(*). 7: LAG then MAX. 9: a window COUNT over the hire year. 11: a recursive CTE for depth (4.3). 12: consecutive-month islands on distinct months per customer.",
       solution: {
-        lang: "sql",
+        lang: "sql", run: false,
         title: "twelve.sql (selected)",
         code: `-- 1. ties: DENSE_RANK on distinct salaries                                     -> 131000
 SELECT salary FROM (SELECT DISTINCT salary, DENSE_RANK() OVER (ORDER BY salary DESC) AS r FROM employees) t WHERE r = 3;
@@ -291,9 +291,9 @@ SELECT DISTINCT customer_id FROM (SELECT customer_id, grp, COUNT(*) AS run FROM 
           stem: "Two employees share the highest salary. What does `SELECT MAX(salary) FROM employees WHERE salary < (SELECT MAX(salary) FROM employees)` return?",
           options: [
             "The shared top salary",
-            "The highest salary below the shared top — the second-highest distinct value — which is the usual intended meaning; a ROW_NUMBER-based answer would have returned the top salary again",
-            "NULL",
-            "An error"
+            "The highest salary below the shared top",
+            "NULL, because of the tie at the top",
+            "An error, as the subquery returns two rows"
           ],
           answer: 1,
           why: "The subquery form is tie-safe by construction. Saying so, and naming the ROW_NUMBER failure, is the point of the question."

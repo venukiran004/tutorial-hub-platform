@@ -165,7 +165,7 @@ SELECT month, revenue, up, streak FROM g ORDER BY month;
 
     { t: "p", text: "Where an engine lacks `PERCENTILE_CONT`, a median is the middle row — or the mean of the two middle rows — which ROW_NUMBER and COUNT over the same partition can pick out. `PERCENT_RANK` gives a row's position as a fraction of the partition, (rank − 1) / (rows − 1), and `CUME_DIST` gives the share of rows at or below it. **Both are the SQL of a percentile position: 'this salary is at the 78th percentile' is PERCENT_RANK.**" },
 
-    { t: "code", lang: "sql", title: "A portable median, and each salary's percentile position",
+    { t: "code", lang: "sql", run: false, title: "A portable median, and each salary's percentile position",
       hl: [3, 4, 12, 13],
       code: `WITH r AS (
   SELECT department, salary,
@@ -248,7 +248,7 @@ SELECT customer_id, session_no, COUNT(*), MIN(occurred_at), MAX(occurred_at) FRO
       ],
       hint: "Position in the customer's history: after grouping to sessions, ROW_NUMBER() OVER (PARTITION BY customer_id ORDER BY started). Month index: EXTRACT(year FROM placed_at) * 12 + EXTRACT(month FROM placed_at). Asha ordered in January and March — that is two runs of one, not one run of two.",
       solution: {
-        lang: "sql",
+        lang: "sql", run: false,
         title: "sessions_islands.sql",
         code: `-- (1) sessions with a funnel
 WITH flagged AS (
@@ -310,10 +310,10 @@ WHERE  rn = 1 ORDER BY customer_id;
         {
           stem: "Why does `SUM(new_session) OVER (PARTITION BY customer_id ORDER BY occurred_at ROWS UNBOUNDED PRECEDING)` produce a session number?",
           options: [
-            "Because SUM counts rows",
-            "Because new_session is 1 exactly at each session start and 0 elsewhere, so the running total increases by one at every start and is constant within a session — the count of starts so far is the session's index",
-            "Because PARTITION BY resets the count",
-            "It does not; it produces the event count"
+            "Because SUM counts the rows in each partition",
+            "It adds 1 at each session start, numbering them",
+            "PARTITION BY restarts the count for each session",
+            "It does not; it counts events per session"
           ],
           answer: 1,
           why: "A running sum of a start flag is a run identifier. The same construction numbers streaks, regimes and any other 'find the runs' problem once the boundary flag is defined."

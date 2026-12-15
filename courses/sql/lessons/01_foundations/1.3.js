@@ -70,7 +70,7 @@ SELECT order_id FROM orders WHERE placed_at >= DATE '2025-02-01' AND placed_at <
 
     { t: "p", text: "`LIKE` has two wildcards and nothing else: `%` matches any run of characters including none, `_` matches exactly one. It is case-sensitive in PostgreSQL and case-insensitive in MySQL and SQL Server by default — a dialect fact worth knowing before a name search 'works' on one and not the other. `ILIKE` is PostgreSQL's explicit case-insensitive form. Beyond that is the regular-expression operator, which is a different language with a different cost." },
 
-    { t: "code", lang: "sql", title: "Two wildcards, an escape, and the regex operators by dialect",
+    { t: "code", lang: "sql", run: false, title: "Two wildcards, an escape, and the regex operators by dialect",
       hl: [1, 4, 10, 14],
       code: `SELECT name FROM customers WHERE name LIKE '_a%' ORDER BY 1;    -- second character is a
 -- Dalia, Fatou, Mara                                              (3 rows)
@@ -223,7 +223,7 @@ SELECT name FROM products_legacy WHERE price_pence BETWEEN 2500 AND 4500;` }
       ],
       hint: "P1 misses 31 March after midnight (nothing in the data, but the bug is there). P2 and P4 put a function on the column. P3 is correct but case-sensitive in PostgreSQL. P5 compares text with numbers.",
       solution: {
-        lang: "sql",
+        lang: "sql", run: false,
         title: "predicates_fixed.sql",
         code: `-- P1: BETWEEN with a date upper bound excludes 31 March 00:00:01 onward. Half-open:
 SELECT order_id FROM orders WHERE placed_at >= DATE '2025-03-01' AND placed_at < DATE '2025-04-01';
@@ -263,10 +263,10 @@ ALTER TABLE products_legacy ALTER COLUMN price_pence TYPE INTEGER USING price_pe
         {
           stem: "`WHERE placed_at BETWEEN '2025-03-01' AND '2025-03-15'` on a TIMESTAMP column. Which rows from 15 March are included?",
           options: [
-            "All of them",
-            "Only those at exactly 00:00:00 — the string becomes midnight at the start of the 15th, and BETWEEN's inclusive upper bound is that instant",
-            "None from March",
-            "It raises a type error"
+            "All of them, because BETWEEN is inclusive",
+            "Only rows at exactly midnight on the 15th",
+            "None, because the upper bound is exclusive",
+            "Those before noon, by rounding the timestamp"
           ],
           answer: 1,
           why: "BETWEEN is `>= a AND <= b`, and a date literal compared with a timestamp is cast to midnight. The whole of the 15th after 00:00:00 lies outside. Write `>= '2025-03-01' AND < '2025-03-16'`."

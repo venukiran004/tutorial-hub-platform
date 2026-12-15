@@ -70,7 +70,7 @@ GROUP  BY segment ORDER BY revenue DESC;
 
     { t: "p", text: "A CTE referenced three times is written once — a summary row that reads the count, the maximum and the mean of the same intermediate. **Whether it is *computed* once depends on the engine.** PostgreSQL before 12 always materialised every CTE — an 'optimisation fence' that stopped a WHERE in the outer query from reaching inside. PostgreSQL 12 inlines a CTE referenced once and materialises one referenced more than once; MySQL 8, SQL Server and DuckDB make similar choices. The keyword exists for the cases where you know better." },
 
-    { t: "code", lang: "sql", title: "One definition, four references, and the keyword that decides",
+    { t: "code", lang: "sql", run: false, title: "One definition, four references, and the keyword that decides",
       hl: [1, 5, 6, 7, 8, 13, 16],
       code: `WITH order_totals AS (
   SELECT o.order_id, o.customer_id, SUM(oi.qty * oi.unit_price) AS amount
@@ -165,7 +165,7 @@ SELECT * FROM recent WHERE customer_id = 3;                                     
 
     { t: "p", text: "PostgreSQL lets a CTE's body be an INSERT, UPDATE or DELETE with RETURNING, and the rows it returns feed the rest of the statement. **Archive-and-delete becomes one statement**: delete the old orders, returning them, and insert what was returned into the archive. It is atomic, it is one round trip, and the two halves cannot disagree about which rows moved. Every data-modifying CTE in a statement sees the same snapshot of the tables — they do not see each other's effects — which is what makes the move safe." },
 
-    { t: "code", lang: "sql", title: "Move, then count what moved — one statement, one transaction (PostgreSQL)",
+    { t: "code", lang: "sql", run: false, title: "Move, then count what moved — one statement, one transaction (PostgreSQL)",
       hl: [1, 2, 3, 6, 11],
       code: `WITH moved AS (
   DELETE FROM orders WHERE status = 'cancelled' AND placed_at < DATE '2025-04-01'
@@ -296,10 +296,10 @@ SELECT * FROM promoted ORDER BY customer_id;
         {
           stem: "A CTE over a 50-million-row table is referenced once, and the outer query filters it to one customer. The query is slow and the plan shows the CTE scanned in full. What happened?",
           options: [
-            "CTEs are always slow",
-            "The CTE was materialised, so the outer WHERE could not be pushed into it and the index on customer_id was never used; inline it — NOT MATERIALIZED on PostgreSQL 12+, or a derived table on older versions",
-            "The index is missing",
-            "The filter is in the wrong clause"
+            "CTEs are always scanned in full by design",
+            "It was materialised, so the filter wasn't pushed in",
+            "The index on customer_id is missing",
+            "The filter belongs in a HAVING clause, not in WHERE"
           ],
           answer: 1,
           why: "Materialisation is an optimisation fence. For a single-reference CTE with a selective outer filter, inlining lets the predicate reach the base table's index. PostgreSQL 12+ inlines by default in this case; older versions did not."

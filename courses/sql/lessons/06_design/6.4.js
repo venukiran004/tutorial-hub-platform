@@ -63,7 +63,7 @@ SELECT COUNT(*) FROM orders2;                                                   
     {"kind": "trace", "title": "Pick a key, then pick each delete action deliberately", "caption": "**A surrogate key without a UNIQUE on the natural identifier is how duplicate customers get created** — the surrogate guarantees the row is distinct, which is not the same as the customer being distinct. So they go in together, always. **The UUID row carries the detail that bites at scale: random UUIDs scatter inserts across the whole index**, and UUIDv7 is time-ordered, which fixes it. And the delete actions are a modelling statement: RESTRICT by default, CASCADE only down an ownership edge, where the child genuinely cannot exist without the parent.", "left": "choice", "codeW": 190, "vars": ["for", "against"], "steps": [{"code": "surrogate identity key", "state": ["small, stable, opaque, cheap joins", "needs a UNIQUE on the natural key"], "tone": "good"}, {"code": "UUID, random", "state": ["generated anywhere, safe to expose", "16 bytes, and inserts scatter"], "changed": [0, 1], "tone": "warn"}, {"code": "UUIDv7", "state": ["the same, and time-ordered", "prefer it over v4"], "changed": [0, 1], "tone": "good"}, {"code": "natural key alone", "state": ["self-describing, no extra column", "business values change"], "changed": [0, 1], "tone": "crit"}, {"code": "ON DELETE RESTRICT", "state": ["the safe default", "-"], "changed": [0, 1], "tone": "good"}, {"code": "ON DELETE CASCADE", "state": ["correct down an ownership edge", "removes what you did not look at"], "changed": [0, 1], "tone": "crit"}], "t": "diagram", "id": "dg-6_4-02-0"},
 
 
-    { t: "code", lang: "sql", title: "Surrogate primary, natural unique, and foreign keys with deliberate delete actions",
+    { t: "code", lang: "sql", run: false, title: "Surrogate primary, natural unique, and foreign keys with deliberate delete actions",
       hl: [2, 4, 8, 9, 13],
       code: `CREATE TABLE customers (
   customer_id  BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,    -- surrogate: PostgreSQL identity; SERIAL is the older spelling
@@ -108,7 +108,7 @@ CREATE TABLE order_items (
       ]
     },
 
-    { t: "code", lang: "sql", title: "The anomalies made visible (executed)",
+    { t: "code", lang: "sql", run: false, title: "The anomalies made visible (executed)",
       hl: [2, 6, 7],
       code: `-- update anomaly: Asha's country is stored twice and already disagrees
 SELECT customer_name, COUNT(DISTINCT customer_country) AS spellings FROM orders_flat GROUP BY customer_name;
@@ -297,7 +297,7 @@ CREATE TABLE enrolments (
           stem: "A table stores `customer_country` on every order row. What kind of problem is this, and which normal form names it?",
           options: [
             "A performance problem; 1NF",
-            "An update anomaly — the same fact in many rows can disagree; 3NF, because country depends on the customer, not on the order key",
+            "An update anomaly; 3NF",
             "A missing index; 2NF",
             "No problem; it is a legitimate copy"
           ],

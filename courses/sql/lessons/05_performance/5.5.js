@@ -92,7 +92,7 @@ GROUP  BY o.customer_id;
 
     { t: "p", text: "`COUNT(DISTINCT customer_id)` has to remember every distinct key it has seen — a hash of every key, which for a billion events is memory the query does not have. **Exact answers scale with the number of distinct values**: group by the key first and count the groups, which the planner can sort or hash in batches. **Approximate answers scale with nothing**: a HyperLogLog sketch is a few kilobytes, accurate to about 1 %, and sketches from different partitions or days can be merged — which is why warehouses expose `approx_count_distinct` and why daily sketches give a monthly unique count without re-reading the month." },
 
-    { t: "code", lang: "sql", title: "Three ways to count distinct customers",
+    { t: "code", lang: "sql", run: false, title: "Three ways to count distinct customers",
       hl: [1, 4, 8, 11],
       code: `SELECT COUNT(DISTINCT customer_id) FROM orders;                                     -- 10 ms on 400,000 (measured)
 -- a hash set of every distinct key; fine at 50,000 distinct, a problem at 500 million
@@ -118,7 +118,7 @@ SELECT APPROX_COUNT_DISTINCT(customer_id) FROM orders;                          
 
     { t: "p", text: "A monthly revenue report reads every order and item since the beginning, every time it runs, to produce a few hundred numbers that changed only for the current month. **A summary table stores those numbers; the report reads the summary.** A materialised view is a summary table the database knows how to rebuild — `REFRESH MATERIALIZED VIEW` — and can index. The design question is freshness: rebuild nightly, refresh incrementally for the changed periods, or keep the current month live from the base tables and everything older from the summary." },
 
-    { t: "code", lang: "sql", title: "The report from base tables and from a summary (measured), and the refresh",
+    { t: "code", lang: "sql", run: false, title: "The report from base tables and from a summary (measured), and the refresh",
       hl: [2, 5, 9, 14],
       code: `SELECT substr(o.placed_at, 1, 7) AS month, SUM(oi.qty * oi.unit_price)
 FROM   orders o JOIN order_items oi ON oi.order_id = o.order_id WHERE o.status = 'paid' GROUP BY 1;    -- 561 ms: 800,000 items every run
@@ -144,7 +144,7 @@ INSERT INTO monthly_summary SELECT ... WHERE o.placed_at >= DATE_TRUNC('month', 
 
     { t: "p", text: "A table of five years of events is, to every query about last week, 99 % irrelevant rows that an index must skip and a scan must read. **Partitioning splits the table into children by a key — a month of `occurred_at`, a region, a hash of the customer id — and a query whose predicate names the key reads only the matching children.** Old partitions are dropped in one statement instead of a delete of a billion rows; each partition has its own indexes and statistics; and a predicate that does not name the key reads them all, as before." },
 
-    { t: "code", lang: "sql", title: "Range partitioning by month, pruning, and the predicate that defeats it (PostgreSQL)",
+    { t: "code", lang: "sql", run: false, title: "Range partitioning by month, pruning, and the predicate that defeats it (PostgreSQL)",
       hl: [1, 2, 8, 12, 15],
       code: `CREATE TABLE events (event_id BIGINT, customer_id INT, event_type TEXT, occurred_at TIMESTAMPTZ NOT NULL)
 PARTITION BY RANGE (occurred_at);
@@ -312,10 +312,10 @@ SELECT category, SUM(revenue) FROM daily_summary WHERE day >= CURRENT_DATE - 90 
         {
           stem: "A monthly-partitioned events table is queried with `WHERE DATE_TRUNC('month', occurred_at) = '2025-04-01'` and every partition is scanned. Why?",
           options: [
-            "Partitioning does not support timestamps",
-            "The partition key is inside a function, so the planner cannot compare the predicate with the partition bounds; write a half-open range on the bare column and only April's partition is opened",
-            "The partitions need ANALYZE",
-            "DATE_TRUNC forces a sequential scan"
+            "Partitioning does not support timestamp partition keys",
+            "The key is inside a function, so pruning fails",
+            "The partitions need ANALYZE before pruning",
+            "DATE_TRUNC always forces a sequential scan"
           ],
           answer: 1,
           why: "Pruning is sargability at the partition level: the planner matches a bare-key predicate against each child's bounds. A transformed key hides the bounds, exactly as it hides an index."

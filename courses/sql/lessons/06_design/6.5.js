@@ -42,7 +42,7 @@ EC.receiveLesson({
 
     { t: "p", text: "A star has one **fact table** — the measurements, one row per event at a chosen grain, with foreign keys to context — and **dimension tables** — the context: who, what, when, where. The grain is the first decision: here it is one row per order line, because that is the finest level at which a quantity and a price exist. Coarser grains can always be summed from it; a finer one cannot be recovered." },
 
-    { t: "code", lang: "sql", title: "Dimensions, then the fact, from the normalised shop (executed on DuckDB)",
+    { t: "code", lang: "sql", run: false, title: "Dimensions, then the fact, from the normalised shop (executed on DuckDB)",
       hl: [2, 3, 4, 10, 11, 14, 17, 18, 19, 20],
       code: `-- the date dimension: every calendar attribute an analyst will ever GROUP BY, computed once
 CREATE TABLE dim_date AS
@@ -104,7 +104,7 @@ SELECT COUNT(*) AS rows, SUM(line_total) AS total FROM fact_sales;              
 </svg>`
     },
 
-    { t: "code", lang: "sql", title: "Star queries: one join per dimension, a GROUP BY on their attributes (executed)",
+    { t: "code", lang: "sql", run: false, title: "Star queries: one join per dimension, a GROUP BY on their attributes (executed)",
       hl: [1, 2, 3, 9, 10, 11],
       code: `SELECT d.year_month, p.category, SUM(f.line_total) AS revenue, SUM(f.qty) AS units
 FROM   fact_sales f JOIN dim_date d ON d.date_key = f.date_key JOIN dim_product p ON p.product_key = f.product_key
@@ -171,7 +171,7 @@ SELECT c.tier, SUM(f.line_total) AS revenue FROM fact_sales f JOIN dim_customer 
 
     { t: "p", text: "A row store keeps each row's columns together: fetching one order is one read, but summing `line_total` over a million rows reads a million whole rows to use one column of each. **A column store keeps each column's values together, sorted and compressed** — a `status` column of a million rows with three distinct values compresses to almost nothing — so a query reads only the columns it names and decompresses runs of identical values in bulk. That is why a warehouse can scan a billion rows in seconds, why `SELECT *` is expensive there in a way it is not in PostgreSQL, and why the wide table stops being wasteful: repeating `tier` on every fact row costs bytes in a row store and nearly none in a column store." },
 
-    { t: "code", lang: "sql", title: "The wide table: the star joined once, at load time (executed)",
+    { t: "code", lang: "sql", run: false, title: "The wide table: the star joined once, at load time (executed)",
       hl: [1, 2, 3, 4, 7],
       code: `CREATE TABLE sales_wide AS
 SELECT f.order_id, f.date_key, d.year_month, d.is_weekend, c.name AS customer_name, c.country, c.tier,
@@ -244,7 +244,7 @@ JOIN dim_customer c USING (customer_key) WHERE f.status = 'paid' GROUP BY 1, 2;`
       ],
       hint: "The grain is one row per event. The measure is a count — a factless fact table, or a fact with a constant 1. Hour of day belongs in a `dim_time` or as columns on the fact.",
       solution: {
-        lang: "sql",
+        lang: "sql", run: false,
         title: "star_events.sql",
         code: `-- grain: one row per event (a customer doing one thing at one instant). Measures: none but the count -- a factless fact.
 CREATE TABLE dim_event_type AS
@@ -286,9 +286,9 @@ GROUP BY c.tier, d.is_weekend ORDER BY c.tier, d.is_weekend;`,
           stem: "Bruno upgrades from standard to plus in March. Under a type-2 customer dimension, how does his February revenue report?",
           options: [
             "As plus, because that is his tier now",
-            "As standard: his February facts carry the customer_key of the row that was current in February, which was closed on 28 February with tier standard",
-            "Twice, once under each tier",
-            "It is deleted"
+            "As standard, the version current in February",
+            "Twice, once under each of the two tiers he has held",
+            "Not at all; the old version is deleted"
           ],
           answer: 1,
           why: "The executed result was 45.00 under plus (the March order) and 112.50 under standard (January and February). History reports as it was."

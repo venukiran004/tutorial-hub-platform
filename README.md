@@ -20,7 +20,7 @@ track alone, can show a smaller number for the same course.
 | **Coding Practice** | 23 | 114 | problem sets |
 | **Mathematics & Statistics** | 9 | 55 | 43 |
 | **Data Handling** | 14 | 127 | 57 |
-| **SQL** | 8 | 46 | 39 |
+| **SQL** | 10 | 56 | 49 |
 | **Data Structures & Algorithms** | 6 | 27 | 26 |
 | **Machine Learning** | 23 | 133 | 67 |
 | **Deep Learning** | 20 | 124 | 68 |

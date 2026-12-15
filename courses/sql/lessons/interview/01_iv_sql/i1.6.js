@@ -62,7 +62,7 @@ EC.receiveLesson({
    "body": [
     {
      "t": "code",
-     "lang": "sql",
+     "lang": "sql", "run": false, "run": false, "run": false,
      "code": "-- Use indexed columns in WHERE (avoid functions on them)\nWHERE date_col >= '2024-01-01'  -- good\nWHERE YEAR(date_col) = 2024     -- bad (can't use index)\n\n-- Select only needed columns\nSELECT col1, col2  -- good\nSELECT *           -- bad\n\n-- Use EXISTS instead of IN for large subqueries\n-- Use JOINs instead of correlated subqueries\n-- Filter early, aggregate late\n-- Use UNION ALL instead of UNION when possible"
     }
    ],

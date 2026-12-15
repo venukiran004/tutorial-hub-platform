@@ -260,10 +260,10 @@ SELECT COUNT(*) FROM orders WHERE status = 'refunded';    -- SEARCH ... USING CO
         {
           stem: "A query's plan shows `Seq Scan on orders (rows=4) (actual rows=1200000)`. What is the most likely cause?",
           options: [
-            "The index is missing",
-            "Stale or missing statistics: the planner believed the table or the predicate's selectivity was tiny — run ANALYZE and re-check the estimate before touching indexes",
-            "The query needs a CTE",
-            "The table is corrupt"
+            "The index on orders is missing",
+            "Stale or missing statistics; run ANALYZE",
+            "The query must be rewritten as a CTE",
+            "Some of the table's pages are corrupt on disk"
           ],
           answer: 1,
           why: "A six-order-of-magnitude gap between estimate and actual on a scan node means the planner's summary of the table is wrong. Every decision above that node was made on the wrong number; refreshing the statistics is the first and cheapest fix."

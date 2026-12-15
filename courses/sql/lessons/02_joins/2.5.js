@@ -33,7 +33,7 @@ EC.receiveLesson({
 
     { t: "p", text: "`GROUP BY country, tier` gives the finest level. A report usually also wants the per-country subtotal and the grand total, and the naive way is three queries UNIONed together, each rescanning the table. **`ROLLUP (country, tier)` computes the groupings `(country, tier)`, `(country)` and `()` in one scan; `CUBE` computes every combination; `GROUPING SETS` computes exactly the list you name.** The subtotal rows carry NULL in the column that was rolled up, and `GROUPING(col)` returns 1 on those rows so a real NULL — Dalia's country — is not mistaken for a subtotal." },
 
-    { t: "code", lang: "sql", title: "ROLLUP with GROUPING(), and the same via GROUPING SETS",
+    { t: "code", lang: "sql", run: false, title: "ROLLUP with GROUPING(), and the same via GROUPING SETS",
       hl: [3, 4, 13, 22],
       code: `SELECT c.country, c.tier, COUNT(o.order_id) AS orders,
        GROUPING(c.country) AS g_country, GROUPING(c.tier) AS g_tier
@@ -168,7 +168,7 @@ FROM   employees GROUP BY department ORDER BY department;
 
     { t: "p", text: "Sometimes the group's answer is not a number. `STRING_AGG` builds a delimited list — with an ORDER BY inside the aggregate, so the list is in a chosen order — and `ARRAY_AGG` builds an array a client can unpack. `BOOL_AND` and `BOOL_OR` answer 'does every row' and 'does any row'. The statistical aggregates give a standard deviation, a correlation or a mode without leaving the query. **And `MAX_BY(x, y)` — `arg_max` in some dialects — returns the x on the row where y is greatest, which is the one 'value from a particular row' that an aggregate can do.**" },
 
-    { t: "code", lang: "sql", title: "One cell per department holding a sorted list, a boolean fact, a spread and a chosen row",
+    { t: "code", lang: "sql", run: false, title: "One cell per department holding a sorted list, a boolean fact, a spread and a chosen row",
       hl: [1, 7, 12],
       code: `SELECT department, STRING_AGG(name, ', ' ORDER BY salary DESC) AS by_pay, ARRAY_AGG(name ORDER BY hired_on) AS by_tenure
 FROM   employees GROUP BY department ORDER BY department;
@@ -302,10 +302,10 @@ GROUP  BY 1 ORDER BY 1;
         {
           stem: "In a `GROUP BY ROLLUP (country, tier)` result, two rows have `country = NULL`. How do you tell the subtotal from the customer with an unknown country?",
           options: [
-            "By row order",
-            "With `GROUPING(country)`: it is 1 on the rolled-up subtotal row and 0 on the row where NULL is the real data value",
-            "The subtotal has a larger count",
-            "You cannot — use separate queries"
+            "By row order: subtotals always come last",
+            "GROUPING(country) is 1 on the subtotal row",
+            "The subtotal row always has the larger count",
+            "You cannot; run a separate query for totals"
           ],
           answer: 1,
           why: "ROLLUP writes NULL into a rolled-up column, which collides with genuine NULLs in the data. GROUPING() exists precisely to disambiguate, and drives the CASE that labels subtotal rows 'all'."

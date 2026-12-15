@@ -116,7 +116,7 @@ WHERE  customer_stats.n_orders IS DISTINCT FROM EXCLUDED.n_orders OR customer_st
     {"kind": "trace", "title": "Four ways to let one table drive changes in another", "caption": "**All four exist so that the decision about which rows to change can come from a query rather than from a client loop.** The pattern worth copying is the WHERE on the last line of the UPDATE: comparing the new values against the stored ones means **only genuinely stale rows are written**, which keeps the row count honest, avoids waking every trigger, and leaves updated_at meaning “when this actually changed”. MERGE is the standard's single statement for insert-or-update-or-delete, and the dialect spellings differ more than the semantics do.", "left": "statement", "codeW": 190, "vars": ["what it does", "the detail that matters"], "steps": [{"code": "UPDATE ... FROM (subquery) t", "state": ["a join drives the update", "put the comparison in WHERE"], "tone": "good"}, {"code": "...WHERE s.n <> t.n OR s.rev <> t.rev", "state": ["writes only stale rows", "updated_at stays meaningful"], "changed": [0, 1], "tone": "violet"}, {"code": "DELETE ... USING other", "state": ["another table chooses the rows", "the same shape, deleting"], "changed": [0, 1], "tone": "good"}, {"code": "MERGE", "state": ["insert, update and delete in one", "the standard spelling of upsert"], "changed": [0, 1], "tone": "accent"}], "t": "diagram", "id": "dg-6_3-03-1"},
 
 
-    { t: "code", lang: "sql", title: "Changes driven by another table (executed)",
+    { t: "code", lang: "sql", run: false, title: "Changes driven by another table (executed)",
       hl: [2, 3, 4, 5, 11, 15, 16, 17],
       code: `-- refresh only the summary rows that are stale: the derived table t is joined to the target
 UPDATE customer_stats s SET n_orders = t.n, revenue = t.rev, updated_at = TIMESTAMP '2025-07-02 00:00:00'
@@ -154,7 +154,7 @@ WHEN NOT MATCHED THEN INSERT (customer_id, name, country, tier, signed_up) VALUE
       ]
     },
 
-    { t: "code", lang: "sql", title: "Soft delete, and the view that keeps every query honest (executed)",
+    { t: "code", lang: "sql", run: false, title: "Soft delete, and the view that keeps every query honest (executed)",
       hl: [1, 2, 5, 8],
       code: `ALTER TABLE customers ADD COLUMN deleted_at TIMESTAMP;
 UPDATE customers SET deleted_at = TIMESTAMP '2025-07-03 12:00:00' WHERE customer_id = 10;
@@ -197,7 +197,7 @@ CREATE TRIGGER customers_audit AFTER UPDATE OR DELETE ON customers FOR EACH ROW 
 
     { t: "p", text: "**The transaction is the whole story: 112× between the first two rows, and everything after that is within a factor of 1.5.** Per-row autocommit pays a durable flush per row (6.1). Once the rows share a transaction, the remaining gains are from fewer round trips and fewer statement parses — real, but modest. The bulk-load facilities go further by skipping the SQL layer entirely: PostgreSQL's `COPY`, MySQL's `LOAD DATA`, DuckDB's `read_csv`, and every client library's `copy_from` / `copy_expert`." },
 
-    { t: "code", lang: "sql", title: "The fast paths",
+    { t: "code", lang: "sql", run: false, title: "The fast paths",
       hl: [2, 5, 8, 12],
       code: `-- PostgreSQL: COPY streams a file or stdin straight into the table; the fastest possible load
 COPY events (event_id, customer_id, event_type, occurred_at) FROM '/data/events_2025_07_01.csv' WITH (FORMAT csv, HEADER true);
@@ -259,7 +259,7 @@ DROP INDEX events_customer_idx; COPY ...; CREATE INDEX events_customer_idx ON ev
       ],
       hint: "A data-modifying CTE (4.2) can chain the upsert and the history insert: upsert with RETURNING the old and new price, then insert into history from that.",
       solution: {
-        lang: "sql",
+        lang: "sql", run: false,
         title: "apply_products.sql",
         code: `BEGIN;
 
@@ -301,8 +301,8 @@ COMMIT;`,
           stem: "Why is a 20,000-row load 112× slower in autocommit than in one transaction, when the SQL is identical?",
           options: [
             "Autocommit disables the query planner",
-            "Each autocommit statement is a transaction that must flush the log to disk before returning; one transaction flushes once",
-            "The rows are parsed twice",
+            "Each commit waits for a flush to disk",
+            "Autocommit parses every row twice",
             "Autocommit uses a different table format"
           ],
           answer: 1,

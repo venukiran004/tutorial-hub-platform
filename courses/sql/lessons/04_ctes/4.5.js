@@ -31,7 +31,7 @@ EC.receiveLesson({
 
     { t: "p", text: "PostgreSQL has two JSON types: `json`, which stores the text verbatim, and `jsonb`, which stores a parsed binary form that is indexable and faster to query — use `jsonb`. **`->` returns a JSON value (still JSON), `->>` returns text, and a path of `->` steps ending in `->>` reaches a nested scalar as a string you then cast.** A missing key is NULL, not an error, which is convenient and also how a typo in a key name goes unnoticed." },
 
-    { t: "code", lang: "sql", title: "Order metadata as JSON: scalars, nested objects, arrays",
+    { t: "code", lang: "sql", run: false, title: "Order metadata as JSON: scalars, nested objects, arrays",
       hl: [7, 8, 9, 13],
       code: `WITH meta(order_id, doc) AS (VALUES
   (100, '{"channel": "web",   "coupon": {"code": "SPRING",  "pct": 10}, "tags": ["gift", "rush"]}'::jsonb),
@@ -71,7 +71,7 @@ SELECT order_id FROM meta WHERE jsonb_path_exists(doc, '$.tags[*] ? (@ == "rush"
 
     { t: "p", text: "An array inside a document is a one-to-many relationship that has not been given a table. `jsonb_array_elements` (or `UNNEST` over a SQL array) produces one row per element, cross-joined to the row that held it, and at that point it is ordinary SQL: filter the tags, count them, join them to a lookup. **The reverse — `ARRAY_AGG` and `jsonb_agg` — folds rows back into an array or a document**, which is how a query returns a nested structure to an API in one round trip." },
 
-    { t: "code", lang: "sql", title: "Tags as rows, orders as an array, and a document built from a query",
+    { t: "code", lang: "sql", run: false, title: "Tags as rows, orders as an array, and a document built from a query",
       hl: [2, 3, 9, 15, 16],
       code: `-- explode: one row per tag, LATERAL so each row's own array is expanded
 SELECT m.order_id, t.tag
@@ -143,7 +143,7 @@ GROUP  BY c.customer_id, c.name, c.tier ORDER BY c.customer_id LIMIT 2;
 
     { t: "p", text: "`WHERE doc->>'channel' = 'web'` extracts the field from every row and compares — a full scan, however small the answer. Two indexes fix it. **An expression index on `(doc->>'channel')` serves equality and range predicates on that one field**, exactly like an index on a column, and is the right choice for a field you always filter the same way. **A GIN index on the whole `jsonb` column serves containment (`@>`), key-existence (`?`) and path predicates across any field**, at the cost of a larger index and slower writes. Neither helps a predicate written in a form the index does not recognise — `->>` with a B-tree, `@>` with GIN, and not the other way round." },
 
-    { t: "code", lang: "sql", title: "Two indexes, two predicate shapes",
+    { t: "code", lang: "sql", run: false, title: "Two indexes, two predicate shapes",
       hl: [2, 4, 8, 10],
       code: `-- one field, one shape of predicate: an expression index (B-tree), used by ->> equality and ranges
 CREATE INDEX orders_meta_channel ON orders_meta ((doc->>'channel'));
@@ -191,7 +191,7 @@ SELECT order_id FROM orders_meta WHERE doc->>'channel' = 'web';                 
       { t: "p", text: "Most schemas land in between: **the fields every query uses as real columns, the long tail in a `jsonb` column beside them.** Promote a field when a query on it appears in production — `ALTER TABLE ADD COLUMN`, backfill from the document, index the column, and stop reading it from the JSON. PostgreSQL's generated columns (`channel TEXT GENERATED ALWAYS AS (doc->>'channel') STORED`) do the promotion without changing the writers." }
     ]},
 
-    { t: "code", lang: "sql", title: "Arrays as a native type, where the engine has them",
+    { t: "code", lang: "sql", run: false, title: "Arrays as a native type, where the engine has them",
       code: `-- PostgreSQL and DuckDB arrays: a typed list in a column, indexable with GIN, unnested like JSON arrays
 SELECT ARRAY[1, 2, 3] AS arr, (ARRAY[1, 2, 3])[2] AS second, 2 = ANY(ARRAY[1, 2, 3]) AS has_two;
 -- {1,2,3} | 2 | true                   (PostgreSQL arrays are 1-based; DuckDB lists are 1-based too; BigQuery arrays are 0-based via OFFSET)
@@ -234,7 +234,7 @@ SELECT customer_id, o FROM customer_orders, UNNEST(order_ids) AS u(o);        --
       ],
       hint: "Orders 100, 101, 102 and 104 have documents; join them to order_items for revenue and products for names. Order 101's tags array is empty and 104 has no tags key — both should contribute nothing to (2). For (3), the [null] trap is the padding of a LEFT JOIN inside jsonb_agg.",
       solution: {
-        lang: "sql",
+        lang: "sql", run: false,
         title: "json_report.sql",
         code: `WITH meta(order_id, doc) AS (VALUES
   (100, '{"channel": "web", "coupon": {"code": "SPRING", "pct": 10}, "tags": ["gift", "rush"]}'::jsonb),
@@ -289,9 +289,9 @@ CREATE INDEX orders_meta_gin ON orders_meta USING GIN (doc jsonb_path_ops); -- s
           stem: "`SELECT (doc->>'pct')::INTEGER FROM orders_meta` fails on one row. What is the likely cause, and what is the defensive form?",
           options: [
             "The column is json rather than jsonb",
-            "Some document holds a non-numeric value under pct — JSON has no schema, so nothing stopped it; test with jsonb_typeof or a regex CASE before casting, or promote pct to a typed column",
-            "->> cannot be cast",
-            "The key is missing, which raises an error"
+            "Some document holds a non-numeric pct value",
+            "The result of ->> can never be cast",
+            "A missing key raises an error when it is cast"
           ],
           answer: 1,
           why: "A missing key gives NULL, which casts fine. A present key with the wrong kind of value is the failure — and it is exactly the class of error a typed column with a CHECK constraint would have refused at write time."

@@ -118,7 +118,7 @@ GROUP  BY c.name ORDER BY c.name;
 
     { t: "p", text: "The join condition `k.category = p.category` is a comparison, and 1.2 applies: when either side is NULL the comparison is unknown and the pair is not made. The gift card's category is NULL, so it matches no row of a category lookup — **even a lookup row whose category is also NULL**, because `NULL = NULL` is unknown too. Under an inner join the gift card disappears; under a left join it survives with a NULL department, which is usually the right answer, and when it is not, the null-safe comparison is the fix." },
 
-    { t: "code", lang: "sql", title: "A lookup that has a NULL row, and the comparison that finds it",
+    { t: "code", lang: "sql", run: false, title: "A lookup that has a NULL row, and the comparison that finds it",
       hl: [7, 13],
       code: `WITH categories(category, dept) AS (
   VALUES ('kitchen', 'home'), ('office', 'work'), ('audio', 'tech'), (NULL, 'unknown')
@@ -309,10 +309,10 @@ SELECT SUM(oi.qty * oi.unit_price) FROM order_items oi JOIN orders o ON o.order_
         {
           stem: "`SELECT c.name, COUNT(*) FROM customers c LEFT JOIN orders o ON … WHERE o.status = 'paid' GROUP BY c.name` returns six customers of eight. Which two are missing and why?",
           options: [
-            "The two with the most orders — LIMIT",
-            "Mara (no orders) and Iker (only a cancelled order): the WHERE runs after the join, and NULL or 'cancelled' is not 'paid', so their preserved rows are deleted — the LEFT JOIN has become inner",
-            "Two rows with NULL names",
-            "None are missing; COUNT(*) hides them"
+            "The two with the most orders, cut off by a LIMIT",
+            "Mara and Iker: WHERE turned the LEFT JOIN inner",
+            "Two customers whose names are NULL",
+            "None; COUNT(*) folds them into other rows"
           ],
           answer: 1,
           why: "A condition on the right-hand table in WHERE filters the join's output, padding included. In ON it decides which orders pair with each customer, and the customers with no qualifying orders stay, with a count of zero when you COUNT(o.order_id)."

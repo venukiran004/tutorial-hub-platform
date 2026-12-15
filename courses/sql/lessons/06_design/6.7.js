@@ -45,7 +45,7 @@ EC.receiveLesson({
 
 
 
-    { t: "code", lang: "sql", title: "Division, types and case — executed on DuckDB and SQLite",
+    { t: "code", lang: "sql", run: false, title: "Division, types and case — executed on DuckDB and SQLite",
       hl: [2, 3, 8, 9, 10, 14, 15],
       code: `-- integer division: the same expression, three answers
 SELECT 7 / 2;          -- DuckDB 3.5    PostgreSQL 3    SQLite 3    MySQL 3.5000    BigQuery 3.5
@@ -127,7 +127,7 @@ SELECT 'Abc' ILIKE 'a%';   -- PostgreSQL / DuckDB: true, explicitly     -- porta
 </svg>`
     },
 
-    { t: "code", lang: "sql", title: "DuckDB as the local warehouse (executed)",
+    { t: "code", lang: "sql", run: false, title: "DuckDB as the local warehouse (executed)",
       hl: [2, 5, 6, 9],
       code: `-- files are tables; no load step
 SELECT COUNT(*) FROM read_csv('bulk_sample.csv');                       -- 5
@@ -208,7 +208,7 @@ CREATE INDEX products_colour_idx ON products (colour);`,
       minutes: 22,
       body: [
         { t: "p", text: "This query was written against SQLite and returns the expected numbers there. It is being moved to PostgreSQL for production and to DuckDB for analysis. Find every construct that behaves differently on at least one of the three, say what each does on each engine, and rewrite the query so that it returns the same result on all three." },
-        { t: "code", lang: "sql", title: "monthly_share.sql (SQLite)", code: `SELECT strftime('%Y-%m', o.placed_at) AS ym,
+        { t: "code", lang: "sql", run: false, title: "monthly_share.sql (SQLite)", code: `SELECT strftime('%Y-%m', o.placed_at) AS ym,
        SUM(oi.qty * oi.unit_price) / SUM(SUM(oi.qty * oi.unit_price)) OVER () * 100 AS share_pct,
        COUNT(*) / COUNT(DISTINCT o.customer_id) AS lines_per_customer,
        c.name || ' (' || c.country || ')' AS who
@@ -263,10 +263,10 @@ ORDER BY ym, who;`,
         {
           stem: "`SELECT 7 / 2` returns 3 on PostgreSQL and 3.5 on DuckDB. What is the portable form?",
           options: [
-            "Use // everywhere",
-            "Make one operand a decimal — 7 / 2.0 or CAST(7 AS DECIMAL) / 2 — so every engine performs decimal division",
-            "Use ROUND",
-            "Use FLOOR"
+            "Use // for integer division everywhere",
+            "Make one operand decimal, e.g. 7 / 2.0",
+            "Wrap the division in ROUND",
+            "Wrap the division in FLOOR"
           ],
           answer: 1,
           why: "Integer division is the standard's behaviour and DuckDB's departure from it; an explicit decimal operand is unambiguous everywhere and is why every ratio in this course is written 100.0 * x / y."
