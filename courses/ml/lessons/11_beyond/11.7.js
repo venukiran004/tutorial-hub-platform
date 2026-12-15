@@ -121,14 +121,14 @@ post.predict(X_test, sensitive_features=A_test)   # needs the attribute at SCORE
       code: `# engagement -> treatment (engaged customers are more likely to get the promotion);  engagement -> spend (+8 per sd);  promotion -> spend (+3, the truth)
 # treated share 0.415;  the treated have engagement +0.64 sd, the untreated −0.45 sd
 
-naive difference of means                                +11.718     <- the treated were going to spend more anyway
-regression of spend on treatment AND engagement           +3.013
-inverse-propensity weighting (a logistic model of treatment) +3.222   propensities range 0.001-0.998: overlap holds, but thinly
-IPW with propensities clipped to [0.05, 0.95]             +3.672     <- clipping trades the extreme weights' variance for bias
-stratified by propensity, 5 strata                        +4.007     <- residual confounding inside each stratum
-stratified by propensity, 20 strata                       +3.233
+# naive difference of means                                +11.718     <- the treated were going to spend more anyway
+# regression of spend on treatment AND engagement           +3.013
+# inverse-propensity weighting (a logistic model of treatment) +3.222   propensities range 0.001-0.998: overlap holds, but thinly
+# IPW with propensities clipped to [0.05, 0.95]             +3.672     <- clipping trades the extreme weights' variance for bias
+# stratified by propensity, 5 strata                        +4.007     <- residual confounding inside each stratum
+# stratified by propensity, 20 strata                       +3.233
 
-with an UNMEASURED confounder (a hidden trait that raises both treatment and spend): adjusting for engagement gives +7.177
+# with an UNMEASURED confounder (a hidden trait that raises both treatment and spend): adjusting for engagement gives +7.177
 # no method on the observed data recovers +3; only randomised assignment does`,
       caption: "Adjustment works when the confounders are measured and the model of them is right — regression assumes the functional form, propensity methods assume overlap, and both assume no unmeasured confounder, which is an assumption about the world rather than the data. The last line is the honest one: the hidden trait is invisible in every table you have, and the estimate is wrong by a factor of two with no diagnostic that says so. Sensitivity analysis asks how strong an unmeasured confounder would have to be to explain the result away; randomisation makes the question moot, which is why 11.1's A/B test is the causal instrument of choice." },
 

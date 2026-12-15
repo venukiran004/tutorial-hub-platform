@@ -131,7 +131,7 @@ EC.receiveLesson({
                                             ("poly", PolynomialFeatures(3, include_bias=False))]), numeric),
                          ("cat", OneHotEncoder(handle_unknown="ignore"), categorical)])
 for C in [1000, 100, 10, 1, 0.1, 0.01, 0.001]:
-    Pipeline([("pre", pre), ("lr", LogisticRegression(C=C, max_iter=5000))]).fit(X_train, y_train)
+    Pipeline([("pre", pre), ("lr", LogisticRegression(alpha=1 / C, max_iter=5000))]).fit(X_train, y_train)   # scikit-learn >= 1.10: alpha = 1/C
 #   C        training AUC   validation AUC   sum |w|
 #   1000       0.823          0.661           29.20      <- effectively unpenalised: 65 weights fitted to 693 rows
 #   100        0.823          0.661           26.98
@@ -292,7 +292,7 @@ for t in range(1, 5001):
           note: "**The default is a default.** It was not chosen for your rows-to-features ratio." },
         { level: "ok", label: "Sweep C by validation", code: `for C in np.logspace(3, -3, 7): ...          # C = 0.001: validation 0.791`,
           note: "**Right idea, single split.** The chosen C is tuned to one validation fold's noise; 1.5 makes it five folds." },
-        { level: "best", label: "Cross-validate C, consider L1, and ask whether the features earned their place", code: `LogisticRegressionCV(Cs=np.logspace(3, -3, 13), cv=StratifiedKFold(5, shuffle=True), scoring="roc_auc")
+        { level: "best", label: "Cross-validate the penalty (alpha = 1/C), consider L1, and ask whether the features earned their place", code: `LogisticRegressionCV(alphas=np.logspace(-3, 3, 13), cv=StratifiedKFold(5, shuffle=True), scoring="roc_auc")
 # and: L1 at C = 0.03 kept 7 of 65 features at the same score. Were the 58 others ever needed?`,
           note: "**Regularisation strength chosen on five folds, and the sparsity read as information**: the polynomial expansion added 60 columns the data could not support." }
       ]

@@ -1,12 +1,14 @@
 /* ============================================================================
    MACHINE LEARNING — CURRICULUM
    ----------------------------------------------------------------------------
-   Eleven modules in the order a practitioner needs them: how learning works
+   Thirteen modules in the order a practitioner needs them: the maths
+   underneath; how learning works
    and how it is measured; the features and the scikit-learn contract; the
    algorithms, family by family, each derived and then run; the disciplines
    that make a model good — tuning, imbalance, explanation, anomaly; the
    specialised domain of time series; and production, the Bayesian and online
-   views, recommenders, text, neural nets from the ML side, and the interview.
+   views, recommenders, text, neural nets from the ML side, and the interview;
+   then six end-to-end projects, the last deployed and monitored.
 
    Every formula is worked on a number. Every reported score, coefficient,
    split, importance and forecast was produced by running the code on a
@@ -41,14 +43,33 @@
        by .build/import-banks.py with every answer folded away. */
     trackLabels: { learn: "Machine Learning", practice: "Practice", interview: "Interview" },
     trackBlurbs: {
-      learn: "Eleven modules — every algorithm derived, worked on a number, then run.",
+      learn: "Thirteen modules — the maths underneath, every algorithm derived and run, and six end-to-end projects.",
       practice: "One hundred scikit-learn programs and over a thousand scenario questions with the answers folded away.",
       interview: "The core ML and scikit-learn interview bank and the real Glassdoor Data Scientist and ML Engineer questions."
     },
 
-    published: ["1.1", "1.2", "1.3", "1.4", "1.5", "1.6", "1.7", "1.8", "2.1", "2.2", "2.3", "2.4", "2.5", "2.6", "2.7", "3.1", "3.2", "3.3", "3.4", "3.5", "3.6", "4.1", "4.2", "4.3", "4.4", "4.5", "4.6", "5.1", "5.2", "5.3", "6.1", "6.2", "6.3", "6.4", "6.5", "7.1", "7.2", "7.3", "7.4", "7.5", "8.1", "8.2", "8.3", "8.4", "8.5", "9.1", "9.2", "9.3", "9.4", "9.5", "10.1", "10.2", "10.3", "10.4", "10.5", "10.6", "10.7", "10.8", "10.9", "11.1", "11.2", "11.3", "11.4", "11.5", "11.6", "11.7", "11.8", "i1.1", "i1.2", "i1.3", "i1.4", "i1.5", "i1.6", "i1.7", "i1.8", "i1.9", "i1.10", "i1.11", "i1.12", "i2.1", "i2.2", "i2.3", "i2.4", "i2.5", "i2.6", "i2.7", "i2.8", "p1.1", "p1.2", "p1.3", "p1.4", "p1.5", "p1.6", "p1.7", "p1.8", "p2.1", "p2.2", "p2.3", "p2.4", "p3.1", "p3.2", "p3.3", "p3.4", "p4.1", "p4.2", "p4.3", "p4.4", "p5.1", "p5.2", "p5.3", "p5.4", "p6.1", "p6.2", "p6.3", "p6.4", "p7.1", "p7.2", "p7.3", "p7.4", "p8.1", "p8.2", "p8.3", "p8.4", "p8.5", "p8.6", "p9.1", "p9.2", "p9.3", "p9.4", "p10.1", "p10.2", "p10.3", "p10.4"],
+    published: ["0.1", "1.1", "1.2", "1.3", "1.4", "1.5", "1.6", "1.7", "1.8", "2.1", "2.2", "2.3", "2.4", "2.5", "2.6", "2.7", "3.1", "3.2", "3.3", "3.4", "3.5", "3.6", "3.7", "4.1", "4.2", "4.3", "4.4", "4.5", "4.6", "5.1", "5.2", "5.3", "6.1", "6.2", "6.3", "6.4", "6.5", "7.1", "7.2", "7.3", "7.4", "7.5", "7.6", "8.1", "8.2", "8.3", "8.4", "8.5", "9.1", "9.2", "9.3", "9.4", "9.5", "10.1", "10.2", "10.3", "10.4", "10.5", "10.6", "10.7", "10.8", "10.9", "11.1", "11.2", "11.3", "11.4", "11.5", "11.6", "11.7", "11.8", "12.1", "12.2", "12.3", "12.4", "12.5", "12.6", "i1.1", "i1.2", "i1.3", "i1.4", "i1.5", "i1.6", "i1.7", "i1.8", "i1.9", "i1.10", "i1.11", "i1.12", "i2.1", "i2.2", "i2.3", "i2.4", "i2.5", "i2.6", "i2.7", "i2.8", "p1.1", "p1.2", "p1.3", "p1.4", "p1.5", "p1.6", "p1.7", "p1.8", "p2.1", "p2.2", "p2.3", "p2.4", "p3.1", "p3.2", "p3.3", "p3.4", "p4.1", "p4.2", "p4.3", "p4.4", "p5.1", "p5.2", "p5.3", "p5.4", "p6.1", "p6.2", "p6.3", "p6.4", "p7.1", "p7.2", "p7.3", "p7.4", "p8.1", "p8.2", "p8.3", "p8.4", "p8.5", "p8.6", "p9.1", "p9.2", "p9.3", "p9.4", "p10.1", "p10.2", "p10.3", "p10.4"],
 
     modules: [
+
+      /* ================================================================
+         PHASE 0 · BEFORE YOU START
+         ================================================================ */
+      {
+        id: "start",
+        short: "M0",
+        numFrom: 0,
+        dir: "00_start",
+        phase: "Phase 0 · Before you start",
+        title: "The Maths Underneath",
+        blurb: "Linear algebra, calculus, probability and statistics, each shown doing its job inside a model on one small dataset, checked against scikit-learn and linked to the Maths course.",
+        outcome: "You can write a linear fit as a linear system, derive and check a gradient, connect log-loss to likelihood, read precision through Bayes' theorem, and say how much a test score can move by chance.",
+        lessons: [
+          { id: "0.1", title: "The Maths Every Model Uses", difficulty: "foundation", minutes: 40, tier: "must",
+            summary: "Least squares as a linear system and PCA as an eigenvector; a derived gradient checked by finite differences; logistic regression by gradient descent on its likelihood; Bayes and base rates; the sampling error of a test score; ridge derived in closed form.",
+            keywords: ["linear algebra", "normal equations", "eigenvector", "gradient", "chain rule", "finite differences", "log-loss", "likelihood", "bayes theorem", "standard error", "ridge closed form", "maths for ml"] }
+        ]
+      },
 
       /* ================================================================
          PHASE 1 · HOW LEARNING WORKS
@@ -56,6 +77,7 @@
       {
         id: "foundations",
         short: "M1",
+        numFrom: 1,
         dir: "01_foundations",
         phase: "Phase 1 · How learning works",
         title: "Foundations",
@@ -92,6 +114,7 @@
       {
         id: "evaluation",
         short: "M2",
+        numFrom: 2,
         dir: "02_evaluation",
         phase: "Phase 1 · How learning works",
         title: "Evaluation",
@@ -128,6 +151,7 @@
       {
         id: "features",
         short: "M3",
+        numFrom: 3,
         dir: "03_features",
         phase: "Phase 2 · Features and the scikit-learn contract",
         title: "Preprocessing and Features",
@@ -151,7 +175,10 @@
             keywords: ["feature selection", "filter", "wrapper", "embedded", "rfe", "mutual information", "chi-squared", "vif", "multicollinearity"] },
           { id: "3.6", title: "The scikit-learn Contract: Pipelines and ColumnTransformer", difficulty: "core", minutes: 36, tier: "must",
             summary: "fit, transform, predict and their guarantees; Pipeline and ColumnTransformer wired for mixed data; custom transformers; get_feature_names_out; persistence; the production template.",
-            keywords: ["estimator api", "fit transform", "pipeline", "columntransformer", "custom transformer", "joblib", "set_output", "production template"] }
+            keywords: ["estimator api", "fit transform", "pipeline", "columntransformer", "custom transformer", "joblib", "set_output", "production template"] },
+          { id: "3.7", title: "Exploratory Data Analysis for Machine Learning", difficulty: "core", minutes: 36, tier: "must",
+            summary: "Split first, then profile columns, read each feature against the target with its standard error, screen for leaks with one-feature AUCs and missingness gaps, find an interaction, check redundancy and mutual information, and write the decisions that become the pipeline.",
+            keywords: ["eda", "exploratory data analysis", "target leakage", "feature-target relationship", "missingness", "interaction", "mutual information", "univariate", "bivariate", "data profiling"] }
         ]
       },
 
@@ -161,6 +188,7 @@
       {
         id: "linear",
         short: "M4",
+        numFrom: 4,
         dir: "04_linear",
         phase: "Phase 3 · The algorithms",
         title: "Linear Models",
@@ -191,6 +219,7 @@
       {
         id: "neighbours",
         short: "M5",
+        numFrom: 5,
         dir: "05_neighbours",
         phase: "Phase 3 · The algorithms",
         title: "Neighbours, Bayes and Margins",
@@ -212,6 +241,7 @@
       {
         id: "trees",
         short: "M6",
+        numFrom: 6,
         dir: "06_trees",
         phase: "Phase 3 · The algorithms",
         title: "Trees and Ensembles",
@@ -239,6 +269,7 @@
       {
         id: "unsupervised",
         short: "M7",
+        numFrom: 7,
         dir: "07_unsupervised",
         phase: "Phase 3 · The algorithms",
         title: "Clustering and Dimensionality Reduction",
@@ -259,7 +290,10 @@
             keywords: ["pca", "eigenvectors", "svd", "explained variance", "n_components", "whitening", "kernel pca", "incremental pca", "nmf", "random projection"] },
           { id: "7.5", title: "LDA, t-SNE and UMAP", difficulty: "advanced", minutes: 36, tier: "should",
             summary: "LDA as supervised projection with the Fisher criterion worked; t-SNE's objective, perplexity and what its plots do and do not show; UMAP's assumptions; manifold learning; why none of them are input features.",
-            keywords: ["lda", "fisher criterion", "t-sne", "perplexity", "umap", "manifold learning", "lle", "visualisation"] }
+            keywords: ["lda", "fisher criterion", "t-sne", "perplexity", "umap", "manifold learning", "lle", "visualisation"] },
+          { id: "7.6", title: "Association Rules: Apriori and FP-Growth", difficulty: "core", minutes: 34, tier: "should",
+            summary: "Support, confidence, lift, leverage and conviction computed by hand; Apriori written from scratch and checked against mlxtend; FP-Growth and when it wins; filtering out popular items; a basket recommender tested against a popularity baseline.",
+            keywords: ["association rules", "market basket analysis", "apriori", "fp-growth", "support", "confidence", "lift", "leverage", "conviction", "mlxtend", "frequent itemsets"] }
         ]
       },
 
@@ -269,6 +303,7 @@
       {
         id: "tuning",
         short: "M8",
+        numFrom: 8,
         dir: "08_tuning",
         phase: "Phase 4 · Making models good",
         title: "Tuning, Imbalance and Selection",
@@ -296,6 +331,7 @@
       {
         id: "explain",
         short: "M9",
+        numFrom: 9,
         dir: "09_explain_anomaly",
         phase: "Phase 4 · Making models good",
         title: "Interpretability and Anomaly Detection",
@@ -326,6 +362,7 @@
       {
         id: "timeseries",
         short: "M10",
+        numFrom: 10,
         dir: "10_time_series",
         phase: "Phase 5 · Time series",
         title: "Time Series Forecasting",
@@ -368,6 +405,7 @@
       {
         id: "beyond",
         short: "M11",
+        numFrom: 11,
         dir: "11_beyond",
         phase: "Phase 6 · Production and beyond",
         title: "Production, Probability and the Wider Field",
@@ -398,6 +436,40 @@
           { id: "11.8", title: "The Interview: Classics and Cases", difficulty: "advanced", minutes: 44, tier: "must",
             summary: "The questions every round asks — bias–variance, L1 vs L2, precision–recall, gradient boosting internals, class imbalance, from-scratch implementations — and the cases: telecom churn, real-time fraud, drift monitoring, a new problem from nothing.",
             keywords: ["interview", "from scratch", "gradient descent from scratch", "k-means from scratch", "auc from scratch", "churn", "fraud", "case study", "new problem"] }
+        ]
+      },
+
+      /* ================================================================
+         PHASE 7 · PROJECTS
+         ================================================================ */
+      {
+        id: "projects",
+        short: "M12",
+        numFrom: 12,
+        dir: "12_projects",
+        phase: "Phase 7 · Projects",
+        title: "End-to-End Projects",
+        blurb: "Six complete projects, each from a business brief to a decision: framing, EDA, leak hunting, baselines, model comparison under one protocol, tuning, explanation, and — in the last — deployment and monitoring.",
+        outcome: "You can take a vague business request to a defensible model and decision, report what it cannot do, and ship it as a tested, monitored service.",
+        lessons: [
+          { id: "12.1", title: "Project: House Prices, and the Error No Model Can Remove", difficulty: "advanced", minutes: 55, tier: "must",
+            summary: "A valuation brief: unit errors and missing lots found in EDA, a log target, six models under one CV protocol against a median baseline, the irreducible-noise floor, tuned boosting that does not win, coefficients a valuer can read, and per-neighbourhood error.",
+            keywords: ["house price prediction", "regression project", "log target", "mape", "irreducible error", "ridge", "gradient boosting", "cross-validation", "baseline"] },
+          { id: "12.2", title: "Project: Customer Churn, from Brief to Decision", difficulty: "advanced", minutes: 55, tier: "must",
+            summary: "A retention campaign: a leaking column found and removed, five models against a dummy baseline, an interaction the data suggested, PR-AUC alongside ROC-AUC, and a profit-maximising threshold chosen on validation data.",
+            keywords: ["churn prediction", "classification project", "leakage", "threshold", "profit curve", "logistic regression", "interaction feature", "pr-auc"] },
+          { id: "12.3", title: "Project: Credit Risk, with Reasons and a Fairness Audit", difficulty: "advanced", minutes: 55, tier: "must",
+            summary: "A lending model with domain features, calibration checked by fifth, reason codes for a declined applicant, SHAP, a fairness audit across groups with a proxy check, group thresholds and their trade-off, and a cost-based cut-off.",
+            keywords: ["credit risk", "probability of default", "calibration", "reason codes", "shap", "fairness", "equal opportunity", "proxy", "threshold"] },
+          { id: "12.4", title: "Project: Customer Segmentation that a Marketing Team Can Use", difficulty: "advanced", minutes: 50, tier: "must",
+            summary: "Preparing skewed spending data, choosing k with silhouette and BIC, k-means against GMM and DBSCAN, stability by bootstrap, profiles and names a marketing team can act on, and assigning new customers.",
+            keywords: ["customer segmentation", "clustering project", "k-means", "gmm", "dbscan", "silhouette", "bic", "stability", "rfm"] },
+          { id: "12.5", title: "Project: Card Fraud, Rare Events and a Review Queue", difficulty: "advanced", minutes: 50, tier: "must",
+            summary: "Fraud at 0.4%: behavioural features and a time split, supervised against isolation forest judged by frauds caught within a review capacity, PR-AUC over ROC-AUC, what SMOTE and weighting do to calibration, and a queue sized in money.",
+            keywords: ["fraud detection", "imbalanced classification", "pr-auc", "isolation forest", "smote", "calibration", "review capacity", "expected loss", "time split"] },
+          { id: "12.6", title: "Project: From Notebook to Service, and Watching It Afterwards", difficulty: "advanced", minutes: 55, tier: "must",
+            summary: "MLflow tracking and a registered version, a self-describing model file, a FastAPI service with validation tested in-process, a Dockerfile, batch versus real-time, and eight weeks of simulated drift monitored with PSI.",
+            keywords: ["deployment", "mlflow", "model registry", "fastapi", "docker", "joblib", "skops", "drift monitoring", "psi", "training-serving skew"] }
         ]
       }
 ,

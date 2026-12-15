@@ -69,9 +69,9 @@ def predict(c: Customer):
 @app.get("/health")
 def health(): return {"status": "ok", "model_version": MODEL["version"], "sklearn": sklearn.__version__}
 
-POST /predict {tenure 43, fee 20.15, ...}  ->  200 {"churn_probability": 0.1262, "model_version": "churn_pipe@8544f1a0"}
-POST /predict {monthly_fee: "twelve"}       ->  422 "Input should be a valid number, unable to parse string as a number"
-GET  /health                                ->  {"status": "ok", "model_version": "churn_pipe@8544f1a0", "sklearn": "1.8.0"}`,
+# POST /predict {tenure 43, fee 20.15, ...}  ->  200 {"churn_probability": 0.1262, "model_version": "churn_pipe@8544f1a0"}
+# POST /predict {monthly_fee: "twelve"}       ->  422 "Input should be a valid number, unable to parse string as a number"
+# GET  /health                                ->  {"status": "ok", "model_version": "churn_pipe@8544f1a0", "sklearn": "1.8.0"}`,
       caption: "Three things a notebook does not have: a schema that rejects bad input before the model sees it, a version stamp on every response so a prediction can be traced to the artefact that made it, and a health endpoint the orchestrator polls. The model loads once at start-up, not per request; the container pins the Python and library versions from the model card (§06)." },
 
     { t: "h2", n: "02", text: "Training–serving skew", id: "skew" },
@@ -134,7 +134,9 @@ the large-n trap: two samples of 100,000 from N(0, 1) and N(0.02, 1):  KS p = 1.
     { t: "code", lang: "python", title: "ADWIN on the error indicator of a deployed classifier (executed, river)",
       code: `# a logistic model trained on the first 1,500 of a 6,000-sample stream; at t = 3,000 the sign of feature 0's effect flips (P(y|x) changes)
 adwin = river.drift.ADWIN(delta=0.002)
-for t, is_error in enumerate(model.predict(x_t) != y_t): adwin.update(is_error); if adwin.drift_detected: alarm(t)
+for t, is_error in enumerate(model.predict(x_t) != y_t):
+    adwin.update(is_error)
+    if adwin.drift_detected: alarm(t)
 # error rate 0.224 before, 0.565 after;  alarm at t = 3,071 -- 71 samples after the change
 
 # the control: feature 0 shifts by +2 at t = 3,000 and P(y|x) does NOT change (data drift only)

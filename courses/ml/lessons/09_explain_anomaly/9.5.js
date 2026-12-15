@@ -61,10 +61,10 @@ s = 2 ** (-E_h / c(256))                    # normal mean 0.457; planted 0.727, 
     { t: "p", text: "The forest's weakness is the shape of its cuts. Every split is on one feature, so the regions it carves are axis-aligned rectangles, and a point that is unusual only as a *combination* — the correlation-breaking rows — can hide inside a rectangle that ordinary rows also occupy on each axis. That is why the forest ranked them 3rd to 15th where Mahalanobis had them 1st to 3rd. The same geometry produces 'ghost' regions: with two clusters at (0, 0) and (5, 5), the corners (0, 5) and (5, 0) are as empty as the midpoint (2.5, 2.5), yet the axis-parallel splits that isolate each cluster leave the corners inside horizontal and vertical bands that the clusters occupy. The **extended isolation forest** (Hariri, Carrasco Kind and Brunner, 2019) replaces the axis-parallel split by a random hyperplane — a random normal vector and a random intercept in the node's bounding box — and the bands disappear." },
 
     { t: "code", lang: "python", title: "The ghost-region probe: axis-parallel versus random-hyperplane splits (executed)",
-      code: `clusters at (0, 0) and (5, 5), sd 0.5, 500 rows each
-probes:            (0, 5)   (5, 0)   (2.5, 2.5)   (0, 0)   (5, 5)
-IsolationForest     0.614    0.614     0.671       0.430    0.434     <- the empty corners score LOWER than the equally empty midpoint
-extended IF         0.610    0.606     0.591       0.453    0.467     <- three empty points, three similar scores
+      code: `# clusters at (0, 0) and (5, 5), sd 0.5, 500 rows each
+# probes:            (0, 5)   (5, 0)   (2.5, 2.5)   (0, 0)   (5, 5)
+# IsolationForest     0.614    0.614     0.671       0.430    0.434     <- the empty corners score LOWER than the equally empty midpoint
+# extended IF         0.610    0.606     0.591       0.453    0.467     <- three empty points, three similar scores
 
 class EIF:  # 300 trees, subsample 256, split: (x − p) · n <= 0 with n ~ N(0, I) and p uniform in the node's bounding box
     ...     # path length and c(n) as before`,
@@ -138,7 +138,7 @@ OneClassSVM(nu=0.05, gamma=γ)
     { t: "code", lang: "python", title: "ECOD by hand and in PyOD (executed on the correlated data)",
       code: `n = len(X_train)
 F_left  = searchsorted(sorted(X_train[:, j]), X[:, j], side="right") / n         # P(X_j <= x_j)
-F_right = (n − searchsorted(sorted(X_train[:, j]), X[:, j], side="left")) / n    # P(X_j >= x_j)
+F_right = (n - searchsorted(sorted(X_train[:, j]), X[:, j], side="left")) / n    # P(X_j >= x_j)
 U_l, U_r = −log(F_left), −log(F_right)                                            # per feature, per row
 U_skew   = U_l where the feature's skewness < 0 else U_r
 

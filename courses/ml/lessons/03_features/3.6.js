@@ -57,7 +57,7 @@ sc.fit(X_train[["tenure_months"]])
                                                             # fitted state lives in trailing-underscore attributes; nothing else changes on fit
 check_is_fitted(StandardScaler())                           # NotFittedError            <- the check every transform() runs first
 
-LogisticRegression(C=0.5).get_params()["C"]                 # 0.5                       <- hyperparameters are constructor arguments, readable and settable
+LogisticRegression(alpha=2).get_params()["alpha"]           # 2                         <- hyperparameters are constructor arguments, readable and settable
 clone(sc)                                                   # a new StandardScaler with the same hyperparameters and NO fitted state
 hasattr(clone(sc), "mean_")                                 # False                     <- cross-validation clones the estimator per fold, so folds never share state`,
       caption: "Four rules make everything compose. Hyperparameters are constructor arguments stored unchanged as attributes, so `get_params` / `set_params` can read and write them by name. Fitted state is only ever in trailing-underscore attributes, so `clone` can copy the recipe without the result and `check_is_fitted` can tell the two apart. `fit` returns `self`, so calls chain. And `transform` / `predict` are pure functions of the fitted state — they never learn — which is the property that makes 'fit on train, transform test' a mechanical guarantee rather than a habit."

@@ -55,7 +55,7 @@ EC.receiveLesson({
     def get_feature_names_out(self, input_features=None): ...                # so ColumnTransformer can name its outputs
 
 check_estimator(Winsorizer())                                               # passed: ~80 checks -- cloning, pickling, NaN handling, shape errors, dtype, idempotence
-clone(Winsorizer(q_low=0.05)).get_params()   ->  {'q_high': 0.99, 'q_low': 0.05}, unfitted      # a clone is a fresh copy with the same parameters and no learned state`,
+clone(Winsorizer(q_low=0.05)).get_params()   # -> {'q_high': 0.99, 'q_low': 0.05}, unfitted      # a clone is a fresh copy with the same parameters and no learned state`,
       caption: "Every convention has a consumer. Parameters stored untouched in `__init__` are what `get_params` reads to clone the estimator inside cross-validation and what `set_params` writes when a search sets `clip__q_high`. Learned attributes with a trailing underscore are what `check_is_fitted` looks for and what the pickle carries. `validate_data` records the input shape so that a transform on the wrong number of columns fails loudly. `check_estimator` runs the whole contract and is worth a minute of a test suite for any estimator that will live in a pipeline."
     },
 
@@ -66,7 +66,7 @@ clone(Winsorizer(q_low=0.05)).get_params()   ->  {'q_high': 0.99, 'q_low': 0.05}
     def __init__(self, C=1.0, threshold=0.5): self.C = C; self.threshold = threshold
     def fit(self, X, y):
         X, y = validate_data(self, X, y, reset=True); self.classes_ = unique_labels(y)        # classes_ is mandatory for a classifier
-        self.model_ = LogisticRegression(C=self.C, max_iter=1000).fit(X, y) if len(self.classes_) > 1 else None
+        self.model_ = LogisticRegression(alpha=1 / self.C, max_iter=1000).fit(X, y) if len(self.classes_) > 1 else None
         return self
     def predict_proba(self, X):
         check_is_fitted(self); X = validate_data(self, X, reset=False)

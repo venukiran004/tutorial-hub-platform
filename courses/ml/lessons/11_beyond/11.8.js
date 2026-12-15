@@ -82,9 +82,9 @@ def gd_logistic(X, y, lr=0.5, epochs=2000, l2=0.0):
     return C, lab, ((X - C[lab])**2).sum()
 # 600 points, 4 blobs: best of 10 starts inertia 1552.23 in 6 iterations = sklearn KMeans(n_init=10) 1552.23, centres match to 0.000; the worst start 2560.05
 
-def auc_rank(y, s):                                                                     # Mann–Whitney: (Σ ranks of positives − n₁(n₁+1)/2) / (n₁n₀), average ranks for ties
-def auc_pairs(y, s):                                                                    # P(score⁺ > score⁻) + ½P(equal) over sampled pairs
-def auc_trapezoid(y, s):                                                                # sort by score, cumulative TPR and FPR, area
+def auc_rank(y, s): ...                                                                 # Mann–Whitney: (Σ ranks of positives − n₁(n₁+1)/2) / (n₁n₀), average ranks for ties
+def auc_pairs(y, s): ...                                                                # P(score⁺ > score⁻) + ½P(equal) over sampled pairs
+def auc_trapezoid(y, s): ...                                                            # sort by score, cumulative TPR and FPR, area
 # 0.739456 / 0.7395 (200,000 pairs) / 0.739456 / sklearn 0.739456
 
 # precision, recall, F1 on ten rows: TP 3 FP 2 FN 1 TN 4 -> 0.6000, 0.7500, 0.6667 = sklearn

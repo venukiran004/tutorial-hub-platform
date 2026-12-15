@@ -232,7 +232,7 @@ cross_val_score(pipe, X_noise, y_noise, cv=cv, scoring="roc_auc").mean()        
           note: "**Selection leak.** Thirty columns chosen with every fold's labels; the CV score is a fiction, and on a wide table a large one." },
         { level: "ok", label: "Variance and correlation filters, then SelectKBest inside the pipeline, k by validation", code: `Pipeline([("var", VarianceThreshold()), ("corr", DropCorrelated(0.95)), ("sel", SelectKBest(mutual_info_classif, k=k)), ("m", model)])`,
           note: "**Honest and fast.** Univariate; a feature that only matters through an interaction will be dropped." },
-        { level: "best", label: "Filters for the obvious, then an embedded or permutation-based selector for the model, inside nested CV, and VIF on the survivors", code: `Pipeline([("var", ...), ("corr", ...), ("sel", SelectFromModel(LogisticRegressionCV(penalty="l1", solver="saga"))), ("m", model)])
+        { level: "best", label: "Filters for the obvious, then an embedded or permutation-based selector for the model, inside nested CV, and VIF on the survivors", code: `Pipeline([("var", ...), ("corr", ...), ("sel", SelectFromModel(LogisticRegressionCV(l1_ratios=(1.0,), solver="saga"))), ("m", model)])
 # outer CV for the score; VIF on the chosen columns to see which coefficients are stable; permutation importance (9.1) to report`,
           note: "**The selector uses the model's own view, the score is nested, and the surviving coefficients are checked for the collinearity that makes them uninterpretable.**" }
       ]
