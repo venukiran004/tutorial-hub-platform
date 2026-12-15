@@ -26,11 +26,25 @@ EC.receiveLesson({
 
     { t: "p", text: "One box fixed at `(0, 0, 10, 10)`, computed by hand and checked against `torchvision.ops.box_iou`:" },
 
-    { t: "out", text: `  identical           inter= 100.0 union= 100.0  IoU=1.0000  torchvision=1.0000  match=True
-  half overlap        inter=  50.0 union= 150.0  IoU=0.3333  torchvision=0.3333  match=True
-  corner quarter      inter=  25.0 union= 175.0  IoU=0.1429  torchvision=0.1429  match=True
-  touching, no area   inter=   0.0 union= 200.0  IoU=0.0000  torchvision=0.0000  match=True
-  disjoint            inter=   0.0 union= 200.0  IoU=0.0000  torchvision=0.0000  match=True` },
+    /* program:1 */ { t: "code", lang: "python", title: "IoU by hand, checked against torchvision (executed)", code: `import time, torch
+from torchvision.ops import box_iou, nms
+def iou(a, b):
+    w = max(0, min(a[2], b[2]) - max(a[0], b[0]))                # overlap width: never negative
+    h = max(0, min(a[3], b[3]) - max(a[1], b[1]))
+    inter = w * h
+    union = (a[2]-a[0])*(a[3]-a[1]) + (b[2]-b[0])*(b[3]-b[1]) - inter
+    return inter, union, inter / union
+A = (0, 0, 10, 10)
+for name, B in [("identical", (0, 0, 10, 10)), ("half overlap", (5, 0, 15, 10)), ("corner quarter", (5, 5, 15, 15)),
+                ("touching, no area", (10, 0, 20, 10)), ("disjoint", (20, 20, 30, 30))]:
+    i, u, v = iou(A, B)
+    tv = box_iou(torch.tensor([A]).float(), torch.tensor([B]).float()).item()
+    print(f"{name:18s} intersection={i:4d} union={u:4d}  IoU={v:.4f}  torchvision={tv:.4f}")`,
+      out: `identical          intersection= 100 union= 100  IoU=1.0000  torchvision=1.0000
+half overlap       intersection=  50 union= 150  IoU=0.3333  torchvision=0.3333
+corner quarter     intersection=  25 union= 175  IoU=0.1429  torchvision=0.1429
+touching, no area  intersection=   0 union= 200  IoU=0.0000  torchvision=0.0000
+disjoint           intersection=   0 union= 200  IoU=0.0000  torchvision=0.0000` } /* end program:1 */,
 
     { t: "callout", kind: "trap", title: "Half the box overlapping is IoU 0.33, not 0.5",
       body: [{ t: "p", text: "Two boxes sharing exactly half their area have intersection 50 and union 150, giving 0.333. The union grows as the intersection shrinks, so IoU falls off much faster than intuition suggests — which is why 0.5 is considered a *lenient* threshold rather than a middling one. A pair of boxes at IoU 0.5 overlap by about two thirds of each box's area. Keep this in mind when reading a detector's failure cases: boxes that look close often score much lower than expected." }] },
@@ -56,19 +70,29 @@ EC.receiveLesson({
           "Stage 1: a Region Proposal Network suggests candidate boxes",
           "Stage 2: classify and refine each proposal",
           "Higher accuracy, especially on small objects",
-          "~6 FPS"
+          "a few FPS on the original hardware"
         ] },
         { title: "One-stage · YOLO, SSD", tone: "good", items: [
           "An S×S grid; each cell predicts boxes, confidence and classes",
           "One forward pass, no proposal stage",
           "Real-time; the gap on accuracy has largely closed",
-          "~170 FPS (YOLOv8, V100, 53.9 mAP on COCO)"
+          "Fast enough for video on modest hardware"
         ] }
       ] },
 
-    { t: "out", text: `  Faster R-CNN (two-stage)   ~   6 FPS   propose, then classify
-  YOLOv8 (one-stage)         ~ 170 FPS   one forward pass
-  28x the throughput; two-stage keeps an edge on small objects` },
+    /* program:2 */ { t: "code", lang: "python", title: "Two-stage against one-stage, timed on one CPU (executed; untrained weights, so speed only)", code: `from torchvision.models import detection as D
+img = [torch.rand(3, 320, 320)]
+for name, build in [("Faster R-CNN, ResNet-50 (two-stage)", lambda: D.fasterrcnn_resnet50_fpn(weights=None, weights_backbone=None, min_size=320, max_size=320)),
+                    ("SSDLite, MobileNetV3 (one-stage)", lambda: D.ssdlite320_mobilenet_v3_large(weights=None, weights_backbone=None))]:
+    m = build().eval()
+    with torch.no_grad():
+        m(img)                                                   # warm up
+        t = time.perf_counter()
+        for _ in range(5): m(img)
+    ms = (time.perf_counter() - t) / 5 * 1000
+    print(f"{name:37s} {sum(p.numel() for p in m.parameters()) / 1e6:5.1f} M parameters  {ms:6.0f} ms per image")`,
+      out: `Faster R-CNN, ResNet-50 (two-stage)    41.8 M parameters     354 ms per image
+SSDLite, MobileNetV3 (one-stage)        3.4 M parameters      84 ms per image` } /* end program:2 */,
 
     { t: "dl", items: [
       ["Feature Pyramid Network", "Detect at several scales by merging deep semantic features with shallow high-resolution ones. In YOLOv5/v8 and most modern detectors."],
@@ -92,15 +116,19 @@ EC.receiveLesson({
 
     { t: "p", text: "Five raw detections — three clustered on one object, two on another:" },
 
-    { t: "out", text: `  raw detections: 5
-  IoU of box0 with box1: 0.8647
-  IoU of box0 with box3: 0.0000
-  NMS @ IoU 0.30 keeps 2 boxes: indices [0, 3]
-  NMS @ IoU 0.50 keeps 2 boxes: indices [0, 3]
-  NMS @ IoU 0.70 keeps 2 boxes: indices [0, 3]
-  NMS @ IoU 0.95 keeps 5 boxes: indices [0, 3, 1, 2, 4]` },
+    /* program:3 */ { t: "code", lang: "python", title: "Non-maximum suppression at four thresholds (executed)", code: `boxes = torch.tensor([[10., 10, 60, 60], [12, 11, 61, 62], [9, 12, 58, 61], [100, 100, 150, 160], [102, 98, 151, 158]])
+conf = torch.tensor([0.95, 0.90, 0.75, 0.88, 0.80])
+print(f"IoU of box 0 with box 1: {box_iou(boxes[:1], boxes[1:2]).item():.4f}   with box 3: {box_iou(boxes[:1], boxes[3:4]).item():.4f}")
+for t in (0.3, 0.5, 0.7, 0.95):
+    keep = nms(boxes, conf, t).tolist()
+    print(f"NMS at IoU {t:.2f} keeps {len(keep)} boxes: {keep}")`,
+      out: `IoU of box 0 with box 1: 0.8886   with box 3: 0.0000
+NMS at IoU 0.30 keeps 2 boxes: [0, 3]
+NMS at IoU 0.50 keeps 2 boxes: [0, 3]
+NMS at IoU 0.70 keeps 2 boxes: [0, 3]
+NMS at IoU 0.95 keeps 5 boxes: [0, 1, 3, 4, 2]` } /* end program:3 */,
 
-    { t: "p", text: "At 0.3, 0.5 and 0.7 the algorithm correctly collapses five boxes to two — one per object. At 0.95 nothing is suppressed, because even the near-duplicates only reach IoU 0.86, and all five survive." },
+    { t: "p", text: "At 0.3, 0.5 and 0.7 the algorithm correctly collapses five boxes to two — one per object. At 0.95 nothing is suppressed, because even the near-duplicates only reach IoU 0.89, and all five survive." },
 
     { t: "callout", kind: "tradeoff", title: "The threshold is a duplicates-versus-misses dial",
       body: [{ t: "p", text: "Raise it and you keep duplicate boxes on the same object. Lower it and you start suppressing genuinely distinct objects that happen to overlap — a crowd of people, a shelf of products, cars in traffic. There is no threshold that is right for both, which is why 0.5 is the common default and why crowded-scene detection is its own research problem. Soft-NMS is the usual refinement: instead of deleting an overlapping box it *decays* that box's score in proportion to the overlap, so a real object hidden behind another can still survive with a reduced confidence." }] },
@@ -119,11 +147,17 @@ EC.receiveLesson({
 
     { t: "p", text: "A detection counts as correct if its IoU with a ground-truth box clears a threshold. Which threshold you pick changes the answer a great deal. One prediction at IoU 0.89:" },
 
-    { t: "out", text: `  a prediction with IoU 0.8908 against ground truth
-  COCO thresholds : [0.5, 0.55, 0.6, 0.65, 0.7, 0.75, 0.8, 0.85, 0.9, 0.95]
-  counted as a hit: [1, 1, 1, 1, 1, 1, 1, 1, 0, 0]
-  mAP@0.5       : 1.00  (a single lenient threshold)
-  mAP@0.5:0.95  : 0.80  (averaged over all ten)` },
+    /* program:4 */ { t: "code", lang: "python", title: "One prediction, two benchmarks (executed)", code: `v = box_iou(torch.tensor([[0., 0, 100, 100]]), torch.tensor([[3., 4, 98, 98]])).item()
+thresholds = [round(0.5 + 0.05 * i, 2) for i in range(10)]
+hits = [int(v >= t) for t in thresholds]
+print(f"IoU with the ground truth: {v:.4f}")
+print("thresholds:", thresholds)
+print("hit?      :", hits)
+print(f"score at 0.5 alone: {hits[0]:.2f}   averaged over 0.5 to 0.95: {sum(hits) / 10:.2f}")`,
+      out: `IoU with the ground truth: 0.8930
+thresholds: [0.5, 0.55, 0.6, 0.65, 0.7, 0.75, 0.8, 0.85, 0.9, 0.95]
+hit?      : [1, 1, 1, 1, 1, 1, 1, 1, 0, 0]
+score at 0.5 alone: 1.00   averaged over 0.5 to 0.95: 0.80` } /* end program:4 */,
 
     { t: "p", text: "**The same prediction scores 1.00 under PASCAL VOC's metric and 0.80 under COCO's.** Averaging over ten thresholds rewards tight localisation, which mAP@0.5 is indifferent to — under the lenient metric a sloppy box and a perfect one are worth exactly the same. Always check which metric a reported number uses before comparing two detectors." },
 
@@ -141,13 +175,23 @@ EC.receiveLesson({
 
     { t: "p", text: "Sort detections by confidence, walk down the list accumulating true and false positives, and read off precision and recall at each step. Five predictions against three ground truths:" },
 
-    { t: "out", text: `  rank  TP?  recall  precision
-   1    1    0.333   1.000
-   2    0    0.333   0.500
-   3    1    0.667   0.667
-   4    1    1.000   0.750
-   5    0    1.000   0.600
-  AP (interpolated) = 0.8333` },
+    /* program:5 */ { t: "code", lang: "python", title: "Average precision, one prediction at a time (executed)", code: `tp, n_truth = [1, 0, 1, 1, 0], 3                                 # predictions sorted by confidence
+rec, prec, hit = [], [], 0
+print("rank  correct  recall  precision")
+for rank, t in enumerate(tp, 1):
+    hit += t; rec.append(hit / n_truth); prec.append(hit / rank)
+    print(f"{rank:3d}   {t:5d}    {rec[-1]:.3f}   {prec[-1]:.3f}")
+ap, last = 0.0, 0.0
+for i, r in enumerate(rec):
+    ap += (r - last) * max(prec[i:]); last = r                   # interpolated: best precision at this recall or beyond
+print(f"AP (interpolated) = {ap:.4f}")`,
+      out: `rank  correct  recall  precision
+  1       1    0.333   1.000
+  2       0    0.333   0.500
+  3       1    0.667   0.667
+  4       1    1.000   0.750
+  5       0    1.000   0.600
+AP (interpolated) = 0.8333` } /* end program:5 */,
 
     { t: "p", text: "Recall only ever rises; precision jumps about as false positives arrive. AP is the area under this curve, using the interpolated form where each point takes the maximum precision at any recall at or above it — which is why the dip at rank 2 does not reduce the score. **mAP** is this averaged across classes, and COCO's headline number averages across classes *and* the ten IoU thresholds." },
 
@@ -248,7 +292,7 @@ jitter(px)  AP@0.5  AP@0.5:0.95
 
   takeaways: [
     "IoU = intersection / union; boxes sharing half their area score 0.333, not 0.5.",
-    "Two-stage detectors propose then classify (~6 FPS, better on small objects); one-stage predicts in a single pass (~170 FPS).",
+    "Two-stage detectors propose then classify (a few FPS on the original hardware, better on small objects); one-stage predicts in a single pass and is faster.",
     "NMS keeps the top-scoring box and suppresses everything overlapping it above a threshold, greedily.",
     "The NMS threshold trades duplicate boxes against suppressed neighbours; Soft-NMS decays scores instead of deleting.",
     "The same prediction at IoU 0.89 scores 1.00 on mAP@0.5 and 0.80 on mAP@0.5:0.95.",
@@ -263,7 +307,7 @@ jitter(px)  AP@0.5  AP@0.5:0.95
     { stem: "What does non-maximum suppression do?",
       options: ["Removes low-confidence detections", "Keeps the top box; drops overlapping ones", "Merges overlaps into one average box", "Normalises the confidence scores"],
       answer: 1,
-      why: "It is greedy and iterative: sort by confidence, keep the top box, suppress everything with IoU above threshold against it, repeat. In the measured example it correctly reduced five raw detections to two objects at thresholds of 0.3, 0.5 and 0.7 — and kept all five at 0.95, since the duplicates only reached IoU 0.86." },
+      why: "It is greedy and iterative: sort by confidence, keep the top box, suppress everything with IoU above threshold against it, repeat. In the measured example it correctly reduced five raw detections to two objects at thresholds of 0.3, 0.5 and 0.7 — and kept all five at 0.95, since the duplicates only reached IoU 0.89." },
     { stem: "Why is mAP@0.5:0.95 lower than mAP@0.5 for the same detector?",
       options: ["It uses a different dataset", "It averages stricter IoU thresholds", "It excludes small objects", "It is computed per class only"],
       answer: 1,
@@ -280,7 +324,7 @@ jitter(px)  AP@0.5  AP@0.5:0.95
       answer: [{ t: "p", text: "The raw output is a large, fixed number of candidate boxes, each with coordinates, an objectness or confidence score and class probabilities — thousands of them, most on background. First I drop everything below a low confidence floor, which removes the bulk cheaply. Then non-maximum suppression, applied per class: sort by confidence, keep the top box, discard anything with IoU above about 0.5 against it, repeat. That collapses the cluster of boxes a detector always fires on a single object down to one. Finally there is an application-level confidence threshold, which is a precision-recall decision rather than a modelling one — a safety system wants recall, a system that auto-publishes results wants precision." }] },
     { level: "Core", q: "What is the difference between one-stage and two-stage detectors?",
       strong: "Whether region proposal is a separate step; two-stage is more accurate on small objects, one-stage is far faster.",
-      answer: [{ t: "p", text: "Two-stage detectors like Faster R-CNN run a region proposal network first to suggest candidate boxes, then classify and refine each one. That second pass over a modest number of proposals is what gives the accuracy, particularly on small objects, and it costs throughput — around 6 FPS. One-stage detectors like YOLO and SSD divide the image into a grid and predict boxes, confidences and classes directly in a single forward pass, reaching something like 170 FPS for YOLOv8. The accuracy gap that justified two-stage detectors has largely closed with feature pyramids and better training recipes, so for most production work I would now start with a modern one-stage model and only reach for two-stage if small-object recall turned out to be the binding constraint." }] },
+      answer: [{ t: "p", text: "Two-stage detectors like Faster R-CNN run a region proposal network first to suggest candidate boxes, then classify and refine each one. That second pass over a modest number of proposals is what gives the accuracy, particularly on small objects, and it costs throughput — a few frames per second in the original paper. One-stage detectors like YOLO and SSD divide the image into a grid and predict boxes, confidences and classes directly in a single forward pass; in my CPU timing a small one-stage model answered about four times faster than a ResNet-50 Faster R-CNN. The accuracy gap that justified two-stage detectors has largely closed with feature pyramids and better training recipes, so for most production work I would now start with a modern one-stage model and only reach for two-stage if small-object recall turned out to be the binding constraint." }] },
     { level: "Senior", q: "Your detector scores well offline but misses objects in crowded scenes. What is happening?",
       strong: "Probably NMS suppressing genuinely distinct overlapping objects; consider Soft-NMS or a crowd-aware approach.",
       answer: [{ t: "p", text: "The first thing I would check is NMS, because it is the one stage that deliberately deletes correct answers. When two real objects genuinely overlap — people in a crowd, cars in traffic — their boxes can exceed the IoU threshold, and the greedy algorithm removes the lower-scoring one even though it is a true positive. Raising the threshold fixes that but reintroduces duplicate boxes everywhere else, so there is no single value that works. Soft-NMS is the standard answer: decay the overlapping box's score in proportion to the overlap rather than deleting it, so a genuinely occluded object survives at reduced confidence. I would also check whether the offline evaluation set actually contains crowded scenes — if it does not, the metric cannot see this failure at all, and the real fix is to the evaluation set before it is to the model." }] }

@@ -54,12 +54,21 @@ eval_transform = T.Compose([
 
     { t: "p", text: "Pushing the *same* image through the training pipeline five times gives five different tensors:" },
 
-    { t: "out", text: `  input (3, 256, 256) -> output (3, 224, 224)
-    draw 0: mean 0.4352  std 0.2226  differs from draw 0 by 0.0000
-    draw 1: mean 0.4870  std 0.2858  differs from draw 0 by 0.2830
-    draw 2: mean 0.3489  std 0.2064  differs from draw 0 by 0.2203
-    draw 3: mean 0.5230  std 0.2606  differs from draw 0 by 0.2525
-    draw 4: mean 0.4798  std 0.2264  differs from draw 0 by 0.2510` },
+    /* program:1 */ { t: "code", lang: "python", title: "One image through the training pipeline five times (executed)", code: `import numpy as np, torch
+from torchvision.transforms import v2
+train_tf = v2.Compose([v2.RandomResizedCrop(224, scale=(0.3, 1.0)), v2.RandomHorizontalFlip(), v2.ColorJitter(0.4, 0.4, 0.4)])
+eval_tf = v2.Compose([v2.Resize(256), v2.CenterCrop(224)])
+yy, xx = torch.meshgrid(torch.linspace(0, 1, 256), torch.linspace(0, 1, 256), indexing="ij")
+img = torch.stack([xx, yy, (xx * yy + 0.3 * torch.sin(12 * xx)).clamp(0, 1)])          # a smooth test image
+torch.manual_seed(0)
+draws = [train_tf(img) for _ in range(5)]
+for i, d in enumerate(draws):
+    print(f"draw {i}: {tuple(d.shape)}  mean {d.mean():.3f}  std {d.std():.3f}  mean |difference from draw 0| {(d - draws[0]).abs().mean():.3f}")`,
+      out: `draw 0: (3, 224, 224)  mean 0.396  std 0.248  mean |difference from draw 0| 0.000
+draw 1: (3, 224, 224)  mean 0.348  std 0.264  mean |difference from draw 0| 0.251
+draw 2: (3, 224, 224)  mean 0.328  std 0.214  mean |difference from draw 0| 0.242
+draw 3: (3, 224, 224)  mean 0.327  std 0.169  mean |difference from draw 0| 0.233
+draw 4: (3, 224, 224)  mean 0.522  std 0.327  mean |difference from draw 0| 0.217` } /* end program:1 */,
 
     { t: "p", text: "The model never sees the same training image twice. With a 2,000-image dataset and 50 epochs it sees 100,000 distinct inputs, all carrying labels you already have." },
 
@@ -75,8 +84,11 @@ eval_transform = T.Compose([
 
 
 
-    { t: "out", text: `  three eval passes identical: True
-  three train passes identical: False` },
+    /* program:2 */ { t: "code", lang: "python", title: "Evaluation must be deterministic (executed)", code: `for name, tf in (("eval ", eval_tf), ("train", train_tf)):
+    a, b, c = tf(img), tf(img), tf(img)
+    print(f"three {name} passes identical: {torch.equal(a, b) and torch.equal(b, c)}")`,
+      out: `three eval  passes identical: True
+three train passes identical: False` } /* end program:2 */,
 
     { t: "callout", kind: "trap", title: "Augmenting the validation set makes your metric noise",
       body: [{ t: "p", text: "If validation images are randomly transformed, the same model scores differently on every run and you can no longer tell a real improvement from a lucky draw. Worse, a random crop can cut the object out of the frame entirely, so your validation accuracy understates the model and you tune against a corrupted signal. Evaluation must be deterministic: resize, centre crop, normalise. The one legitimate exception is test-time augmentation, covered below, where you average over several views *deliberately* and apply the same procedure every time." }] },
@@ -95,12 +107,15 @@ eval_transform = T.Compose([
 
     { t: "p", text: "Every augmentation is an assertion about invariance. A horizontal flip says *left-right orientation carries no class information*, and that assertion is sometimes false:" },
 
-    { t: "out", text: `  original    :
-[[0. 1. 2.]
+    /* program:3 */ { t: "code", lang: "python", title: "A horizontal flip is a claim about the labels (executed)", code: `t = torch.arange(6.0).reshape(1, 2, 3)
+print("original:\\n", t[0].numpy())
+print("flipped :\\n", v2.functional.horizontal_flip(t)[0].numpy())`,
+      out: `original:
+ [[0. 1. 2.]
  [3. 4. 5.]]
-  hflipped    :
-[[2. 1. 0.]
- [5. 4. 3.]]` },
+flipped :
+ [[2. 1. 0.]
+ [5. 4. 3.]]` } /* end program:3 */,
 
     { t: "table", head: ["Domain", "Safe", "Harmful", "Why"],
       rows: [
@@ -120,13 +135,20 @@ eval_transform = T.Compose([
 
     { t: "math", tex: "\\tilde{x} = \\lambda x_i + (1-\\lambda)x_j, \\qquad \\tilde{y} = \\lambda y_i + (1-\\lambda)y_j" },
 
-    { t: "out", text: `  lam=0.9: pixel value 0.90, label [0.900, 0.0, 0.100]  (sums to 1.0)
-  lam=0.7: pixel value 0.70, label [0.700, 0.0, 0.300]  (sums to 1.0)
-  lam=0.5: pixel value 0.50, label [0.500, 0.0, 0.500]  (sums to 1.0)` },
+    /* program:4 */ { t: "code", lang: "python", title: "MixUp blends the pixels and the labels together (executed)", code: `white, black = torch.ones(3, 4, 4), torch.zeros(3, 4, 4)
+ya, yb = torch.tensor([1.0, 0, 0]), torch.tensor([0, 0, 1.0])
+for lam in (0.9, 0.7, 0.5):
+    x, y = lam * white + (1 - lam) * black, lam * ya + (1 - lam) * yb
+    print(f"lambda={lam}: pixel value {x[0, 0, 0]:.2f}, label {[round(v, 3) for v in y.tolist()]}")`,
+      out: `lambda=0.9: pixel value 0.90, label [0.9, 0.0, 0.1]
+lambda=0.7: pixel value 0.70, label [0.7, 0.0, 0.3]
+lambda=0.5: pixel value 0.50, label [0.5, 0.0, 0.5]` } /* end program:4 */,
 
     { t: "p", text: "The target is now *soft* — a distribution rather than a one-hot vector — which is why MixUp is often described as a strong regulariser: the model is explicitly forbidden from being confident about an ambiguous input. `λ` is drawn from `Beta(α, α)`, and the usual `α = 0.2` has a counter-intuitive shape:" },
 
-    { t: "out", text: `  Beta(0.2,0.2) draws: mean 0.503, fraction below 0.1 or above 0.9 = 0.669` },
+    /* program:5 */ { t: "code", lang: "python", title: "What Beta(0.2, 0.2) actually draws (executed)", code: `lam = np.random.default_rng(0).beta(0.2, 0.2, 100_000)
+print(f"mean {lam.mean():.3f}, share below 0.1 or above 0.9: {((lam < 0.1) | (lam > 0.9)).mean():.1%}")`,
+      out: `mean 0.499, share below 0.1 or above 0.9: 67.1%` } /* end program:5 */,
 
     { t: "p", text: "**Two thirds of draws are above 0.9 or below 0.1**, so most batches are barely mixed and only a minority are the dramatic half-and-half blends people picture. `α < 1` puts the mass at the extremes; raising `α` towards 1 makes the mixing uniform and much more aggressive." },
 
@@ -147,8 +169,12 @@ eval_transform = T.Compose([
         ] }
       ] },
 
-    { t: "out", text: `  target lam=0.9: patch 70x70 = 4,900px of 50,176 -> actual lam 0.9023
-  target lam=0.5: patch 158x158 = 24,964px of 50,176 -> actual lam 0.5025` },
+    /* program:6 */ { t: "code", lang: "python", title: "CutMix: the area you get is not the area you asked for (executed)", code: `H = W = 224
+for lam in (0.9, 0.5):
+    side = int(H * np.sqrt(1 - lam))                             # integer pixels, so the area is rounded
+    print(f"target lambda={lam}: patch {side}x{side} = {side**2:,} of {H*W:,} pixels -> actual lambda {1 - side**2 / (H*W):.4f}")`,
+      out: `target lambda=0.9: patch 70x70 = 4,900 of 50,176 pixels -> actual lambda 0.9023
+target lambda=0.5: patch 158x158 = 24,964 of 50,176 pixels -> actual lambda 0.5025` } /* end program:6 */,
 
     { t: "p", text: "CutMix recomputes `λ` from the *actual* pasted area rather than using the drawn value, because integer patch dimensions never land exactly on the target. Skipping that recomputation is a real bug — it puts the label mix slightly out of step with the image mix on every batch." },
 
@@ -166,9 +192,13 @@ eval_transform = T.Compose([
 
     { t: "p", text: "Predict on several augmented copies of a test image and average. Five views, where one view goes wrong:" },
 
-    { t: "out", text: `  per-view predictions: [2, 1, 2, 2, 2]  (true class 2)
-  majority vote        : 2
-  averaged logits      : 2  <- averaging fixes the outlier view` },
+    /* program:7 */ { t: "code", lang: "python", title: "Test-time augmentation: vote or average (executed)", code: `logits = torch.tensor([[0.2, 1.8, 2.1], [0.1, 2.6, 2.2], [0.3, 1.0, 2.4], [0.0, 1.2, 2.0], [0.4, 1.5, 2.3]])
+print("per-view predictions:", logits.argmax(1).tolist())
+print("majority vote       :", logits.argmax(1).mode().values.item())
+print("averaged probability:", logits.softmax(1).mean(0).argmax().item(), [round(v, 3) for v in logits.softmax(1).mean(0).tolist()])`,
+      out: `per-view predictions: [2, 1, 2, 2, 2]
+majority vote       : 2
+averaged probability: 2 [0.079, 0.341, 0.58]` } /* end program:7 */,
 
     { t: "p", text: "Typically worth one to two points of accuracy, at the cost of running inference `k` times. Average the logits or probabilities rather than voting — voting throws away the confidence information that makes a single dissenting view easy to outweigh." },
 
@@ -247,9 +277,7 @@ print(f"\\nbest ({best}) without TTA {evaluate(m, Xva, yva):.3f}, with flip TTA 
 runs = [evaluate(m, Xva, yva, full) for _ in range(5)]
 print("validation with the TRAINING transform, 5 evaluations of the same model: " + " ".join(f"{r:.3f}" for r in runs)
       + f"   spread {max(runs) - min(runs):.3f};  with no transform the spread is 0.000")`,
-        out: `solution.py:83: VisibleDeprecationWarning: dtype(): align should be passed as Python or NumPy boolean but got \`align=0\`. Did you mean to pass a tuple to create a subarray type? (Deprecated NumPy 2.4)
-  entry = pickle.load(f, encoding="latin1")
-pipeline              train acc  val acc  gap
+        out: `pipeline              train acc  val acc  gap
 none                      1.000    0.570  +0.430
 flip + crop               0.872    0.619  +0.253
 full                      0.801    0.615  +0.186
@@ -294,7 +322,7 @@ validation with the TRAINING transform, 5 evaluations of the same model: 0.579 0
     { stem: "With α = 0.2, what do most MixUp draws look like?",
       options: ["Close to a 50/50 blend", "Mostly near 0 or 1", "Uniformly spread", "Always exactly 0.5"],
       answer: 1,
-      why: "`Beta(α, α)` with α < 1 is U-shaped, putting its mass at the ends. Measured over 10,000 draws, 66.9 % fell below 0.1 or above 0.9. So most batches are only lightly mixed and the dramatic double-exposure images are the minority — which is why α = 0.2 is a mild setting despite MixUp's reputation." },
+      why: "`Beta(α, α)` with α < 1 is U-shaped, putting its mass at the ends. Measured over 100,000 draws, 67.1 % fell below 0.1 or above 0.9. So most batches are only lightly mixed and the dramatic double-exposure images are the minority — which is why α = 0.2 is a mild setting despite MixUp's reputation." },
     { stem: "You are classifying handwritten digits. Which augmentation is dangerous?",
       options: ["Small rotation", "Slight translation", "Horizontal flip", "Mild scaling"],
       answer: 2,

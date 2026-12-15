@@ -88,9 +88,13 @@ weights = scores.softmax(-1)          # positions after i get exactly 0`,
 
     { t: "p", text: "Training runs all positions at once. Generation cannot: token `t+1` depends on token `t`, so it is inherently sequential. Recomputing all previous keys and values at every step would be quadratic work per token, so they are cached." },
 
-    { t: "out", text: `  T=  100: KV cache ~      3.7 MB   (12 layers, d=768, fp16)
-  T= 1000: KV cache ~     36.9 MB
-  T=10000: KV cache ~    368.6 MB` },
+    /* program:1 */ { t: "code", lang: "python", title: "The memory of a key-value cache (executed)", code: `def kv_cache_mb(tokens, layers=12, width=768, bytes_each=2):
+    return 2 * layers * tokens * width * bytes_each / 1e6        # 2: one key and one value per token
+for T in (100, 1_000, 10_000):
+    print(f"{T:>6,} tokens: {kv_cache_mb(T):7.1f} MB per sequence   (12 layers, width 768, fp16)")`,
+      out: `   100 tokens:     3.7 MB per sequence   (12 layers, width 768, fp16)
+ 1,000 tokens:    36.9 MB per sequence   (12 layers, width 768, fp16)
+10,000 tokens:   368.6 MB per sequence   (12 layers, width 768, fp16)` } /* end program:1 */,
 
     { t: "callout", kind: "tradeoff", title: "Generation is memory-bandwidth-bound, not compute-bound",
       body: [{ t: "p", text: "Generating one token requires reading the entire KV cache and every model weight from memory, and doing comparatively little arithmetic with them. That is why single-sequence generation leaves a GPU's compute largely idle, why batching many sequences together improves throughput so much (the weights are read once for the whole batch), and why the cache — 369 MB per sequence at 10,000 tokens for a modest 12-layer model — is what limits how many concurrent conversations a server can hold. Grouped-query and multi-query attention exist specifically to shrink it, by sharing K and V across heads." }] },

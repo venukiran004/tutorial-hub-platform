@@ -45,7 +45,7 @@ EC.receiveLesson({
 
     { t: "h2", n: "02", text: "How fast it decays", id: "decay" },
 
-    {"kind": "trace", "title": "Measured: at a hundred steps the gradient is exactly zero", "caption": "Not small — **zero**. It underflowed float32 entirely, so the first hundred timesteps receive no gradient at all and the network is structurally unable to learn anything about them. And the column that explains why nobody notices: the gradient at the **last** step stays near 0.52 whatever the length, so the loss falls and the training curve looks healthy while the model has simply not read the beginning of its input. This measurement is where 'RNNs handle about 10–20 steps' comes from.", "left": "sequence length", "codeW": 160, "vars": ["gradient at the last step", "at the first step", "ratio"], "steps": [{"code": "T = 5", "state": ["5.279e-01", "2.735e-02", "1.93e+01"], "tone": "good"}, {"code": "T = 10", "state": ["5.305e-01", "1.531e-03", "3.47e+02"], "tone": "accent"}, {"code": "T = 20", "state": ["4.965e-01", "1.347e-07", "3.69e+06"], "changed": [1], "tone": "warn"}, {"code": "T = 50", "state": ["5.347e-01", "1.525e-16", "3.51e+15"], "changed": [1], "tone": "crit"}, {"code": "T = 100", "state": ["5.158e-01", "0.000e+00", "inf"], "changed": [1], "tone": "crit", "note": "underflowed"}], "t": "diagram", "id": "dg-3_2-02-0"},
+    {"kind": "trace", "title": "Measured: at a hundred steps the gradient is exactly zero", "caption": "Not small — **zero**. It underflowed float32 entirely, so the first timestep receives no gradient at all and the network is structurally unable to learn anything about them. And the column that explains why nobody notices: the gradient at the **last** step stays between 1.1 and 1.5 whatever the length, so the loss falls and the training curve looks healthy while the model has simply not read the beginning of its input. This measurement is where 'RNNs handle about 10–20 steps' comes from.", "left": "sequence length", "codeW": 160, "vars": ["gradient at the last step", "at the first step", "ratio"], "steps": [{"code": "T = 5", "state": ["1.185e+00", "7.293e-02", "1.62e+01"], "tone": "good"}, {"code": "T = 10", "state": ["1.150e+00", "2.252e-03", "5.11e+02"], "tone": "accent"}, {"code": "T = 20", "state": ["1.255e+00", "6.724e-07", "1.87e+06"], "changed": [1], "tone": "warn"}, {"code": "T = 50", "state": ["1.492e+00", "8.922e-18", "1.67e+17"], "changed": [1], "tone": "crit"}, {"code": "T = 100", "state": ["1.162e+00", "0.000e+00", "inf"], "changed": [1], "tone": "crit", "note": "underflowed"}], "t": "diagram", "id": "dg-3_2-02-0"},
 
 
 
@@ -55,14 +55,290 @@ EC.receiveLesson({
 
     { t: "p", text: "The gradient of the last output with respect to the input at each step, across sequence lengths:" },
 
-    { t: "out", text: `  T=  5: grad at last step 5.279e-01, at first step 2.735e-02, ratio 1.93e+01
-  T= 10: grad at last step 5.305e-01, at first step 1.531e-03, ratio 3.47e+02
-  T= 20: grad at last step 4.965e-01, at first step 1.347e-07, ratio 3.69e+06
-  T= 50: grad at last step 5.347e-01, at first step 1.525e-16, ratio 3.51e+15
-  T=100: grad at last step 5.158e-01, at first step 0.000e+00, ratio inf` },
+    /* program:1 */ { t: "code", lang: "python", title: "Gradient of the last output with respect to every input (executed)", code: `import torch, torch.nn as nn
+for T in (5, 10, 20, 50, 100, 200):
+    torch.manual_seed(0)
+    rnn = nn.RNN(8, 16, batch_first=True)
+    x = torch.randn(1, T, 8, requires_grad=True)
+    out, _ = rnn(x)
+    out[0, -1].sum().backward()
+    g = x.grad[0].norm(dim=1)
+    ratio = f"{g[-1] / g[0]:.2e}" if g[0] > 0 else "infinite"
+    print(f"T={T:3d}: at the last step {g[-1]:.3e}, at the first step {g[0]:.3e}, ratio {ratio}")`,
+      out: `T=  5: at the last step 1.185e+00, at the first step 7.293e-02, ratio 1.62e+01
+T= 10: at the last step 1.150e+00, at the first step 2.252e-03, ratio 5.11e+02
+T= 20: at the last step 1.255e+00, at the first step 6.724e-07, ratio 1.87e+06
+T= 50: at the last step 1.492e+00, at the first step 8.922e-18, ratio 1.67e+17
+T=100: at the last step 1.162e+00, at the first step 0.000e+00, ratio infinite
+T=200: at the last step 1.205e+00, at the first step 0.000e+00, ratio infinite` } /* end program:1 */,
 
     { t: "callout", kind: "crit", title: "At 100 steps the gradient is exactly zero",
-      body: [{ t: "p", text: "Not small — **zero**. It underflowed float32 entirely. The first hundred timesteps of that sequence receive no gradient at all, so their contribution to the output is never trained; the network is structurally incapable of learning anything about them. Notice the gradient at the *last* step stays near 0.52 regardless of length, so nothing looks wrong from the loss curve: the model trains, the loss falls, and it has simply not read the beginning of its input. This is why the received wisdom is that vanilla RNNs handle about 10–20 steps, and the measurement above shows exactly where that number comes from." }] },
+      body: [{ t: "p", text: "Not small — **zero**. It underflowed float32 entirely. The earliest timesteps of that sequence receive no gradient at all, so their contribution to the output is never trained; the network is structurally incapable of learning anything about them. Notice the gradient at the *last* step stays between 1.1 and 1.5 regardless of length, so nothing looks wrong from the loss curve: the model trains, the loss falls, and it has simply not read the beginning of its input. This is why the received wisdom is that vanilla RNNs handle about 10–20 steps, and the measurement above shows exactly where that number comes from." }] },
+
+    /* trace:bptt-decay — generated by .build/dl/add_traces.py; edit that script, not this block */
+    {
+      t: "trace",
+      kind: "plot",
+      title: "The gradient that reaches each time step",
+      caption: "A 50-step random sequence, 64 hidden units, untrained. The loss is at step 50. The vertical axis is a power of ten.",
+      xlim: [1, 50],
+      ylim: [-25, 20],
+      xlabel: "time step of the input",
+      ylabel: "log₁₀ gradient norm",
+      hint: "Three networks",
+      frames: [
+        {
+          label: "tanh RNN",
+          series: [
+            {
+              pts: [
+                [1, -12.309],
+                [2, -12.078],
+                [3, -11.859],
+                [4, -11.631],
+                [5, -11.413],
+                [6, -11.133],
+                [7, -10.924],
+                [8, -10.753],
+                [9, -10.385],
+                [10, -10.257],
+                [11, -9.902],
+                [12, -9.702],
+                [13, -9.427],
+                [14, -9.192],
+                [15, -8.93],
+                [16, -8.617],
+                [17, -8.516],
+                [18, -8.203],
+                [19, -7.873],
+                [20, -7.656],
+                [21, -7.395],
+                [22, -7.231],
+                [23, -6.976],
+                [24, -6.622],
+                [25, -6.473],
+                [26, -6.187],
+                [27, -5.985],
+                [28, -5.672],
+                [29, -5.35],
+                [30, -5.185],
+                [31, -4.944],
+                [32, -4.688],
+                [33, -4.319],
+                [34, -4.22],
+                [35, -3.865],
+                [36, -3.545],
+                [37, -3.366],
+                [38, -3.096],
+                [39, -2.875],
+                [40, -2.538],
+                [41, -2.375],
+                [42, -2.171],
+                [43, -1.763],
+                [44, -1.496],
+                [45, -1.212],
+                [46, -0.951],
+                [47, -0.609],
+                [48, -0.379],
+                [49, -0.037],
+                [50, 0.346]
+              ],
+              tone: "crit",
+              width: 2.4,
+              label: "tanh RNN"
+            }
+          ],
+          vars: "step 1: 1e-12.3    step 25: 1e-6.5    step 50: 1e0.3",
+          note: "**Read from right to left.** The last step gets a healthy gradient. Every step further back loses a constant factor, which is a straight line on this scale. The first input receives 10⁻¹³ times as much: for training purposes it does not exist."
+        },
+        {
+          label: "ReLU RNN, large weights",
+          series: [
+            {
+              pts: [
+                [1, 8.388],
+                [2, 8.437],
+                [3, 8.249],
+                [4, 8.123],
+                [5, 7.926],
+                [6, 7.668],
+                [7, 7.522],
+                [8, 7.36],
+                [9, 7.297],
+                [10, 6.97],
+                [11, 6.914],
+                [12, 6.78],
+                [13, 6.507],
+                [14, 6.32],
+                [15, 6.059],
+                [16, 5.972],
+                [17, 5.71],
+                [18, 5.594],
+                [19, 5.483],
+                [20, 5.142],
+                [21, 5.063],
+                [22, 4.837],
+                [23, 4.748],
+                [24, 4.518],
+                [25, 4.343],
+                [26, 4.184],
+                [27, 4.003],
+                [28, 3.872],
+                [29, 3.688],
+                [30, 3.545],
+                [31, 3.331],
+                [32, 3.191],
+                [33, 3.02],
+                [34, 2.805],
+                [35, 2.658],
+                [36, 2.5],
+                [37, 2.334],
+                [38, 2.21],
+                [39, 2.01],
+                [40, 1.94],
+                [41, 1.615],
+                [42, 1.638],
+                [43, 1.344],
+                [44, 1.296],
+                [45, 1.047],
+                [46, 0.917],
+                [47, 0.718],
+                [48, 0.601],
+                [49, 0.323],
+                [50, 0.174]
+              ],
+              tone: "warn",
+              width: 2.4,
+              label: "large recurrent weights"
+            }
+          ],
+          vars: "step 1: 1e8.4    step 25: 1e4.3    step 50: 1e0.2",
+          note: "**The same line, sloping the other way.** If each step enlarges the gradient, it explodes into the past. Clipping (section 04) controls this case. Nothing rescues the vanishing one, because the information is gone."
+        },
+        {
+          label: "LSTM, for comparison",
+          series: [
+            {
+              pts: [
+                [1, -12.309],
+                [2, -12.078],
+                [3, -11.859],
+                [4, -11.631],
+                [5, -11.413],
+                [6, -11.133],
+                [7, -10.924],
+                [8, -10.753],
+                [9, -10.385],
+                [10, -10.257],
+                [11, -9.902],
+                [12, -9.702],
+                [13, -9.427],
+                [14, -9.192],
+                [15, -8.93],
+                [16, -8.617],
+                [17, -8.516],
+                [18, -8.203],
+                [19, -7.873],
+                [20, -7.656],
+                [21, -7.395],
+                [22, -7.231],
+                [23, -6.976],
+                [24, -6.622],
+                [25, -6.473],
+                [26, -6.187],
+                [27, -5.985],
+                [28, -5.672],
+                [29, -5.35],
+                [30, -5.185],
+                [31, -4.944],
+                [32, -4.688],
+                [33, -4.319],
+                [34, -4.22],
+                [35, -3.865],
+                [36, -3.545],
+                [37, -3.366],
+                [38, -3.096],
+                [39, -2.875],
+                [40, -2.538],
+                [41, -2.375],
+                [42, -2.171],
+                [43, -1.763],
+                [44, -1.496],
+                [45, -1.212],
+                [46, -0.951],
+                [47, -0.609],
+                [48, -0.379],
+                [49, -0.037],
+                [50, 0.346]
+              ],
+              tone: "crit",
+              width: 1.6,
+              label: "tanh RNN"
+            },
+            {
+              pts: [
+                [1, -10.485],
+                [2, -10.321],
+                [3, -10.097],
+                [4, -9.963],
+                [5, -9.798],
+                [6, -9.561],
+                [7, -9.477],
+                [8, -9.259],
+                [9, -9.16],
+                [10, -8.992],
+                [11, -8.827],
+                [12, -8.632],
+                [13, -8.399],
+                [14, -8.19],
+                [15, -7.965],
+                [16, -7.685],
+                [17, -7.412],
+                [18, -7.21],
+                [19, -7.03],
+                [20, -6.822],
+                [21, -6.597],
+                [22, -6.343],
+                [23, -6.173],
+                [24, -5.975],
+                [25, -5.779],
+                [26, -5.571],
+                [27, -5.372],
+                [28, -5.203],
+                [29, -5.022],
+                [30, -4.802],
+                [31, -4.541],
+                [32, -4.418],
+                [33, -4.2],
+                [34, -3.959],
+                [35, -3.731],
+                [36, -3.554],
+                [37, -3.384],
+                [38, -3.166],
+                [39, -2.924],
+                [40, -2.723],
+                [41, -2.522],
+                [42, -2.274],
+                [43, -2.12],
+                [44, -1.833],
+                [45, -1.736],
+                [46, -1.451],
+                [47, -1.217],
+                [48, -0.925],
+                [49, -0.58],
+                [50, -0.388]
+              ],
+              tone: "good",
+              width: 2.4,
+              label: "LSTM"
+            }
+          ],
+          vars: "step 1: 1e-10.5    step 25: 1e-5.8    step 50: 1e-0.4",
+          note: "**An LSTM fresh from PyTorch decays more slowly, but it still decays.** Its forget gates start near 0.5, so half the memory goes at each step. The gain comes from *learning* to hold the gates open, or from starting them open with a forget-gate bias of 1 (Lesson 3.3)."
+        }
+      ]
+    },
+    /* end trace:bptt-decay */
 
     { t: "h2", n: "03", text: "Why the decay is one-sided", id: "tanh" },
 
@@ -74,19 +350,32 @@ EC.receiveLesson({
 
 
 
-    { t: "out", text: `  tanh'(0.0) = 1.0000   <- maximum
-  tanh'(0.5) = 0.7864
-  tanh'(1.0) = 0.4200
-  tanh'(2.0) = 0.0707
-  tanh'(3.0) = 0.0099` },
+    /* program:2 */ { t: "code", lang: "python", title: "The activation derivative is at most one (executed)", code: `for z in (0.0, 0.5, 1.0, 2.0, 3.0):
+    print(f"tanh'({z}) = {1 - torch.tanh(torch.tensor(z))**2:.4f}")`,
+      out: `tanh'(0.0) = 1.0000
+tanh'(0.5) = 0.7864
+tanh'(1.0) = 0.4200
+tanh'(2.0) = 0.0707
+tanh'(3.0) = 0.0099` } /* end program:2 */,
 
     { t: "p", text: "The `diag(tanh'(z))` factor is at most 1 and usually well below it. So even with `W_hh` perfectly scaled, the activation derivative alone shrinks the gradient at every step — and since the tanh saturates as the hidden state grows, a well-trained network with confident states has *smaller* derivatives and therefore worse gradient flow. The eigenvalue of `W_hh` decides the direction:" },
 
-    { t: "out", text: `  small init  |lambda_max| = 0.478  ->  ||dh_50/dh_0|| = 6.046e-17
-  standard    |lambda_max| = 0.957  ->  ||dh_50/dh_0|| = 3.231e-03
-  large init  |lambda_max| = 1.435  ->  ||dh_50/dh_0|| = 1.528e+00` },
+    /* program:3 */ { t: "code", lang: "python", title: "The same recurrence at three weight scales (executed)", code: `torch.manual_seed(0)
+base = torch.randn(32, 32, dtype=torch.float64) / 32**0.5
+base /= torch.linalg.eigvals(base).abs().max()                   # now the largest eigenvalue is exactly 1
+for scale in (0.5, 0.95, 1.5):
+    W = base * scale
+    h = torch.zeros(32, dtype=torch.float64); J = torch.eye(32, dtype=torch.float64)
+    gen = torch.Generator().manual_seed(1)
+    for _ in range(50):
+        h = torch.tanh(W @ h + 0.1 * torch.randn(32, dtype=torch.float64, generator=gen))
+        J = torch.diag(1 - h**2) @ W @ J                         # chain rule, one more factor per step
+    print(f"|largest eigenvalue| = {torch.linalg.eigvals(W).abs().max():.2f}  ->  ||dh_50/dh_0|| = {J.norm():.3e}")`,
+      out: `|largest eigenvalue| = 0.50  ->  ||dh_50/dh_0|| = 1.395e-15
+|largest eigenvalue| = 0.95  ->  ||dh_50/dh_0|| = 3.788e-02
+|largest eigenvalue| = 1.50  ->  ||dh_50/dh_0|| = 8.285e-01` } /* end program:3 */,
 
-    { t: "p", text: "An eigenvalue of 0.478 gives 6e-17 across fifty steps. An eigenvalue of 0.957 — almost exactly 1 — still loses three orders of magnitude. Only above 1 does the gradient survive, and that regime explodes instead." },
+    { t: "p", text: "A largest eigenvalue of 0.50 leaves 1.4e-15 after fifty steps. At 0.95, just below 1, the product still falls to 0.04. At 1.5 it stays near 0.8, because the tanh saturates and its small derivative cancels the growth. With an activation that does not saturate, such as ReLU, the same matrix would explode instead, which is what the next section clips." },
 
     { t: "h2", n: "04", text: "Clipping", id: "clipping" },
 
@@ -98,11 +387,18 @@ EC.receiveLesson({
 
 
 
-    { t: "out", text: `  gradient norm before clipping: 7.532e+02
-  after clip_grad_norm_(1.0)   : 1.000` },
+    /* program:4 */ { t: "code", lang: "python", title: "Clipping an exploding gradient (executed)", code: `torch.manual_seed(0)
+rnn = nn.RNN(8, 16, batch_first=True, nonlinearity="relu")
+with torch.no_grad(): rnn.weight_hh_l0.mul_(2.5)                 # deliberately too large
+out, _ = rnn(torch.randn(4, 30, 8)); out[:, -1].pow(2).mean().backward()
+before = nn.utils.clip_grad_norm_(rnn.parameters(), 1.0)
+after = torch.stack([p.grad.norm() for p in rnn.parameters()]).norm()
+print(f"gradient norm before clipping: {before:.3e}\\nafter clip_grad_norm_(1.0)   : {after:.3f}")`,
+      out: `gradient norm before clipping: 4.124e+03
+after clip_grad_norm_(1.0)   : 1.000` } /* end program:4 */,
 
     { t: "callout", kind: "insight", title: "Clipping fixes exploding, never vanishing",
-      body: [{ t: "p", text: "A norm of 753 rescaled to 1.0 — clipping is completely effective against explosion, and it is why exploding gradients are considered a solved problem while vanishing ones drove a decade of architecture research. The asymmetry is simple: a huge gradient still points in a useful direction, so shrinking it preserves the information. A gradient of zero contains no direction to preserve, and multiplying zero by anything leaves zero. If you are tempted to 'rescale up' a vanished gradient you would only be amplifying float32 round-off." }] },
+      body: [{ t: "p", text: "A norm of 4,124 rescaled to 1.0 — clipping is completely effective against explosion, and it is why exploding gradients are considered a solved problem while vanishing ones drove a decade of architecture research. The asymmetry is simple: a huge gradient still points in a useful direction, so shrinking it preserves the information. A gradient of zero contains no direction to preserve, and multiplying zero by anything leaves zero. If you are tempted to 'rescale up' a vanished gradient you would only be amplifying float32 round-off." }] },
 
     { t: "h2", n: "05", text: "Truncated BPTT", id: "truncated" },
 
@@ -114,10 +410,19 @@ EC.receiveLesson({
 
 
 
-    { t: "out", text: `  full BPTT over T=1000: stores 1000 activations, gradient path 1000 steps
-  truncated at k=35      : stores 35 activations (28x less), path 35 steps
-  the forward hidden state still carries across chunks - only the GRADIENT is cut
-  cost: cannot learn dependencies longer than 35 steps` },
+    /* program:5 */ { t: "code", lang: "python", title: "Truncated backpropagation: the state carries on, the gradient does not (executed)", code: `torch.manual_seed(0)
+rnn, k = nn.RNN(8, 16, batch_first=True), 35
+x, h, reach = torch.randn(1, 1000, 8, requires_grad=True), None, []
+for start in range(0, 1000, k):
+    out, h = rnn(x[:, start:start + k], h)
+    last = out[0, -1].sum()
+    g, = torch.autograd.grad(last, x)
+    reach.append(int((g[0].norm(dim=1) > 0).sum()))
+    h = h.detach()                                               # cut the graph, keep the numbers
+print(f"chunks of {k}: {len(reach)}   furthest any gradient reached back: {max(reach)} steps of 1000")
+print(f"states kept in memory for the backward pass: {k} instead of 1000 ({1000 / k:.0f}x fewer)")`,
+      out: `chunks of 35: 29   furthest any gradient reached back: 35 steps of 1000
+states kept in memory for the backward pass: 35 instead of 1000 (29x fewer)` } /* end program:5 */,
 
     { t: "diagram", kind: "timeline", title: "Chunked gradient, continuous state",
       caption: "The forward pass never resets — h flows across every boundary. Only the backward pass stops at chunk edges.",

@@ -72,7 +72,7 @@ EC.receiveLesson({
 
 
 
-    { t: "out", text: `  audio -> pad or trim to EXACTLY 30 s -> 80-band log-mel, 100 fps -> 3000 x 80
+    { t: "code", lang: "text", title: "Whisper, stage by stage", code: `  audio -> pad or trim to EXACTLY 30 s -> 80-band log-mel, 100 fps -> 3000 x 80
         -> 2 conv layers (stride 2 on time) -> 1500 encoder positions
         -> encoder -> decoder, prompted with special tokens` },
 

@@ -7,7 +7,7 @@
 EC.receiveLesson({
   id: "3.3",
 
-  lede: "**The previous lesson showed the gradient vanishing. This one shows what that costs you — and turns up a result worth the whole module.** Training a vanilla RNN and an LSTM on a task with a controlled dependency length, the LSTM *lost*, sitting at chance while the RNN scored 100 %. The cause was not the architecture. It was one line of initialisation, and fixing it took the LSTM from 48.2 % to 100 %.",
+  lede: "**The previous lesson showed the gradient vanishing. This one shows what that costs you — and turns up a result worth the whole module.** On a task with a controlled dependency length, an LSTM straight from PyTorch is hardly better than a vanilla RNN: both fail completely at 30 steps. The cause is not the architecture. It is one line of initialisation, and fixing it takes the LSTM from chance to 100 % in every run.",
 
   objectives: [
     "Measure the gradient a model receives at each position of a sequence",
@@ -42,7 +42,7 @@ EC.receiveLesson({
 
     { t: "h2", n: "02", text: "The gradient each position receives", id: "gradients" },
 
-    {"kind": "trace", "title": "The gradient each position receives, RNN against LSTM", "caption": "At sixty steps the LSTM delivers 1.7e−12 to the first position where the RNN delivers 1.8e−17 — **five orders of magnitude more**. Both are tiny in absolute terms, and that is the honest reading: gating shifts the practical ceiling from around twenty steps to around a hundred, and does not remove it. Removing it is what attention does.", "left": "length and cell", "codeW": 150, "vars": ["gradient at step 0", "at the last step"], "steps": [{"code": "T = 10, RNN", "state": ["1.384e-03", "9.534e-01"], "tone": "accent"}, {"code": "T = 10, LSTM", "state": ["3.695e-03", "2.625e-01"], "tone": "good"}, {"code": "T = 30, RNN", "state": ["1.234e-09", "8.932e-01"], "tone": "warn"}, {"code": "T = 30, LSTM", "state": ["3.131e-07", "2.741e-01"], "changed": [0], "tone": "good"}, {"code": "T = 60, RNN", "state": ["1.776e-17", "8.683e-01"], "tone": "crit"}, {"code": "T = 60, LSTM", "state": ["1.738e-12", "2.819e-01"], "changed": [0], "tone": "good", "note": "5 orders more"}], "t": "diagram", "id": "dg-3_3-02-1"},
+    {"kind": "trace", "title": "The gradient each position receives, RNN against LSTM", "caption": "At twenty steps the LSTM delivers about **14 times** as much gradient to the first position as the RNN. At eighty, the RNN's gradient is exactly zero in 32-bit numbers and the LSTM's is 6e−20. Both are tiny, and that is the honest reading: an untrained LSTM decays more slowly, but it still decays.", "left": "length and cell", "codeW": 150, "vars": ["gradient at step 0", "at the last step"], "steps": [{"code": "T = 5, RNN", "state": ["1.376e-03", "2.025e-02"], "tone": "accent"}, {"code": "T = 5, LSTM", "state": ["5.078e-04", "7.975e-03"], "tone": "good"}, {"code": "T = 20, RNN", "state": ["2.396e-08", "2.234e-02"], "tone": "warn"}, {"code": "T = 20, LSTM", "state": ["3.431e-07", "7.408e-03"], "changed": [0], "tone": "good", "note": "14 times more"}, {"code": "T = 80, RNN", "state": ["0", "2.062e-02"], "tone": "crit", "note": "underflow"}, {"code": "T = 80, LSTM", "state": ["6.152e-20", "7.838e-03"], "changed": [0], "tone": "good"}], "t": "diagram", "id": "dg-3_3-02-1"},
 
 
 
@@ -50,20 +50,37 @@ EC.receiveLesson({
 
 
 
-    { t: "out", text: `  T=  5 rnn  : grad at step 0 = 1.497e-02, at step 4 = 2.641e-01, ratio 1.76e+01
-  T=  5 lstm : grad at step 0 = 6.549e-03, at step 4 = 7.840e-02, ratio 1.20e+01
+    /* program:1 */ { t: "code", lang: "python", title: "Gradient reaching step 0, RNN against LSTM (executed)", code: `import torch, torch.nn as nn, torch.nn.functional as F
+class Model(nn.Module):
+    def __init__(self, cell, forget_bias=None, hidden=32):
+        super().__init__()
+        self.emb, self.cell, self.head = nn.Embedding(8, 16), cell(16, hidden, batch_first=True), nn.Linear(hidden, 2)
+        if forget_bias is not None:
+            with torch.no_grad():
+                self.cell.bias_ih_l0[hidden:2 * hidden].fill_(forget_bias)
+                self.cell.bias_hh_l0[hidden:2 * hidden].fill_(0.0)
+    def forward(self, x):
+        self.e = self.emb(x); self.e.retain_grad()
+        return self.head(self.cell(self.e)[0][:, -1])
+for T in (5, 20, 80):
+    for name, cell in (("rnn ", nn.RNN), ("lstm", nn.LSTM)):
+        torch.manual_seed(0)
+        m, (x, y) = Model(cell), make(32, T)
+        F.cross_entropy(m(x), y).backward()
+        g = m.e.grad.norm(dim=(0, 2))
+        print(f"T={T:2d} {name}: step 0 receives {g[0]:.3e}, step {T-1} receives {g[-1]:.3e}")`,
+      out: `T= 5 rnn : step 0 receives 1.376e-03, step 4 receives 2.025e-02
+T= 5 lstm: step 0 receives 5.078e-04, step 4 receives 7.975e-03
+T=20 rnn : step 0 receives 2.396e-08, step 19 receives 2.234e-02
+T=20 lstm: step 0 receives 3.431e-07, step 19 receives 7.408e-03
+T=80 rnn : step 0 receives 0.000e+00, step 79 receives 2.062e-02
+T=80 lstm: step 0 receives 6.152e-20, step 79 receives 7.838e-03` } /* end program:1 */,
 
-  T= 20 rnn  : grad at step 0 = 3.776e-07, at step 19 = 2.635e-01, ratio 6.98e+05
-  T= 20 lstm : grad at step 0 = 3.056e-06, at step 19 = 7.835e-02, ratio 2.56e+04
+    { t: "p", text: "At 80 steps the RNN delivers exactly zero to the position that holds the answer, because the number is too small for float32. The LSTM delivers 6e-20, which is not zero and is far too small to learn from. The gated architecture slows the decay and does not make the problem disappear." },
 
-  T= 80 rnn  : grad at step 0 = 8.272e-25, at step 79 = 2.610e-01, ratio 3.16e+23
-  T= 80 lstm : grad at step 0 = 9.618e-18, at step 79 = 7.745e-02, ratio 8.05e+15` },
+    { t: "h2", n: "03", text: "The result that depends on the seed", id: "surprise" },
 
-    { t: "p", text: "At 80 steps the RNN delivers 8.3e-25 to the position that holds the answer; the LSTM delivers 9.6e-18 — **seven orders of magnitude more**, though still vanishingly small in absolute terms. The gated architecture helps enormously and does not make the problem disappear." },
-
-    { t: "h2", n: "03", text: "The result that did not fit", id: "surprise" },
-
-    {"kind": "trace", "title": "The result that did not fit, and the honest response to it", "caption": "The LSTM sat at **chance** from T = 20 while the vanilla RNN was perfect to T = 30 — the opposite of what the theory predicts. The right first response is that the setup is wrong rather than that LSTMs do not work, and the gradient measurements above rule out the obvious explanation: the LSTM's gradient at step 0 is *larger* at every length. So the architecture delivers what it promises and something else prevents the model using it — which §04 identifies as one line of initialisation.", "left": "task length", "codeW": 140, "vars": ["RNN accuracy", "LSTM accuracy"], "steps": [{"code": "T = 10", "state": ["100.0%", "100.0%"], "tone": "good"}, {"code": "T = 20", "state": ["100.0%", "50.0%"], "changed": [1], "tone": "crit", "note": "at chance"}, {"code": "T = 30", "state": ["100.0%", "48.7%"], "tone": "crit"}, {"code": "T = 50", "state": ["50.2%", "49.6%"], "tone": "crit", "note": "both gone"}, {"code": "the gradient said", "state": ["smaller", "larger, at every T"], "tone": "violet", "note": "so not the cause"}], "t": "diagram", "id": "dg-3_3-03-2"},
+    {"kind": "trace", "title": "Three seeds, three different stories at twenty steps", "caption": "Each cell lists three runs that differ only in the random seed. At T = 20 seed 0 says the LSTM wins, seed 1 agrees, and seed 2 says the **opposite**: RNN perfect, LSTM at chance. A single run would have let you publish either conclusion. At T = 30 both fail every time, although the LSTM's gradient is larger. So something else holds it back, which §04 identifies.", "left": "task length", "codeW": 140, "vars": ["RNN, seeds 0 1 2", "LSTM, seeds 0 1 2"], "steps": [{"code": "T = 10", "state": ["100 100 100 %", "100 100 100 %"], "tone": "good"}, {"code": "T = 20", "state": ["50 53 100 %", "100 100 49 %"], "changed": [0, 1], "tone": "warn", "note": "depends on the seed"}, {"code": "T = 30", "state": ["49 50 48 %", "50 50 49 %"], "tone": "crit", "note": "both at chance"}, {"code": "T = 50", "state": ["49 50 47 %", "49 51 48 %"], "tone": "crit", "note": "both at chance"}], "t": "diagram", "id": "dg-3_3-03-2"},
 
 
 
@@ -71,16 +88,29 @@ EC.receiveLesson({
 
 
 
-    { t: "p", text: "Training both for 3,000 steps with matched hidden size, optimiser and clipping:" },
+    { t: "p", text: "Training both for 3,000 steps with matched hidden size, optimiser and clipping, three times each:" },
 
-    { t: "out", text: `   lag T   vanilla RNN    LSTM
-   T= 10      100.0%      100.0%
-   T= 20      100.0%       50.0%
-   T= 30      100.0%       48.7%
-   T= 50       50.2%       49.6%` },
+    /* program:2 */ { t: "code", lang: "python", title: "3,000 training steps at each lag, three seeds each (executed; several minutes on a CPU)", code: `def accuracy(T, cell, forget_bias=None, seed=0):
+    torch.manual_seed(seed)
+    m = Model(cell, forget_bias); opt = torch.optim.Adam(m.parameters(), lr=1e-3)
+    for _ in range(3000):
+        x, y = make(64, T)
+        opt.zero_grad(); F.cross_entropy(m(x), y).backward()
+        nn.utils.clip_grad_norm_(m.parameters(), 1.0); opt.step()
+    x, y = make(2000, T)
+    return (m(x).argmax(1) == y).float().mean().item()
+print(" lag T   RNN, seeds 0 1 2          LSTM, seeds 0 1 2")
+for T in (10, 20, 30, 50):
+    row = ["  ".join(f"{accuracy(T, cell, seed=s):5.0%}" for s in range(3)) for cell in (nn.RNN, nn.LSTM)]
+    print(f"{T:6d}   {row[0]}       {row[1]}")`,
+      out: ` lag T   RNN, seeds 0 1 2          LSTM, seeds 0 1 2
+    10    100%   100%   100%        100%   100%   100%
+    20     50%    53%   100%        100%   100%    49%
+    30     49%    50%    48%         50%    50%    49%
+    50     49%    50%    47%         49%    51%    48%` } /* end program:2 */,
 
-    { t: "callout", kind: "warn", title: "The LSTM at chance while the RNN is perfect",
-      body: [{ t: "p", text: "This is the opposite of what the theory predicts, and the honest first response is that something in the setup is wrong rather than that LSTMs do not work. The gradient measurements above rule out the obvious explanation — the LSTM's gradient at step 0 is *larger* than the RNN's at every length tested. So the architecture is delivering what it promises and something else is preventing the model from using it. Lesson 3.4 supplies a candidate: PyTorch initialises the forget-gate bias near zero." }] },
+    { t: "callout", kind: "warn", title: "The LSTM is hardly better, and one seed says it is worse",
+      body: [{ t: "p", text: "Theory promises more than this. At 20 steps the LSTM solves the task in two runs of three and the RNN in one; with seed 2 alone you would conclude that the RNN is better. At 30 steps the LSTM never succeeds, although at 20 and 80 steps its gradient at step 0 is larger than the RNN's. So the architecture helps a little, and something is keeping it from helping a lot. Run several seeds before you believe a comparison like this one. Lesson 3.4 supplies a candidate: PyTorch initialises the forget-gate bias near zero." }] },
 
     { t: "h2", n: "04", text: "One line of initialisation", id: "diagnosis" },
 
@@ -92,18 +122,27 @@ EC.receiveLesson({
 
 
 
-    { t: "out", text: `  PyTorch default : mean f at init = 0.4991   f^20 = 9.188e-07   f^50 = 8.092e-16
-  bias set to 1.0 : mean f at init = 0.7311   f^20 = 1.901e-03   f^50 = 1.576e-07` },
+    /* program:3 */ { t: "code", lang: "python", title: "Where the forget gate starts (executed)", code: `torch.manual_seed(0)
+for name, fb in (("PyTorch default", None), ("bias set to 1.0", 1.0)):
+    m, (x, y) = Model(nn.LSTM, fb), make(256, 1)
+    c = m.cell; z = m.emb(x[:, 0]) @ c.weight_ih_l0.T + c.bias_ih_l0 + c.bias_hh_l0
+    f = torch.sigmoid(z[:, 32:64]).mean().item()
+    print(f"{name}: mean forget gate {f:.4f}   to the power 20 = {f**20:.2e}   to the power 50 = {f**50:.2e}")`,
+      out: `PyTorch default: mean forget gate 0.5031   to the power 20 = 1.08e-06   to the power 50 = 1.21e-15
+bias set to 1.0: mean forget gate 0.7372   to the power 20 = 2.25e-03   to the power 50 = 2.40e-07` } /* end program:3 */,
 
-    { t: "p", text: "At the default the forget gate sits at 0.4991 — almost exactly a half — so the cell state's gradient is halved at every step before any learning has happened. Over twenty steps that is a factor of a million. Setting the forget-gate bias to 1.0 starts it at 0.7311 instead. Same architecture, same everything else:" },
+    { t: "p", text: "At the default the forget gate sits at 0.5031 — almost exactly a half — so the cell state's gradient is halved at every step before any learning has happened. Over twenty steps that is a factor of a million. Setting the forget-gate bias to 1.0 starts it at 0.7372 instead. Same architecture, same everything else:" },
 
-    { t: "out", text: `   lag T    RNN     LSTM (default bias)   LSTM (forget bias = 1.0)
-    T= 20   100.0%         48.2%                100.0%
-    T= 30   100.0%         49.2%                100.0%
-    T= 50    51.3%         51.5%                 51.8%` },
+    /* program:4 */ { t: "code", lang: "python", title: "The same runs with the forget bias at one (executed)", code: `print(" lag T   LSTM with forget bias 1.0, seeds 0 1 2")
+for T in (20, 30, 50):
+    print(f"{T:6d}   " + "  ".join(f"{accuracy(T, nn.LSTM, 1.0, seed=s):5.0%}" for s in range(3)))`,
+      out: ` lag T   LSTM with forget bias 1.0, seeds 0 1 2
+    20    100%   100%   100%
+    30    100%   100%   100%
+    50     50%    52%    48%` } /* end program:4 */,
 
     { t: "callout", kind: "insight", title: "Chance to perfect, from one line",
-      body: [{ t: "p", text: "48.2 % to 100 % at T=20, and 49.2 % to 100 % at T=30, by changing `bias_ih_l0[H:2H]` from roughly zero to one. Nothing else differs — same seeds, same optimiser, same number of steps. This is worth dwelling on for two reasons. First, it confirms the mechanism concretely: the gradient budget at initialisation determines what the model can learn *before* it has learned anything, and a model that cannot get started cannot bootstrap. Second, it is a warning about attributing failures to architecture. The obvious conclusion from the first experiment was 'the LSTM does not help here', and that conclusion was wrong — the architecture was fine and the default initialisation was not." }] },
+      body: [{ t: "p", text: "From two successes in three to three in three at T=20, and from none to three in three at T=30, by changing `bias_ih_l0[H:2H]` from roughly zero to one. Nothing else differs — same seeds, same optimiser, same number of steps. This is worth dwelling on for two reasons. First, it confirms the mechanism concretely: the gradient budget at initialisation determines what the model can learn *before* it has learned anything, and a model that cannot get started cannot bootstrap. Second, it is a warning about attributing failures to architecture. The obvious conclusion from the first experiment was 'the LSTM hardly helps here', and that conclusion was wrong — the architecture was fine and the default initialisation was not." }] },
 
     { t: "code", lang: "python", title: "The fix",
       code: `H = lstm.hidden_size
@@ -112,7 +151,7 @@ with torch.no_grad():
     lstm.bias_hh_l0[H:2*H].fill_(0.0)    # the two biases sum, so zero the other`,
       caption: "PyTorch keeps two bias vectors that are added together, so setting one to 1.0 and leaving the other at its random init gives an uncontrolled value. Zero the second." },
 
-    { t: "p", text: "At T=50 everything still fails, including the corrected LSTM at 51.8 %. That is honest too: a fifty-step dependency through pure noise needs more capacity, more training, or attention. The initialisation buys roughly a factor of 10⁹ in starting gradient over fifty steps, and it is still not enough." },
+    { t: "p", text: "At T=50 everything still fails, including the corrected LSTM. That is honest too: at a bias of 1 the gate starts at 0.74, and 0.74 to the power 50 is 2e-07. The initialisation buys a factor of about 10⁸ over fifty steps, and it is still not enough. The exercise shows that a higher bias, 2 or 3, gets further." },
 
     { t: "h2", n: "05", text: "The four families of solution", id: "solutions" },
 
@@ -140,7 +179,7 @@ with torch.no_grad():
 
       body: [
 
-        { t: "p", text: "An LSTM at chance on a long-range task looks like evidence that LSTMs do not help. The cause in the lesson was a forget-gate bias of zero, which closes the gate at the start of training." },
+        { t: "p", text: "An LSTM at chance on a long-range task looks like evidence that LSTMs do not help. The cause in the lesson was a forget-gate bias near zero, which starts the gate half closed." },
 
         { t: "p", text: "Before comparing architectures, check the gradient reaching early positions and use the recommended initialisation for each." }
 
@@ -242,34 +281,34 @@ step 800: mean forget gate 0.811`,
        
         notes: [
           { t: "p", text: "The bias sweep shows a threshold rather than a smooth curve, and at lag 50 it sits higher than you might guess: in the reference run, biases of −1 and 0 never got started in three seeds, 1 solved one of three, 2 solved two and 3 solved all three. The longer the lag, the further the threshold moves up. Very high values can eventually hurt, because the network must then learn to forget, but that did not appear by 3 at this lag. The arithmetic explains the shape — `sigmoid(0) = 0.5` gives 0.5^20 ≈ 1e-06 of the starting gradient, while `sigmoid(1) = 0.73` gives 1.9e-03, a factor of two thousand at twenty steps." },
-          { t: "p", text: "The broader lesson is about diagnosis. The first experiment said the LSTM lost to a vanilla RNN, which contradicts everything the theory predicts. The right move was not to accept it and not to dismiss it, but to find a measurement that discriminated between explanations — the per-position gradient, which showed the LSTM's gradient was *larger*, ruling out the architecture and pointing at something preventing the model from exploiting it. Most confusing experimental results in deep learning resolve this way, with a default you did not know you had accepted." },
+          { t: "p", text: "The broader lesson is about diagnosis. The first experiment showed an LSTM at chance on a 30-step task, where theory predicts it should manage. The right move was not to accept it and not to dismiss it, but to find a measurement that discriminated between explanations — the per-position gradient, which can show a larger gradient for the LSTM, ruling out the architecture and pointing at something preventing the model from exploiting it. Most confusing experimental results in deep learning resolve this way, with a default you did not know you had accepted." },
           { t: "p", text: "Logging the forget gate during a successful run typically shows it rising well above its initialised value for the dimensions carrying the signal and drifting down elsewhere. That is the network learning its own retention policy, which is the thing the initialisation only has to make *possible* — once training is underway the gate is data-driven, and the bias matters only for getting off the ground." }
         ]
       } },
 
     { t: "callout", kind: "scenario", title: "Incident: an LSTM that lost to a simpler model",
       body: [
-        { t: "p", text: "**Symptom.** An LSTM performed at chance on a long-range task that a vanilla RNN solved, and the team concluded LSTMs did not help." },
+        { t: "p", text: "**Symptom.** An LSTM performed at chance on a long-range task. In the team's only run a vanilla RNN solved it, and they concluded LSTMs did not help." },
         { t: "p", text: "**Mechanism.** The forget-gate bias was initialised at zero, so the gate started half closed and the cell state decayed quickly. The architecture was fine; the initialisation was not." },
-        { t: "p", text: "**Fix.** Forget-gate biases are initialised to 1, and the gradient reaching early positions is measured before conclusions are drawn." }
+        { t: "p", text: "**Fix.** Forget-gate biases are initialised to 1, every comparison uses at least three seeds, and the gradient reaching early positions is measured before conclusions are drawn." }
       ] }
   ],
 
   takeaways: [
-    "Measured at T=80: the RNN delivers 8.3e-25 of gradient to position 0, the LSTM 9.6e-18 — better by 10⁷, still tiny.",
-    "In a first experiment the LSTM sat at chance while the RNN scored 100 % — the opposite of theory.",
-    "The cause was PyTorch's forget-gate bias default, giving f ≈ 0.4991 and halving the gradient every step.",
-    "Setting the forget-gate bias to 1.0 took the LSTM from 48.2 % to 100 % at T=20 and 49.2 % to 100 % at T=30.",
+    "Measured at T=80: the RNN delivers exactly zero gradient to position 0, the LSTM 6e-20 — better, still useless.",
+    "At 20 steps the winner depended on the seed; at 30 steps both cells failed in every run.",
+    "The cause was PyTorch's forget-gate bias default, giving f ≈ 0.5 and halving the gradient every step.",
+    "Setting the forget-gate bias to 1.0 took the LSTM from no successes to three in three at T=30.",
     "PyTorch sums two bias vectors, so set both when applying this fix.",
-    "At T=50 everything still failed — the fix buys ~10⁹ in starting gradient and is still not enough.",
+    "At T=50 everything still failed — the fix buys ~10⁸ in starting gradient and is still not enough.",
     "Path length is the unifying idea: LSTM makes hops cheap, skips shorten the path, attention makes it O(1)."
   ],
 
   quiz: { title: "Check your understanding", questions: [
-    { stem: "An LSTM performs at chance on a 20-step dependency task while a vanilla RNN solves it. What should you check first?",
+    { stem: "An LSTM performs at chance on a 30-step dependency task, with every seed. What should you check first?",
       options: ["Increase the hidden size", "The forget-gate bias init", "Switch to a GRU instead", "Lower the learning rate"],
       answer: 1,
-      why: "PyTorch initialises the forget-gate bias near zero, giving f ≈ 0.4991 — the gradient is halved at every step before learning begins, a factor of a million over twenty steps. Setting that bias to 1.0 took the measured accuracy from 48.2 % to 100 % with nothing else changed." },
+      why: "PyTorch initialises the forget-gate bias near zero, giving f ≈ 0.5 — the gradient is halved at every step before learning begins, a factor of a billion over thirty steps. Setting that bias to 1.0 took the measured accuracy from chance to 100 % in all three runs with nothing else changed." },
     { stem: "Why does the forget-gate bias matter so much at initialisation specifically?",
       options: ["It prevents overfitting early", "No early gradient, no learning to open", "It speeds up the forward pass", "It reduces the parameter count"],
       answer: 1,
@@ -277,7 +316,7 @@ step 800: mean forget gate 0.811`,
     { stem: "Which of these does gradient clipping solve?",
       options: ["Vanishing gradients", "Exploding only", "Both of them", "Neither of them"],
       answer: 1,
-      why: "Clipping rescales an oversized gradient while preserving its direction, so the information is kept. A vanished gradient has no direction left to preserve — at 80 steps the measured value was 8.3e-25, and scaling that up amplifies round-off, not signal. Vanishing needs an architectural fix." },
+      why: "Clipping rescales an oversized gradient while preserving its direction, so the information is kept. A vanished gradient has no direction left to preserve — at 80 steps the measured value was exactly zero, and no factor brings that back. Vanishing needs an architectural fix." },
     { stem: "What single property unifies LSTM, skip connections and self-attention as solutions?",
       options: ["They all add more parameters", "They shorten the gradient path", "They all rely on learned gates", "They all require more memory"],
       answer: 1,
@@ -287,10 +326,10 @@ step 800: mean forget gate 0.811`,
   interview: { title: "Interview", sub: "Diagnosing sequence models", questions: [
     { level: "Core", q: "Why can't a vanilla RNN learn long-range dependencies?",
       strong: "The gradient reaching early steps decays exponentially, so those positions receive no training signal.",
-      answer: [{ t: "p", text: "Because the gradient from the loss to an early timestep passes through a product of Jacobians, each involving the same recurrent weight matrix and a tanh derivative that is at most 1. That product decays exponentially with distance. I have measured it on a task where the signal sits at position 0: at 20 steps the gradient reaching that position is 3.8e-07, and at 80 steps it is 8.3e-25. Those positions are effectively untrained, so the model cannot learn to use them however long you train. The practical ceiling is around ten to twenty steps, and what makes it insidious is that nothing looks wrong — the loss falls, the model trains, it has just silently ignored the start of its input." }] },
+      answer: [{ t: "p", text: "Because the gradient from the loss to an early timestep passes through a product of Jacobians, each involving the same recurrent weight matrix and a tanh derivative that is at most 1. That product decays exponentially with distance. I have measured it on a task where the signal sits at position 0: at 20 steps the gradient reaching that position is 2.4e-08, and at 80 steps it is zero in float32. Those positions are effectively untrained, so the model cannot learn to use them however long you train. The practical ceiling is around ten to twenty steps, and what makes it insidious is that nothing looks wrong — the loss falls, the model trains, it has just silently ignored the start of its input." }] },
     { level: "Senior", q: "Your LSTM performs no better than chance on a long-range task. Walk me through your diagnosis.",
       strong: "Measure the per-position gradient first, then check the forget-gate bias initialisation.",
-      answer: [{ t: "p", text: "I would measure before changing anything — specifically the gradient norm arriving at each input position, which tells me whether the model is receiving signal where the information is. I hit exactly this case recently: an LSTM sat at chance on a 20-step task while a vanilla RNN scored 100 %, which contradicts the theory. The gradient measurement showed the LSTM's gradient at position 0 was actually *larger* than the RNN's, so the architecture was working and something was preventing the model from exploiting it. That pointed at the forget-gate bias: PyTorch initialises it near zero, so f starts at about 0.4991 and the cell gradient is halved at every step before any learning happens — a factor of a million over twenty steps. Setting that bias to 1.0 took the model from 48.2 % to 100 %. The general habit I would emphasise is finding a measurement that discriminates between explanations rather than trying fixes in sequence." }] },
+      answer: [{ t: "p", text: "I would measure before changing anything — specifically the gradient norm arriving at each input position, which tells me whether the model is receiving signal where the information is. I also rerun with several seeds, because near the limit one run can say anything: in my own test at 20 steps, two seeds favoured the LSTM and one favoured the plain RNN. At 30 steps the LSTM failed with every seed, although its gradient at position 0 tends to be larger than the RNN's. That pointed at the forget-gate bias: PyTorch initialises it near zero, so f starts at about 0.5 and the cell gradient is halved at every step before any learning happens — a factor of a billion over thirty steps. Setting that bias to 1.0 took the model from chance to 100 % with all three seeds. The general habit I would emphasise is finding a measurement that discriminates between explanations rather than trying fixes in sequence." }] },
     { level: "Senior", q: "What are the ways to address vanishing gradients, and how do they relate?",
       strong: "Gating, skip connections and attention all shorten or cheapen the gradient path; clipping addresses a different problem.",
       answer: [{ t: "p", text: "The unifying idea is path length. In a vanilla RNN the gradient from the end to the start passes through T multiplications by the same matrix, which is what makes it decay. Gated cells keep the path the same length but make each hop cheap: the Jacobian becomes a learned gate the network can set near 1, so decay is data-driven instead of fixed. Skip connections across time shorten the path literally. Self-attention takes it to the limit — a single hop between any two positions regardless of distance — which is why transformers handle thousands of tokens where an LSTM manages hundreds, at the cost of quadratic memory and no streaming. Gradient clipping belongs on a different list: it handles exploding gradients, where the direction is still meaningful and only the magnitude is wrong. It cannot help with vanishing, because there is nothing left to rescale. I would add that gating is necessary but not sufficient — on a 50-step task even a correctly initialised LSTM failed in my measurements." }] }

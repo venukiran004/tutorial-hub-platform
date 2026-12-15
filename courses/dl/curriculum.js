@@ -9,7 +9,7 @@
     id: "dl",
     title: "Deep Learning",
     short: "DL",
-    blurb: "Neural-network fundamentals, CNNs, sequence models, the ANN-to-transformer guide with its four projects, the five architectures worked by hand, audio and speech, training instability — then a thousand scenarios, sixty-seven PyTorch programs and the interview banks.",
+    blurb: "Neural-network fundamentals, CNNs, sequence models, the ANN-to-transformer guide with its four projects, the five architectures worked by hand, audio and speech, training instability, generative models, compression and training at scale, and six end-to-end projects — then a thousand scenarios, sixty-seven PyTorch programs and the interview banks.",
 
     trackLabels: { learn: "Deep Learning", practice: "Practice", interview: "Interview" },
     trackBlurbs: {
@@ -18,9 +18,34 @@
       interview: "Two hundred senior-level questions and the real Glassdoor AI Engineer questions, answers hidden until you ask."
     },
 
-    published: ["1.1", "1.2", "1.3", "1.4", "1.5", "1.6", "1.7", "1.8", "1.9", "1.10", "1.11", "1.12", "1.13", "1.14", "2.1", "2.2", "2.3", "2.4", "2.5", "2.6", "2.7", "2.8", "2.9", "2.10", "2.11", "2.12", "2.13", "3.1", "3.2", "3.3", "3.4", "3.5", "3.6", "3.7", "3.8", "3.9", "3.10", "3.11", "3.12", "3.13", "4.1", "4.2", "4.3", "4.4", "4.5", "4.6", "4.7", "4.8", "4.9", "4.10", "5.1", "5.2", "5.3", "5.4", "5.5", "6.1", "6.2", "6.3", "6.4", "6.5", "6.6", "6.7", "6.8", "6.9", "7.1", "7.2", "7.3", "7.4", "i1.1", "i1.2", "i1.3", "i1.4", "i1.5", "i1.6", "i1.7", "i1.8", "i1.9", "i1.10", "i2.1", "i2.2", "i2.3", "p1.1", "p1.2", "p1.3", "p2.1", "p2.2", "p2.3", "p2.4", "p3.1", "p3.2", "p3.3", "p3.4", "p3.5", "p3.6", "p4.1", "p4.2", "p4.3", "p4.4", "p5.1", "p5.2", "p6.1", "p6.2", "p6.3", "p6.4", "p6.5", "p6.6", "p7.1", "p7.2", "p7.3", "p7.4", "p7.5", "p7.6", "p8.1", "p8.2", "p9.1", "p9.2", "p10.1", "p10.2", "p10.3", "p10.4", "p10.5", "p10.6", "p11.1", "p11.2"],
+    published: ["0.1", "0.2", "0.3", "0.4", "1.1", "1.2", "1.3", "1.4", "1.5", "1.6", "1.7", "1.8", "1.9", "1.10", "1.11", "1.12", "1.13", "1.14", "2.1", "2.2", "2.3", "2.4", "2.5", "2.6", "2.7", "2.8", "2.9", "2.10", "2.11", "2.12", "2.13", "3.1", "3.2", "3.3", "3.4", "3.5", "3.6", "3.7", "3.8", "3.9", "3.10", "3.11", "3.12", "3.13", "4.1", "4.2", "4.3", "4.4", "4.5", "4.6", "4.7", "4.8", "4.9", "4.10", "5.1", "5.2", "5.3", "5.4", "5.5", "6.1", "6.2", "6.3", "6.4", "6.5", "6.6", "6.7", "6.8", "6.9", "7.1", "7.2", "7.3", "7.4", "8.1", "8.2", "8.3", "8.4", "9.1", "9.2", "9.3", "10.1", "10.2", "10.3", "10.4", "10.5", "10.6", "i1.1", "i1.2", "i1.3", "i1.4", "i1.5", "i1.6", "i1.7", "i1.8", "i1.9", "i1.10", "i2.1", "i2.2", "i2.3", "p1.1", "p1.2", "p1.3", "p2.1", "p2.2", "p2.3", "p2.4", "p3.1", "p3.2", "p3.3", "p3.4", "p3.5", "p3.6", "p4.1", "p4.2", "p4.3", "p4.4", "p5.1", "p5.2", "p6.1", "p6.2", "p6.3", "p6.4", "p6.5", "p6.6", "p7.1", "p7.2", "p7.3", "p7.4", "p7.5", "p7.6", "p8.1", "p8.2", "p9.1", "p9.2", "p10.1", "p10.2", "p10.3", "p10.4", "p10.5", "p10.6", "p11.1", "p11.2"],
 
     modules: [
+
+      {
+        id: "start",
+        short: "M0",
+        numFrom: 0,
+        dir: "00_start",
+        phase: "Phase 0 · Before you start",
+        title: "Tensors, Autograd and the Training Loop",
+        blurb: "What deep learning is good for and where it loses, measured. Then the three PyTorch skills everything else depends on: reading shapes, trusting autograd, and one training loop with validation, early stopping and checkpoints.",
+        outcome: "You can decide whether a problem needs deep learning, trace any tensor's shape, and train, save and reload a PyTorch model.",
+        lessons: [
+          { id: "0.1", title: "What Deep Learning Is, and When to Use It", difficulty: "foundation", minutes: 30, tier: "must",
+            summary: "Deep learning against classical models on real data: accuracy as the training set grows, the same comparison on a table, and a checklist for choosing.",
+            keywords: ["deep learning", "machine learning", "ai", "representation learning", "when to use deep learning", "baseline"] },
+          { id: "0.2", title: "Tensors, Shapes and Broadcasting", difficulty: "foundation", minutes: 30, tier: "must",
+            summary: "Creating and reshaping tensors, dtypes and devices, views against copies, the broadcasting rule, and tracing shapes through a batch.",
+            keywords: ["tensor", "shape", "broadcasting", "view", "reshape", "permute", "dtype", "device", "pytorch basics"] },
+          { id: "0.3", title: "Autograd: Gradients Without the Algebra", difficulty: "foundation", minutes: 32, tier: "must",
+            summary: "The computation graph, backward, gradient accumulation, no_grad and detach, a hand derivative checked against autograd, and fitting a line step by step.",
+            keywords: ["autograd", "backward", "computation graph", "gradient checking", "no_grad", "detach", "chain rule"] },
+          { id: "0.4", title: "nn.Module, DataLoader and a Training Loop You Can Trust", difficulty: "foundation", minutes: 40, tier: "must",
+            summary: "Dataset, DataLoader and transforms, writing an nn.Module, train and eval mode, validation, early stopping, saving and loading checkpoints, and reproducibility.",
+            keywords: ["nn.module", "dataloader", "dataset", "training loop", "early stopping", "checkpoint", "state_dict", "tensorboard", "eval mode"] }
+        ]
+      },
 
       /* ================================================================
   M1 ·
@@ -28,6 +53,7 @@
       {
         id: "fundamentals",
         short: "M1",
+        numFrom: 1,
         dir: "01_fundamentals",
         phase: "Phase 1 · Neural network fundamentals",
         title: "Neural Network Fundamentals",
@@ -85,6 +111,7 @@
       {
         id: "cnns",
         short: "M2",
+        numFrom: 2,
         dir: "02_cnns",
         phase: "Phase 2 · Images and sequences",
         title: "Convolutional Neural Networks",
@@ -139,6 +166,7 @@
       {
         id: "sequence",
         short: "M3",
+        numFrom: 3,
         dir: "03_sequence",
         phase: "Phase 2 · Images and sequences",
         title: "Sequence Models: RNN, LSTM, GRU",
@@ -158,7 +186,7 @@
             summary: "The six LSTM equations, what each gate does, the additive cell path that keeps gradients alive, initialising the forget gate, and what the extra gates cost.",
             keywords: ["lstm", "forget gate", "input gate", "output gate", "cell state", "gradient highway"] },
           { id: "3.5", title: "GRU, and LSTM versus GRU", difficulty: "core", minutes: 24, tier: "must",
-            summary: "The four GRU equations, the coupled update gate, the parameter and speed comparison with the LSTM measured on torch 2.10, and how to choose between them.",
+            summary: "The four GRU equations, the coupled update gate, the parameter and speed comparison with the LSTM measured on a CPU, and what reverses it, and how to choose between them.",
             keywords: ["gru", "reset gate", "update gate", "lstm vs gru", "parameters", "speed"] },
           { id: "3.6", title: "Bidirectional and Stacked Architectures", difficulty: "core", minutes: 28, tier: "must",
             summary: "Reading a sequence both ways and the causality it costs, indexing the final states correctly, stacking layers, and where dropout actually applies.",
@@ -193,6 +221,7 @@
       {
         id: "guide",
         short: "M4",
+        numFrom: 4,
         dir: "04_guide",
         phase: "Phase 3 · The guide and its projects",
         title: "ANN to Transformer: The Guide and Its Projects",
@@ -238,6 +267,7 @@
       {
         id: "architectures",
         short: "M5",
+        numFrom: 5,
         dir: "05_architectures",
         phase: "Phase 3 · The guide and its projects",
         title: "The Five Architectures, Worked by Hand",
@@ -268,6 +298,7 @@
       {
         id: "audio",
         short: "M6",
+        numFrom: 6,
         dir: "06_audio",
         phase: "Phase 4 · Audio, and training that goes wrong",
         title: "Audio and Speech Processing",
@@ -310,6 +341,7 @@
       {
         id: "instability",
         short: "M7",
+        numFrom: 7,
         dir: "07_instability",
         phase: "Phase 4 · Audio, and training that goes wrong",
         title: "Training Instability in Production",
@@ -328,6 +360,84 @@
           { id: "7.4", title: "Monitoring, the Decision Flow and the Checklist", difficulty: "advanced", minutes: 28, tier: "should",
             summary: "The eight numbers to log on every run, the path from a symptom to its cause, and the pre-flight checklist.",
             keywords: ["monitoring", "logging", "decision flow", "symptom", "checklist"] }
+        ]
+      },
+
+      {
+        id: "generative",
+        short: "M8",
+        numFrom: 8,
+        dir: "08_generative",
+        phase: "Phase 5 · Representations, generation and scale",
+        title: "Representation Learning and Generative Models",
+        blurb: "Networks that learn what things mean and make new ones: embeddings trained with contrastive and triplet losses, autoencoders and the VAE, diffusion from the noise schedule to fast sampling, and vision transformers trained with and without labels.",
+        outcome: "You can train and evaluate an embedding, explain and build a VAE and a diffusion model, and say when a vision transformer or self-supervised pretraining is worth it.",
+        lessons: [
+          { id: "8.1", title: "Embeddings and Metric Learning", difficulty: "core", minutes: 38, tier: "must",
+            summary: "Siamese networks, contrastive, triplet and InfoNCE losses, retrieval and verification, hard negatives, and where a trained embedding loses to a simple baseline.",
+            keywords: ["embedding", "metric learning", "siamese network", "contrastive loss", "triplet loss", "infonce", "similarity search", "face verification"] },
+          { id: "8.2", title: "Autoencoders and Variational Autoencoders", difficulty: "advanced", minutes: 40, tier: "must",
+            summary: "The bottleneck, the latent space, KL divergence and the ELBO, the reparameterisation trick, sampling, and autoencoder against VAE measured.",
+            keywords: ["autoencoder", "vae", "variational autoencoder", "latent space", "kl divergence", "elbo", "reparameterization"] },
+          { id: "8.3", title: "Diffusion Models", difficulty: "advanced", minutes: 42, tier: "must",
+            summary: "Forward and reverse processes, noise schedules, the noise-prediction loss, sampling, DDIM in fewer steps, classifier-free guidance, and latent diffusion explained.",
+            keywords: ["diffusion", "ddpm", "ddim", "noise schedule", "denoising", "classifier-free guidance", "latent diffusion", "stable diffusion"] },
+          { id: "8.4", title: "Vision Transformers and Self-Supervised Learning", difficulty: "advanced", minutes: 40, tier: "should",
+            summary: "Images as patch sequences, a small ViT against a CNN as data grows, and pretraining without labels judged with few labels.",
+            keywords: ["vision transformer", "vit", "patch embedding", "self-supervised", "simclr", "masked autoencoder", "linear probe", "dino"] }
+        ]
+      },
+
+      {
+        id: "engineering",
+        short: "M9",
+        numFrom: 9,
+        dir: "09_engineering",
+        phase: "Phase 5 · Representations, generation and scale",
+        title: "Experiments, Compression and Training at Scale",
+        blurb: "The work around the model: error analysis, calibration, seeds, ablations and tuning; quantisation, pruning, distillation and LoRA; then gradient accumulation, checkpointing, mixed precision and data-parallel training.",
+        outcome: "You can defend an experimental result, shrink a model without fooling yourself, and train one that does not fit the hardware you have.",
+        lessons: [
+          { id: "9.1", title: "Evaluating Deep Models and Running Experiments", difficulty: "core", minutes: 40, tier: "must",
+            summary: "Confusions and error analysis, calibration and temperature scaling, the spread between seeds, ablations, random search, and confidence intervals on the test score.",
+            keywords: ["evaluation", "calibration", "expected calibration error", "temperature scaling", "ablation", "error analysis", "random search", "hyperparameter tuning", "reproducibility"] },
+          { id: "9.2", title: "Making Models Smaller and Cheaper to Adapt", difficulty: "advanced", minutes: 40, tier: "must",
+            summary: "Quantisation by hand and with ONNX Runtime, magnitude and structured pruning, distillation on unlabelled data, and LoRA from scratch.",
+            keywords: ["quantization", "int8", "pruning", "knowledge distillation", "lora", "peft", "parameter-efficient fine-tuning", "onnx runtime"] },
+          { id: "9.3", title: "Training at Scale", difficulty: "advanced", minutes: 38, tier: "must",
+            summary: "Gradient accumulation, activation checkpointing, mixed precision and loss scaling, one complete training step, and distributed data parallel run on two processes.",
+            keywords: ["gradient accumulation", "gradient checkpointing", "mixed precision", "amp", "gradscaler", "ddp", "distributed training", "fsdp"] }
+        ]
+      },
+
+      {
+        id: "projects",
+        short: "M10",
+        numFrom: 10,
+        dir: "10_projects",
+        phase: "Phase 6 · Projects",
+        title: "Six Projects, End to End",
+        blurb: "Complete projects with a baseline, honest metrics and a test set used once: digits from NumPy to PyTorch, transfer learning on photographs, U-Net segmentation, anomaly detection, a small language model, and a classifier taken all the way to a monitored service. They join the four projects in Module 4: house prices, sentiment, time series, and the architecture comparison.",
+        outcome: "You have project work you can defend line by line: what you tried, what it beat, where it fails, and how it would run in production.",
+        lessons: [
+          { id: "10.1", title: "Project: Handwritten Digits, NumPy to PyTorch", difficulty: "core", minutes: 50, tier: "must",
+            summary: "A network in plain NumPy with its gradient checked twice, then a CNN in PyTorch, confident mistakes, and what a small shift does to both.",
+            keywords: ["project", "mnist", "numpy neural network", "gradient checking", "cnn", "digit classification"] },
+          { id: "10.2", title: "Project: Image Classification with Transfer Learning", difficulty: "core", minutes: 50, tier: "must",
+            summary: "3,000 photographs: from scratch, with augmentation, with frozen features and with a fine-tuned last stage, then saved with everything needed to predict.",
+            keywords: ["project", "cifar-10", "transfer learning", "data augmentation", "fine-tuning", "resnet"] },
+          { id: "10.3", title: "Project: Segmentation with U-Net", difficulty: "advanced", minutes: 55, tier: "must",
+            summary: "A U-Net built and trained, skip connections and Dice loss tested by removing them, IoU and Dice by hand, and errors at the edges.",
+            keywords: ["project", "u-net", "segmentation", "iou", "dice", "skip connections"] },
+          { id: "10.4", title: "Project: Anomaly Detection with an Autoencoder", difficulty: "advanced", minutes: 45, tier: "must",
+            summary: "Train on normal examples only, choose a threshold without anomalies, compare with simpler detectors, and find what slips through.",
+            keywords: ["project", "anomaly detection", "autoencoder", "reconstruction error", "isolation forest", "average precision"] },
+          { id: "10.5", title: "Project: A Small Language Model", difficulty: "advanced", minutes: 55, tier: "must",
+            summary: "A decoder-only transformer trained on real posts, judged in bits per character against n-gram models, then sampled, with a key-value cache.",
+            keywords: ["project", "language model", "gpt", "transformer", "perplexity", "sampling", "temperature", "kv cache"] },
+          { id: "10.6", title: "Project: From Notebook to Service", difficulty: "advanced", minutes: 55, tier: "must",
+            summary: "MLflow tracking, ONNX export with a parity check, a FastAPI service, p95 latency, drift without labels, and a release gate that reads every class.",
+            keywords: ["project", "mlflow", "fastapi", "onnx", "docker", "latency", "drift", "psi", "model monitoring", "deployment"] }
         ]
       },
 

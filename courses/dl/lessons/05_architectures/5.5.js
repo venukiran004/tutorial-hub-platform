@@ -4,7 +4,7 @@
 EC.receiveLesson({
   id: "5.5",
 
-  lede: "**The GRU is the LSTM with one gate removed and one state fewer, at 75 % of the parameters.** Every published comparison finds the two indistinguishable on accuracy, so the choice usually comes down to size and speed — and the speed claim is where this card diverges from its reference. Benchmarked on torch 2.10, the GRU was **1.6 to 3.1 times slower than the LSTM** across three shapes, despite having fewer parameters.",
+  lede: "**The GRU is the LSTM with one gate removed and one state fewer, at 75 % of the parameters.** Every published comparison finds the two indistinguishable on accuracy, so the choice usually comes down to size and speed — and the speed claim is where this card diverges from its reference. Benchmarked on torch 2.15, the GRU was **1.1 to 3.9 times slower than the LSTM** across three shapes, despite having fewer parameters.",
 
   objectives: [
     "Apply the GRU parameter formula and verify the 75 % ratio",
@@ -39,30 +39,40 @@ EC.receiveLesson({
 
 
 
-    { t: "out", text: `  gru   H=128 D=64 : formula 74,112  pytorch 74,496  (+384)
-
-      d     h        RNN        GRU       LSTM   GRU/LSTM
-    100   256     91,648    274,944    366,592   0.750  (25% fewer)
-    300   512    416,768  1,250,304  1,667,072   0.750  (25% fewer)
-     32    64      6,272     18,816     25,088   0.750  (25% fewer)` },
+    /* program:1 */ { t: "code", lang: "python", title: "3(H(H + D) + H), and the ratios (executed)", code: `import time, torch, torch.nn as nn
+count = lambda m: sum(p.numel() for p in m.parameters())
+H, D = 128, 64
+print(f"formula {3 * (H*(H + D) + H):,}   PyTorch {count(nn.GRU(D, H)):,}   (second bias vectors add {3 * H})")
+for d, h in ((100, 256), (300, 512), (32, 64)):
+    r, g, l = (count(c(d, h)) for c in (nn.RNN, nn.GRU, nn.LSTM))
+    print(f"d={d:3d} h={h:3d}: RNN {r:>9,}   GRU {g:>9,}   LSTM {l:>9,}   GRU/LSTM {g / l:.3f}")`,
+      out: `formula 74,112   PyTorch 74,496   (second bias vectors add 384)
+d=100 h=256: RNN    91,648   GRU   274,944   LSTM   366,592   GRU/LSTM 0.750
+d=300 h=512: RNN   416,768   GRU 1,250,304   LSTM 1,667,072   GRU/LSTM 0.750
+d= 32 h= 64: RNN     6,272   GRU    18,816   LSTM    25,088   GRU/LSTM 0.750` } /* end program:1 */,
 
     { t: "p", text: "Exactly 0.750 at every size, as `3H(H+D)` against `4H(H+D)` requires. PyTorch's extra 384 is `3H`, one bias chunk per gate." },
 
     { t: "h2", n: "03", text: "The speed claim", id: "speed" },
 
-    {"kind": "trace", "title": "The speed claim, measured and contradicted", "caption": "'GRUs train faster' is correct about arithmetic and **wrong about wall-clock here**: at all three shapes on CPU with torch 2.10 the GRU is slower than the LSTM, by 2.0×, 3.1× and 1.6×. The cause is implementation, not FLOPs — PyTorch's LSTM has a well-optimised fused CPU kernel and the GRU does not. If speed is your reason for choosing an architecture, benchmark it on your own hardware.", "left": "shape", "codeW": 140, "vars": ["RNN ms", "GRU ms", "LSTM ms", "GRU vs LSTM"], "steps": [{"code": "shape 1", "state": ["42.8", "133.6", "67.4", "2.0x slower"], "changed": [1], "tone": "crit"}, {"code": "shape 2", "state": ["12.3", "29.4", "9.5", "3.1x slower"], "changed": [1], "tone": "crit"}, {"code": "shape 3", "state": ["13.2", "43.3", "26.4", "1.6x slower"], "changed": [1], "tone": "crit"}, {"code": "and yet", "state": ["", "25% fewer params", "", "FLOPs mispredict"], "tone": "violet"}], "t": "diagram", "id": "dg-5_5-03-2"},
+    {"kind": "trace", "title": "The speed claim, measured and contradicted", "caption": "'GRUs train faster' is correct about arithmetic and **wrong about wall-clock here**: at all three shapes on CPU with torch 2.15 the GRU is slower than the LSTM, by 1.5×, 3.9× and 1.1×. The cause is implementation, not FLOPs — PyTorch runs the LSTM through a fused oneDNN kernel and the GRU without one (3.5 tests this). If speed is your reason for choosing an architecture, benchmark it on your own hardware.", "left": "shape", "codeW": 140, "vars": ["RNN ms", "GRU ms", "LSTM ms", "GRU vs LSTM"], "steps": [{"code": "shape 1", "state": ["24.4", "79.3", "53.5", "1.5x slower"], "changed": [1], "tone": "crit"}, {"code": "shape 2", "state": ["6.4", "18.4", "4.7", "3.9x slower"], "changed": [1], "tone": "crit"}, {"code": "shape 3", "state": ["8.2", "26.8", "23.8", "1.1x slower"], "changed": [1], "tone": "crit"}, {"code": "and yet", "state": ["", "25% fewer params", "", "FLOPs mispredict"], "tone": "violet"}], "t": "diagram", "id": "dg-5_5-03-2"},
 
 
 
-    { t: "out", text: `  batch=32 T=100 d=128 h=256
-    RNN : median    42.8 ms   GRU : median   133.6 ms   LSTM: median    67.4 ms
-  batch=16 T=50 d=64 h=128
-    RNN : median    12.3 ms   GRU : median    29.4 ms   LSTM: median     9.5 ms
-  batch=64 T=30 d=100 h=200
-    RNN : median    13.2 ms   GRU : median    43.3 ms   LSTM: median    26.4 ms` },
+    /* program:2 */ { t: "code", lang: "python", title: "Forward and backward, timed (executed on one CPU; your milliseconds will differ)", code: `for B, T, d, h in ((32, 100, 128, 256), (16, 50, 64, 128), (64, 30, 100, 200)):
+    line = f"batch={B} T={T:3d} d={d:3d} h={h}:"
+    for name, cell in (("RNN", nn.RNN), ("GRU", nn.GRU), ("LSTM", nn.LSTM)):
+        m, x, times = cell(d, h, batch_first=True), torch.randn(B, T, d), []
+        for _ in range(12):
+            t = time.perf_counter(); m(x)[0].sum().backward(); times.append(time.perf_counter() - t)
+        line += f"   {name} {sorted(times[2:])[5] * 1000:6.1f} ms"
+    print(line)`,
+      out: `batch=32 T=100 d=128 h=256:   RNN   24.4 ms   GRU   79.3 ms   LSTM   53.5 ms
+batch=16 T= 50 d= 64 h=128:   RNN    6.4 ms   GRU   18.4 ms   LSTM    4.7 ms
+batch=64 T= 30 d=100 h=200:   RNN    8.2 ms   GRU   26.8 ms   LSTM   23.8 ms` } /* end program:2 */,
 
     { t: "callout", kind: "warn", title: "The GRU is commonly said to train faster. Measured, it is slower.",
-      body: [{ t: "p", text: "Across three different shapes on CPU with torch 2.10, the GRU took **2.0×, 3.1× and 1.6×** the LSTM's time for a forward and backward pass, despite 25 % fewer parameters. This is not an arithmetic result — it is a kernel-optimisation one: PyTorch's LSTM has a well-tuned fused CPU path and the GRU does not get equivalent treatment. The picture may differ on CUDA, where cuDNN fuses both. The transferable lesson is the one from depthwise convolutions in lesson 2.4: FLOP and parameter counts predict latency poorly, and if speed is your reason for choosing an architecture you must benchmark it on your own hardware and framework version." }] },
+      body: [{ t: "p", text: "Across three different shapes on CPU with torch 2.15, the GRU took **1.5×, 3.9× and 1.1×** the LSTM's time for a forward and backward pass, despite 25 % fewer parameters. This is not an arithmetic result — it is a kernel-optimisation one: PyTorch runs the LSTM through a fused oneDNN kernel and the GRU without one. Lesson 3.5 switches oneDNN off, and the GRU comes out slightly ahead. The picture may differ on CUDA, where cuDNN fuses both. The transferable lesson is the one from depthwise convolutions in lesson 2.4: FLOP and parameter counts predict latency poorly, and if speed is your reason for choosing an architecture you must benchmark it on your own hardware and framework version." }] },
 
     { t: "h2", n: "04", text: "What the coupled gate costs", id: "coupling" },
 
@@ -99,7 +109,7 @@ EC.receiveLesson({
 
     { t: "table", head: ["Symptom", "Likely cause", "Fix"],
       rows: [
-        ["Slower than the LSTM you replaced", "Kernel optimisation, not arithmetic", "Benchmark before assuming; measured 1.6–3.1× slower on CPU"],
+        ["Slower than the LSTM you replaced", "Kernel optimisation, not arithmetic", "Benchmark before assuming; measured 1.1–3.9× slower on CPU"],
         ["Forgets over long ranges", "Coupled gate — cannot keep and write at once", "LSTM, or attention past ~100 steps"],
         ["Loss → NaN", "Exploding gradients through the gate paths", "`clip_grad_norm_`"],
         ["Train ≫ validation", "Overfitting", "It is already 25 % smaller than an LSTM; add dropout between layers"],
@@ -130,7 +140,7 @@ EC.receiveLesson({
       body: [{ t: "p", text: "Chung et al. compared them in 2014 and concluded neither consistently wins across tasks — GRU converges faster in epochs and is easier to tune, LSTM captures longer dependencies on some problems, and **both vastly outperform a vanilla RNN**. That last clause is the one that matters. Spend an afternoon trying both if you like; spend your real effort on the data, the sequence handling and whether a pretrained transformer would beat both." }] },
 
     { t: "exercise", kind: "practice", title: "Compare fairly", difficulty: "intermediate", minutes: 40,
-      prompt: "Benchmark GRU and LSTM forward-plus-backward time on your own hardware at three shapes, warming up and taking medians — confirm or refute the 1.6–3.1× result. Then compare accuracy two ways on the same task: matched hidden size, and matched parameter count (GRU hidden ≈ LSTM hidden × 2/√3). Run several seeds and report the spread, not just the means.",
+      prompt: "Benchmark GRU and LSTM forward-plus-backward time on your own hardware at three shapes, warming up and taking medians — confirm or refute the 1.1–3.9× result. Then compare accuracy two ways on the same task: matched hidden size, and matched parameter count (GRU hidden ≈ LSTM hidden × 2/√3). Run several seeds and report the spread, not just the means.",
       requirements: [
         "Benchmark GRU and LSTM forward-plus-backward time at three shapes with warm-up",
         "Compare accuracy at matched hidden size",
@@ -163,7 +173,7 @@ EC.receiveLesson({
     "`∂h_t/∂h_{t−1} = z_t` exactly — the same additive gradient path as the LSTM's cell.",
     "The coupled update gate makes the memory budget zero-sum: keeping more means writing less.",
     "PyTorch's `z` means *keep the old state* — the reverse of the convention.",
-    "Benchmarked: the GRU was 1.6–3.1× *slower* than the LSTM on torch 2.10 CPU despite fewer parameters.",
+    "Benchmarked: the GRU was 1.1–3.9× *slower* than the LSTM on torch 2.15 CPU despite fewer parameters.",
     "The reset gate multiplies the recurrent term inside the tanh, not `h` beforehand.",
     "Neither consistently beats the other; both vastly beat a vanilla RNN."
   ],
@@ -176,7 +186,7 @@ EC.receiveLesson({
     { stem: "A benchmark shows the GRU slower than the LSTM. What does that tell you?",
       options: ["The benchmark must be wrong", "Kernels differ; size is not speed", "The GRU needs more epochs", "The hidden sizes were mismatched"],
       answer: 1,
-      why: "Measured at 1.6–3.1× slower across three shapes on torch 2.10 CPU, because PyTorch's LSTM has a better-optimised fused path. The same lesson as depthwise convolutions: if speed is your reason for an architectural choice, benchmark it on your hardware and framework version." },
+      why: "Measured at 1.1–3.9× slower across three shapes on torch 2.15 CPU, because PyTorch runs the LSTM through a fused oneDNN kernel. The same lesson as depthwise convolutions: if speed is your reason for an architectural choice, benchmark it on your hardware and framework version." },
     { stem: "What does coupling the update gate cost the GRU?",
       options: ["Nothing at all", "Keeping and writing are tied", "It cannot handle long sequences", "It loses the gradient highway"],
       answer: 1,
@@ -190,7 +200,7 @@ EC.receiveLesson({
   interview: { title: "Interview", sub: "GRU and the comparison", questions: [
     { level: "Core", q: "GRU or LSTM — how do you decide?",
       strong: "Start with GRU for its 25 % smaller size; switch to LSTM for long dependencies or large data.",
-      answer: [{ t: "p", text: "I would start with a GRU because it has exactly 75 % of the parameters and fewer things to tune, which matters most when data is limited and overfitting is the binding constraint. I would move to an LSTM if dependencies run beyond about a hundred steps, where the independent forget and input gates and the dedicated cell state do measurably better, or if the dataset is large enough that the extra capacity is an asset rather than a liability. What I would not do is choose on the basis that GRUs train faster, which is repeated everywhere and did not survive my benchmark — on torch 2.10 CPU I measured the GRU between 1.6 and 3.1 times slower than the LSTM across three shapes, because PyTorch's LSTM kernel is better optimised. Honestly, though, this is not a decision worth much time: Chung et al. found neither consistently better, and the gap between either of them and a vanilla RNN dwarfs the gap between them." }] },
+      answer: [{ t: "p", text: "I would start with a GRU because it has exactly 75 % of the parameters and fewer things to tune, which matters most when data is limited and overfitting is the binding constraint. I would move to an LSTM if dependencies run beyond about a hundred steps, where the independent forget and input gates and the dedicated cell state do measurably better, or if the dataset is large enough that the extra capacity is an asset rather than a liability. What I would not do is choose on the basis that GRUs train faster, which is repeated everywhere and did not survive my benchmark — on torch 2.15 CPU I measured the GRU between 1.1 and 3.9 times slower than the LSTM across three shapes, because PyTorch runs the LSTM through a fused oneDNN kernel; with that library off, the GRU was slightly ahead. Honestly, though, this is not a decision worth much time: Chung et al. found neither consistently better, and the gap between either of them and a vanilla RNN dwarfs the gap between them." }] },
     { level: "Senior", q: "Why do GRU and LSTM both fix vanishing gradients despite different gate counts?",
       strong: "Because what matters is the additive update path, not the number of gates.",
       answer: [{ t: "p", text: "Both replace a multiplicative state update with an additive one, and that is the whole mechanism. In an LSTM the cell update is `C_t = f*C_prev + i*g`, so differentiating gives exactly the forget gate — I have verified that against autograd and it is exact, not approximate. In a GRU the state update is a convex combination and the Jacobian is exactly the update gate, verified the same way. In both cases it is a gate value computed fresh at each step rather than a fixed weight matrix multiplied by a tanh derivative, so the decay rate is learned per dimension per timestep instead of being fixed by initialisation. Gate count changes how expressive the control is — an LSTM can keep and write independently where a GRU cannot, since its gates are coupled — but it does not change whether the gradient survives. That is why a GRU at three quarters of the parameters does essentially as well, and why the meaningful jump is from a plain RNN to either of them rather than between them." }] },

@@ -51,10 +51,18 @@ EC.receiveLesson({
 
     { t: "p", text: "The fully convolutional network's insight is that the classifier's final linear layer is a 1×1 convolution — exactly the operation from lesson 2.4. Apply it at every position instead of after pooling, and you get a prediction per location." },
 
-    { t: "out", text: `  feature map (512, 7, 7)
-  classifier : GAP -> Linear(512,21)      -> (21,)  (one label)
-  FCN head   : Conv2d(512,21,1)           -> (21, 7, 7)  (a label per position)
-  upsampled to input size                 -> (21, 224, 224)` },
+    /* program:1 */ { t: "code", lang: "python", title: "One change turns a classifier into a segmenter (executed)", code: `import torch, torch.nn as nn, torch.nn.functional as F
+count = lambda m: sum(p.numel() for p in m.parameters())
+feat = torch.randn(1, 512, 7, 7)                                 # what a backbone hands to its head
+cls = nn.Sequential(nn.AdaptiveAvgPool2d(1), nn.Flatten(), nn.Linear(512, 21))(feat)
+fcn = nn.Conv2d(512, 21, 1)(feat)
+up = F.interpolate(fcn, size=(224, 224), mode="bilinear", align_corners=False)
+print("classifier: GAP + Linear(512, 21) ->", tuple(cls.shape), " one label")
+print("FCN head  : Conv2d(512, 21, 1)    ->", tuple(fcn.shape), " one label per position")
+print("upsampled to the input size       ->", tuple(up.shape))`,
+      out: `classifier: GAP + Linear(512, 21) -> (1, 21)  one label
+FCN head  : Conv2d(512, 21, 1)    -> (1, 21, 7, 7)  one label per position
+upsampled to the input size       -> (1, 21, 224, 224)` } /* end program:1 */,
 
     { t: "callout", kind: "insight", title: "Nothing about the backbone changes",
       body: [{ t: "p", text: "You can take any pretrained classification backbone, delete the global average pool and linear layer, and bolt on a 1×1 convolution with one output channel per class. The backbone's weights transfer directly, because it was never doing anything classification-specific — it was extracting features, and the head was the only part that collapsed space. This is why every segmentation model starts from ImageNet weights, and why lesson 2.5's transfer learning applies unchanged." }] },
@@ -76,15 +84,31 @@ EC.receiveLesson({
       ],
       edges: [["e1", "e2"], ["e2", "b"], ["b", "d2"], ["d2", "d1"], ["d1", "o"], ["e1", "d1", "skip"], ["e2", "d2", "skip"]] },
 
-    { t: "out", text: `  encoder 1: (64, 256, 256)   <- kept for the skip
-  encoder 2: (128, 128, 128)  <- kept for the skip
-  encoder 3: (256, 64, 64)    <- kept for the skip
-  encoder 4: (512, 32, 32)    <- kept for the skip
-  bottleneck: (512, 16, 16)
-  decoder 1: upsampled (256, 32, 32) + skip (512, 32, 32) = (768, 32, 32)
-  decoder 2: upsampled (128, 64, 64) + skip (256, 64, 64) = (384, 64, 64)
-  decoder 3: upsampled (64, 128, 128) + skip (128, 128, 128) = (192, 128, 128)
-  decoder 4: upsampled (32, 256, 256) + skip (64, 256, 256) = (96, 256, 256)` },
+    /* program:2 */ { t: "code", lang: "python", title: "The shapes of a U-Net, level by level (executed)", code: `def double(c_in, c_out):
+    return nn.Sequential(nn.Conv2d(c_in, c_out, 3, padding=1), nn.ReLU(), nn.Conv2d(c_out, c_out, 3, padding=1), nn.ReLU())
+x, skips, ch = torch.zeros(1, 3, 256, 256), [], 3
+for i, c in enumerate((64, 128, 256, 512), 1):
+    x = double(ch, c)(x); skips.append(x); ch = c
+    print(f"encoder {i}: {str(tuple(x.shape[1:])):16s} kept for the skip")
+    x = F.max_pool2d(x, 2)
+x = double(512, 512)(x)
+print(f"bottleneck: {tuple(x.shape[1:])}")
+for i, (c, skip) in enumerate(zip((256, 128, 64, 32), reversed(skips)), 1):
+    x = nn.ConvTranspose2d(x.shape[1], c, 2, stride=2)(x)
+    joined = torch.cat([x, skip], dim=1)                         # concatenate along channels, not add
+    print(f"decoder {i}: upsampled {str(tuple(x.shape[1:])):15s} + skip {str(tuple(skip.shape[1:])):15s} = {tuple(joined.shape[1:])}")
+    x = double(joined.shape[1], c)(joined)
+print("output    :", tuple(nn.Conv2d(32, 21, 1)(x).shape[1:]), " one channel per class")`,
+      out: `encoder 1: (64, 256, 256)   kept for the skip
+encoder 2: (128, 128, 128)  kept for the skip
+encoder 3: (256, 64, 64)    kept for the skip
+encoder 4: (512, 32, 32)    kept for the skip
+bottleneck: (512, 16, 16)
+decoder 1: upsampled (256, 32, 32)   + skip (512, 32, 32)   = (768, 32, 32)
+decoder 2: upsampled (128, 64, 64)   + skip (256, 64, 64)   = (384, 64, 64)
+decoder 3: upsampled (64, 128, 128)  + skip (128, 128, 128) = (192, 128, 128)
+decoder 4: upsampled (32, 256, 256)  + skip (64, 256, 256)  = (96, 256, 256)
+output    : (21, 256, 256)  one channel per class` } /* end program:2 */,
 
     { t: "p", text: "Each decoder level upsamples, then **concatenates** the matching encoder map along the channel axis — note the channel counts adding, 256 + 512 = 768. This is concatenation, not the addition that ResNet uses, which is a distinction worth keeping straight." },
 
@@ -102,10 +126,13 @@ EC.receiveLesson({
 
     { t: "p", text: "Thin one-pixel lines through four rounds of max pooling and back up:" },
 
-    { t: "out", text: `  original 64x64 thin lines: 512 lit pixels
-  after 4 poolings: (4, 4), then upsampled back
-  pixels recovered exactly: 512 of 4096 (12.5%)
-  reconstruction error: 0.8750` },
+    /* program:3 */ { t: "code", lang: "python", title: "Thin lines through four poolings and back (executed)", code: `img = torch.zeros(1, 1, 64, 64); img[..., ::8] = 1.0             # one-pixel vertical lines
+small = F.max_pool2d(img, 16)                                    # the same as four 2x2 poolings
+back = F.interpolate(small, scale_factor=16, mode="nearest")
+print(f"lit pixels before: {int(img.sum())} of {img.numel()}   bottleneck: {tuple(small.shape[2:])}")
+print(f"lit pixels after : {int(back.sum())}   pixels still correct: {(back == img).float().mean():.1%}")`,
+      out: `lit pixels before: 512 of 4096   bottleneck: (4, 4)
+lit pixels after : 4096   pixels still correct: 12.5%` } /* end program:3 */,
 
     { t: "p", text: "**Only 12.5 % of the image survives the round trip.** Fine structure — cell boundaries, thin vessels, object edges — is simply gone by the bottleneck, and no decoder can invent it back. The skip connection is not an optimisation trick here; it is the only path by which that information reaches the output at all. That is why U-Net came out of biomedical imaging, where the thing you are segmenting is frequently one or two pixels wide." },
 
@@ -123,15 +150,15 @@ EC.receiveLesson({
 
     { t: "p", text: "Upsampling with learned weights rather than fixed interpolation. A 2×2 input with a stride-2, kernel-2 transposed convolution:" },
 
-    { t: "out", text: `  input 2x2:
-[[1. 2.]
- [3. 4.]]
-  ConvTranspose2d(k=2,s=2) -> (4, 4):
-[[1. 1. 2. 2.]
+    /* program:4 */ { t: "code", lang: "python", title: "A transposed convolution, by hand-sized numbers (executed)", code: `t = nn.ConvTranspose2d(1, 1, 2, stride=2, bias=False); nn.init.ones_(t.weight)
+print(t(torch.tensor([[[[1.0, 2], [3, 4]]]])).detach()[0, 0].numpy())
+bad = nn.ConvTranspose2d(1, 1, 3, stride=2, bias=False); nn.init.ones_(bad.weight)
+print("k=3, s=2 on a flat input of ones gives values", sorted(set(bad(torch.ones(1, 1, 4, 4)).detach().flatten().tolist())), "- the checkerboard")`,
+      out: `[[1. 1. 2. 2.]
  [1. 1. 2. 2.]
  [3. 3. 4. 4.]
  [3. 3. 4. 4.]]
-  parameters: 4 (learned), against interpolate() which has 0 (fixed)` },
+k=3, s=2 on a flat input of ones gives values [1.0, 2.0, 4.0] - the checkerboard` } /* end program:4 */,
 
     { t: "callout", kind: "trap", title: "Checkerboard artefacts when the kernel is not divisible by the stride",
       body: [{ t: "p", text: "A transposed convolution places a copy of the kernel at each output stride position and sums the overlaps. If `k` is not a multiple of `s`, different output pixels receive different numbers of contributions. With `k=3, s=2` on a uniform input, the measured output values were **1.0, 2.0 and 4.0** — a four-fold variation from an input that was perfectly flat. That periodic pattern is the checkerboard artefact you see in GAN and segmentation outputs. Use `k=2, s=2` or `k=4, s=2`, or sidestep it entirely with `F.interpolate` followed by an ordinary 3×3 convolution, which is what most modern architectures do." }] },
@@ -140,10 +167,13 @@ EC.receiveLesson({
 
     { t: "p", text: "The other way to see a large area: spread the kernel's taps apart instead of shrinking the image. A 3×3 kernel with dilation `d` covers `1 + 2d` pixels in each direction." },
 
-    { t: "out", text: `  dilation 1: kernel still 3x3 (584 params), covers 3x3, output (32, 32)
-  dilation 2: kernel still 3x3 (584 params), covers 5x5, output (32, 32)
-  dilation 4: kernel still 3x3 (584 params), covers 9x9, output (32, 32)
-  dilation 8: kernel still 3x3 (584 params), covers 17x17, output (32, 32)` },
+    /* program:5 */ { t: "code", lang: "python", title: "Dilation widens the view at no extra cost (executed)", code: `for d in (1, 2, 4, 8):
+    c = nn.Conv2d(8, 8, 3, padding=d, dilation=d)
+    print(f"dilation {d}: {count(c)} parameters, covers {1 + 2*d}x{1 + 2*d}, output {tuple(c(torch.zeros(1, 8, 32, 32)).shape[2:])}")`,
+      out: `dilation 1: 584 parameters, covers 3x3, output (32, 32)
+dilation 2: 584 parameters, covers 5x5, output (32, 32)
+dilation 4: 584 parameters, covers 9x9, output (32, 32)
+dilation 8: 584 parameters, covers 17x17, output (32, 32)` } /* end program:5 */,
 
     { t: "p", text: "**Identical parameter count, identical output resolution, receptive field growing from 3 to 17.** Stacking dilations 1, 2, 4, 8 gives exponential context growth with no downsampling anywhere — so there is nothing to upsample and nothing lost. This is DeepLab's central mechanism, and its Atrous Spatial Pyramid Pooling runs several dilations in parallel to capture objects at multiple scales at once." },
 

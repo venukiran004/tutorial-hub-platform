@@ -296,13 +296,51 @@ restored epoch 11: val acc 0.9316, test acc 0.9337` },
         "One sentence on whether the smallest gap and the best test accuracy coincide"
       ],
       hint: "Add a p argument to Net.__init__ and pass it to both nn.Dropout layers.",
-      solution: { lang: "python", title: "Solution sketch",
-        code: `for p in [0.0, 0.3, 0.5]:
-    torch.manual_seed(0); m = train(Net(p), 30)
-    print(p, acc(m, Xtr, ytr), acc(m, Xva, yva), acc(m, Xte, yte))
-# in this lesson's run: p=0.0 → 1.000 / 0.936 / 0.942   p=0.3 → 1.000 / 0.947 / 0.948
-# p=0.5 typically lands close to 0.3 on validation, sometimes slightly lower on train`,
-        notes: [{ t: "p", text: "On 5,000 digits the gap is smallest around p = 0.3–0.5 and so is test error, but the two need not coincide in general: a rate high enough to close the gap can also cost capacity and lower everything. The rule is to pick p by validation accuracy, not by the gap." }] } },
+      solution: { lang: "python", title: "solution.py", code: `import torch, torch.nn as nn, torch.nn.functional as F
+from torchvision import datasets
+
+def digits(train, n):
+    d = datasets.MNIST("data", train=train, download=True)
+    return d.data[:n].flatten(1).float() / 255, d.targets[:n]
+X, y = digits(True, 6000)
+Xtr, ytr, Xva, yva = X[:5000], y[:5000], X[5000:], y[5000:]
+Xte, yte = digits(False, 10000)
+
+class Net(nn.Module):
+    def __init__(self, p):
+        super().__init__()
+        self.fc1, self.fc2, self.fc3 = nn.Linear(784, 256), nn.Linear(256, 128), nn.Linear(128, 10)
+        self.drop1, self.drop2 = nn.Dropout(p), nn.Dropout(p)
+    def forward(self, x):
+        x = self.drop1(F.relu(self.fc1(x)))
+        x = self.drop2(F.relu(self.fc2(x)))
+        return self.fc3(x)
+
+def train(model, epochs):
+    opt = torch.optim.Adam(model.parameters(), lr=1e-3)
+    model.train()
+    for _ in range(epochs):
+        for b in torch.randperm(len(Xtr)).split(64):
+            opt.zero_grad()
+            F.cross_entropy(model(Xtr[b]), ytr[b]).backward()
+            opt.step()
+    return model.eval()                       # dropout off before measuring
+
+@torch.no_grad()
+def acc(model, X, y):
+    return (model(X).argmax(1) == y).float().mean().item()
+
+print("p     train   val     test    train - val")
+for p in (0.0, 0.3, 0.5):
+    torch.manual_seed(0)
+    m = train(Net(p), 30)
+    a, v, t = acc(m, Xtr, ytr), acc(m, Xva, yva), acc(m, Xte, yte)
+    print(f"{p}   {a:.4f}  {v:.4f}  {t:.4f}  {a - v:.4f}")`,
+        out: `p     train   val     test    train - val
+0.0   1.0000  0.9550  0.9424  0.0450
+0.3   1.0000  0.9480  0.9481  0.0520
+0.5   0.9992  0.9540  0.9477  0.0452`,
+        notes: [{ t: "p", text: "They do not coincide. The gap is practically the same without dropout (0.0450) and with p = 0.5 (0.0452), while the best test accuracy comes at p = 0.3, which has the **largest** gap. The gap tells you that a model fits its training data better than new data. It does not tell you which model is better." }, { t: "p", text: "Be careful with the rest too. The validation set has 1,000 images, so one accuracy is uncertain by about ±1.3 points, and validation here even prefers no dropout. The three test scores lie within 0.6 points. From one seed you cannot conclude more than: dropout did no harm and may help a little. Choose p by validation accuracy over several seeds." }] } },
 
     { t: "callout", kind: "scenario", title: "Incident: dropout left on at inference",
       body: [

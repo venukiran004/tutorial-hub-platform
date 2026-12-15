@@ -71,10 +71,15 @@ for t in range(T):
       ["Output gate `o_t`", "What part of memory to expose as `h_t`. Memory can hold something without revealing it at this step."]
     ] },
 
-    { t: "out", text: `  input  i     range [+0.274, +0.759]  mean +0.532
-  forget f     range [+0.249, +0.733]  mean +0.525
-  candidate g  range [-0.777, +0.556]  mean +0.158
-  output o     range [+0.319, +0.769]  mean +0.568` },
+    /* program:1 */ { t: "code", lang: "python", title: "Checked against nn.LSTM, then the range of each gate (executed)", code: `out, (h_n, c_n) = lstm(x)
+print(f"hand-written cell against nn.LSTM: max |difference| in h {(h - h_n[0]).abs().max():.1e}, in C {(c - c_n[0]).abs().max():.1e}")
+for name, v in (("input  i     ", i), ("forget f     ", f), ("candidate g  ", g), ("output o     ", o)):
+    print(f"{name} range [{v.min():+.3f}, {v.max():+.3f}]  mean {v.mean():+.3f}")`,
+      out: `hand-written cell against nn.LSTM: max |difference| in h 4.5e-08, in C 6.0e-08
+input  i      range [+0.230, +0.523]  mean +0.392
+forget f      range [+0.226, +0.546]  mean +0.417
+candidate g   range [-0.907, +0.769]  mean -0.043
+output o      range [+0.381, +0.645]  mean +0.483` } /* end program:1 */,
 
     { t: "callout", kind: "mental", title: "Three sigmoids and a tanh, and the difference matters",
       body: [{ t: "p", text: "`i`, `f` and `o` are sigmoids, bounded in (0, 1) — they are **valves**, each deciding how much of something passes. `g` is a tanh in (−1, 1) — it is **content**, the actual values being written. Getting this distinction straight makes the cell update readable at a glance: `C_t = f ⊙ C_{t−1} + i ⊙ g` says *keep this fraction of what you had, and write this fraction of this new thing*. The separation of hidden state from cell state follows the same logic: `C` is what the network knows, `h` is what it chooses to say." }] },
@@ -91,16 +96,29 @@ for t in range(T):
 
     { t: "math", tex: "C_t = f_t \\odot C_{t-1} + i_t \\odot \\tilde{C}_t \\qquad\\Longrightarrow\\qquad \\frac{\\partial C_t}{\\partial C_{t-1}} = f_t" },
 
-    { t: "out", text: `  forget gate f_t : [0.6593821048736572, 0.7684034109115601, 0.569654643535614, 0.1654583215713501]
-  measured dC/dC  : [0.6593821048736572, 0.7684034109115601, 0.569654643535614, 0.1654583215713501]
-  identical: True` },
+    /* program:2 */ { t: "code", lang: "python", title: "The Jacobian of the cell state, by autograd (executed)", code: `c_prev = torch.randn(H, requires_grad=True)
+z = x[0, 0] @ Wi.T + b                                           # h_prev = 0 for this check
+i, f, g, o = z.chunk(4)
+c_new = torch.sigmoid(f) * c_prev + torch.sigmoid(i) * torch.tanh(g)
+J = torch.autograd.functional.jacobian(lambda c: torch.sigmoid(f) * c + torch.sigmoid(i) * torch.tanh(g), c_prev)
+print("forget gate      :", [round(v, 4) for v in torch.sigmoid(f).tolist()])
+print("diagonal of dC/dC:", [round(v, 4) for v in J.diagonal().tolist()])
+print(f"largest off-diagonal entry: {(J - torch.diag(J.diagonal())).abs().max():.1f}")`,
+      out: `forget gate      : [0.3666, 0.5391, 0.3482, 0.3575]
+diagonal of dC/dC: [0.3666, 0.5391, 0.3482, 0.3575]
+largest off-diagonal entry: 0.0` } /* end program:2 */,
 
     { t: "callout", kind: "insight", title: "The Jacobian is the forget gate — not a matrix, not a derivative",
       body: [{ t: "p", text: "Compare with the vanilla RNN's `∂h_t/∂h_{t−1} = W_hh^T diag(tanh'(z))`, which is a fixed matrix whose eigenvalue you cannot control and an activation derivative that is always below 1. Here the Jacobian is **the forget gate's value**, computed fresh at every step from the current input. Gradient decay is no longer a property of initialisation — it is something the network *learns*, per dimension, per timestep. If a piece of information should persist, the network sets `f ≈ 1` for that dimension and the gradient passes through untouched. This is structurally the same idea as ResNet's skip connection from lesson 2.3: replace a multiplicative path with an additive one and the gradient survives." }] },
 
-    { t: "out", text: `  f=0.99: after 100 steps the cell gradient is 3.660e-01
-  f=0.90: after 100 steps the cell gradient is 2.656e-05
-  f=0.50: after 100 steps the cell gradient is 7.889e-31` },
+    /* program:3 */ { t: "code", lang: "python", title: "What a constant forget gate does over 100 steps (executed)", code: `for f in (0.99, 0.9, 0.5):
+    c0 = torch.ones(1, dtype=torch.float64, requires_grad=True); c = c0
+    for _ in range(100): c = f * c + 0.1
+    c.sum().backward()
+    print(f"f={f:.2f}: after 100 steps the cell gradient is {c0.grad.item():.3e}")`,
+      out: `f=0.99: after 100 steps the cell gradient is 3.660e-01
+f=0.90: after 100 steps the cell gradient is 2.656e-05
+f=0.50: after 100 steps the cell gradient is 7.889e-31` } /* end program:3 */,
 
     { t: "p", text: "At `f = 0.99` the gradient retains 37 % of its magnitude across a hundred steps — compare with lesson 3.2's vanilla RNN, whose gradient at a hundred steps was **exactly zero**. The LSTM does not abolish decay; it puts the decay rate under the network's control." },
 
@@ -114,12 +132,16 @@ for t in range(T):
 
 
 
-    { t: "out", text: `  PyTorch default: forget-gate bias chunk mean -0.0623
-  after setting the forget chunk to 1.0: sigmoid(1.0) = 0.7311
-  so f_t starts near 0.73 rather than 0.5
-  0.73^50 = 1.47e-07  vs  0.5^50 = 8.88e-16` },
+    /* program:4 */ { t: "code", lang: "python", title: "The default bias and the fixed one (executed)", code: `d = lstm.bias_ih_l0[H:2*H] + lstm.bias_hh_l0[H:2*H]
+print(f"PyTorch default: mean forget bias {d.mean():+.4f}, so the gate starts near {torch.sigmoid(d).mean():.3f}")
+s = torch.sigmoid(torch.tensor(1.0)).item()
+print(f"forget bias 1.0: the gate starts near {s:.4f}")
+print(f"over fifty steps: {s:.2f}^50 = {s**50:.2e}   against 0.50^50 = {0.5**50:.2e}   ({s**50 / 0.5**50:.1e}x)")`,
+      out: `PyTorch default: mean forget bias -0.4080, so the gate starts near 0.400
+forget bias 1.0: the gate starts near 0.7311
+over fifty steps: 0.73^50 = 1.58e-07   against 0.50^50 = 8.88e-16   (1.8e+08x)` } /* end program:4 */,
 
-    { t: "p", text: "A bias of zero gives `f ≈ 0.5` at initialisation, which halves the gradient at every step before learning has begun. Setting the forget-gate bias to 1.0 starts it at 0.73 instead — **a factor of 1.6 × 10⁸ better gradient flow over fifty steps**, purely from an initialisation choice. The network can learn to forget later; what it cannot do is learn from a gradient that has already vanished." },
+    { t: "p", text: "A bias of zero gives `f ≈ 0.5` at initialisation, which halves the gradient at every step before learning has begun. Setting the forget-gate bias to 1.0 starts it at 0.73 instead — **a factor of 1.8 × 10⁸ better gradient flow over fifty steps**, purely from an initialisation choice. The network can learn to forget later; what it cannot do is learn from a gradient that has already vanished." },
 
     { t: "code", lang: "python", title: "Setting it in PyTorch",
       code: `H = lstm.hidden_size
@@ -137,9 +159,12 @@ with torch.no_grad():
 
 
 
-    { t: "out", text: `  d=100, h=256: RNN    91,648   LSTM   366,592   ratio 4.00x
-    textbook formula 4h(h+d) = 364,544; with both bias vectors PyTorch has 366,592
-  d= 32, h= 64: RNN     6,272   LSTM    25,088   ratio 4.00x` },
+    /* program:5 */ { t: "code", lang: "python", title: "Four gates, four times the parameters (executed)", code: `count = lambda m: sum(p.numel() for p in m.parameters())
+for d, h in ((100, 256), (32, 64)):
+    r, l = count(nn.RNN(d, h)), count(nn.LSTM(d, h))
+    print(f"d={d:3d}, h={h:3d}: RNN {r:>8,}   LSTM {l:>8,}   ratio {l / r:.2f}x   4h(h+d) = {4*h*(h+d):,}")`,
+      out: `d=100, h=256: RNN   91,648   LSTM  366,592   ratio 4.00x   4h(h+d) = 364,544
+d= 32, h= 64: RNN    6,272   LSTM   25,088   ratio 4.00x   4h(h+d) = 24,576` } /* end program:5 */,
 
     { t: "p", text: "Four gates, four sets of weights — **exactly 4× a vanilla RNN**. The `4h(h+d)` formula gives 364,544 for the first case against PyTorch's 366,592; the 2,048 difference is the two separate bias vectors PyTorch keeps for CuDNN compatibility, which are mathematically redundant with each other." },
 
@@ -234,7 +259,7 @@ mean forget gate at t = 0, 10, 25, 49: 0.767 0.813 0.787 0.822`,
         notes: [
           { t: "p", text: "The gate-order detail catches nearly everyone porting between frameworks or papers. PyTorch uses i, f, g, o; the original paper's presentation and some other frameworks order them differently. Get it wrong and the model still trains — the shapes are identical and gradients flow — it just learns badly, because the sigmoid gates and the tanh candidate have been swapped around. That is a silent failure of the same family as lesson 2.11's double softmax." },
           { t: "p", text: "The forget-gate heatmap is genuinely illuminating. On a task where information must persist, you see the gate rise towards 1 for the dimensions carrying that information and stay low elsewhere — the network learning its own memory policy, per dimension. That is the concrete meaning of 'the decay rate is learned rather than fixed', and it explains why an LSTM can handle hundreds of steps where an RNN manages twenty." },
-          { t: "p", text: "The bias comparison should show a clear convergence gap at 50 steps. The arithmetic is stark: 0.5^50 is 8.9e-16 while 0.73^50 is 1.5e-07, a factor of 1.6e+08 in the starting gradient. The model initialised at 0 may eventually learn to open its forget gates, but it has to do so using the very gradient signal that the closed gates are suppressing — a chicken-and-egg problem that the initialisation simply sidesteps." }
+          { t: "p", text: "The bias comparison should show a clear convergence gap at 50 steps. The arithmetic is stark: 0.5^50 is 8.9e-16 while 0.73^50 is 1.6e-07, a factor of 1.6e+08 in the starting gradient. The model initialised at 0 may eventually learn to open its forget gates, but it has to do so using the very gradient signal that the closed gates are suppressing — a chicken-and-egg problem that the initialisation simply sidesteps." }
         ]
       } },
 
@@ -264,7 +289,7 @@ mean forget gate at t = 0, 10, 25, 49: 0.767 0.813 0.787 0.822`,
     { stem: "Why initialise the forget-gate bias to 1.0?",
       options: ["To make the network forget faster", "So f starts near 0.73, keeping gradient", "To prevent exploding gradients", "To match the input gate's bias"],
       answer: 1,
-      why: "A zero bias gives `f ≈ 0.5`, halving the gradient at every step before learning starts — 0.5^50 is 8.9e-16. A bias of 1 gives 0.73, and 0.73^50 is 1.5e-07, a factor of 1.6e+08 better. The network can learn to forget later, but it cannot learn from a gradient that has already vanished." },
+      why: "A zero bias gives `f ≈ 0.5`, halving the gradient at every step before learning starts — 0.5^50 is 8.9e-16. A bias of 1 gives 0.73, and 0.73^50 is 1.6e-07, a factor of 1.8e+08 better. The network can learn to forget later, but it cannot learn from a gradient that has already vanished." },
     { stem: "Which LSTM components are sigmoids and which is a tanh, and why does it matter?",
       options: ["All four are sigmoids", "i, f, o sigmoid; g is tanh", "All four are tanh", "i, f tanh; g, o sigmoid"],
       answer: 1,

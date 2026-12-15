@@ -7,7 +7,7 @@
 EC.receiveLesson({
   id: "2.5",
 
-  lede: "**Transfer learning is the single highest-leverage decision in applied computer vision, and it is not close.** On 2,000 CIFAR-10 images, a frozen ImageNet ResNet-18 with a fresh 5,130-parameter head reached 67.1 % while the identical architecture trained from scratch reached 34.3 % — trained in less wall-clock time, updating two thousand times fewer parameters. Nearly everything in this lesson follows from understanding why that gap exists and how not to destroy it.",
+  lede: "**Transfer learning is the single highest-leverage decision in applied computer vision, and it is not close.** On 2,000 CIFAR-10 images, a frozen ImageNet ResNet-18 with a fresh 5,130-parameter head reached 65.6 % while the identical architecture trained from scratch reached 31.5 % — trained in less wall-clock time, updating two thousand times fewer parameters. Nearly everything in this lesson follows from understanding why that gap exists and how not to destroy it.",
 
   objectives: [
     "State the four strategies and pick one from dataset size and domain similarity",
@@ -35,15 +35,42 @@ EC.receiveLesson({
 
     { t: "p", text: "Same architecture, same data, same optimiser, same number of epochs. The only difference is whether the backbone starts from ImageNet weights or from random ones." },
 
-    { t: "out", text: `=== 2,000 CIFAR-10 images, 2 epochs, identical everything but the weights ===
-  pretrained backbone, frozen        test acc 67.10%   trainable      5,130   146s
-  same architecture, from scratch    test acc 34.30%   trainable 11,181,642   261s
+    /* program:1 */ { t: "code", lang: "python", title: "Pretrained against from scratch on 2,000 images (executed on a CPU; about ten minutes)", code: `import time, torch, torch.nn as nn
+from torch.utils.data import DataLoader, Subset
+from torchvision import datasets, models
+from torchvision.transforms import v2
+norm = v2.Normalize([0.485, 0.456, 0.406], [0.229, 0.224, 0.225])
+tf = v2.Compose([v2.ToImage(), v2.Resize(128), v2.ToDtype(torch.float32, scale=True), norm])
+train = Subset(datasets.CIFAR10("data", train=True, download=True, transform=tf), range(2000))
+test = Subset(datasets.CIFAR10("data", train=False, download=True, transform=tf), range(1000))
 
-  transfer learning is +32.80 points better, training far fewer parameters
-  random-guess baseline would be 10.00%` },
+def run(pretrained):
+    torch.manual_seed(0)
+    model = models.resnet18(weights="IMAGENET1K_V1" if pretrained else None)
+    if pretrained:
+        for p in model.parameters():
+            p.requires_grad = False                              # freeze the backbone
+    model.fc = nn.Linear(512, 10)                                # a new head, always trainable
+    params = [p for p in model.parameters() if p.requires_grad]
+    opt = torch.optim.Adam(params, lr=1e-3)
+    start = time.perf_counter()
+    for epoch in range(2):
+        model.train()
+        for x, y in DataLoader(train, 64, shuffle=True):
+            opt.zero_grad(); nn.functional.cross_entropy(model(x), y).backward(); opt.step()
+    secs = time.perf_counter() - start
+    model.eval()
+    with torch.no_grad():
+        acc = sum((model(x).argmax(1) == y).sum().item() for x, y in DataLoader(test, 100)) / len(test)
+    return acc, sum(p.numel() for p in params), secs
+for name, pre in (("pretrained backbone, frozen", True), ("same architecture, from scratch", False)):
+    acc, n, secs = run(pre)
+    print(f"{name:33s} test accuracy {acc:.1%}   trainable {n:>10,}   {secs:.0f} s")`,
+      out: `pretrained backbone, frozen       test accuracy 65.6%   trainable      5,130   49 s
+same architecture, from scratch   test accuracy 31.5%   trainable 11,181,642   125 s` } /* end program:1 */,
 
     { t: "callout", kind: "insight", title: "Better, smaller and faster at the same time",
-      body: [{ t: "p", text: "This is unusual — most choices in machine learning trade one resource against another. Here the pretrained model wins on every axis at once: **+32.8 points of accuracy**, 2,179× fewer trainable parameters, and 44 % less wall-clock time because no gradients need computing for the frozen backbone. The from-scratch model is barely three times better than random guessing after two epochs on 2,000 images, which is the honest picture of what a deep network can learn from a small dataset alone. It is not that from-scratch training is bad; it is that 2,000 images is nowhere near enough to learn edge detectors, texture filters and shape composition from nothing." }] },
+      body: [{ t: "p", text: "This is unusual — most choices in machine learning trade one resource against another. Here the pretrained model wins on every axis at once: **+34.1 points of accuracy**, 2,179× fewer trainable parameters, and 61 % less wall-clock time because no gradients need computing for the frozen backbone. The from-scratch model is barely three times better than random guessing after two epochs on 2,000 images, which is the honest picture of what a deep network can learn from a small dataset alone. It is not that from-scratch training is bad; it is that 2,000 images is nowhere near enough to learn edge detectors, texture filters and shape composition from nothing." }] },
 
     { t: "p", text: "The reason is that the early layers of any vision network learn much the same things — oriented edges, colour blobs, textures — regardless of the task. Those are properties of natural images, not of ImageNet's thousand classes, so they transfer to any problem where the input is a photograph." },
 
@@ -100,9 +127,17 @@ for param in model.layer4.parameters():
 
     { t: "p", text: "Freezing is not cosmetic — a frozen parameter's `.grad` stays `None` after a backward pass, so no work is done for it at all:" },
 
-    { t: "out", text: `  conv1 (frozen)             requires_grad=False grad=None
-  layer4.0.conv1 (unfrozen)  requires_grad=True  grad=17.6953
-  fc (new)                   requires_grad=True  grad=57.9886` },
+    /* program:2 */ { t: "code", lang: "python", title: "A frozen parameter gets no gradient at all (executed)", code: `model = models.resnet18(weights="IMAGENET1K_V1")
+for p in model.parameters(): p.requires_grad = False
+for p in model.layer4.parameters(): p.requires_grad = True       # unfreeze the last stage
+model.fc = nn.Linear(512, 10)
+torch.manual_seed(0)
+nn.functional.cross_entropy(model(torch.randn(4, 3, 128, 128)), torch.randint(0, 10, (4,))).backward()
+for name, p in [("conv1 (frozen)", model.conv1.weight), ("layer4.0.conv1 (unfrozen)", model.layer4[0].conv1.weight), ("fc (new)", model.fc.weight)]:
+    print(f"{name:26s} requires_grad={str(p.requires_grad):5s} grad={'None' if p.grad is None else f'norm {p.grad.norm():.3f}'}")`,
+      out: `conv1 (frozen)             requires_grad=False grad=None
+layer4.0.conv1 (unfrozen)  requires_grad=True  grad=norm 12.512
+fc (new)                   requires_grad=True  grad=norm 11.418` } /* end program:2 */,
 
     { t: "h2", n: "04", text: "Discriminative learning rates", id: "lr" },
 
@@ -142,11 +177,19 @@ for param in model.layer4.parameters():
 
     { t: "p", text: "What a single optimiser step does to a pretrained layer, measured as a fraction of the weight tensor's norm:" },
 
-    { t: "out", text: `  lr=1e-05 -> weights moved   0.05% of their norm in ONE step
-  lr=1e-03 -> weights moved   4.80% of their norm in ONE step
-  lr=1e-01 -> weights moved 480.25% of their norm in ONE step` },
+    /* program:3 */ { t: "code", lang: "python", title: "How far one step moves a pretrained layer (executed)", code: `x, y = torch.randn(8, 3, 128, 128), torch.randint(0, 10, (8,))
+for lr in (1e-5, 1e-3, 1e-1):
+    torch.manual_seed(0)
+    m = models.resnet18(weights="IMAGENET1K_V1"); m.fc = nn.Linear(512, 10)
+    w = m.layer4[1].conv2.weight; before = w.detach().clone()
+    opt = torch.optim.Adam(m.parameters(), lr=lr)
+    nn.functional.cross_entropy(m(x), y).backward(); opt.step()
+    print(f"lr={lr:.0e} -> weights moved {((w - before).norm() / before.norm()).item():8.2%} of their norm in one step")`,
+      out: `lr=1e-05 -> weights moved    0.08% of their norm in one step
+lr=1e-03 -> weights moved    7.58% of their norm in one step
+lr=1e-01 -> weights moved  757.73% of their norm in one step` } /* end program:3 */,
 
-    { t: "p", text: "**At `lr = 0.1` the weights travel nearly five times their own magnitude in one update** — whatever ImageNet learned is gone before the second batch. This is catastrophic forgetting, and it is why the first few hundred steps are the dangerous ones: the new head's gradients are large and random, and they propagate straight back into a backbone that was fine." },
+    { t: "p", text: "**At `lr = 0.1` the weights travel about 7.6 times their own magnitude in one update** — whatever ImageNet learned is gone before the second batch. This is catastrophic forgetting, and it is why the first few hundred steps are the dangerous ones: the new head's gradients are large and random, and they propagate straight back into a backbone that was fine." },
 
     { t: "callout", kind: "good", title: "Warm up the head before unfreezing anything",
       body: [{ t: "p", text: "Train with the backbone frozen for an epoch or two first. The head then produces sensible gradients rather than noise, and unfreezing the backbone afterwards is much safer. Doing it the other way round — unfreezing everything on step one — sends the loudest, least-informed gradients your run will ever produce into the weights you most want to preserve. A learning rate warmup schedule helps for the same reason." }] },
@@ -163,8 +206,12 @@ for param in model.layer4.parameters():
 
 
 
-    { t: "out", text: `  raw  [0,1] image : mean 0.500, std 0.289
-  ImageNet-normed  : mean 0.225, std 1.289` },
+    /* program:4 */ { t: "code", lang: "python", title: "The input distribution a pretrained network expects (executed)", code: `raw = torch.rand(3, 224, 224)                                    # pixels in [0, 1]
+z = norm(raw)
+print(f"raw [0,1] pixels    : mean {raw.mean():.3f}, std {raw.std():.3f}, range [{raw.min():.2f}, {raw.max():.2f}]")
+print(f"ImageNet-normalised : mean {z.mean():.3f}, std {z.std():.3f}, range [{z.min():.2f}, {z.max():.2f}]")`,
+      out: `raw [0,1] pixels    : mean 0.500, std 0.289, range [0.00, 1.00]
+ImageNet-normalised : mean 0.225, std 1.285, range [-2.12, 2.64]` } /* end program:4 */,
 
     { t: "p", text: "A pretrained network was trained on the second distribution. Feed it the first and every activation statistic in the network is off, the batch-norm running statistics are wrong for the input, and accuracy drops — with no error, no warning, and nothing in the logs. Use the exact mean and standard deviation the weights were trained with." },
 
@@ -191,7 +238,7 @@ for param in model.layer4.parameters():
       ],
       solution: {
         notes: [
-          { t: "p", text: "The frozen-versus-scratch gap should be large — I measured +32.8 points on 2,000 CIFAR-10 images after two epochs, 67.1 % against 34.3 %. If your gap is small, the likely cause is either too many epochs, which lets the from-scratch model catch up, or a dataset so distant from ImageNet that the features genuinely do not transfer." },
+          { t: "p", text: "The frozen-versus-scratch gap should be large — I measured +34.1 points on 2,000 CIFAR-10 images after two epochs, 65.6 % against 31.5 %. If your gap is small, the likely cause is either too many epochs, which lets the from-scratch model catch up, or a dataset so distant from ImageNet that the features genuinely do not transfer." },
           { t: "p", text: "The single-learning-rate fine-tune is the instructive run. At a rate high enough to train the new head usefully, the pretrained backbone is being moved several per cent of its norm per step, so it forgets ImageNet faster than it learns your task. A result *below* the frozen baseline is the normal outcome and is the clearest argument for parameter groups that exists — it is much more convincing than being told that pretrained layers need smaller steps." },
           { t: "p", text: "The normalisation comparison typically costs several points. What makes it worth doing once yourself is that nothing fails: no exception, no warning, no obviously broken output. It is a whole category of bug where the only symptom is a number that is lower than it should be, and you will only catch it by knowing to look." }
         ]
@@ -206,7 +253,7 @@ for param in model.layer4.parameters():
   ],
 
   takeaways: [
-    "Measured: frozen ImageNet ResNet-18 reached 67.1 % against 34.3 % from scratch on 2,000 images — +32.8 points, 2,179× fewer trainable parameters, 44 % less time.",
+    "Measured: frozen ImageNet ResNet-18 reached 65.6 % against 31.5 % from scratch on 2,000 images — +34.1 points, 2,179× fewer trainable parameters, 61 % less time.",
     "Strategy comes from dataset size and domain similarity: small and similar means freeze everything but the head.",
     "Unfreezing ResNet's layer4 takes trainable parameters from 1.18 % to 75.4 % — a change of regime, not a nudge.",
     "A frozen parameter's `.grad` is `None` after backward; no work is done for it.",
@@ -219,11 +266,11 @@ for param in model.layer4.parameters():
     { stem: "You have 2,000 images in a domain similar to ImageNet. Which strategy?",
       options: ["Train from scratch", "Freeze backbone, new head", "Fine-tune all at 1e-3", "Fine-tune all at 1e-1"],
       answer: 1,
-      why: "Small dataset plus similar domain is the freeze-everything case, and it is what the measured experiment tested: 67.1 % against 34.3 % from scratch, training only 5,130 parameters. With so little data, more trainable parameters mean more overfitting, and the pretrained features are already appropriate for the domain." },
+      why: "Small dataset plus similar domain is the freeze-everything case, and it is what the measured experiment tested: 65.6 % against 31.5 % from scratch, training only 5,130 parameters. With so little data, more trainable parameters mean more overfitting, and the pretrained features are already appropriate for the domain." },
     { stem: "Why use a much smaller learning rate for pretrained layers than for a new head?",
       options: ["Pretrained layers have more parameters", "Large steps erase pretrained weights", "It makes training faster", "Pretrained layers have smaller gradients"],
       answer: 1,
-      why: "The measurement is stark: at lr=1e-5 a weight tensor moves 0.05 % of its norm in one step, and at lr=1e-1 it moves 480 %. The new head starts from noise and needs a normal rate; the backbone holds something valuable and needs a rate 10–100× lower, which is what parameter groups are for." },
+      why: "The measurement is stark: at lr=1e-5 a weight tensor moves 0.08 % of its norm in one step, and at lr=1e-1 it moves 758 %. The new head starts from noise and needs a normal rate; the backbone holds something valuable and needs a rate 10–100× lower, which is what parameter groups are for." },
     { stem: "In ResNet-18, what fraction of parameters become trainable when you unfreeze layer4?",
       options: ["About 25 %", "About 75 %", "About 10 %", "About 50 %"],
       answer: 1,
@@ -231,18 +278,18 @@ for param in model.layer4.parameters():
     { stem: "You use a pretrained model but feed it raw [0,1] images. What happens?",
       options: ["An exception is raised", "A shape mismatch error", "Quietly worse accuracy", "The model refuses to load"],
       answer: 2,
-      why: "The tensor shape is fine, so nothing fails. But the weights were trained on inputs with mean 0.225 and std 1.289, and raw [0,1] images have mean 0.500 and std 0.289 — every activation statistic in the network is off. This is a silent-degradation bug, the kind you only find by knowing to check for it." }
+      why: "The tensor shape is fine, so nothing fails. But the weights were trained on inputs with mean 0.225 and std 1.285, and raw [0,1] images have mean 0.500 and std 0.289 — every activation statistic in the network is off. This is a silent-degradation bug, the kind you only find by knowing to check for it." }
   ] },
 
   interview: { title: "Interview", sub: "Transfer learning questions", questions: [
     { level: "Core", q: "What is transfer learning and why does it work so well for vision?",
       strong: "Reuse features learned on a large dataset; early layers learn properties of natural images, not of the source task.",
-      answer: [{ t: "p", text: "You start from weights trained on a large dataset — usually ImageNet — instead of random initialisation. It works because the early layers of any vision network converge on much the same things: oriented edge detectors, colour opponency, texture filters. Those are properties of natural images rather than of the thousand ImageNet classes, so they are useful for any photographic task. I have measured the effect: on 2,000 CIFAR-10 images, a frozen ImageNet ResNet-18 with a new head reached 67.1 % while the same architecture from scratch reached 34.3 %. It also trained faster and updated 5,130 parameters instead of 11.2 million. A small dataset simply cannot support learning those primitives from nothing." }] },
+      answer: [{ t: "p", text: "You start from weights trained on a large dataset — usually ImageNet — instead of random initialisation. It works because the early layers of any vision network converge on much the same things: oriented edge detectors, colour opponency, texture filters. Those are properties of natural images rather than of the thousand ImageNet classes, so they are useful for any photographic task. I have measured the effect: on 2,000 CIFAR-10 images, a frozen ImageNet ResNet-18 with a new head reached 65.6 % while the same architecture from scratch reached 31.5 %. It also trained faster and updated 5,130 parameters instead of 11.2 million. A small dataset simply cannot support learning those primitives from nothing." }] },
     { level: "Core", q: "How do you decide what to freeze?",
       strong: "From dataset size and domain similarity — small and similar means freeze almost everything.",
       answer: [{ t: "p", text: "Two axes. Dataset size sets how many trainable parameters you can support before overfitting, and domain similarity sets how much of the pretrained network is still relevant. Small and similar: freeze the backbone, train the head. Small and different: freeze the early layers, fine-tune the last block or two, since the late layers are the task-specific ones. Large and similar: fine-tune everything at a low rate. Large and different is the only case where from scratch is reasonable, and even there pretrained weights usually converge faster. One thing I would flag is that unfreezing ResNet's layer4 sounds incremental but takes you from 1.18 % of parameters trainable to 75.4 %, because the network's width is concentrated at the end — so it is a bigger step than it appears." }] },
     { level: "Senior", q: "Someone fine-tunes a pretrained model and gets worse results than the frozen baseline. What happened?",
       strong: "Almost certainly too high a learning rate on the backbone — catastrophic forgetting.",
-      answer: [{ t: "p", text: "The usual cause is a single learning rate applied to everything. The new head needs something like 1e-3 to learn at all, but at that rate the pretrained backbone moves about 5 % of its weight norm per step — I measured 4.80 % — so it forgets ImageNet faster than it learns the new task. The fix is parameter groups with the backbone 10 to 100 times lower, plus warming up the head with the backbone frozen for an epoch first, so the gradients reaching the backbone are informed rather than random. I would also check normalisation, because using raw [0,1] inputs instead of the ImageNet statistics degrades a pretrained model with no error message at all, and the symptom — mysteriously mediocre accuracy — looks identical. Both are silent failures, which is why I would compare against the frozen baseline explicitly rather than assuming fine-tuning must be better." }] }
+      answer: [{ t: "p", text: "The usual cause is a single learning rate applied to everything. The new head needs something like 1e-3 to learn at all, but at that rate the pretrained backbone moves about 8 % of its weight norm in one Adam step — I measured 7.58 % — so it forgets ImageNet faster than it learns the new task. The fix is parameter groups with the backbone 10 to 100 times lower, plus warming up the head with the backbone frozen for an epoch first, so the gradients reaching the backbone are informed rather than random. I would also check normalisation, because using raw [0,1] inputs instead of the ImageNet statistics degrades a pretrained model with no error message at all, and the symptom — mysteriously mediocre accuracy — looks identical. Both are silent failures, which is why I would compare against the frozen baseline explicitly rather than assuming fine-tuning must be better." }] }
   ] }
 });

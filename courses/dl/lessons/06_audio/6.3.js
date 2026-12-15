@@ -40,14 +40,22 @@ EC.receiveLesson({
 
 
 
-    { t: "out", text: `  REAL SPEECH: 54,400 samples @ 16000 Hz = 3.40 s
-  log-mel (40, 341)
-
-  mean correlation, ADJACENT bands : +0.9524
-  mean |correlation|, all pairs    : 0.7348
-  mean correlation, ADJACENT MFCCs : +0.2622
-  mean |correlation|, all MFCC pairs: 0.2807
-  DCT cut mean |correlation| by 62%` },
+    /* program:1 */ { t: "code", lang: "python", title: "Correlation before and after the DCT, on recorded speech (executed)", code: `import numpy as np, soundfile as sf, torch, torchaudio
+# "Lab41-SRI-VOiCES-src-sp0307-ch127535-sg0042.wav", the sample from the torchaudio tutorials, saved as speech.wav
+audio, sr = sf.read("speech.wav", dtype="float32")
+mel = torchaudio.transforms.MelSpectrogram(sr, n_fft=512, win_length=400, hop_length=160, n_mels=40)
+L = torch.log(mel(torch.tensor(audio)) + 1e-6).numpy()           # (40 bands, frames)
+D = torchaudio.functional.create_dct(40, 40, "ortho").numpy()    # an orthogonal 40x40 matrix
+M = D.T @ L                                                      # cepstral coefficients
+print(f"{len(audio):,} samples at {sr} Hz = {len(audio) / sr:.2f} s, log-mel {L.shape}")
+def corr(x):
+    c = np.corrcoef(x); n = len(c)
+    return np.mean([c[i, i + 1] for i in range(n - 1)]), np.abs(c[~np.eye(n, dtype=bool)]).mean()
+for name, x in (("40 log-mel bands", L), ("first 13 MFCCs  ", M[:13])):
+    a, b = corr(x); print(f"{name}: mean correlation of neighbours {a:+.4f}, mean |correlation| over all pairs {b:.4f}")`,
+      out: `54,400 samples at 16000 Hz = 3.40 s, log-mel (40, 341)
+40 log-mel bands: mean correlation of neighbours +0.9524, mean |correlation| over all pairs 0.7348
+first 13 MFCCs  : mean correlation of neighbours +0.2622, mean |correlation| over all pairs 0.2807` } /* end program:1 */,
 
     { t: "callout", kind: "insight", title: "Adjacent mel bands correlate at 0.95",
       body: [{ t: "p", text: "The filterbank's triangles overlap by design, so neighbouring bands measure overlapping slices of the same spectrum — and on real speech the result is a correlation of **0.9524** between adjacent bands and 0.7348 averaged over all pairs. That is enormous redundancy. The DCT is an orthogonal rotation into a basis where that structure is largely gone, bringing the mean absolute correlation down to 0.2807. Nothing is lost in the rotation itself; the DCT is invertible. What loses information is the truncation that follows." }] },
@@ -61,14 +69,19 @@ EC.receiveLesson({
 
 
 
-    { t: "out", text: `  first  1 coefficients:  71.00% of energy
-  first  2 coefficients:  88.61% of energy
-  first  5 coefficients:  94.35% of energy
-  first 13 coefficients:  98.22% of energy
-  first 20 coefficients:  99.20% of energy
-  first 40 coefficients: 100.00% of energy
-
-  truncating to 13: mean abs error 0.5191 on a range of 18.80 = 2.76%` },
+    /* program:2 */ { t: "code", lang: "python", title: "How much the first coefficients hold (executed)", code: `energy = (M**2).sum(1) / (M**2).sum()
+for k in (1, 2, 5, 13, 20, 40):
+    print(f"first {k:2d} coefficients: {energy[:k].sum():7.2%} of the energy")
+cut = M.copy(); cut[13:] = 0
+err = np.abs(D @ cut - L).mean()
+print(f"log-mel rebuilt from 13: mean |error| {err:.4f} on a range of {np.ptp(L):.2f} = {err / np.ptp(L):.2%}")`,
+      out: `first  1 coefficients:  71.00% of the energy
+first  2 coefficients:  88.61% of the energy
+first  5 coefficients:  94.35% of the energy
+first 13 coefficients:  98.22% of the energy
+first 20 coefficients:  99.20% of the energy
+first 40 coefficients: 100.00% of the energy
+log-mel rebuilt from 13: mean |error| 0.5191 on a range of 18.80 = 2.76%` } /* end program:2 */,
 
     { t: "p", text: "**The first coefficient alone holds 71 % of the energy** — it is essentially overall loudness, which is why it is often discarded for speaker-independent work. Thirteen coefficients reach 98.22 %, and reconstructing log-mel from them gives a mean absolute error of 2.76 % of the feature's range. So the classic choice of 13 is well judged: it captures the spectral envelope and discards the fine structure." },
 
@@ -110,10 +123,12 @@ EC.receiveLesson({
         ["**Raw waveform**", "wav2vec 2.0 and successors, which learn the front end with strided convolutions"]
       ] },
 
-    { t: "out", text: `  MFCC 13             13 numbers/frame ->  5 KB per second
-  MFCC 13 + d + dd    39 numbers/frame -> 15 KB per second
-  log-mel 40          40 numbers/frame -> 16 KB per second
-  log-mel 80          80 numbers/frame -> 31 KB per second` },
+    /* program:3 */ { t: "code", lang: "python", title: "Storage per second (executed)", code: `for name, n in (("MFCC 13", 13), ("MFCC 13 + delta + delta-delta", 39), ("log-mel 40", 40), ("log-mel 80", 80)):
+    print(f"{name:30s} {n:2d} numbers per frame -> {n * 100 * 4 / 1000:5.1f} KB per second (float32, 100 frames)")`,
+      out: `MFCC 13                        13 numbers per frame ->   5.2 KB per second (float32, 100 frames)
+MFCC 13 + delta + delta-delta  39 numbers per frame ->  15.6 KB per second (float32, 100 frames)
+log-mel 40                     40 numbers per frame ->  16.0 KB per second (float32, 100 frames)
+log-mel 80                     80 numbers per frame ->  32.0 KB per second (float32, 100 frames)` } /* end program:3 */,
 
     { t: "p", text: "The size difference is the only remaining argument, and it matters on a microcontroller running a wake-word detector in a few kilobytes of RAM. Note that MFCC with deltas and delta-deltas is 39 numbers — essentially the same as 40-band log-mel, so if you were adding dynamic features anyway the saving has already evaporated." },
 

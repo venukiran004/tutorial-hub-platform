@@ -1,6 +1,6 @@
 /* ============================================================================
    LESSON 2.11 — CNNs in PyTorch and Keras
-   The AMP API it uses is deprecated in torch 2.10 — noted, with the
+   The AMP API it uses is deprecated in current PyTorch — noted, with the
    replacement.
    ========================================================================= */
 EC.receiveLesson({
@@ -82,18 +82,27 @@ EC.receiveLesson({
 
 
 
-    { t: "out", text: `  features    1,147,200  (97.1%)
-  classifier     34,186  (2.9%)
-  total       1,181,386` },
+    /* program:1 */ { t: "code", lang: "python", title: "Where the parameters live (executed)", code: `model = CustomCNN(num_classes=10)
+count = lambda m: sum(p.numel() for p in m.parameters())
+for name, part in (("features", model.features), ("classifier", model.classifier)):
+    print(f"{name:10s} {count(part):>10,}  ({count(part) / count(model):.1%})")
+print(f"{'total':10s} {count(model):>10,}")`,
+      out: `features    1,147,200  (97.1%)
+classifier     34,186  (2.9%)
+total       1,181,386` } /* end program:1 */,
 
     { t: "callout", kind: "insight", title: "The exact inverse of VGG",
       body: [{ t: "p", text: "Lesson 2.3 measured VGG16 with **89.4 % of its parameters in the classifier head**. This model puts 97.1 % in the convolutional backbone and 2.9 % in the head, and it is the global average pooling that does it: VGG flattens a 7×7×512 map into 25,088 values and feeds them to a dense layer, while GAP collapses the same map to 256 numbers first. The whole model is 1.18 million parameters against VGG's 138 million, and it is a better-designed network. This is the single clearest illustration in the module of structure beating size." }] },
 
     { t: "p", text: "GAP has a second benefit that is easy to miss — the model no longer cares about input size:" },
 
-    { t: "out", text: `  input 224x224 -> logits (1, 10)
-  input 160x160 -> logits (1, 10)
-  input  96x96  -> logits (1, 10)` },
+    /* program:2 */ { t: "code", lang: "python", title: "One set of weights, three input sizes (executed)", code: `model.eval()
+with torch.no_grad():
+    for size in (224, 160, 96):
+        print(f"input {size}x{size} -> logits {tuple(model(torch.zeros(1, 3, size, size)).shape)}")`,
+      out: `input 224x224 -> logits (1, 10)
+input 160x160 -> logits (1, 10)
+input 96x96 -> logits (1, 10)` } /* end program:2 */,
 
     { t: "p", text: "A flatten-then-linear head would raise a shape error on anything but 224, because the flattened dimension would change. `AdaptiveAvgPool2d(1)` produces `256 × 1 × 1` whatever comes in, so the same weights serve any resolution — useful for multi-scale inference and test-time augmentation." },
 
@@ -138,20 +147,38 @@ for epoch in range(epochs):
       caption: "`scaler.unscale_` before clipping is mandatory: clip a scaled gradient and you are clipping at the wrong threshold by whatever the scale factor happens to be." },
 
     { t: "callout", kind: "trap", title: "The AMP import is deprecated",
-      body: [{ t: "p", text: "`from torch.cuda.amp import autocast, GradScaler` emits a `FutureWarning` in torch 2.10 and is scheduled for removal. The replacement is `torch.amp.autocast('cuda')` and `torch.amp.GradScaler('cuda')`, which take the device type as an argument and so work uniformly across CUDA, CPU and other backends. The old call still runs today, so this fails as a warning rather than an error — worth fixing before it becomes one." }] },
+      body: [{ t: "p", text: "`from torch.cuda.amp import autocast, GradScaler` still works in torch 2.15 but calling either one emits a `FutureWarning`, and the old form is scheduled for removal. The replacement is `torch.amp.autocast('cuda')` and `torch.amp.GradScaler('cuda')`, which take the device type as an argument and so work uniformly across CUDA, CPU and other backends. The old call still runs today, so this fails as a warning rather than an error — worth fixing before it becomes one." }] },
 
-    { t: "out", text: `  step 0: loss 2.6164  grad-norm before clip 6.948  lr 9.94e-04
-  step 1: loss 2.6089  grad-norm before clip 7.005  lr 8.12e-04
-  step 2: loss 1.9205  grad-norm before clip 6.411  lr 4.63e-04
-  step 3: loss 1.5388  grad-norm before clip 5.892  lr 1.33e-04
-  step 4: loss 1.1553  grad-norm before clip 5.322  lr 4.00e-09
-  step 5: loss 1.1394  grad-norm before clip 5.284  lr 1.33e-04` },
+    /* program:3 */ { t: "code", lang: "python", title: "The training step on a small batch, printing the norm before clipping (executed on a CPU, so without AMP)", code: `torch.manual_seed(0)
+model = CustomCNN(num_classes=10)
+images, labels = torch.randn(16, 3, 32, 32), torch.randint(0, 10, (16,))
+optimizer = optim.AdamW(model.parameters(), lr=1e-3, weight_decay=0.01)
+scheduler = optim.lr_scheduler.OneCycleLR(optimizer, max_lr=1e-3, total_steps=6)
+for step in range(6):
+    optimizer.zero_grad()
+    loss = nn.functional.cross_entropy(model(images), labels)
+    loss.backward()
+    norm = nn.utils.clip_grad_norm_(model.parameters(), 1.0)     # returns the norm BEFORE clipping
+    lr = scheduler.get_last_lr()[0]
+    optimizer.step(); scheduler.step()
+    print(f"step {step}: loss {loss.item():.4f}  grad norm before clipping {norm:.3f}  lr used {lr:.2e}")`,
+      out: `step 0: loss 2.3596  grad norm before clipping 4.324  lr used 4.00e-05
+step 1: loss 2.3394  grad norm before clipping 4.327  lr used 9.94e-04
+step 2: loss 1.8325  grad norm before clipping 3.902  lr used 8.12e-04
+step 3: loss 1.4584  grad norm before clipping 3.397  lr used 4.63e-04
+step 4: loss 1.3163  grad norm before clipping 3.254  lr used 1.33e-04
+step 5: loss 1.1715  grad norm before clipping 3.077  lr used 4.00e-09` } /* end program:3 */,
 
-    { t: "callout", kind: "warn", title: "Clipping at 1.0 when gradient norms are 5–7 rescales every step",
-      body: [{ t: "p", text: "`clip_grad_norm_` returns the norm *before* clipping, and here it sits between 5.3 and 7.0 throughout. With a threshold of 1.0, every single step is being scaled down by a factor of five to seven — so the clip is not a safety net catching rare spikes, it is a permanent division of the learning rate. That may be what you want, but it is rarely what people think they are configuring. Log the returned norm for a few hundred steps and set the threshold above the typical value, so clipping engages only on genuine outliers." }] },
+    { t: "callout", kind: "warn", title: "Clipping at 1.0 when gradient norms are 3–4 rescales every step",
+      body: [{ t: "p", text: "`clip_grad_norm_` returns the norm *before* clipping, and here it sits between 3.1 and 4.3 throughout. With a threshold of 1.0, every single step is being scaled down by a factor of three to four — so the clip is not a safety net catching rare spikes, it is a permanent division of the learning rate. That may be what you want, but it is rarely what people think they are configuring. Log the returned norm for a few hundred steps and set the threshold above the typical value, so clipping engages only on genuine outliers." }] },
 
-    { t: "out", text: `  start 4.00e-05  peak 1.00e-03 at step 29  end 4.00e-09
-  warms up over 29% of training, then anneals to near zero` },
+    /* program:4 */ { t: "code", lang: "python", title: "The whole one-cycle schedule over 100 steps (executed)", code: `opt = optim.AdamW([torch.zeros(1, requires_grad=True)], lr=1e-3)
+sched, lrs = optim.lr_scheduler.OneCycleLR(opt, max_lr=1e-3, total_steps=100), []
+for _ in range(100):
+    lrs.append(sched.get_last_lr()[0]); opt.step(); sched.step()
+peak = max(range(100), key=lrs.__getitem__)
+print(f"start {lrs[0]:.2e}   peak {lrs[peak]:.2e} at step {peak}   end {lrs[-1]:.2e}")`,
+      out: `start 4.00e-05   peak 1.00e-03 at step 29   end 4.00e-09` } /* end program:4 */,
 
     { t: "p", text: "OneCycleLR starts at `max_lr/25`, warms up over the first 30 % of steps, then anneals to `max_lr/1e4`. The warmup protects the early steps when gradients are largest and least informed — the same argument as lesson 2.5's advice to warm up a new head before unfreezing a backbone." },
 
@@ -285,7 +312,7 @@ loss every 20 steps, correct vs extra Softmax before CrossEntropyLoss:
   validation accuracy 0.859 vs 0.825; the double-softmax loss cannot fall below 1.461`,
        
         notes: [
-          { t: "p", text: "The gradient norm log is the practically useful part. In my run the norms sat between 5.3 and 7.0 while the threshold was 1.0, meaning every step was scaled down five- to seven-fold — a silent, permanent reduction in effective learning rate that nobody configured deliberately. A clip threshold should sit above the typical norm so it catches spikes only. Plotting the distribution for a few hundred steps and choosing something around the 95th percentile is a reasonable default." },
+          { t: "p", text: "The gradient norm log is the practically useful part. In my run the norms sat between 3.1 and 4.3 while the threshold was 1.0, meaning every step was scaled down three- to four-fold — a silent, permanent reduction in effective learning rate that nobody configured deliberately. A clip threshold should sit above the typical norm so it catches spikes only. Plotting the distribution for a few hundred steps and choosing something around the 95th percentile is a reasonable default." },
           { t: "p", text: "The double-softmax experiment is worth doing once. The model still learns, which is what makes it insidious — softmax of a softmax is a valid function, just a very flat one, so gradients are small and progress is slow. There is no error, no warning, and the only symptom is a training curve that looks disappointing. Having seen it once, you recognise it immediately, and it is one of the few bugs that is genuinely hard to find by reading the code." }
         ]
       } },
@@ -302,9 +329,9 @@ loss every 20 steps, correct vs extra Softmax before CrossEntropyLoss:
     "CustomCNN is the standard anatomy: 224→112→56→28 spatially while channels go 64→128→256.",
     "97.1 % of its parameters are in the backbone against VGG16's 10.6 % — global average pooling is the difference.",
     "GAP makes the model input-size agnostic: 224, 160 and 96 all produce the same output shape.",
-    "`torch.cuda.amp` is deprecated in torch 2.10; use `torch.amp.autocast('cuda')` and `GradScaler('cuda')`.",
+    "`torch.cuda.amp` is deprecated in current PyTorch; use `torch.amp.autocast('cuda')` and `GradScaler('cuda')`.",
     "Always `scaler.unscale_()` before clipping, or you clip at the wrong threshold.",
-    "Measured gradient norms of 5–7 against a clip threshold of 1.0 mean every step is rescaled — log the norm and set the threshold from data.",
+    "Measured gradient norms of 3–4 against a clip threshold of 1.0 mean every step is rescaled — log the norm and set the threshold from data.",
     "PyTorch wants logits (CrossEntropyLoss applies log-softmax); Keras wants probabilities. Applying softmax twice fails silently."
   ],
 
@@ -317,7 +344,7 @@ loss every 20 steps, correct vs extra Softmax before CrossEntropyLoss:
       options: ["To free memory", "Grads are still scaled", "To sync the GPU", "To reset the optimiser"],
       answer: 1,
       why: "AMP multiplies the loss by a large factor to keep small fp16 gradients from underflowing, so the gradients during backward are scaled by that factor. Clipping before unscaling compares a scaled norm against an unscaled threshold, making the clip effectively meaningless and dependent on whatever scale the scaler has settled on." },
-    { stem: "`clip_grad_norm_(params, 1.0)` returns values of 5–7 on every step. What does that mean?",
+    { stem: "`clip_grad_norm_(params, 1.0)` returns values of 3–4 on every step. What does that mean?",
       options: ["Training is diverging and must be stopped", "Every step is scaled down: a hidden LR cut", "The clipping is working exactly as intended", "The gradients are too small to learn from"],
       answer: 1,
       why: "The returned value is the norm before clipping, so a norm of 6 against a threshold of 1 means the gradient is divided by 6 on that step. Clipping is meant to catch rare spikes; when it fires every step it is silently dividing the learning rate instead. Log the norms and set the threshold above the typical value." },
@@ -336,6 +363,6 @@ loss every 20 steps, correct vs extra Softmax before CrossEntropyLoss:
       answer: [{ t: "p", text: "You run the forward and backward passes in fp16 for speed and memory while keeping a master copy of the weights in fp32. The problem is that fp16 has a narrow range, and small gradients underflow to zero — so a GradScaler multiplies the loss by a large factor before backward and divides it out before the step, keeping the gradients inside the representable range. The pitfall I would call out is clipping: gradients are still scaled during backward, so you must call `scaler.unscale_(optimizer)` before `clip_grad_norm_`, or you compare a scaled norm against an unscaled threshold and the clip does something arbitrary. The other thing is that the API moved — `torch.cuda.amp` is deprecated in favour of `torch.amp.autocast('cuda')`, which takes the device type explicitly." }] },
     { level: "Senior", q: "How would you decide the gradient clipping threshold?",
       strong: "Log the actual gradient norms first and set the threshold above the typical value, so it catches spikes only.",
-      answer: [{ t: "p", text: "Empirically, because the default of 1.0 is frequently wrong. `clip_grad_norm_` returns the pre-clip norm, so I would log it for a few hundred steps and look at the distribution. In a run I measured recently the norms sat between 5.3 and 7.0 with the threshold at 1.0 — every single step was being divided by five to seven, which is a permanent reduction in effective learning rate that nobody intended and that interacts confusingly with the LR schedule. Clipping is meant to be a safety net for rare spikes, so I would set the threshold somewhere around the 95th percentile of observed norms. The exception is when you genuinely want aggressive clipping as a stability mechanism — RNNs and some transformer setups — but then it should be a deliberate choice with the effect on the effective learning rate understood." }] }
+      answer: [{ t: "p", text: "Empirically, because the default of 1.0 is frequently wrong. `clip_grad_norm_` returns the pre-clip norm, so I would log it for a few hundred steps and look at the distribution. In a run I measured the norms sat between 3.1 and 4.3 with the threshold at 1.0 — every single step was being divided by three to four, which is a permanent reduction in effective learning rate that nobody intended and that interacts confusingly with the LR schedule. Clipping is meant to be a safety net for rare spikes, so I would set the threshold somewhere around the 95th percentile of observed norms. The exception is when you genuinely want aggressive clipping as a stability mechanism — RNNs and some transformer setups — but then it should be a deliberate choice with the effect on the effective learning rate understood." }] }
   ] }
 });

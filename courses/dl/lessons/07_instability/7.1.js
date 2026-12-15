@@ -26,24 +26,38 @@ EC.receiveLesson({
 
 
 
-    { t: "out", text: `  each layer x1.5: 1.5^50 = 6.376e+08   EXPLODES
-  each layer x1.0: 1.0^50 = 1.000e+00   stable
-  each layer x0.7: 0.7^50 = 1.798e-08   VANISHES` },
+    /* program:1 */ { t: "code", lang: "python", title: "Fifty layers, three scales (executed)", code: `import torch, torch.nn as nn
+for s in (1.5, 1.0, 0.7):
+    print(f"each layer x{s}: {s}^50 = {s**50:.3e}")`,
+      out: `each layer x1.5: 1.5^50 = 6.376e+08
+each layer x1.0: 1.0^50 = 1.000e+00
+each layer x0.7: 0.7^50 = 1.798e-08` } /* end program:1 */,
 
     { t: "p", text: "The figures check out. A forward pass is a chain of multiplications and backprop runs the same chain in reverse, so any systematic deviation from unity compounds. **Only signals near ×1.0 per layer stay stable across depth** — and 1.5 and 0.7 are not extreme values, they are what you get from a slightly wrong initialisation." },
 
     { t: "h2", n: "02", text: "Measured across 30 layers", id: "init" },
 
-    {"kind": "trace", "title": "Sixteen orders of magnitude, from the initialisation alone", "caption": "Same architecture, same input, same depth — only the initialisation **scale** differs, and the output activation norm runs from 1.5e−09 to 5.6e+07. He initialisation, gain √2 for ReLU, lands at 1.935: the near-unity regime where training works. At thirty layers a factor of 1.8 either way is the difference between a model that trains and one that produces `inf` on the first forward pass.", "left": "initialisation gain", "codeW": 200, "vars": ["activation norm at output", "gradient at layer 1"], "steps": [{"code": "2.5 - too large", "state": ["5.601e+07", "5.051e+08"], "tone": "crit"}, {"code": "sqrt(2) - He init", "state": ["1.935e+00", "3.094e+01"], "changed": [0], "tone": "good", "note": "near unity"}, {"code": "0.7 - too small", "state": ["1.456e-09", "4.688e-08"], "changed": [0], "tone": "crit"}, {"code": "the span", "state": ["16 orders of magnitude", "from one hyperparameter"], "tone": "violet"}], "t": "diagram", "id": "dg-7_1-02-1"},
+    {"kind": "trace", "title": "Sixteen orders of magnitude, from the initialisation alone", "caption": "Same architecture, same input, same depth — only the initialisation **scale** differs, and the output activation norm runs from 1.8e−10 to 7.0e+06. He initialisation, gain √2 for ReLU, lands at 0.26: the near-unity regime where training works. At thirty layers a factor of 1.8 either way is the difference between a model that trains and one that produces `inf` on the first forward pass.", "left": "initialisation gain", "codeW": 200, "vars": ["activation norm at output", "gradient at layer 1"], "steps": [{"code": "2.5 - too large", "state": ["6.988e+06", "3.792e+06"], "tone": "crit"}, {"code": "sqrt(2) - He init", "state": ["2.640e-01", "2.533e-01"], "changed": [0], "tone": "good", "note": "near unity"}, {"code": "0.7 - too small", "state": ["1.816e-10", "3.519e-10"], "changed": [0], "tone": "crit"}, {"code": "the span", "state": ["16 orders of magnitude", "from one hyperparameter"], "tone": "violet"}], "t": "diagram", "id": "dg-7_1-02-1"},
 
 
 
-    { t: "out", text: `  gain 2.5 - too large  : activation norm at output 5.601e+07, grad at layer 1 5.051e+08
-  gain sqrt(2) - He init: activation norm at output 1.935e+00, grad at layer 1 3.094e+01
-  gain 0.7 - too small  : activation norm at output 1.456e-09, grad at layer 1 4.688e-08` },
+    /* program:2 */ { t: "code", lang: "python", title: "The same thing in a real network (executed)", code: `def deep(gain, width=64, depth=30):
+    torch.manual_seed(0)
+    layers = []
+    for _ in range(depth):
+        lin = nn.Linear(width, width, bias=False); nn.init.normal_(lin.weight, 0, gain / width**0.5)
+        layers += [lin, nn.ReLU()]
+    return nn.Sequential(*layers)
+x = torch.randn(32, 64, generator=torch.Generator().manual_seed(1))
+for name, gain in (("2.5", 2.5), ("sqrt(2), He", 2**0.5), ("0.7", 0.7)):
+    net = deep(gain); out = net(x); out.pow(2).mean().sqrt().backward()
+    print(f"gain {name:12s}: output size (rms) {out.pow(2).mean().sqrt():.3e}, gradient norm at layer 1 {net[0].weight.grad.norm():.3e}")`,
+      out: `gain 2.5         : output size (rms) 6.988e+06, gradient norm at layer 1 3.792e+06
+gain sqrt(2), He : output size (rms) 2.640e-01, gradient norm at layer 1 2.533e-01
+gain 0.7         : output size (rms) 1.816e-10, gradient norm at layer 1 3.519e-10` } /* end program:2 */,
 
     { t: "callout", kind: "insight", title: "Initialisation gain spans sixteen orders of magnitude",
-      body: [{ t: "p", text: "Same architecture, same input, same depth — only the initialisation scale differs, and the output activation norm runs from **1.5e-09 to 5.6e+07**. He initialisation, with gain `√2` for ReLU, lands at 1.935, which is the near-unity regime where training works. This is why initialisation is not a minor detail: it sets the per-layer multiplier, and at thirty layers a factor of 1.8 either way is the difference between a model that trains and one that produces `inf` on the first forward pass. Lesson 1.7 derived the formula; this is what happens when you get it wrong." }] },
+      body: [{ t: "p", text: "Same architecture, same input, same depth — only the initialisation scale differs, and the output activation norm runs from **1.8e-10 to 7.0e+06**. He initialisation, with gain `√2` for ReLU, lands at 0.26, which is the near-unity regime where training works. This is why initialisation is not a minor detail: it sets the per-layer multiplier, and at thirty layers a factor of 1.8 either way is the difference between a model that trains and one that produces `inf` on the first forward pass. Lesson 1.7 derived the formula; this is what happens when you get it wrong." }] },
 
     { t: "h2", n: "03", text: "NaN", id: "nan" },
 
@@ -51,19 +65,23 @@ EC.receiveLesson({
 
 
 
-    { t: "out", text: `  x                = [1.0, 2.0, nan, 4.0]
-  x.sum()          = nan      <- one NaN ruins the reduction
-  x.mean()         = nan
-  (x*0).sum()      = nan      <- even multiplying by zero` },
+    /* program:3 */ { t: "code", lang: "python", title: "One NaN is enough (executed)", code: `v = torch.tensor([1.0, 2.0, float("nan"), 4.0])
+print("sum      :", v.sum().item(), "\\nmean     :", v.mean().item(), "\\n(v*0).sum:", (v * 0).sum().item())`,
+      out: `sum      : nan 
+mean     : nan 
+(v*0).sum: nan` } /* end program:3 */,
 
     { t: "callout", kind: "crit", title: "`nan * 0` is `nan`, which is why it spreads",
       body: [{ t: "p", text: "There is no operation that cleans a NaN out of a tensor — multiplying by zero, masking, averaging all propagate it. So a single bad value in one activation becomes a NaN in the loss, then a NaN in one weight's gradient, then after `optimizer.step()` a NaN in that weight, and from the next forward pass onward every output that weight touches is NaN. Within two or three steps the entire model is poisoned and the loss prints `nan` forever. **You must catch it at the source**, because by the time you see it in the loss, the information about where it started is gone." }] },
 
-    { t: "out", text: `  log(0)       = -inf        isnan=False  isinf=True
-  0/0          = nan         isnan=True   isinf=False
-  sqrt(-1)     = nan         isnan=True   isinf=False
-  inf - inf    = nan         isnan=True   isinf=False
-  large exp    = inf         isnan=False  isinf=True` },
+    /* program:4 */ { t: "code", lang: "python", title: "Where they come from (executed)", code: `z, inf = torch.tensor(0.0), torch.tensor(float("inf"))
+for name, r in (("log(0)", z.log()), ("0/0", z / z), ("sqrt(-1)", torch.tensor(-1.0).sqrt()), ("inf - inf", inf - inf), ("exp(100)", torch.tensor(100.0).exp())):
+    print(f"{name:10s} = {r.item():5}   isnan={str(r.isnan().item()):5s}  isinf={r.isinf().item()}")`,
+      out: `log(0)     =  -inf   isnan=False  isinf=True
+0/0        =   nan   isnan=True   isinf=False
+sqrt(-1)   =   nan   isnan=True   isinf=False
+inf - inf  =   nan   isnan=True   isinf=False
+exp(100)   =   inf   isnan=False  isinf=True` } /* end program:4 */,
 
     { t: "p", text: "Note the two-stage pattern: `log(0)` and `exp(100)` produce **infinities**, not NaNs, and the NaN appears one step later when that infinity meets a subtraction or a `0 × inf`. So checking only `isnan` misses the origin — check `isfinite`, which catches both." },
 
@@ -98,10 +116,18 @@ def train_step(model, batch, optimizer, clip=1.0):
 
 
 
-    { t: "out", text: `  normalised [0,1]  : loss 1.221e+00 -> 1.168e+00  (stable)
-  raw [0,255]       : loss 8.516e+02 -> 3.046e+14  (x3.6e+11 GROWING - diverging)` },
+    /* program:5 */ { t: "code", lang: "python", title: "Forgetting to scale the pixels (executed)", code: `for name, scale in (("[0, 1]  ", 1.0), ("[0, 255]", 255.0)):
+    torch.manual_seed(0)
+    X, y = torch.rand(256, 64) * scale, torch.randn(256, 1)
+    net = nn.Sequential(nn.Linear(64, 64), nn.ReLU(), nn.Linear(64, 1)); opt = torch.optim.SGD(net.parameters(), lr=0.01); losses = []
+    for _ in range(8):
+        loss = nn.functional.mse_loss(net(X), y); losses.append(loss.item())
+        opt.zero_grad(); loss.backward(); opt.step()
+    print(f"pixels in {name}: loss " + " -> ".join(f"{l:.3g}" for l in losses))`,
+      out: `pixels in [0, 1]  : loss 1.13 -> 1.13 -> 1.13 -> 1.13 -> 1.13 -> 1.13 -> 1.13 -> 1.12
+pixels in [0, 255]: loss 382 -> 1.22e+13 -> 1.11e+23 -> 4.41e+19 -> 4.23e+19 -> 4.07e+19 -> 3.91e+19 -> 3.75e+19` } /* end program:5 */,
 
-    { t: "p", text: "Identical model, identical learning rate — the only difference is that pixel values were left at 0–255 instead of scaled to 0–1. The loss grew by **eleven orders of magnitude in eight steps**. This is the most common cause of a run that dies immediately, and it is entirely a data-pipeline problem rather than a modelling one. Lesson 4.8 measured the milder version, where unscaled tabular features cost R² without diverging." },
+    { t: "p", text: "Identical model, identical learning rate — the only difference is that pixel values were left at 0–255 instead of scaled to 0–1. The loss went from 382 to **1.1e+23 in two steps**, and then stopped falling: the giant update killed every ReLU, so only the output bias still moves. This is the most common cause of a run that dies immediately, and it is entirely a data-pipeline problem rather than a modelling one. Lesson 4.8 measured the milder version, where unscaled tabular features cost R² without diverging." },
 
     { t: "h2", n: "05", text: "The gradient norm", id: "grad-norm" },
 
@@ -243,7 +269,7 @@ anomaly detection on the log(0) case:
     "NaN survives every operation including multiplication by zero, so it poisons a model within a few steps.",
     "`log(0)` and `exp(100)` give infinities first; check `isfinite`, not just `isnan`.",
     "Skip a step with a non-finite gradient rather than clipping it — there is no direction to preserve.",
-    "Unnormalised [0,255] inputs grew the loss by 3.6e+11 in eight steps on an otherwise identical setup.",
+    "Unnormalised [0,255] inputs grew the loss from 382 to 1e+23 in two steps on an otherwise identical setup.",
     "`clip_grad_norm_` returns the pre-clip norm — log it; a stable band is health, a rise is explosion, a decay is vanishing."
   ],
 

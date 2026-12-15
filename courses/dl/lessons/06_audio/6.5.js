@@ -26,9 +26,14 @@ EC.receiveLesson({
 
     { t: "p", text: "The audio is 300 frames, the transcript is 8 characters, and nobody labelled which frame belongs to which character. CTC's answer: introduce a **blank** symbol, define a collapse rule, and sum the probability of every frame-to-label alignment that collapses to the target." },
 
-    { t: "out", text: `  collapse rule:  squeeze repeated symbols, THEN remove blanks
-      a a - b b  ->  a b          "-" is blank, not silence
-      a - a b    ->  a a b        the blank is what lets you spell "aa"` },
+    /* program:1 */ { t: "code", lang: "python", title: "The collapse rule (executed)", code: `from itertools import groupby, product
+import math, torch
+collapse = lambda path: "".join(s for s, _ in groupby(path) if s != "-")     # squeeze runs, then drop blanks
+for path in ("aa-bb", "a-ab", "aaab"):
+    print(f"{' '.join(path):10s} -> {collapse(path)!r}")`,
+      out: `a a - b b  -> 'ab'
+a - a b    -> 'aab'
+a a a b    -> 'ab'` } /* end program:1 */,
 
     { t: "table", head: ["frame", "p(blank)", "p(a)", "p(b)"],
       rows: [
@@ -44,14 +49,19 @@ EC.receiveLesson({
 
 
 
-    { t: "out", text: `   - a b   0.2 x 0.2 x 0.5 = 0.0200
-   a - b   0.7 x 0.3 x 0.5 = 0.1050
-   a a b   0.7 x 0.2 x 0.5 = 0.0700
-   a b -   0.7 x 0.5 x 0.4 = 0.1400
-   a b b   0.7 x 0.5 x 0.5 = 0.1750
-  ----------------------------------
-   P(target) = 0.5100   (by hand: 0.5100)
-   matches: True` },
+    /* program:2 */ { t: "code", lang: "python", title: "Every path that spells \"ab\" (executed)", code: `P = [{"-": 0.2, "a": 0.7, "b": 0.1}, {"-": 0.3, "a": 0.2, "b": 0.5}, {"-": 0.4, "a": 0.1, "b": 0.5}]
+total = 0.0
+for path in product("-ab", repeat=3):
+    if collapse(path) == "ab":
+        p = math.prod(P[t][s] for t, s in enumerate(path)); total += p
+        print(f"{' '.join(path)}   " + " x ".join(f"{P[t][s]}" for t, s in enumerate(path)) + f" = {p:.4f}")
+print(f"P('ab') = {total:.4f}")`,
+      out: `- a b   0.2 x 0.2 x 0.5 = 0.0200
+a - b   0.7 x 0.3 x 0.5 = 0.1050
+a a b   0.7 x 0.2 x 0.5 = 0.0700
+a b -   0.7 x 0.5 x 0.4 = 0.1400
+a b b   0.7 x 0.5 x 0.5 = 0.1750
+P('ab') = 0.5100` } /* end program:2 */,
 
     { t: "p", text: "Of the 27 possible three-frame paths, exactly five collapse to `ab`. Their probabilities sum to 0.5100, matching the hand calculation. Note that all five are counted — CTC does not pick the best alignment, it credits every valid one in proportion to its probability." },
 
@@ -63,14 +73,27 @@ EC.receiveLesson({
 
     { t: "p", text: "Brute force is `3^T` and useless past a handful of frames. The real implementation runs a forward algorithm over the target padded with blanks — `- a - b -`:" },
 
-    { t: "out", text: `                        -        a        -        b        -
-  frame 1       0.2000   0.7000   0.0000   0.0000   0.0000
-  frame 2       0.0600   0.1800   0.2100   0.3500   0.0000
-  frame 3       0.0240   0.0240   0.1560   0.3700   0.1400
-
-  P(target) = 0.1400 + 0.3700 = 0.5100
-  CTC loss  = -ln(0.5100) = 0.6733   (by hand: 0.6733)
-  brute force and lattice agree exactly: True` },
+    /* program:3 */ { t: "code", lang: "python", title: "The forward algorithm on the same numbers (executed)", code: `def forward(P, target):
+    ext = ["-"] + [c for s in target for c in (s, "-")]          # - a - b -
+    a = [[0.0] * len(ext) for _ in P]
+    a[0][0], a[0][1] = P[0][ext[0]], P[0][ext[1]]
+    for t in range(1, len(P)):
+        for s in range(len(ext)):
+            prev = a[t-1][s] + (a[t-1][s-1] if s else 0.0)
+            if s > 1 and ext[s] != "-" and ext[s] != ext[s-2]:   # skip a blank between different letters
+                prev += a[t-1][s-2]
+            a[t][s] = prev * P[t][ext[s]]
+    return ext, a
+ext, a = forward(P, "ab")
+print("         " + "".join(f"{c:>9s}" for c in ext))
+for t, row in enumerate(a, 1): print(f"frame {t}  " + "".join(f"{v:9.4f}" for v in row))
+p = a[-1][-1] + a[-1][-2]
+print(f"P('ab') = {a[-1][-1]:.4f} + {a[-1][-2]:.4f} = {p:.4f}   loss = -ln P = {-math.log(p):.4f}   same as the enumeration: {math.isclose(p, total)}")`,
+      out: `                 -        a        -        b        -
+frame 1     0.2000   0.7000   0.0000   0.0000   0.0000
+frame 2     0.0600   0.1800   0.2100   0.3500   0.0000
+frame 3     0.0240   0.0240   0.1560   0.3700   0.1400
+P('ab') = 0.1400 + 0.3700 = 0.5100   loss = -ln P = 0.6733   same as the enumeration: True` } /* end program:3 */,
 
     { t: "callout", kind: "insight", title: "Every published cell reproduces exactly",
       body: [{ t: "p", text: "All fifteen lattice values match the hand-computed lattice to four decimal places, and the two totals agree to machine precision. That is the point of the exercise: **the lattice is not an approximation**, it is the same sum computed in `O(T · S)` instead of `O(3^T)`. The dynamic program works because the probability of reaching a given state at a given frame depends only on the states reachable at the previous frame — so you accumulate column by column, reusing the summed probability of every path that reached each state rather than re-walking them." }] },
@@ -85,10 +108,11 @@ EC.receiveLesson({
         { label: "Sum the last two", sub: "a valid path may or may not end on a blank", tone: "good" }
       ] },
 
-    { t: "out", text: `  target 'ab' -> extended - a - b -
-    skip into state 3 ('b'): allowed  (two back is 'a')
-  target 'aa' -> extended - a - a -
-    skip into state 3 ('a'): BLOCKED  (two back is 'a')` },
+    /* program:4 */ { t: "code", lang: "python", title: "When the skip is allowed (executed)", code: `for target in ("ab", "aa"):
+    ext, _ = forward(P, target)
+    print(f"{target!r} -> {' '.join(ext)}   skip from the first letter to the second: {'allowed' if ext[3] != ext[1] else 'blocked, the blank is compulsory'}")`,
+      out: `'ab' -> - a - b -   skip from the first letter to the second: allowed
+'aa' -> - a - a -   skip from the first letter to the second: blocked, the blank is compulsory` } /* end program:4 */,
 
     { t: "callout", kind: "mental", title: "The skip rule is what forces a blank between doubled letters",
       body: [{ t: "p", text: "For `ab`, a path may skip the blank between `a` and `b`, because collapsing `ab` still gives `ab`. For `aa` the skip is forbidden, so every valid path **must** pass through the intervening blank state — which is exactly what makes `a - a` the only way to spell a double letter, since `a a` would collapse to a single `a`. Lesson 3.10 showed this from the collapse side, where the frame sequence `hello` gives `helo`; this is the same constraint expressed as a transition rule in the lattice. Recognising that they are the same fact from two directions is worth the minute it takes." }] },
@@ -99,9 +123,10 @@ EC.receiveLesson({
 
 
 
-    { t: "out", text: `  torch CTCLoss = 0.6733
-  hand lattice  = 0.6733
-  agree to 1.11e-16` },
+    /* program:5 */ { t: "code", lang: "python", title: "Against torch.nn.CTCLoss (executed)", code: `log_probs = torch.tensor([[f["-"], f["a"], f["b"]] for f in P], dtype=torch.float64).log()[:, None]    # (T, batch, classes)
+loss = torch.nn.CTCLoss(blank=0, reduction="none")(log_probs, torch.tensor([[1, 2]]), torch.tensor([3]), torch.tensor([2])).item()
+print(f"torch {loss:.4f}   by hand {-math.log(p):.4f}   |difference| {abs(loss + math.log(p)):.1e}")`,
+      out: `torch 0.6733   by hand 0.6733   |difference| 1.1e-16` } /* end program:5 */,
 
     { t: "p", text: "`nn.CTCLoss(blank=0, reduction='none')` on the same log-probabilities gives the identical value to float64 round-off. If you implement the lattice yourself, this is the check to run — it confirms not only your arithmetic but also your blank index, your tensor layout, and your understanding of what the loss returns." },
 
@@ -124,9 +149,11 @@ EC.receiveLesson({
 
 
 
-    { t: "out", text: `  T=  3: brute force 3^T = 2.700e+01   lattice O(T x S) = 15
-  T= 10: brute force 3^T = 5.905e+04   lattice O(T x S) = 50
-  T=300: brute force 3^T = 1.369e+143  lattice O(T x S) = 1500` },
+    /* program:6 */ { t: "code", lang: "python", title: "Enumeration against the lattice (executed)", code: `for T in (3, 10, 300):
+    print(f"T={T:3d}: {float(3**T):.3e} paths to enumerate, {T * 5:,} lattice cells")`,
+      out: `T=  3: 2.700e+01 paths to enumerate, 15 lattice cells
+T= 10: 5.905e+04 paths to enumerate, 50 lattice cells
+T=300: 1.369e+143 paths to enumerate, 1,500 lattice cells` } /* end program:6 */,
 
     { t: "p", text: "At a realistic 300 frames the enumeration is **1.4 × 10¹⁴³ paths** — more than the number of atoms in the observable universe by a vast margin — while the lattice needs 1,500 cells. And the vocabulary here is three symbols; a real character set makes the exponential base far larger. This is why CTC was a practical contribution and not merely a formulation." },
 

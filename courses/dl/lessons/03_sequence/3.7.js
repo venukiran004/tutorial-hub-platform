@@ -45,10 +45,15 @@ EC.receiveLesson({
 
 
 
-    { t: "out", text: `  source of   5 tokens -> context vector of 256 floats (5 states collapsed into 1)
-  source of  30 tokens -> context vector of 256 floats (30 states collapsed into 1)
-  source of 100 tokens -> context vector of 256 floats (100 states collapsed into 1)
-  the decoder sees ONLY the final encoder state; everything else is discarded` },
+    /* program:1 */ { t: "code", lang: "python", title: "One context vector, however long the source (executed)", code: `import torch, torch.nn as nn
+torch.manual_seed(0)
+encoder = nn.GRU(32, 256, batch_first=True)
+for T in (5, 30, 100):
+    states, context = encoder(torch.randn(1, T, 32))
+    print(f"source of {T:3d} tokens: {states.shape[1]:3d} encoder states -> one context of {context.numel()} numbers")`,
+      out: `source of   5 tokens:   5 encoder states -> one context of 256 numbers
+source of  30 tokens:  30 encoder states -> one context of 256 numbers
+source of 100 tokens: 100 encoder states -> one context of 256 numbers` } /* end program:1 */,
 
     { t: "callout", kind: "crit", title: "One vector, no matter how long the input",
       body: [{ t: "p", text: "The encoder computes a hidden state at every position and then throws all but the last one away. For five tokens that is a reasonable summary; for a hundred, one 256-dimensional vector must hold every name, number, clause and relationship in the source, and it was written incrementally by a network that had no idea what would be asked of it later. Empirically the quality falls off beyond about 20–30 tokens, and — the detail that makes it obviously a bottleneck rather than a capacity problem — **reversing the source sentence improved translation quality**, because it shortened the distance between the first source words and the first target words. A fix that depends on word order is a fix to a plumbing problem, and attention is the real one." }] },
@@ -57,9 +62,19 @@ EC.receiveLesson({
 
     { t: "p", text: "At training time the decoder needs an input at each step. Two options: feed its own previous prediction, or feed the ground truth. Here is what each actually supplies, with an untrained decoder:" },
 
-    { t: "out", text: `  target sequence                  : [3, 5, 7, 2, 9, 4]
-  teacher forcing feeds the decoder: [0, 3, 5, 7, 2, 9]   (always correct)
-  free running feeds the decoder   : [0, 1, 1, 1, 1, 1]   (its own, untrained, guesses)` },
+    /* program:2 */ { t: "code", lang: "python", title: "What each regime feeds the decoder (executed; the decoder is untrained)", code: `V = 12
+emb, dec, head = nn.Embedding(V, 32), nn.GRUCell(32, 256), nn.Linear(256, V)
+target, h, inp, fed = [3, 5, 7, 2, 9, 4], context[0], torch.tensor([0]), []
+for _ in target:
+    fed.append(inp.item())
+    h = dec(emb(inp), h)
+    inp = head(h).argmax(1)                                      # its own guess becomes the next input
+print("target sequence                  :", target)
+print("teacher forcing feeds the decoder:", [0] + target[:-1])
+print("free running feeds the decoder   :", fed)`,
+      out: `target sequence                  : [3, 5, 7, 2, 9, 4]
+teacher forcing feeds the decoder: [0, 3, 5, 7, 2, 9]
+free running feeds the decoder   : [0, 6, 8, 8, 8, 8]` } /* end program:2 */,
 
     { t: "p", text: "Free running on an untrained model produces the same token repeatedly, and every subsequent step is conditioned on that garbage — so the gradient signal is about recovering from its own noise rather than about the task. Teacher forcing removes that, which is why it converges far faster and more stably. It also makes the decoder's steps independent of each other during training, so they can be computed in parallel." },
 

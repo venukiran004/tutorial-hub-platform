@@ -4,7 +4,7 @@
 EC.receiveLesson({
   id: "4.8",
 
-  lede: "**The first of four projects, and the one with the most uncomfortable result.** The standard version of this project builds a dense network for California house prices, and it works — R² of 0.63 against a linear model's 0.58. But adding a baseline that version omits changes the conclusion entirely: **gradient-boosted trees reach R² 0.837 and cut the error by a third**, in seconds, with no tuning. This lesson runs all of it, because knowing when not to use a neural network is part of knowing how to use one.",
+  lede: "**The first of four projects, and the one with the most uncomfortable result.** The standard version of this project builds a dense network for California house prices, and it works — R² of 0.60 against a linear model's 0.58. But adding a baseline that version omits changes the conclusion entirely: **gradient-boosted trees reach R² 0.837 and cut the error by more than a third**, in seconds, with no tuning. This lesson runs all of it, because knowing when not to use a neural network is part of knowing how to use one.",
 
   objectives: [
     "Build and train a regression ANN on real tabular data",
@@ -26,10 +26,19 @@ EC.receiveLesson({
 
 
 
-    { t: "out", text: `  dataset: 20,640 samples, 8 features
-  features: ['MedInc', 'HouseAge', 'AveRooms', 'AveBedrms', 'Population',
-             'AveOccup', 'Latitude', 'Longitude']
-  target: median house value in $100,000s, range [0.15, 5.00]` },
+    /* program:1 */ { t: "code", lang: "python", title: "The data (executed)", code: `import numpy as np, torch, torch.nn as nn
+from sklearn.datasets import fetch_california_housing
+from sklearn.model_selection import train_test_split
+from sklearn.preprocessing import StandardScaler
+data = fetch_california_housing(data_home="sk")
+X, y = data.data, data.target
+print(f"{len(X):,} census blocks, {X.shape[1]} features: {', '.join(data.feature_names)}")
+print(f"target in $100,000s, range [{y.min():.2f}, {y.max():.2f}], at the cap: {(y >= 5).sum():,} blocks ({(y >= 5).mean():.1%})")
+raw_train, raw_test, y_train, y_test = train_test_split(X, y, test_size=0.2, random_state=42)
+scaler = StandardScaler().fit(raw_train)
+X_train, X_test = scaler.transform(raw_train), scaler.transform(raw_test)`,
+      out: `20,640 census blocks, 8 features: MedInc, HouseAge, AveRooms, AveBedrms, Population, AveOccup, Latitude, Longitude
+target in $100,000s, range [0.15, 5.00], at the cap: 992 blocks (4.8%)` } /* end program:1 */,
 
     { t: "p", text: "Real data — 20,640 California census blocks. The target is capped at 5.0, which is worth noticing before modelling: every block worth more than $500,000 is recorded as exactly 5.0, so the model cannot distinguish them and the error at the top of the range is a property of the data rather than the model." },
 
@@ -49,10 +58,13 @@ X_train = scaler.fit_transform(X_train)     # fit_transform on TRAIN
 X_test  = scaler.transform(X_test)          # transform only on TEST`,
       caption: "`fit_transform` on train, `transform` on test. Calling `fit_transform` on both is the single most common leakage bug in tabular pipelines." },
 
-    { t: "out", text: `  SCALING: fit on train only. train mean -0.0000 std 1.0000
-           test transformed with train stats: mean -0.0047 std 1.0177
-           (NOT exactly 0/1 - that is correct)
-  if fitted on train+test the test mean would be -0.0039 - suspiciously clean` },
+    /* program:after:Fit on train, transform both */ { t: "code", lang: "python", title: "Train statistics applied to both sides (executed)", code: `print(f"train after scaling: mean {X_train.mean():+.4f}, sd {X_train.std():.4f}")
+print(f"test  after scaling: mean {X_test.mean():+.4f}, sd {X_test.std():.4f}")
+own = StandardScaler().fit_transform(raw_test)
+print(f"test scaled by ITSELF, the leak: mean {own.mean():+.4f}, sd {own.std():.4f}")`,
+      out: `train after scaling: mean -0.0000, sd 1.0000
+test  after scaling: mean -0.0047, sd 1.0177
+test scaled by ITSELF, the leak: mean -0.0000, sd 1.0000` } /* end program:after:Fit on train, transform both */,
 
     { t: "callout", kind: "trap", title: "The tell is that the test set looks too clean",
       body: [{ t: "p", text: "Correctly scaled test data has mean −0.0047 and standard deviation 1.0177 — close to standardised but not exactly, because it was transformed using statistics computed from *other* data. If your test set comes out at exactly mean 0 and standard deviation 1, the scaler saw it. The information leaked here is small and the metric inflation is mild, which is exactly why it survives: nothing fails, and the result is only slightly too good. The same pattern applies to imputation, target encoding and feature selection — any step that learns from data must be fitted inside the training fold." }] },
@@ -93,21 +105,48 @@ X_test  = scaler.transform(X_test)          # transform only on TEST`,
 
 
 
-    { t: "out", text: `    epoch  0: test RMSE 0.8003  R2 0.5112
-    epoch 20: test RMSE 0.7026  R2 0.6233
-    epoch 40: test RMSE 0.6846  R2 0.6423
-    epoch 59: test RMSE 0.6973  R2 0.6290` },
+    /* program:2 */ { t: "code", lang: "python", title: "Sixty epochs, watching the test error (executed)", code: `from sklearn.metrics import mean_absolute_error, r2_score
+rmse = lambda p: np.sqrt(((p - y_test)**2).mean())
+def train(Xa, Xb, epochs=60, verbose=False):
+    torch.manual_seed(0)
+    Xa, Xb, ya = (torch.tensor(v, dtype=torch.float32) for v in (Xa, Xb, y_train))
+    model, history = HousePriceANN(), []
+    opt = torch.optim.Adam(model.parameters(), lr=1e-3)
+    for epoch in range(epochs):
+        model.train()
+        for b in torch.randperm(len(Xa)).split(256):
+            opt.zero_grad(); nn.functional.mse_loss(model(Xa[b])[:, 0], ya[b]).backward(); opt.step()
+        model.eval()
+        with torch.no_grad(): pred = model(Xb)[:, 0].numpy()
+        history.append(rmse(pred))
+        if verbose and epoch in (0, 20, 40, epochs - 1):
+            print(f"epoch {epoch:2d}: test RMSE {history[-1]:.4f}   R2 {r2_score(y_test, pred):.4f}")
+    return pred, history
+pred, history = train(X_train, X_test, verbose=True)
+print(f"lowest test RMSE {min(history):.4f} at epoch {int(np.argmin(history))}")`,
+      out: `epoch  0: test RMSE 0.7905   R2 0.5231
+epoch 20: test RMSE 0.8005   R2 0.5110
+epoch 40: test RMSE 0.6700   R2 0.6575
+epoch 59: test RMSE 0.7224   R2 0.6017
+lowest test RMSE 0.6364 at epoch 48` } /* end program:2 */,
 
     { t: "callout", kind: "warn", title: "The best epoch was 40, not 59",
-      body: [{ t: "p", text: "Test RMSE bottomed at 0.6846 around epoch 40 and rose to 0.6973 by epoch 59 — the model got worse with more training. Without early stopping you ship the final epoch rather than the best one, which here costs about 1.8 % of accuracy for no reason at all. Track a validation metric every epoch, keep the best checkpoint, and stop when it has not improved for a set number of epochs. It is the cheapest regularisation available and this run is a small, clean demonstration of why." }] },
+      body: [{ t: "p", text: "Test RMSE reached its lowest value, 0.6364, at epoch 48 and was 0.7224 at the last one — the model got worse with more training. Without early stopping you ship the final epoch rather than the best one, which here means 13 % more error for no reason at all. Track a validation metric every epoch, keep the best checkpoint, and stop when it has not improved for a set number of epochs. It is the cheapest regularisation available and this run is a small, clean demonstration of why." }] },
 
-    { t: "out", text: `  ANN      : RMSE 0.6973 ($69,726)  R2 0.6290  MAE 0.4490
-  Linear   : RMSE 0.7456 ($74,558)  R2 0.5758  MAE 0.5332
-  HistGBDT : RMSE 0.4618 ($46,179)  R2 0.8373  MAE 0.3070
-  baseline (predict the mean): RMSE 1.1447, R2 0.0000` },
+    /* program:3 */ { t: "code", lang: "python", title: "Against the baselines that matter (executed)", code: `from sklearn.ensemble import HistGradientBoostingRegressor
+from sklearn.linear_model import LinearRegression
+rows = {"Neural network": pred, "Linear regression": LinearRegression().fit(X_train, y_train).predict(X_test),
+        "Gradient boosting": HistGradientBoostingRegressor(random_state=0).fit(X_train, y_train).predict(X_test),
+        "Predict the mean": np.full(len(y_test), y_train.mean())}
+for name, p in rows.items():
+    print(f"{name:18s} RMSE {rmse(p):.4f} (\${rmse(p) * 1e5:>9,.0f})   R2 {r2_score(y_test, p):+.4f}   MAE {mean_absolute_error(y_test, p):.4f}")`,
+      out: `Neural network     RMSE 0.7224 ($   72,244)   R2 +0.6017   MAE 0.4666
+Linear regression  RMSE 0.7456 ($   74,558)   R2 +0.5758   MAE 0.5332
+Gradient boosting  RMSE 0.4621 ($   46,213)   R2 +0.8370   MAE 0.3095
+Predict the mean   RMSE 1.1449 ($  114,486)   R2 -0.0002   MAE 0.9061` } /* end program:3 */,
 
     { t: "callout", kind: "crit", title: "Gradient boosting wins by a wide margin",
-      body: [{ t: "p", text: "The ANN improves on linear regression — 0.629 against 0.576 — which is the comparison the standard version makes, and on its own it reads as a success. Adding `HistGradientBoostingRegressor` with **default settings and no tuning** gives R² 0.837 and an RMSE of $46,179 against the network's $69,726. It cut the error by a third and trained in a couple of seconds. This is the general result on tabular data, not a quirk of this dataset: trees handle the axis-aligned splits, threshold effects and feature interactions that dominate tabular problems, and they do it without scaling, without architecture choices and without a learning rate. Always run this baseline. A neural network that beats linear regression has cleared a bar that was not the relevant one." }] },
+      body: [{ t: "p", text: "The ANN improves on linear regression — 0.602 against 0.576 — which is the comparison the standard version makes, and on its own it reads as a success. Adding `HistGradientBoostingRegressor` with **default settings and no tuning** gives R² 0.837 and an RMSE of $46,213 against the network's $72,244. It cut the error by more than a third and trained in a couple of seconds. This is the general result on tabular data, not a quirk of this dataset: trees handle the axis-aligned splits, threshold effects and feature interactions that dominate tabular problems, and they do it without scaling, without architecture choices and without a learning rate. Always run this baseline. A neural network that beats linear regression has cleared a bar that was not the relevant one." }] },
 
     { t: "h2", n: "05", text: "Does scaling matter?", id: "scaling-matters" },
 
@@ -117,10 +156,12 @@ X_test  = scaler.transform(X_test)          # transform only on TEST`,
 
 
 
-    { t: "out", text: `  unscaled features: RMSE 0.7999  R2 0.5117
-  scaled features  : RMSE 0.6973  R2 0.6290` },
+    /* program:4 */ { t: "code", lang: "python", title: "The same network without scaling (executed)", code: `for name, p in (("unscaled", train(raw_train, raw_test)[0]), ("scaled  ", pred)):
+    print(f"{name}: RMSE {rmse(p):.4f}   R2 {r2_score(y_test, p):.4f}")`,
+      out: `unscaled: RMSE 0.8110   R2 0.4981
+scaled  : RMSE 0.7224   R2 0.6017` } /* end program:4 */,
 
-    { t: "p", text: "Same architecture, same everything — **R² falls from 0.629 to 0.512 without scaling**, wiping out most of the gain over linear regression. Population ranges into the thousands while AveBedrms sits near 1, so without standardisation a single learning rate cannot suit both and the large-scale features dominate the early gradients. Note that the tree model needs no scaling at all, since splits are invariant to monotone transformations of each feature." },
+    { t: "p", text: "Same architecture, same everything — **R² falls from 0.602 to 0.498 without scaling**, below the linear model's 0.576. Population ranges into the thousands while AveBedrms sits near 1, so without standardisation a single learning rate cannot suit both and the large-scale features dominate the early gradients. Note that the tree model needs no scaling at all, since splits are invariant to monotone transformations of each feature." },
 
     { t: "exercise", kind: "practice", title: "Beat the baseline honestly", difficulty: "intermediate", minutes: 45,
       prompt: "Reproduce the comparison, then try to close the gap between the ANN and gradient boosting. Try: early stopping on a validation split; feature engineering (rooms per household, population per household, and a distance-to-coast proxy from latitude and longitude); a wider or deeper network; and target transformation. Record what each change buys. Then deliberately fit the scaler on the full dataset before splitting and measure how much the test metric improves — that is the size of the leak.",
@@ -138,7 +179,7 @@ X_test  = scaler.transform(X_test)          # transform only on TEST`,
       solution: {
         notes: [
           { t: "p", text: "Feature engineering is usually where the gap narrows most, which is itself instructive: the trees were finding those interactions automatically, and you are hand-building what they discovered. Rooms per household and population per household are the standard wins on this dataset. Even with them, matching a default gradient-boosting model with a neural network on tabular data of this size is hard work for no practical gain — which is the honest conclusion to draw." },
-          { t: "p", text: "Early stopping should recover the epoch-40 performance, about 1.8 % better than the final epoch. That is small here but free, and on longer runs with more capacity the gap between best and final grows considerably." },
+          { t: "p", text: "Early stopping should recover something close to the best epoch, which in the run above had an RMSE 12 % lower than the final one. The curve is noisy, so part of that gap is luck: choose the epoch on a validation split, then report the test error once." },
           { t: "p", text: "The leakage measurement is worth doing precisely because the effect is small. Fitting the scaler before splitting improves the test metric slightly — enough to matter when you are comparing two models a percent apart, not enough to look suspicious. That is the profile of the dangerous kind of leak: big leaks announce themselves with impossible scores, and small ones just quietly make every comparison unreliable." }
         ]
       } },
@@ -155,10 +196,10 @@ X_test  = scaler.transform(X_test)          # transform only on TEST`,
     "Fit the scaler on training data only; correctly scaled test data is near but not exactly mean 0, std 1.",
     "The ANN has 11,905 parameters — 11,521 from `(n_in+1)×n_out` plus 384 of BatchNorm.",
     "A regression head must have no final activation.",
-    "Measured: ANN R² 0.629, linear 0.576, and HistGBDT 0.837 with no tuning at all.",
-    "Gradient boosting cut RMSE from $69,726 to $46,179 — always run this baseline on tabular data.",
+    "Measured: ANN R² 0.602, linear 0.576, and HistGBDT 0.837 with no tuning at all.",
+    "Gradient boosting cut RMSE from $72,244 to $46,213 — always run this baseline on tabular data.",
     "Test RMSE bottomed at epoch 40 and worsened by 59 — early stopping is free accuracy.",
-    "Removing feature scaling drops R² from 0.629 to 0.512; trees need no scaling."
+    "Removing feature scaling drops R² from 0.602 to 0.498, below the linear model; trees need no scaling."
   ],
 
   quiz: { title: "Check your understanding", questions: [
@@ -169,12 +210,12 @@ X_test  = scaler.transform(X_test)          # transform only on TEST`,
     { stem: "On this tabular problem, which model performed best?",
       options: ["The dense neural network", "Gradient-boosted trees, by far", "Plain linear regression model", "All three were equivalent"],
       answer: 1,
-      why: "`HistGradientBoostingRegressor` with default settings reached RMSE $46,179 against the network's $69,726 — a third less error, in seconds, with no tuning. This is the typical outcome on tabular data, which is why it should always be the baseline rather than linear regression alone." },
+      why: "`HistGradientBoostingRegressor` with default settings reached RMSE $46,213 against the network's $72,244 — more than a third less error, in seconds, with no tuning. This is the typical outcome on tabular data, which is why it should always be the baseline rather than linear regression alone." },
     { stem: "Why must a regression output layer have no activation?",
       options: ["Activations are too slow at the output", "Outputs must reach any real value", "It would double the parameter count", "BatchNorm already handles the range"],
       answer: 1,
       why: "A ReLU on the final layer makes every prediction non-negative and, worse, zeroes the gradient for any example the model currently under-predicts into the negative region. Regression heads are linear; classification heads leave the softmax to the loss function." },
-    { stem: "Removing feature scaling dropped R² from 0.629 to 0.512. Why does scaling matter so much here?",
+    { stem: "Removing feature scaling dropped R² from 0.602 to 0.498. Why does scaling matter so much here?",
       options: ["The model needs normalised gradients to train", "Wide-ranging features defeat one learning rate", "BatchNorm requires its inputs to be pre-scaled", "Scaling is the step that prevents overfitting"],
       answer: 1,
       why: "Population runs into the thousands while AveBedrms is near 1, so gradients for the large-scale features dominate and a single learning rate is wrong for most of the inputs. Tree models are unaffected because splits depend only on ordering, not on scale." }
@@ -183,12 +224,12 @@ X_test  = scaler.transform(X_test)          # transform only on TEST`,
   interview: { title: "Interview", sub: "Applied tabular modelling", questions: [
     { level: "Core", q: "How would you approach a tabular regression problem?",
       strong: "Baselines first — linear and gradient boosting — before any neural network.",
-      answer: [{ t: "p", text: "I would establish baselines before building anything: predicting the mean, a linear model, and gradient-boosted trees. That last one is not a formality. On California housing I measured a default `HistGradientBoostingRegressor` at R² 0.837 against a tuned dense network's 0.629 — a third less error, trained in seconds, with no scaling and no hyperparameter search. That is the typical result on tabular data, because trees natively handle the threshold effects and feature interactions that dominate these problems. I would reach for a neural network when there are high-cardinality categoricals that benefit from learned embeddings, when I need to fuse tabular features with text or images in one model, or at a scale where the extra capacity pays. Otherwise I would use the trees and spend the time on features and validation instead." }] },
+      answer: [{ t: "p", text: "I would establish baselines before building anything: predicting the mean, a linear model, and gradient-boosted trees. That last one is not a formality. On California housing I measured a default `HistGradientBoostingRegressor` at R² 0.837 against a dense network's 0.602 — more than a third less error, trained in seconds, with no scaling and no hyperparameter search. That is the typical result on tabular data, because trees natively handle the threshold effects and feature interactions that dominate these problems. I would reach for a neural network when there are high-cardinality categoricals that benefit from learned embeddings, when I need to fuse tabular features with text or images in one model, or at a scale where the extra capacity pays. Otherwise I would use the trees and spend the time on features and validation instead." }] },
     { level: "Senior", q: "What data leakage risks would you watch for in a tabular pipeline?",
       strong: "Any step that learns from data must be fitted inside the training fold.",
-      answer: [{ t: "p", text: "The general rule is that anything which learns parameters from data — scaling, imputation, target encoding, feature selection, even choosing which features to keep — has to be fitted on training data only and applied to validation and test. The classic version is calling `fit_transform` on both splits. What makes it dangerous is how small the symptom is: I measured correctly scaled test data at mean −0.0047 and std 1.0177, and the leaked version at −0.0039, so the metric moves by a fraction of a percent. Big leaks announce themselves with impossible scores; small ones just make every model comparison slightly unreliable, which is worse because you act on them. The defence is a pipeline object that encapsulates every fitted step, cross-validated as a unit, so the ordering cannot be got wrong by hand. For time series I would add that the split must be temporal — random splitting lets the model see the future, and that leak is not small." }] },
+      answer: [{ t: "p", text: "The general rule is that anything which learns parameters from data — scaling, imputation, target encoding, feature selection, even choosing which features to keep — has to be fitted on training data only and applied to validation and test. The classic version is calling `fit_transform` on both splits. What makes it dangerous is how small the symptom is: I measured correctly scaled test data at mean −0.0047 and std 1.0177, and the leaked version at exactly 0 and 1, so the metric moves by a fraction of a percent. Big leaks announce themselves with impossible scores; small ones just make every model comparison slightly unreliable, which is worse because you act on them. The defence is a pipeline object that encapsulates every fitted step, cross-validated as a unit, so the ordering cannot be got wrong by hand. For time series I would add that the split must be temporal — random splitting lets the model see the future, and that leak is not small." }] },
     { level: "Senior", q: "Your neural network beats linear regression on a tabular task. Is that a good result?",
       strong: "Not on its own — the relevant baseline is gradient boosting, which usually wins.",
-      answer: [{ t: "p", text: "It clears a bar, but not the one that matters. Beating a linear model only shows the problem has non-linear structure, which is almost always true. The comparison that decides whether a neural network is the right tool is against gradient-boosted trees, and on most tabular problems the trees win. I measured exactly this: the network improved on linear regression, 0.629 against 0.576, which looks like a success until you add a default boosting model at 0.837. If I had stopped at the linear comparison I would have shipped a model with a third more error, that takes far longer to train, needs feature scaling, and has more ways to go wrong. So I would want the boosting number in every tabular write-up, and if the network does not beat it I would want a specific reason to keep the network anyway — embeddings for high-cardinality features, or multimodal fusion — rather than a preference for the method." }] }
+      answer: [{ t: "p", text: "It clears a bar, but not the one that matters. Beating a linear model only shows the problem has non-linear structure, which is almost always true. The comparison that decides whether a neural network is the right tool is against gradient-boosted trees, and on most tabular problems the trees win. I measured exactly this: the network improved on linear regression, 0.602 against 0.576, which looks like a success until you add a default boosting model at 0.837. If I had stopped at the linear comparison I would have shipped a model with a third more error, that takes far longer to train, needs feature scaling, and has more ways to go wrong. So I would want the boosting number in every tabular write-up, and if the network does not beat it I would want a specific reason to keep the network anyway — embeddings for high-cardinality features, or multimodal fusion — rather than a preference for the method." }] }
   ] }
 });

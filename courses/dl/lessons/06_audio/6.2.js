@@ -20,10 +20,15 @@ EC.receiveLesson({
 
     { t: "h2", n: "01", text: "Framing", id: "framing" },
 
-    { t: "out", text: `  25 ms window at 16000 Hz = 400 samples
-  10 ms hop    at 16000 Hz = 160 samples -> 100 frames per second
-  overlap = 240 samples = 15 ms
-  n_fft=512 -> 257 bins, spacing 31.25 Hz` },
+    /* program:1 */ { t: "code", lang: "python", title: "Frame arithmetic (executed)", code: `import numpy as np, torch, torchaudio
+sr, n_fft = 16_000, 512
+win, hop = int(0.025 * sr), int(0.010 * sr)
+print(f"25 ms window = {win} samples, 10 ms hop = {hop} samples -> {sr // hop} frames per second")
+print(f"overlap = {win - hop} samples = {1000 * (win - hop) / sr:.0f} ms")
+print(f"n_fft={n_fft} -> {n_fft // 2 + 1} bins, {sr / n_fft:.2f} Hz apart")`,
+      out: `25 ms window = 400 samples, 10 ms hop = 160 samples -> 100 frames per second
+overlap = 240 samples = 15 ms
+n_fft=512 -> 257 bins, 31.25 Hz apart` } /* end program:1 */,
 
     { t: "p", text: "Every number matches the hand calculation. **100 frames per second** is the figure every speech paper assumes, and it comes directly from the 10 ms hop. The windows overlap by 15 ms, so consecutive frames share most of their samples — which smooths the feature sequence and means a 1-second utterance gives 100 frames rather than 40." },
 
@@ -45,8 +50,14 @@ EC.receiveLesson({
 
     { t: "p", text: "Each frame is multiplied by a taper (Hann or Hamming) before the FFT. Without it, the frame's abrupt edges act like a rectangular pulse and smear energy across every frequency. Measured on a 1000.7 Hz tone — deliberately off a bin centre, so the frame does not contain whole cycles:" },
 
-    { t: "out", text: `  rectangular : peak bin 32, energy >10 bins away =  1.231% of total
-  hann        : peak bin 32, energy >10 bins away =  0.000% of total` },
+    /* program:2 */ { t: "code", lang: "python", title: "Leakage with and without a window (executed)", code: `t = np.arange(win) / sr
+tone = np.sin(2 * np.pi * 1000.7 * t)                            # not a whole number of cycles in the frame
+for name, w in (("no window", np.ones(win)), ("Hann     ", np.hanning(win))):
+    power = np.abs(np.fft.rfft(tone * w, n_fft))**2; k = int(power.argmax())
+    far = np.abs(np.arange(len(power)) - k) > 10
+    print(f"{name}: peak at bin {k} ({k * sr / n_fft:.0f} Hz), energy more than 10 bins away {power[far].sum() / power.sum():.4%}")`,
+      out: `no window: peak at bin 32 (1000 Hz), energy more than 10 bins away 1.2306%
+Hann     : peak at bin 32 (1000 Hz), energy more than 10 bins away 0.0001%` } /* end program:2 */,
 
     { t: "callout", kind: "insight", title: "Leakage falls from 1.23 % to effectively zero",
       body: [{ t: "p", text: "A pure tone should put all its energy in one place. Un-windowed, 1.23 % of it lands more than ten bins from the peak — smeared across frequencies that contain nothing. Hann windowing removes it entirely to measurement precision. The cost is a slightly wider main lobe, so frequency resolution is marginally worse, and that is a trade everybody accepts because smeared energy in a spectrogram is worse than a slightly blurred peak. The tone was chosen at 1000.7 Hz rather than a round number on purpose: a frequency that lands exactly on a bin centre contains whole cycles within the frame and shows almost no leakage, which is how you can accidentally convince yourself windowing does not matter." }] },
@@ -57,10 +68,12 @@ EC.receiveLesson({
 
 
 
-    { t: "out", text: `   10 ms window =  160 samples -> frequency resolution 100.00 Hz, time resolution  10 ms
-   25 ms window =  400 samples -> frequency resolution  40.00 Hz, time resolution  25 ms
-   50 ms window =  800 samples -> frequency resolution  20.00 Hz, time resolution  50 ms
-  100 ms window = 1600 samples -> frequency resolution  10.00 Hz, time resolution 100 ms` },
+    /* program:3 */ { t: "code", lang: "python", title: "Window length trades time against frequency (executed)", code: `for ms in (10, 25, 50, 100):
+    print(f"{ms:3d} ms = {sr * ms // 1000:4d} samples -> frequency resolution {1000 / ms:6.2f} Hz, time resolution {ms:3d} ms")`,
+      out: ` 10 ms =  160 samples -> frequency resolution 100.00 Hz, time resolution  10 ms
+ 25 ms =  400 samples -> frequency resolution  40.00 Hz, time resolution  25 ms
+ 50 ms =  800 samples -> frequency resolution  20.00 Hz, time resolution  50 ms
+100 ms = 1600 samples -> frequency resolution  10.00 Hz, time resolution 100 ms` } /* end program:3 */,
 
     { t: "p", text: "A longer window resolves frequency better and time worse, exactly in proportion — you cannot improve both, which is the uncertainty principle. **25 ms is the compromise the field settled on for speech**, because it is long enough to resolve the pitch and formant structure and short enough that a phone does not change much within it." },
 
@@ -72,20 +85,25 @@ EC.receiveLesson({
 
     { t: "math", tex: "\\text{mel}(f) = 2595 \\log_{10}\\!\\left(1 + \\frac{f}{700}\\right)" },
 
-    { t: "out", text: `  mel(  100) =   150.49   expected    150.49   match=True
-  mel(  200) =   283.23   expected    283.23   match=True
-  mel(  400) =   509.38   expected    509.38   match=True
-  mel( 1000) =   999.99   expected    999.99   match=True
-  mel( 4000) =  2146.06   expected   2146.06   match=True
-  mel( 8000) =  2840.02   expected   2840.02   match=True` },
+    /* program:4 */ { t: "code", lang: "python", title: "The mel formula (executed)", code: `mel = lambda f: 2595 * np.log10(1 + f / 700)
+for f in (100, 200, 400, 1000, 4000, 8000):
+    print(f"mel({f:5d}) = {mel(f):8.2f}")`,
+      out: `mel(  100) =   150.49
+mel(  200) =   283.23
+mel(  400) =   509.38
+mel( 1000) =   999.99
+mel( 4000) =  2146.06
+mel( 8000) =  2840.02` } /* end program:4 */,
 
     { t: "callout", kind: "trap", title: "The octave framing contradicts its own table",
       body: [{ t: "p", text: "The prose says the gap from 100 to 200 Hz 'sounds far bigger' than the gap from 4,000 to 8,000 Hz, since both are one octave. But its own table gives those spans as **132.74 mel and 693.96 mel** — the high octave is more than five times larger in mel units, not smaller. The mel scale is not a pure logarithm; it is close to *linear* below about 1 kHz and logarithmic above, so octaves are not equal steps on it. What is actually true, and what the filterbank depends on, is resolution **per hertz**: low frequencies get 1.3274 mel per Hz against 0.1735 at the top, a factor of **7.7**. Forty times the bandwidth yields only 5.2 times the mel. That is the correct statement of the same underlying idea." }] },
 
-    { t: "out", text: `    mel(  100) =   150.49   mel/f = 1.505
-    mel( 1000) =   999.99   mel/f = 1.000
-    mel( 4000) =  2146.06   mel/f = 0.537
-    mel( 8000) =  2840.02   mel/f = 0.355` },
+    /* program:5 */ { t: "code", lang: "python", title: "Mel per hertz (executed)", code: `for f in (100, 1000, 4000, 8000):
+    print(f"{f:5d} Hz: mel/f = {mel(f) / f:.3f}")`,
+      out: `  100 Hz: mel/f = 1.505
+ 1000 Hz: mel/f = 1.000
+ 4000 Hz: mel/f = 0.537
+ 8000 Hz: mel/f = 0.355` } /* end program:5 */,
 
     { t: "p", text: "The `mel/f` column shows the compression directly: near 1.5 mel per Hz at 100 Hz, pinned at exactly 1.0 at 1000 Hz by the constant 2595, and down to 0.355 at 8 kHz." },
 
@@ -95,12 +113,18 @@ EC.receiveLesson({
 
 
 
-    { t: "out", text: `  filterbank shape (257, 40) (freq bins x mel filters)
-    filter  0:    31.2 -    62.5 Hz  (width    31.2 Hz)
-    filter  1:    62.5 -   125.0 Hz  (width    62.5 Hz)
-    filter 19:  1562.5 -  1843.8 Hz  (width   281.2 Hz)
-    filter 38:  6562.5 -  7468.8 Hz  (width   906.2 Hz)
-    filter 39:  7000.0 -  7968.8 Hz  (width   968.8 Hz)` },
+    /* program:6 */ { t: "code", lang: "python", title: "Forty triangles, narrow then wide (executed)", code: `fb = torchaudio.functional.melscale_fbanks(257, 0.0, 8000.0, 40, sr)
+hz = np.linspace(0, 8000, 257)
+print("filterbank", tuple(fb.shape), "(frequency bins x mel filters)")
+for k in (0, 1, 19, 38, 39):
+    on = hz[fb[:, k].numpy() > 0]
+    print(f"filter {k:2d}: non-zero from {on.min():7.1f} to {on.max():7.1f} Hz (width {on.max() - on.min():6.1f} Hz)")`,
+      out: `filterbank (257, 40) (frequency bins x mel filters)
+filter  0: non-zero from    31.2 to    62.5 Hz (width   31.2 Hz)
+filter  1: non-zero from    62.5 to   125.0 Hz (width   62.5 Hz)
+filter 19: non-zero from  1562.5 to  1843.8 Hz (width  281.2 Hz)
+filter 38: non-zero from  6562.5 to  7468.8 Hz (width  906.2 Hz)
+filter 39: non-zero from  7000.0 to  7968.8 Hz (width  968.8 Hz)` } /* end program:6 */,
 
     { t: "p", text: "Triangular filters spaced equally **on the mel axis**, which makes them narrow at the bottom and wide at the top — filter 0 spans 31 Hz, filter 39 spans 969 Hz, a factor of 31. Multiplying the 257-bin power spectrum by 40 triangles collapses it to 40 numbers that follow perception rather than physics. (These edges differ slightly from the, which used different filterbank normalisation and edge conventions; the shape of the progression is the point.)" },
 
@@ -110,9 +134,15 @@ EC.receiveLesson({
 
 
 
-    { t: "out", text: `  gain  2.0: power x    4, mean log shift 1.3863, std 1.10e-07, ln(4)=1.3863
-  gain  4.0: power x   16, mean log shift 2.7726, std 1.55e-07, ln(16)=2.7726
-  gain 10.0: power x  100, mean log shift 4.6052, std 6.58e-07, ln(100)=4.6052` },
+    /* program:7 */ { t: "code", lang: "python", title: "Turning the volume up shifts log-mel by a constant (executed)", code: `torch.manual_seed(0)
+wave = torch.randn(1, sr) * 0.1
+power = torchaudio.transforms.MelSpectrogram(sr, n_fft=n_fft, win_length=win, hop_length=hop, n_mels=80)
+for g in (2.0, 4.0, 10.0):
+    shift = torch.log(power(wave * g)) - torch.log(power(wave))
+    print(f"gain {g:4.1f}: mean log shift {shift.mean():.4f}, spread {shift.std():.1e}, ln(gain²) = {2 * np.log(g):.4f}")`,
+      out: `gain  2.0: mean log shift 1.3863, spread 6.9e-08, ln(gain²) = 1.3863
+gain  4.0: mean log shift 2.7726, spread 1.0e-07, ln(gain²) = 2.7726
+gain 10.0: mean log shift 4.6052, spread 5.8e-07, ln(gain²) = 4.6052` } /* end program:7 */,
 
     { t: "callout", kind: "insight", title: "Gain becomes an exact constant offset",
       body: [{ t: "p", text: "Multiplying the waveform by 4 multiplies mel power by 16, and in the log domain that is a shift of exactly `ln(16) = 2.7726` — with a standard deviation of 1.5e-07 across all 80 bands and every frame. It is a constant, not approximately a constant. That is what makes **cepstral mean normalisation** work: subtracting the per-utterance mean in the log domain removes microphone gain and channel colouration exactly, because those effects are multiplicative on the signal and therefore additive after the log. It is also why loudness differences between recordings stop being a modelling problem once you take the log." }] },
@@ -149,7 +179,7 @@ EC.receiveLesson({
   takeaways: [
     "25 ms at 16 kHz is 400 samples; a 10 ms hop is 160 samples, giving 100 frames per second.",
     "`n_fft=512` gives 257 bins spaced 31.25 Hz apart.",
-    "Windowing cut off-peak leakage from 1.231 % to effectively zero for an off-bin-centre tone.",
+    "Windowing cut off-peak leakage from 1.23 % to effectively zero for an off-bin-centre tone.",
     "Longer window means better frequency and worse time resolution, exactly in proportion.",
     "All six of the mel values reproduce exactly.",
     "Its octave claim is contradicted by its own table — the real property is 7.7× more mel per Hz at low frequencies.",
@@ -160,7 +190,7 @@ EC.receiveLesson({
     { stem: "Why is each frame multiplied by a window function before the FFT?",
       options: ["To reduce computation", "Abrupt edges smear energy", "To normalise loudness", "To remove DC offset"],
       answer: 1,
-      why: "An un-windowed frame is effectively multiplied by a rectangular pulse, whose transform has large side lobes — measured at 1.231 % of energy landing more than ten bins from a pure tone's peak. Hann windowing removed it to effectively zero, at the cost of a slightly wider main lobe." },
+      why: "An un-windowed frame is effectively multiplied by a rectangular pulse, whose transform has large side lobes — measured at 1.23 % of energy landing more than ten bins from a pure tone's peak. Hann windowing removed it to effectively zero, at the cost of a slightly wider main lobe." },
     { stem: "You double the analysis window from 25 ms to 50 ms. What happens?",
       options: ["Both resolutions improve", "Finer frequency, coarser time", "Nothing changes at all", "Frequency resolution worsens"],
       answer: 1,

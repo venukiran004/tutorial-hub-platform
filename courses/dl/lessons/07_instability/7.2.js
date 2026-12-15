@@ -25,11 +25,22 @@ EC.receiveLesson({
 
 
 
-    { t: "out", text: `  step 1000: loss 2.1
-  step 1100: loss 1.8
-  step 1150: loss 1.7
-  step 1160: loss 9.4   <- spike
-  step 1170: loss NaN   <- diverged` },
+    /* program:1 */ { t: "code", lang: "python", title: "Raising the learning rate until it breaks (executed)", code: `import torch, torch.nn as nn
+torch.manual_seed(0)
+X, y = torch.randn(256, 20), torch.randn(256, 1)
+def losses(lr, steps=12):
+    torch.manual_seed(1)
+    net = nn.Sequential(nn.Linear(20, 64), nn.ReLU(), nn.Linear(64, 64), nn.ReLU(), nn.Linear(64, 1))
+    opt, out = torch.optim.SGD(net.parameters(), lr=lr), []
+    for _ in range(steps):
+        loss = nn.functional.mse_loss(net(X), y); out.append(loss.item())
+        opt.zero_grad(); loss.backward(); opt.step()
+    return out
+for lr in (0.05, 0.5, 2.0):
+    print(f"lr={lr}: " + "  ".join(f"{v:.3g}" for v in losses(lr)[::2]))`,
+      out: `lr=0.05: 1.09  1.08  1.07  1.07  1.06  1.06
+lr=0.5: 1.09  1.09  1.55  1.07  1.03  0.987
+lr=2.0: 1.09  44.3  5.89e+06  inf  nan  nan` } /* end program:1 */,
 
     { t: "p", text: "Training is going well, then the loss jumps and never recovers. The optimiser has left the region it was descending in, and once weights are large the next gradient is larger still — a positive feedback loop that reaches `NaN` within a few steps." },
 
@@ -71,9 +82,16 @@ def lr_at(step, base_lr, warmup, total):
 
 
 
-    { t: "out", text: `  with bias = -5.0: 64 of 64 units output 0 for EVERY input
-  gradient to those units' weights: 0.0  <- exactly zero, forever
-  with LeakyReLU(0.01) the same units output min -0.076 - nonzero, so gradient still flows` },
+    /* program:2 */ { t: "code", lang: "python", title: "A layer pushed into the dead zone (executed)", code: `torch.manual_seed(0)
+layer, x = nn.Linear(20, 64), torch.randn(512, 20)
+with torch.no_grad(): layer.weight.mul_(0.5); layer.bias.fill_(-5.0)
+out = torch.relu(layer(x)); out.sum().backward()
+print(f"bias -5.0: {dead_relu_fraction(out):.0%} of units output 0 for every input, gradient norm {layer.weight.grad.norm():.1f}")
+layer.zero_grad()
+leaky = nn.functional.leaky_relu(layer(x), 0.01); leaky.sum().backward()
+print(f"LeakyReLU(0.01) on the same layer: smallest output {leaky.min():.3f}, gradient norm {layer.weight.grad.norm():.1f}")`,
+      out: `bias -5.0: 100% of units output 0 for every input, gradient norm 0.0
+LeakyReLU(0.01) on the same layer: smallest output -0.064, gradient norm 8.5` } /* end program:2 */,
 
     { t: "callout", kind: "crit", title: "Exactly zero gradient means exactly no recovery",
       body: [{ t: "p", text: "A ReLU outputs 0 for negative input and its derivative there is also 0. So if a unit's pre-activation is negative for every example in the data, it emits zero, receives zero gradient, its weights never change, and it stays that way for the rest of training. It is not slow to recover — it **cannot** recover, because the only thing that could change its weights is the gradient it is not receiving. A large learning rate step that drives a bias strongly negative can kill a substantial fraction of a layer in one update, permanently." }] },

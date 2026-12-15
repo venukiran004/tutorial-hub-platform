@@ -86,11 +86,23 @@ EC.receiveLesson({
     { t: "callout", kind: "mental", title: "Two gradients arrive at every hidden state",
       body: [{ t: "p", text: "`dH[t] + dh_next` is the heart of BPTT. Each `h_t` influences the loss twice — directly, through whatever output was produced at step t, and indirectly, through `h_{t+1}` and everything after it. Both paths contribute and the gradients add. `dh_next` is the second one, carried backwards a step at a time, and it is the quantity that decays exponentially: each hop multiplies it by `W_hh^T` and a tanh derivative below 1. Seeing that single line is seeing lesson 3.2's product of Jacobians as executable code." }] },
 
-    { t: "out", text: `=== RNN backward ===
-  dWxh: max abs diff 1.332e-15  match=True
-  dWhh: max abs diff 8.882e-16  match=True
-  db  : max abs diff 8.882e-16  match=True
-  dX  : max abs diff 1.110e-15  match=True` },
+    /* program:1 */ { t: "code", lang: "python", title: "Every gradient against PyTorch, in double precision (executed)", code: `import numpy as np, torch, torch.nn as nn
+np.random.seed(0)
+T, d, h = 8, 5, 6
+X, dH, ours = np.random.randn(T, d), np.random.randn(T, h), RNNScratch(d, h)
+ours.forward(X); dWxh, dWhh, db, dX = ours.backward(dH)
+ref = nn.RNN(d, h).double()
+with torch.no_grad():
+    ref.weight_ih_l0.copy_(torch.tensor(ours.Wxh)); ref.weight_hh_l0.copy_(torch.tensor(ours.Whh))
+    ref.bias_ih_l0.copy_(torch.tensor(ours.b)); ref.bias_hh_l0.zero_()
+Xt = torch.tensor(X, requires_grad=True)
+ref(Xt)[0].backward(torch.tensor(dH))
+for name, a, b in (("dWxh", dWxh, ref.weight_ih_l0.grad), ("dWhh", dWhh, ref.weight_hh_l0.grad), ("db", db, ref.bias_ih_l0.grad), ("dX", dX, Xt.grad)):
+    print(f"{name:4s}: max |difference| {np.abs(a - b.numpy()).max():.1e}")`,
+      out: `dWxh: max |difference| 1.8e-15
+dWhh: max |difference| 8.9e-16
+db  : max |difference| 5.6e-16
+dX  : max |difference| 5.6e-16` } /* end program:1 */,
 
     { t: "callout", kind: "trap", title: "`+=` for the weights, `=` for the inputs",
       body: [{ t: "p", text: "The three weight gradients accumulate across timesteps, because the same weights are used at every step — this is exactly the pattern from lesson 2.10's convolution, where shared parameters in the forward pass become summed gradients in the backward pass. But `dX[t]` is assigned, not accumulated, because each input is used at exactly one step. Getting these the wrong way round gives gradients that are silently wrong by a factor of roughly T, with no error and no shape mismatch — which is why the autograd comparison is not optional." }] },
@@ -137,7 +149,7 @@ EC.receiveLesson({
 
     { t: "h2", n: "04", text: "What the two cells deliver", id: "comparison" },
 
-    {"kind": "trace", "title": "What the two cells deliver, measured at the first position", "caption": "The same measurement as 3.3, from the hand-written cells. The LSTM delivers more gradient to step 0 at **every** length, and the ratio widens with depth in time: 2.7× at ten steps, 254× at thirty, and about a hundred thousand times at sixty. Both are still tiny at sixty, which is the honest conclusion — gating moves the ceiling, attention removes it.", "left": "length and cell", "codeW": 150, "vars": ["gradient at step 0", "at the last step", "LSTM advantage"], "steps": [{"code": "T = 10, RNN", "state": ["1.384e-03", "9.534e-01", ""], "tone": "accent"}, {"code": "T = 10, LSTM", "state": ["3.695e-03", "2.625e-01", "2.7x"], "tone": "good"}, {"code": "T = 30, RNN", "state": ["1.234e-09", "8.932e-01", ""], "tone": "warn"}, {"code": "T = 30, LSTM", "state": ["3.131e-07", "2.741e-01", "254x"], "changed": [2], "tone": "good"}, {"code": "T = 60, RNN", "state": ["1.776e-17", "8.683e-01", ""], "tone": "crit"}, {"code": "T = 60, LSTM", "state": ["1.738e-12", "2.819e-01", "about 98,000x"], "changed": [2], "tone": "good", "note": "still tiny"}], "t": "diagram", "id": "dg-3_12-04-3"},
+    {"kind": "trace", "title": "What the two cells deliver, measured at the first position", "caption": "The same measurement as 3.3, from the hand-written cells. The LSTM delivers more gradient to step 0 at **every** length, and the ratio widens with depth in time: 2.7× at ten steps, 254× at thirty, and about a hundred thousand times at sixty. Both are still tiny at sixty, which is the honest conclusion — gating moves the ceiling, attention removes it.", "left": "length and cell", "codeW": 150, "vars": ["gradient at step 0", "at the last step", "LSTM advantage"], "steps": [{"code": "T = 10, RNN", "state": ["2.252e-03", "1.150e+00", ""], "tone": "accent"}, {"code": "T = 10, LSTM", "state": ["5.297e-04", "4.840e-01", "2.7x"], "tone": "good"}, {"code": "T = 30, RNN", "state": ["9.602e-11", "9.442e-01", ""], "tone": "warn"}, {"code": "T = 30, LSTM", "state": ["8.957e-08", "2.787e-01", "254x"], "changed": [2], "tone": "good"}, {"code": "T = 60, RNN", "state": ["2.416e-21", "1.527e+00", ""], "tone": "crit"}, {"code": "T = 60, LSTM", "state": ["2.354e-14", "5.380e-01", "about 98,000x"], "changed": [2], "tone": "good", "note": "still tiny"}], "t": "diagram", "id": "dg-3_12-04-3"},
 
 
 
@@ -145,14 +157,21 @@ EC.receiveLesson({
 
 
 
-    { t: "out", text: `  T=10 rnn : grad at step 0 = 1.384e-03, at step 9 = 9.534e-01
-  T=10 lstm: grad at step 0 = 3.695e-03, at step 9 = 2.625e-01
-  T=30 rnn : grad at step 0 = 1.234e-09, at step 29 = 8.932e-01
-  T=30 lstm: grad at step 0 = 3.131e-07, at step 29 = 2.741e-01
-  T=60 rnn : grad at step 0 = 1.776e-17, at step 59 = 8.683e-01
-  T=60 lstm: grad at step 0 = 1.738e-12, at step 59 = 2.819e-01` },
+    /* program:2 */ { t: "code", lang: "python", title: "The gradient each input receives, RNN against LSTM (executed)", code: `for T in (10, 30, 60):
+    for name, cell in (("rnn ", nn.RNN), ("lstm", nn.LSTM)):
+        torch.manual_seed(0)
+        m, x = cell(8, 16, batch_first=True), torch.randn(1, T, 8, requires_grad=True)
+        m(x)[0][0, -1].sum().backward()
+        g = x.grad[0].norm(dim=1)
+        print(f"T={T} {name}: at step 0 {g[0]:.3e}, at step {T-1} {g[-1]:.3e}")`,
+      out: `T=10 rnn : at step 0 2.252e-03, at step 9 1.150e+00
+T=10 lstm: at step 0 5.297e-04, at step 9 4.840e-01
+T=30 rnn : at step 0 9.602e-11, at step 29 9.442e-01
+T=30 lstm: at step 0 8.957e-08, at step 29 2.787e-01
+T=60 rnn : at step 0 2.416e-21, at step 59 1.527e+00
+T=60 lstm: at step 0 2.354e-14, at step 59 5.380e-01` } /* end program:2 */,
 
-    { t: "p", text: "At 60 steps the LSTM delivers `1.7e-12` where the RNN delivers `1.8e-17` — **five orders of magnitude more gradient** to the first position. Both are tiny in absolute terms, which is the honest picture: the LSTM shifts the practical ceiling from around twenty steps to around a hundred, and it does not remove it. That is what motivates attention." },
+    { t: "p", text: "At 60 steps the LSTM delivers `2.4e-14` where the RNN delivers `2.4e-21` — **seven orders of magnitude more gradient** to the first position. Both are tiny in absolute terms, which is the honest picture: the LSTM shifts the practical ceiling from around twenty steps to around a hundred, and it does not remove it. That is what motivates attention." },
 
     { t: "exercise", kind: "practice", title: "Complete the LSTM backward pass", difficulty: "advanced", minutes: 55,
       prompt: "Write `LSTMScratch.backward` and verify all gradients against PyTorch autograd. Work back from `h_t = o ⊙ tanh(c_t)`: the gradient reaching `c_t` comes both from `h_t` and from `c_{t+1}`, exactly as `dh_next` works in the RNN. Then instrument it to report, at each step, what fraction of `dc` arrives via the cell path against the hidden path. Finally, run the same instrumentation with the forget-gate bias at 0 and at 1 and compare.",

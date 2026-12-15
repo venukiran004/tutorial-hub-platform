@@ -45,12 +45,19 @@ EC.receiveLesson({
 
 
 
-    { t: "out", text: `  self_attn  1,050,624  ( 33.3%)
-  linear1    1,050,624  ( 33.3%)
-  linear2    1,049,088  ( 33.3%)
-  norm1          1,024  (  0.0%)
-  norm2          1,024  (  0.0%)
-  TOTAL      3,152,384` },
+    /* program:1 */ { t: "code", lang: "python", title: "Where one block keeps its parameters (executed)", code: `import torch, torch.nn as nn
+layer = nn.TransformerEncoderLayer(512, 8, 2048, batch_first=True, norm_first=True)
+total = sum(p.numel() for p in layer.parameters())
+for name, m in layer.named_children():
+    n = sum(p.numel() for p in m.parameters())
+    if n: print(f"{name:10s} {n:>9,}  ({n / total:.1%})")
+print(f"{'total':10s} {total:>9,}")`,
+      out: `self_attn  1,050,624  (33.3%)
+linear1    1,050,624  (33.3%)
+linear2    1,049,088  (33.3%)
+norm1          1,024  (0.0%)
+norm2          1,024  (0.0%)
+total      3,152,384` } /* end program:1 */,
 
     { t: "callout", kind: "insight", title: "Two thirds of a transformer is the feed-forward network",
       body: [{ t: "p", text: "At the standard configuration — `d_model = 512`, `d_ff = 2048` — the FFN's two linear layers hold **67 %** of the block's parameters against attention's 33 %. Scaled up to a large language model, the same ratio means most of the weights in the model are in position-wise MLPs, not in attention. This is worth internalising for two reasons. It reframes what a transformer is: a stack of per-token MLPs with an attention mechanism routing information between them. And it explains where efficiency work goes — mixture-of-experts replaces the FFN, not the attention, because that is where the parameters are." }] },
@@ -83,9 +90,17 @@ EC.receiveLesson({
 
 
 
-    { t: "out", text: `  after block 1: mean -0.0000, std 1.0000, max|x| 4.32
-  after block 3: mean -0.0000, std 1.0000, max|x| 4.42
-  after block 6: mean -0.0000, std 1.0000, max|x| 4.18` },
+    /* program:2 */ { t: "code", lang: "python", title: "Six post-norm blocks: the scale never drifts (executed)", code: `torch.manual_seed(0)
+blocks = [nn.TransformerEncoderLayer(512, 8, 2048, batch_first=True, dropout=0.0) for _ in range(6)]
+x = torch.randn(4, 32, 512) * 3 + 1
+with torch.no_grad():
+    for i, b in enumerate(blocks, 1):
+        x = b(x)
+        if i in (1, 3, 6):
+            print(f"after block {i}: mean {x.mean():+.4f}, std {x.std():.4f}, largest |x| {x.abs().max():.2f}")`,
+      out: `after block 1: mean +0.0000, std 1.0000, largest |x| 4.79
+after block 3: mean +0.0000, std 1.0000, largest |x| 4.66
+after block 6: mean +0.0000, std 1.0000, largest |x| 4.59` } /* end program:2 */,
 
     { t: "p", text: "Mean 0 and standard deviation exactly 1 after every block, with the maximum magnitude barely moving across six blocks. **LayerNorm normalises each token independently**, across its `d_model` features, so it has no dependence on batch composition or sequence length — unlike batch norm, which is why transformers use it. The residual connections are the same idea as lesson 2.3's skip connections, giving the gradient a path with derivative 1 through a 96-layer stack." },
 

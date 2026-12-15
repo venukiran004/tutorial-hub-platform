@@ -1,13 +1,13 @@
 /* ============================================================================
    LESSON 2.12 — Production Deployment
    Every export was actually performed and every number measured on torch
-   2.10 + onnxruntime (d212.py). Two current-version gotchas
+   2.15 and onnxruntime. Two current-version gotchas
    found and reported.
    ========================================================================= */
 EC.receiveLesson({
   id: "2.12",
 
-  lede: "**A trained model is not a product; a served model is.** Getting from one to the other means detaching the model from Python, shrinking it, and choosing a batch size that satisfies a latency budget rather than a throughput chart. This lesson runs every export for real on torch 2.10 — and finds two things that will break a deployment today: ONNX writes its weights to a *separate file*, and quantising a CNN barely helps unless you know where its parameters live.",
+  lede: "**A trained model is not a product; a served model is.** Getting from one to the other means detaching the model from Python, shrinking it, and choosing a batch size that satisfies a latency budget rather than a throughput chart. This lesson runs every export for real in recent PyTorch releases — and finds two things that will break a deployment today: ONNX writes its weights to a *separate file*, and quantising a CNN barely helps unless you know where its parameters live.",
 
   objectives: [
     "Export a model to ONNX and TorchScript, and verify numerical agreement",
@@ -51,7 +51,7 @@ scripted = torch.jit.script(model)            # follows control flow
 scripted.save("model_scripted.pt")
 
 traced = torch.jit.trace(model, dummy)        # records ONE execution path`,
-      caption: "A fourth route skips ONNX entirely: `torch_tensorrt.compile(model, inputs=[torch.randn(1, 3, 224, 224)])` compiles straight from TorchScript to a TensorRT engine, keeping PyTorch semantics and giving up format neutrality. On the arguments above, `opset_version=13`; torch 2.10 silently upgrades it to 18 with a warning, because its exporter has no implementation for versions below that." },
+      caption: "A fourth route skips ONNX entirely: `torch_tensorrt.compile(model, inputs=[torch.randn(1, 3, 224, 224)])` compiles straight from TorchScript to a TensorRT engine, keeping PyTorch semantics and giving up format neutrality. On the arguments above, `opset_version=13`; the current exporter builds the graph at version 18 and then tries to convert it down. For ResNet-18 on torch 2.15 that conversion failed, and the saved file was still version 18. Read the version from the file instead of trusting the argument." },
 
     { t: "out", text: `  script  -> m_script.pt  46.89 MB  max diff 0.00e+00
   trace   -> m_trace.pt   46.93 MB  max diff 0.00e+00
@@ -64,10 +64,30 @@ traced = torch.jit.trace(model, dummy)        # records ONE execution path`,
     { t: "p", text: "TorchScript reproduces PyTorch exactly. ONNX differs by 2.9e-06 — fp32 round-off from the runtime's graph optimisations, not an error. **Always check this number after exporting**; a difference of 1e-2 rather than 1e-6 means an operator was translated incorrectly, and you want to find that before it reaches production." },
 
     { t: "callout", kind: "trap", title: "ONNX writes the weights to a separate file",
-      body: [{ t: "p", text: "Exporting ResNet-18 on torch 2.10 produces `model.onnx` at **0.09 MB** and `model.onnx.data` at **46.79 MB**. The first is the graph; the second holds every weight. Ship only `model.onnx` — which looks complete, has the right extension and loads without complaint in some tools — and your service fails at inference time with a missing-initialiser error. Copy both files, keep them side by side with the exact same base name, and check the total size against what you expect the model to weigh. This bit of behaviour is new enough that plenty of older deployment scripts get it wrong." }] },
+      body: [{ t: "p", text: "Exporting ResNet-18 in recent PyTorch releases produces `model.onnx` at **0.08 MB** and `model.onnx.data` at **46.72 MB**. The first is the graph; the second holds every weight. Ship only `model.onnx` — which looks complete, has the right extension and loads without complaint in some tools — and your service fails at inference time with a missing-initialiser error. Copy both files, keep them side by side with the exact same base name, and check the total size against what you expect the model to weigh. This bit of behaviour is new enough that plenty of older deployment scripts get it wrong." }] },
 
     { t: "callout", kind: "trap", title: "`model.eval()` before exporting, always",
       body: [{ t: "p", text: "Export captures whatever mode the model is in. Export in training mode and dropout is baked into the graph, randomly zeroing activations on every production request, while batch norm uses batch statistics instead of its running averages — so predictions depend on what else happens to be in the batch. Both produce a model that works, returns plausible numbers, and is quietly wrong. Nothing in the export process warns you." }] },
+
+    { t: "callout", kind: "warn", title: "New projects: use torch.export, not TorchScript",
+      body: [{ t: "p", text: "`torch.jit.script` and `torch.jit.trace` still run, and you will meet them in existing services. On Python 3.14 they now print a warning that they are unsupported and point to `torch.compile` and `torch.export`. `torch.export` records the whole model as one graph, and you state which sizes may vary. The ONNX exporter uses it underneath." }] },
+
+    { t: "code", lang: "python", title: "torch.export with a flexible batch size (executed)", code: `import torch, torchvision
+model = torchvision.models.resnet18(weights=None).eval()
+x = torch.randn(2, 3, 224, 224)
+
+batch = torch.export.Dim("batch", min=1, max=64)
+program = torch.export.export(model, (x,), dynamic_shapes=({0: batch},))
+torch.export.save(program, "resnet18.pt2")
+
+loaded = torch.export.load("resnet18.pt2").module()
+for n in (1, 2, 8):
+    x = torch.randn(n, 3, 224, 224)
+    with torch.no_grad():
+        print(f"batch {n}: largest difference {(loaded(x) - model(x)).abs().max():.1e}")`,
+      out: `batch 1: largest difference 0.0e+00
+batch 2: largest difference 0.0e+00
+batch 8: largest difference 0.0e+00` },
 
     { t: "h2", n: "02", text: "Script or trace", id: "script-trace" },
 
@@ -102,20 +122,31 @@ traced = torch.jit.trace(model, dummy)        # records ONE execution path`,
 
 
 
-    { t: "out", text: `  resnet18 state_dict on disk : 46.83 MB  (11,689,512 parameters)
-
-  fp32 46.83 MB -> fp16 23.43 MB = 2.00x smaller
-
-  resnet18 Linear-only int8   : 45.29 MB (vs 46.83 MB fp32)
-    fc = 513,000 of 11,689,512 params (4.4%)
-
-  an MLP (all Linear): 33.38 MB -> 8.36 MB = 3.99x smaller
-  output max abs diff after quantization: 0.0081` },
+    /* program:1 */ { t: "code", lang: "python", title: "Half precision and dynamic int8, measured on disk (executed)", code: `import copy, io, time, warnings, torch, torch.nn as nn
+from torchvision import models
+warnings.filterwarnings("ignore")
+def mb(m):
+    buf = io.BytesIO(); torch.save(m.state_dict(), buf); return len(buf.getvalue()) / 1e6
+quant = lambda m: torch.ao.quantization.quantize_dynamic(copy.deepcopy(m), {nn.Linear}, dtype=torch.qint8)
+net = models.resnet18(weights=None).eval()
+total, fc = sum(p.numel() for p in net.parameters()), sum(p.numel() for p in net.fc.parameters())
+print(f"resnet18 fp32 {mb(net):.2f} MB   fp16 {mb(copy.deepcopy(net).half()):.2f} MB   int8 on nn.Linear only {mb(quant(net)):.2f} MB")
+print(f"its one Linear layer holds {fc:,} of {total:,} parameters ({fc / total:.1%})")
+torch.manual_seed(0)
+mlp = nn.Sequential(nn.Linear(784, 2048), nn.ReLU(), nn.Linear(2048, 2048), nn.ReLU(), nn.Linear(2048, 1024), nn.ReLU(), nn.Linear(1024, 10)).eval()
+q, x = quant(mlp), torch.randn(64, 784)
+print(f"all-Linear MLP fp32 {mb(mlp):.2f} MB   int8 {mb(q):.2f} MB   {mb(mlp) / mb(q):.2f}x smaller")
+with torch.no_grad():
+    print(f"largest change in any output: {(mlp(x) - q(x)).abs().max():.4f}")`,
+      out: `resnet18 fp32 46.84 MB   fp16 23.44 MB   int8 on nn.Linear only 45.30 MB
+its one Linear layer holds 513,000 of 11,689,512 parameters (4.4%)
+all-Linear MLP fp32 31.65 MB   int8 7.93 MB   3.99x smaller
+largest change in any output: 0.0038` } /* end program:1 */,
 
     { t: "callout", kind: "insight", title: "Dynamic quantisation does nothing for a CNN",
       body: [{ t: "p", text: "`quantize_dynamic(model, {nn.Linear})` cut an all-Linear MLP by **3.99×**, essentially the theoretical 4× from fp32 to int8. On ResNet-18 it achieved 3 % — because only 4.4 % of ResNet's parameters are in a Linear layer; the rest are convolutions, which dynamic quantisation does not touch. The lesson generalises: before reaching for an optimisation, check where the parameters actually are. Lesson 2.3 measured VGG16 at 89.4 % Linear, so dynamic quantisation would have transformed *that* model. For a modern CNN you need static quantisation with a calibration pass, which does cover convolutions but requires representative data and costs more accuracy." }] },
 
-    { t: "p", text: "fp16 is the reliable, boring win: exactly 2.00× smaller, trivially applied, and usually no measurable accuracy loss on a network trained with AMP anyway. Note also that `torch.ao.quantization` emits a deprecation warning on torch 2.10 and points at `torchao` as its replacement." },
+    { t: "p", text: "fp16 is the reliable, boring win: half the size on disk, trivially applied, and usually no measurable accuracy loss on a network trained with AMP anyway. Note also that `torch.ao.quantization` emits a deprecation warning in recent PyTorch releases and points at `torchao` as its replacement." },
 
     { t: "h2", n: "04", text: "Latency against throughput", id: "batching" },
 
@@ -129,14 +160,21 @@ traced = torch.jit.trace(model, dummy)        # records ONE execution path`,
 
 
 
-    { t: "out", text: `  batch  1:    25.3 ms total,   25.3 ms/image,   39.6 img/s
-  batch  8:   151.1 ms total,   18.9 ms/image,   52.9 img/s
-  batch 32:   687.2 ms total,   21.5 ms/image,   46.6 img/s` },
+    /* program:2 */ { t: "code", lang: "python", title: "Latency against throughput (executed on one CPU; your milliseconds will differ)", code: `with torch.no_grad():
+    for b in (1, 8, 32):
+        x = torch.randn(b, 3, 224, 224); net(x)                  # warm up
+        t = time.perf_counter()
+        for _ in range(5): net(x)
+        ms = (time.perf_counter() - t) / 5 * 1000
+        print(f"batch {b:2d}: {ms:7.1f} ms to answer   {ms / b:5.1f} ms per image   {1000 * b / ms:5.1f} images/s")`,
+      out: `batch  1:    32.4 ms to answer    32.4 ms per image    30.9 images/s
+batch  8:   194.4 ms to answer    24.3 ms per image    41.1 images/s
+batch 32:   795.8 ms to answer    24.9 ms per image    40.2 images/s` } /* end program:2 */,
 
-    { t: "p", text: "Batching amortises fixed per-call overhead, so images get cheaper — 25.3 ms each alone, 18.9 ms in a batch of eight. But **the batch of 32 takes 687 ms to return anything at all**. If your service promises a 100 ms response, batch 32 violates it by a factor of seven no matter how good the throughput number looks." },
+    { t: "p", text: "Batching amortises fixed per-call overhead, so images get cheaper: about 32 ms each alone, 24 ms in a batch of eight. After that the gain stops. But **the batch of 32 takes about 800 ms to return anything at all**. If your service promises a 100 ms response, batch 32 misses it by a factor of eight, and even batch 8 takes twice the budget." },
 
     { t: "callout", kind: "tradeoff", title: "The batch size is an SLA decision",
-      body: [{ t: "p", text: "Throughput charts push you towards large batches; latency budgets push you towards small ones. For an interactive request the total time is what the user experiences, so pick the largest batch whose *total* latency fits the budget, then add a queue timeout so a partially filled batch is dispatched rather than waiting for stragglers. For offline or batch scoring, none of this applies and you should use the largest batch that fits in memory. Note too that throughput here peaked at batch 8 and *fell* at 32 — beyond some point you exceed cache capacity and per-image cost rises again, so the optimum is found by measurement, not by assuming bigger is better." }] },
+      body: [{ t: "p", text: "Throughput charts push you towards large batches; latency budgets push you towards small ones. For an interactive request the total time is what the user experiences, so pick the largest batch whose *total* latency fits the budget, then add a queue timeout so a partially filled batch is dispatched rather than waiting for stragglers. For offline or batch scoring, none of this applies and you should use the largest batch that fits in memory. Note too that throughput here was the same at batch 8 and batch 32, about 40 images a second. Once the cores are busy, a larger batch on a CPU only adds waiting, so find the useful size by measuring." }] },
 
     { t: "h2", n: "05", text: "The runtime landscape", id: "runtimes" },
 
@@ -177,7 +215,7 @@ traced = torch.jit.trace(model, dummy)        # records ONE execution path`,
       solution: {
         notes: [
           { t: "p", text: "Expect around 1e-6 agreement for ONNX in fp32 — I measured 2.86e-06 — and exactly 0.00e+00 for TorchScript, which runs the same kernels. Anything larger than about 1e-4 indicates an operator translated differently rather than round-off, and it is worth tracking down before deployment. Testing on twenty real inputs rather than one matters because operator bugs often only appear for particular value ranges." },
-          { t: "p", text: "The file check is the one that bites people. On torch 2.10, exporting ResNet-18 gives a 0.09 MB `model.onnx` plus a 46.79 MB `model.onnx.data`, and the graph file alone looks like a complete artefact. Packaging only the first produces a container that builds, passes a smoke test that merely loads the file in some tools, and fails at first inference." },
+          { t: "p", text: "The file check is the one that bites people. On torch 2.15, exporting ResNet-18 gives a 0.08 MB `model.onnx` plus a 46.72 MB `model.onnx.data`, and the graph file alone looks like a complete artefact. Packaging only the first produces a container that builds, passes a smoke test that merely loads the file in some tools, and fails at first inference." },
           { t: "p", text: "The training-mode export gives non-deterministic outputs for the same input, because dropout is live in the exported graph. That is the clearest possible demonstration of why `model.eval()` comes before export — and it is a bug that produces plausible-looking predictions rather than an error, so it can survive a long way into a deployment before anyone notices the model is slightly random." }
         ]
       } },
@@ -192,11 +230,11 @@ traced = torch.jit.trace(model, dummy)        # records ONE execution path`,
 
   takeaways: [
     "TorchScript reproduces PyTorch exactly (0.00e+00); ONNX agrees to 2.9e-06, which is fp32 round-off.",
-    "On torch 2.10, ONNX export writes a 0.09 MB graph plus a 46.79 MB `.data` file — ship both or inference fails.",
+    "On torch 2.15, ONNX export of ResNet-18 writes a 0.08 MB graph plus a 46.72 MB `.data` file — ship both or inference fails.",
     "Call `model.eval()` before exporting, or dropout and batch-norm training behaviour are baked into the graph.",
     "`script` preserves control flow; `trace` freezes one path and is silently wrong for data-dependent models.",
-    "fp16 gives exactly 2.00× size reduction; dynamic int8 gave 3.99× on an MLP but 3 % on ResNet-18, where only 4.4 % of parameters are Linear.",
-    "Measured: batch 32 reaches 687 ms total latency — a throughput win that breaks any interactive SLA.",
+    "fp16 halves the file; dynamic int8 gave 3.99× on an MLP but 3 % on ResNet-18, where only 4.4 % of parameters are Linear.",
+    "Measured on a CPU: batch 32 takes about 800 ms in total and gives no more throughput than batch 8.",
     "ONNX Runtime ran 1.95× faster than PyTorch eager on the same CPU."
   ],
 
@@ -204,7 +242,7 @@ traced = torch.jit.trace(model, dummy)        # records ONE execution path`,
     { stem: "You export to ONNX and ship the resulting `model.onnx`. Inference fails with a missing-initialiser error. Why?",
       options: ["The opset version is too low for the model", "Weights went to a separate .data file not shipped", "The model was not in eval mode when exported", "The dynamic axes were configured wrongly"],
       answer: 1,
-      why: "On torch 2.10 the exporter writes the graph to `model.onnx` (0.09 MB for ResNet-18) and every weight to `model.onnx.data` (46.79 MB). The graph file looks like a complete artefact and has the expected extension, so packaging only it is an easy mistake — check the total exported size against what the model should weigh." },
+      why: "On torch 2.15 the exporter writes the graph to `model.onnx` (0.08 MB for ResNet-18) and every weight to `model.onnx.data` (46.72 MB). The graph file looks like a complete artefact and has the expected extension, so packaging only it is an easy mistake — check the total exported size against what the model should weigh." },
     { stem: "Why must you call `model.eval()` before exporting?",
       options: ["To free GPU memory before export", "Otherwise train-mode layers are baked in", "To enable graph optimisations", "It is only needed for ONNX export"],
       answer: 1,
@@ -216,7 +254,7 @@ traced = torch.jit.trace(model, dummy)        # records ONE execution path`,
     { stem: "Your service has a 100 ms latency budget. Benchmarks show batch 32 gives the lowest cost per image. What do you deploy?",
       options: ["Batch 32, the most efficient size", "A smaller batch that fits the budget", "Batch 1, always, for latency", "Batch 32 with more replicas"],
       answer: 1,
-      why: "Batch 32 took 687 ms to return anything at all — the user waits for the whole batch, so per-image cost is irrelevant to the SLA. Pick the largest batch whose *total* latency fits, and add a queue timeout so partial batches dispatch rather than waiting. Note throughput also peaked at batch 8 and fell at 32, so bigger is not reliably faster." }
+      why: "In this lesson's test batch 32 took about 800 ms to return anything at all — the user waits for the whole batch, so per-image cost is irrelevant to the SLA. Pick the largest batch whose *total* latency fits, and add a queue timeout so partial batches dispatch rather than waiting. Throughput was also no better at 32 than at 8, so bigger is not reliably faster." }
   ] },
 
   interview: { title: "Interview", sub: "Deployment questions", questions: [

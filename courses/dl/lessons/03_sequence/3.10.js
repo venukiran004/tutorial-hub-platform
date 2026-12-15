@@ -48,11 +48,16 @@ EC.receiveLesson({
 
     { t: "p", text: "The rule is: merge runs of the same symbol, then delete blanks. Applied to five inputs:" },
 
-    { t: "out", text: `  h-eel-lll-o  -> 'hello'
-  hello        -> 'helo'
-  h-e-l-l-o    -> 'hello'
-  heelllloo    -> 'helo'
-  hel-lo       -> 'hello'` },
+    /* program:1 */ { t: "code", lang: "python", title: "Merge the runs, then delete the blanks (executed)", code: `from itertools import groupby
+def collapse(frames, blank="-"):
+    return "".join(s for s, _ in groupby(frames) if s != blank)
+for f in ("h-eel-lll-o", "hello", "h-e-l-l-o", "heelllloo", "hel-lo"):
+    print(f"{f:12s} -> {collapse(f)!r}")`,
+      out: `h-eel-lll-o  -> 'hello'
+hello        -> 'helo'
+h-e-l-l-o    -> 'hello'
+heelllloo    -> 'helo'
+hel-lo       -> 'hello'` } /* end program:1 */,
 
     { t: "callout", kind: "insight", title: "The blank exists to let a symbol repeat",
       body: [{ t: "p", text: "Look at line 2: the frame sequence `hello` collapses to **`helo`**, losing an `l`. Merging runs of identical symbols is what makes the output length-invariant — the network can dwell on a long vowel for thirty frames without producing thirty vowels — but it also destroys genuine repeats. The blank is the separator that solves this: `hel-lo` keeps both `l`s because the blank breaks the run. So the blank is not 'silence' or 'no output'; it is a structural token whose job is to mark a boundary between two emissions of the same symbol. It also gives the network somewhere to put its probability mass on frames that carry no new information, which in practice is most of them." }] },

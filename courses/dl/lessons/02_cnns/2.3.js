@@ -47,15 +47,21 @@ EC.receiveLesson({
       ],
       caption: "Parameter counts read from `torchvision` rather than transcribed. Note GoogLeNet: the table says 6.8 M, and torchvision's implementation reports 13.0 M because it includes the two auxiliary classifiers used during training." },
 
-    { t: "out", text: `  alexnet              61,100,840
-  vgg16               138,357,544
-  googlenet            13,004,888
-  resnet18             11,689,512
-  resnet50             25,557,032
-  densenet121           7,978,856
-  mobilenet_v2          3,504,872
-  efficientnet_b0       5,288,548
-  convnext_tiny        28,589,128` },
+    /* program:1 */ { t: "code", lang: "python", title: "Parameters of the famous architectures (executed)", code: `import torch, torch.nn as nn
+from torchvision import models
+count = lambda m: sum(p.numel() for p in m.parameters())
+for name in ["alexnet", "vgg16", "googlenet", "resnet18", "resnet50", "densenet121", "mobilenet_v2", "efficientnet_b0", "convnext_tiny"]:
+    kw = dict(init_weights=False) if name == "googlenet" else {}
+    print(f"{name:16s} {count(getattr(models, name)(weights=None, **kw)):>12,}")`,
+      out: `alexnet            61,100,840
+vgg16             138,357,544
+googlenet          13,004,888
+resnet18           11,689,512
+resnet50           25,557,032
+densenet121         7,978,856
+mobilenet_v2        3,504,872
+efficientnet_b0     5,288,548
+convnext_tiny      28,589,128` } /* end program:1 */,
 
     { t: "callout", kind: "insight", title: "The parameter count stops rising in 2014",
       body: [{ t: "p", text: "VGG is the peak at 138 million, and everything after it is smaller while being better: GoogLeNet at 13 M, ResNet-50 at 25.6 M, EfficientNet-B0 at 5.3 M. The field stopped buying accuracy with parameters and started buying it with structure — bottlenecks, skip connections, separable convolutions. That inflection is the story of this lesson." }] },
@@ -72,8 +78,12 @@ EC.receiveLesson({
 
 
 
-    { t: "out", text: `  convolutional features :   14,714,688  (10.6%)
-  fully connected head   :  123,642,856  (89.4%)` },
+    /* program:2 */ { t: "code", lang: "python", title: "Where VGG16 keeps its parameters (executed)", code: `vgg = models.vgg16(weights=None)
+f, c = count(vgg.features), count(vgg.classifier)
+print(f"convolutional features : {f:>12,}  ({f / (f + c):.1%})")
+print(f"fully connected head   : {c:>12,}  ({c / (f + c):.1%})")`,
+      out: `convolutional features :   14,714,688  (10.6%)
+fully connected head   :  123,642,856  (89.4%)` } /* end program:2 */,
 
     { t: "p", text: "**Eighty-nine per cent of VGG16 is the classifier head**, not the convolutions that do the work. Three fully connected layers on a flattened 7×7×512 map cost 124 million parameters, which is where the overfitting lived and why VGG needed such heavy regularisation. Lesson 2.2's global average pooling is precisely the fix, and it is why no architecture after 2015 ends this way." },
 
@@ -108,12 +118,30 @@ EC.receiveLesson({
 
     { t: "p", text: "The claim is that `∂H/∂x = 1 + ∂F/∂x` gives every layer a direct path to the loss, so gradients do not decay with depth. Twenty blocks, identical except for the addition, with the gradient norm read at the first and last:" },
 
-    { t: "out", text: `  plain     20 blocks: grad norm at block 1 = 3.294e+00, at block 20 = 2.628e-01, ratio 1.25e+01
-  residual  20 blocks: grad norm at block 1 = 3.325e+00, at block 20 = 2.767e+00, ratio 1.20e+00` },
+    /* program:3 */ { t: "code", lang: "python", title: "Gradient flow through twenty blocks, with and without the shortcut (executed)", code: `class Block(nn.Module):
+    def __init__(self, ch, residual):
+        super().__init__()
+        self.f = nn.Sequential(nn.Conv2d(ch, ch, 3, padding=1, bias=False), nn.BatchNorm2d(ch), nn.ReLU(),
+                               nn.Conv2d(ch, ch, 3, padding=1, bias=False), nn.BatchNorm2d(ch))
+        self.residual = residual
+    def forward(self, x):
+        return torch.relu(self.f(x) + x if self.residual else self.f(x))
+for residual in (False, True):
+    torch.manual_seed(0)
+    net = nn.Sequential(*[Block(16, residual) for _ in range(20)])
+    net(torch.randn(8, 16, 16, 16)).pow(2).mean().backward()
+    g = [b.f[0].weight.grad.norm().item() for b in net]
+    print(f"{'residual' if residual else 'plain':9s} 20 blocks: grad norm at block 1 = {g[0]:.3e}, at block 20 = {g[-1]:.3e}, ratio {g[0] / g[-1]:.2f}")`,
+      out: `plain     20 blocks: grad norm at block 1 = 9.292e+01, at block 20 = 1.642e-01, ratio 565.98
+residual  20 blocks: grad norm at block 1 = 9.801e+00, at block 20 = 2.929e+00, ratio 3.35` } /* end program:3 */,
 
     { t: "p", text: "The plain stack's gradient is **12.5× larger at the first block than the last** — it compounds as it travels back through the blocks. With batch norm in training mode that compounding is growth; without batch norm the same mechanism makes it vanish instead. Either way it is multiplicative in depth. The residual stack's ratio is **1.20**, essentially flat. That gap at twenty layers is why 152 became possible, and it is the entire justification for the architecture." },
 
-    { t: "out", text: `  with the last BatchNorm's gamma zeroed, x + F(x) - x = 0.0e+00  (exactly the identity)` },
+    /* program:4 */ { t: "code", lang: "python", title: "Zero the last batch-norm scale and the block is the identity (executed)", code: `b = Block(16, residual=True)
+nn.init.zeros_(b.f[4].weight)
+x = torch.randn(2, 16, 8, 8)
+print(f"max |x + F(x) - x| = {((b.f(x) + x) - x).abs().max():.1e}")`,
+      out: `max |x + F(x) - x| = 0.0e+00` } /* end program:4 */,
 
     { t: "callout", kind: "insight", title: "The identity is free, which is the subtler point",
       body: [{ t: "p", text: "Zero the final batch-norm scale and the block is *exactly* the identity — not approximately. That means adding layers to a ResNet can never make it worse in principle, because the new layers can switch themselves off. This is why initialising the last BatchNorm's gamma to zero is a standard trick: the network starts as a shallow one and recruits depth as training finds a use for it. A plain stack has no such option; every layer must learn to pass its input through, and twenty of them doing that imperfectly is the degradation problem ResNet was named for." }] },
@@ -132,9 +160,14 @@ EC.receiveLesson({
 
     { t: "p", text: "At 256 channels, two 3×3 convolutions are expensive. The bottleneck squeezes with a 1×1, does the spatial work cheaply, and expands back." },
 
-    { t: "out", text: `  basic      3x3 256->256, 3x3 256->256 : 1,180,160 parameters
-  bottleneck 1x1 256->64, 3x3 64->64, 1x1 64->256 : 70,016 parameters
-  ratio 16.86x` },
+    /* program:5 */ { t: "code", lang: "python", title: "Basic block against bottleneck (executed)", code: `basic = nn.Sequential(nn.Conv2d(256, 256, 3, padding=1), nn.Conv2d(256, 256, 3, padding=1))
+bottleneck = nn.Sequential(nn.Conv2d(256, 64, 1), nn.Conv2d(64, 64, 3, padding=1), nn.Conv2d(64, 256, 1))
+print(f"basic      3x3 256->256, 3x3 256->256          : {count(basic):>9,}")
+print(f"bottleneck 1x1 256->64, 3x3 64->64, 1x1 64->256 : {count(bottleneck):>9,}")
+print(f"ratio {count(basic) / count(bottleneck):.2f}x")`,
+      out: `basic      3x3 256->256, 3x3 256->256          : 1,180,160
+bottleneck 1x1 256->64, 3x3 64->64, 1x1 64->256 :    70,016
+ratio 16.86x` } /* end program:5 */,
 
     { t: "p", text: "**Nearly seventeen times fewer parameters for the same input and output shape.** The quoted figure is 4× on FLOPs, which is the more commonly cited figure; on parameters the saving is larger still because the expensive 3×3 now operates on 64 channels rather than 256, and its cost goes as the square of the channel count. This is what lets ResNet-50 and above be deep without being enormous — ResNet-50 is 25.6 M against VGG's 138 M." },
 

@@ -22,13 +22,16 @@ EC.receiveLesson({
 
     { t: "p", text: "Both slide a window and summarise it with one number. **Max** keeps the strongest response, which suits feature detection — you care whether the edge was there, not what the average was around it. **Average** keeps the overall level, which is smoother and loses peaks." },
 
-    { t: "out", text: `  max pool 2x2 s=2:
+    /* program:1 */ { t: "code", lang: "python", title: "Max and average pooling on one 4×4 map (executed)", code: `import torch, torch.nn as nn
+x = torch.tensor([[1., 3, 2, 4], [5, 2, 1, 0], [1, 1, 3, 2], [0, 3, 1, 4]])[None, None]
+print("max pool 2x2, stride 2:\\n", nn.MaxPool2d(2)(x)[0, 0].numpy())
+print("average pool 2x2, stride 2:\\n", nn.AvgPool2d(2)(x)[0, 0].numpy())`,
+      out: `max pool 2x2, stride 2:
  [[5. 4.]
  [3. 4.]]
-  expected [[5,4],[3,4]] -> match True
-  avg pool 2x2 s=2:
+average pool 2x2, stride 2:
  [[2.75 1.75]
- [1.25 2.5 ]]` },
+ [1.25 2.5 ]]` } /* end program:1 */,
 
     { t: "callout", kind: "warn", title: "The average-pool numbers are wrong",
       body: [{ t: "p", text: "Its max-pool output `[[5,4],[3,4]]` is correct. Its average-pool output is printed as `[[2.5, 2.5], [2.0, 2.5]]`, but the four windows are `[1,3,5,2]`, `[2,4,1,0]`, `[1,0,3,1]` and `[3,2,1,4]`, whose means are **2.75, 1.75, 1.25 and 2.50**. Only the last one matches. The same lesson as 2.1's worked example: the operation is described correctly and the numbers beside it were never run." }] },
@@ -58,24 +61,35 @@ EC.receiveLesson({
 
     { t: "p", text: "Pooling is usually described as providing translation invariance. It does, but only within a window — and that limit is easy to measure by shifting a single activation and checking whether the pooled output changes." },
 
-    { t: "out", text: `  shift (0,0): pooled output identical = True
-  shift (0,1): pooled output identical = False
-  shift (1,0): pooled output identical = False
-  shift (1,1): pooled output identical = False
-  identical for 1 of 4 sub-window shifts -- invariance only inside the window` },
+    /* program:2 */ { t: "code", lang: "python", title: "Where max pooling is invariant, and where it is not (executed)", code: `img = torch.zeros(1, 1, 8, 8); img[0, 0, 2, 2] = 1.0             # one bright pixel in the corner of its window
+base = nn.MaxPool2d(2)(img)
+for dy in (0, 1):
+    for dx in (0, 1, 2):
+        moved = nn.MaxPool2d(2)(torch.roll(img, (dy, dx), (2, 3)))
+        print(f"shift ({dy},{dx}): pooled output identical = {torch.equal(moved, base)}")`,
+      out: `shift (0,0): pooled output identical = True
+shift (0,1): pooled output identical = True
+shift (0,2): pooled output identical = False
+shift (1,0): pooled output identical = True
+shift (1,1): pooled output identical = True
+shift (1,2): pooled output identical = False` } /* end program:2 */,
 
     { t: "callout", kind: "trap", title: "\"A degree of\" is doing a lot of work",
-      body: [{ t: "p", text: "A 2×2 max pool is invariant to a shift that keeps the peak inside the same window, and not otherwise — here three of the four one-pixel shifts moved the activation across a window boundary and changed the output. So pooling buys tolerance measured in single pixels per layer, not real robustness to an object moving. What gives a classifier genuine position independence is the **global** average pool at the end, which has no windows left to cross. Augmentation is what handles anything larger (lesson 2.6)." }] },
+      body: [{ t: "p", text: "A 2×2 max pool is invariant to a shift that keeps the peak inside the same window, and not otherwise — here every shift that stays inside the 2×2 window leaves the output untouched, and both two-pixel shifts cross a boundary and change it. So pooling buys tolerance measured in single pixels per layer, not real robustness to an object moving. What gives a classifier genuine position independence is the **global** average pool at the end, which has no windows left to cross. Augmentation is what handles anything larger (lesson 2.6)." }] },
 
     { t: "h2", n: "03", text: "Global average pooling", id: "gap" },
 
     { t: "p", text: "The classic ending was to flatten the final feature map and feed it to a fully connected layer. Modern networks average each channel down to a single number instead — one value per channel, no spatial extent, and no parameters at all." },
 
-    { t: "out", text: `  flatten 512x7x7 -> FC(25088, 1000) : 25,089,000  (actual 25,089,000)
-  GAP -> 512 -> FC(512, 1000)              : 513,000  (actual 513,000)
-  saving: 24,576,000 parameters, a factor of 49
-  GAP shape: (2, 512, 7, 7) -> (2, 512, 1, 1) -> flatten (2, 512)
-  GAP has parameters: 0` },
+    /* program:3 */ { t: "code", lang: "python", title: "Flatten-and-dense against global average pooling (executed)", code: `count = lambda m: sum(p.numel() for p in m.parameters())
+fc, gap = nn.Linear(512 * 7 * 7, 1000), nn.Linear(512, 1000)
+print(f"flatten 512x7x7 -> Linear(25088, 1000) : {count(fc):>10,}")
+print(f"GAP -> 512      -> Linear(512, 1000)   : {count(gap):>10,}   {count(fc) / count(gap):.0f}x fewer")
+h = torch.randn(2, 512, 7, 7)
+print("GAP:", tuple(h.shape), "->", tuple(nn.AdaptiveAvgPool2d(1)(h).shape), "-> flatten", tuple(nn.AdaptiveAvgPool2d(1)(h).flatten(1).shape), "  its own parameters:", count(nn.AdaptiveAvgPool2d(1)))`,
+      out: `flatten 512x7x7 -> Linear(25088, 1000) : 25,089,000
+GAP -> 512      -> Linear(512, 1000)   :    513,000   49x fewer
+GAP: (2, 512, 7, 7) -> (2, 512, 1, 1) -> flatten (2, 512)   its own parameters: 0` } /* end program:3 */,
 
     { t: "p", text: "**Twenty-four and a half million parameters removed from a single layer.** In the original VGG those fully connected layers were most of the network's weights, and almost all of its overfitting. Replacing them costs nothing — global average pooling has no parameters to learn — and it also frees the network from a fixed input size, since averaging works on any spatial extent." },
 
@@ -100,14 +114,24 @@ EC.receiveLesson({
 
     { t: "p", text: "The design rule is one sentence: **as spatial dimensions fall, channel count rises.** Each halving of height and width is matched by a doubling of channels, so the amount of information per layer stays roughly constant while what it represents becomes more abstract." },
 
-    { t: "out", text: `  input                (3, 224, 224)
-  after MaxPool2d          (64, 112, 112)
-  after MaxPool2d          (128, 56, 56)
-  after MaxPool2d          (256, 28, 28)
-  after MaxPool2d          (512, 14, 14)
-  after AdaptiveAvgPool2d  (512, 1, 1)
-  after Flatten            (512,)
-  backbone parameters: 1,552,896` },
+    /* program:4 */ { t: "code", lang: "python", title: "A four-block backbone, shape by shape (executed)", code: `def block(c_in, c_out):
+    return [nn.Conv2d(c_in, c_out, 3, padding=1, bias=False), nn.BatchNorm2d(c_out), nn.ReLU(), nn.MaxPool2d(2)]
+net = nn.Sequential(*block(3, 64), *block(64, 128), *block(128, 256), *block(256, 512), nn.AdaptiveAvgPool2d(1), nn.Flatten())
+t = torch.zeros(1, 3, 224, 224)
+print(f"{'input':24s}", tuple(t.shape[1:]))
+for layer in net:
+    t = layer(t)
+    if not isinstance(layer, (nn.Conv2d, nn.BatchNorm2d, nn.ReLU)):
+        print(f"after {type(layer).__name__:18s}", tuple(t.shape[1:]))
+print(f"backbone parameters: {count(net):,}")`,
+      out: `input                    (3, 224, 224)
+after MaxPool2d          (64, 112, 112)
+after MaxPool2d          (128, 56, 56)
+after MaxPool2d          (256, 28, 28)
+after MaxPool2d          (512, 14, 14)
+after AdaptiveAvgPool2d  (512, 1, 1)
+after Flatten            (512,)
+backbone parameters: 1,551,936` } /* end program:4 */,
 
     { t: "dl", items: [
       ["Double channels when you halve space", "224→112 goes with 3→64, then 112→56 with 64→128. Keeps the computation per stage roughly level."],
@@ -133,21 +157,32 @@ EC.receiveLesson({
 
     { t: "math", tex: "\\text{RF}(l) = \\text{RF}(l-1) + (k_l - 1)\\prod_{i<l} s_i" },
 
-    { t: "out", text: `  1 layer(s) of 3x3, stride 1 -> receptive field 3x3
-  2 layer(s) of 3x3, stride 1 -> receptive field 5x5
-  3 layer(s) of 3x3, stride 1 -> receptive field 7x7
-  5 layer(s) of 3x3, stride 1 -> receptive field 11x11` },
+    /* program:5 */ { t: "code", lang: "python", title: "Receptive field, layer by layer (executed)", code: `def receptive_field(kernels, strides):
+    rf, jump, out = 1, 1, []
+    for k, s in zip(kernels, strides):
+        rf, jump = rf + (k - 1) * jump, jump * s                 # jump: input pixels between neighbouring outputs
+        out.append(rf)
+    return out
+for n in (1, 2, 3, 5):
+    r = receptive_field([3] * n, [1] * n)[-1]
+    print(f"{n} layers of 3x3, stride 1 -> {r}x{r}")`,
+      out: `1 layers of 3x3, stride 1 -> 3x3
+2 layers of 3x3, stride 1 -> 5x5
+3 layers of 3x3, stride 1 -> 7x7
+5 layers of 3x3, stride 1 -> 11x11` } /* end program:5 */,
 
     { t: "p", text: "Two stacked 3×3 convolutions see a 5×5 patch. Three see 7×7. That equivalence is the basis of the most consequential design decision in CNN history." },
 
-    { t: "out", text: `    two 3x3 : 2 x (3^2 x 64^2) = 73,728 weights
-    one 5x5 : 5^2 x 64^2       = 102,400 weights
-    the pair uses 28% fewer, and has two non-linearities rather than one` },
+    /* program:6 */ { t: "code", lang: "python", title: "Two 3×3 layers against one 5×5 (executed)", code: `two = nn.Sequential(nn.Conv2d(64, 64, 3, bias=False), nn.Conv2d(64, 64, 3, bias=False))
+one = nn.Conv2d(64, 64, 5, bias=False)
+print(f"two 3x3: {count(two):,} weights   one 5x5: {count(one):,} weights   saving {1 - count(two) / count(one):.0%}")`,
+      out: `two 3x3: 73,728 weights   one 5x5: 102,400 weights   saving 28%` } /* end program:6 */,
 
     { t: "callout", kind: "insight", title: "Why every modern CNN is built from 3×3",
       body: [{ t: "p", text: "Two 3×3 convolutions and one 5×5 see exactly the same region, but the pair uses **28 % fewer weights** and applies **two** non-linearities instead of one — so it is cheaper and strictly more expressive. The same argument scales: three 3×3s beat one 7×7 by more. VGG's contribution was to take this seriously and use nothing but 3×3 throughout, and essentially every architecture since has agreed. The exception is the stem, where a single large kernel on the raw image is still common — ResNet's 7×7." }] },
 
-    { t: "out", text: `    kernels 3,3,3,3 strides 1,2,1,2 -> receptive fields [3, 5, 9, 13]` },
+    /* program:7 */ { t: "code", lang: "python", title: "Strides multiply the growth (executed)", code: `print("kernels 3,3,3,3  strides 1,2,1,2 -> receptive fields", receptive_field([3, 3, 3, 3], [1, 2, 1, 2]))`,
+      out: `kernels 3,3,3,3  strides 1,2,1,2 -> receptive fields [3, 5, 9, 13]` } /* end program:7 */,
 
     { t: "p", text: "Stride compounds. The same four 3×3 layers reach 13×13 rather than 9×9 once two of them have stride 2, because every later layer's steps are measured in a coarser grid. This is why downsampling early is how networks reach a receptive field covering the whole image without needing hundreds of layers." },
 

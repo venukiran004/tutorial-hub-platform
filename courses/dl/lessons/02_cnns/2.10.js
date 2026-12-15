@@ -62,9 +62,25 @@ EC.receiveLesson({
     { t: "callout", kind: "mental", title: "Parameter sharing is the loop body",
       body: [{ t: "p", text: "`self.W` is referenced inside the loop and never indexed by `i` or `j`. That one fact *is* parameter sharing — the same weights apply at every position, which is why a convolution has `k²·C_in·C_out` parameters regardless of image size, and why a feature detected during training at the top left is detected at test time in the bottom right. Everything lesson 2.1 said about translation equivariance is a consequence of this line." }] },
 
-    { t: "out", text: `  output shapes   : numpy (2, 4, 8, 8)  torch (2, 4, 8, 8)
-  max abs diff    : 0.000e+00
-  identical       : True` },
+    /* program:1 */ { t: "code", lang: "python", title: "The NumPy layer against PyTorch, same weights and input (executed)", code: `import numpy as np, torch, torch.nn.functional as F
+np.random.seed(0)
+layer = Conv2D(3, 4, 3, stride=1, padding=1)
+X = np.random.randn(2, 3, 8, 8)
+ours = layer.forward(X)
+Xt, Wt, bt = (torch.tensor(a, requires_grad=True) for a in (X, layer.W, layer.b.ravel()))
+theirs = F.conv2d(Xt, Wt, bt, padding=1)
+print("output shapes  :", ours.shape, tuple(theirs.shape))
+print(f"forward  max |difference| = {np.abs(ours - theirs.detach().numpy()).max():.1e}")
+g = np.random.randn(*ours.shape)
+dX = layer.backward(g)
+theirs.backward(torch.tensor(g))
+for name, a, b in (("dX", dX, Xt.grad), ("dW", layer.dW, Wt.grad), ("db", layer.db.ravel(), bt.grad)):
+    print(f"backward max |{name} difference| = {np.abs(a - b.numpy()).max():.1e}")`,
+      out: `output shapes  : (2, 4, 8, 8) (2, 4, 8, 8)
+forward  max |difference| = 0.0e+00
+backward max |dX difference| = 8.9e-16
+backward max |dW difference| = 1.4e-14
+backward max |db difference| = 7.1e-15` } /* end program:1 */,
 
     { t: "p", text: "**Zero difference, not merely small.** With identical weights, biases and inputs in double precision, the two implementations perform the same operations in the same order. That is the strongest possible evidence the implementation is correct." },
 
@@ -126,15 +142,37 @@ EC.receiveLesson({
 
 
 
-    { t: "out", text: `  shapes (2, 3, 4, 4) vs (2, 3, 4, 4), identical: True` },
+    /* program:2 */ { t: "code", lang: "python", title: "Max pooling, forward and backward (executed)", code: `class MaxPool2D:
+    def __init__(self, k=2): self.k = k
+    def forward(self, X):
+        B, C, H, W = X.shape; k = self.k
+        self.shape = X.shape
+        w = X.reshape(B, C, H // k, k, W // k, k).transpose(0, 1, 2, 4, 3, 5).reshape(B, C, H // k, W // k, k * k)
+        self.idx = w.argmax(-1)                                  # remember which element won
+        return np.take_along_axis(w, self.idx[..., None], -1)[..., 0]
+    def backward(self, dout):
+        B, C, H, W = self.shape; k = self.k
+        g = np.zeros((*dout.shape, k * k))
+        np.put_along_axis(g, self.idx[..., None], dout[..., None], -1)   # only the winner gets gradient
+        return g.reshape(B, C, H // k, W // k, k, k).transpose(0, 1, 2, 4, 3, 5).reshape(B, C, H, W)
+X = np.random.randn(2, 3, 8, 8); pool = MaxPool2D()
+Xt = torch.tensor(X, requires_grad=True); ref = F.max_pool2d(Xt, 2)
+out = pool.forward(X); ref.sum().backward()
+print("shapes", out.shape, tuple(ref.shape), " forward identical:", np.array_equal(out, ref.detach().numpy()),
+      " backward identical:", np.array_equal(pool.backward(np.ones_like(out)), Xt.grad.numpy()))`,
+      out: `shapes (2, 3, 4, 4) (2, 3, 4, 4)  forward identical: True  backward identical: True` } /* end program:2 */,
 
     { t: "p", text: "The max pool needs no parameters and no initialisation — but it does need to remember *which* element was the max if you want its backward pass, since the gradient flows only to that element and all others receive zero. Most treatments give the forward pass only." },
 
-    { t: "out", text: `  Conv2D(  3, 64, 3): target std 0.2722, actual 0.2631, bias all zero = True
-  Conv2D( 64, 64, 3): target std 0.0589, actual 0.0589, bias all zero = True
-  Conv2D(256, 64, 3): target std 0.0295, actual 0.0295, bias all zero = True` },
+    /* program:3 */ { t: "code", lang: "python", title: "The initial scale, predicted and measured (executed)", code: `np.random.seed(0)
+for c_in, c_out in ((3, 64), (64, 64), (256, 64)):
+    layer = Conv2D(c_in, c_out, 3)
+    print(f"Conv2D({c_in:3d}, {c_out}, 3): target std {np.sqrt(2 / (c_in * 9)):.4f}, actual {layer.W.std():.4f}, biases all zero: {not layer.b.any()}")`,
+      out: `Conv2D(  3, 64, 3): target std 0.2722, actual 0.2665, biases all zero: True
+Conv2D( 64, 64, 3): target std 0.0589, actual 0.0587, biases all zero: True
+Conv2D(256, 64, 3): target std 0.0295, actual 0.0294, biases all zero: True` } /* end program:3 */,
 
-    { t: "p", text: "He initialisation with `fan_in = C_in · k²`: each output unit sums that many inputs, so the weight scale must shrink as the square root of the fan-in to keep activation variance stable through depth — exactly the argument from lesson 1.7, with the fan-in redefined for a convolution." },
+    { t: "p", text: "He initialisation with `fan_in = C_in · k²`: each output unit sums that many inputs, so the weight scale must shrink as the square root of the fan-in to keep activation variance stable through depth — exactly the argument from lesson 1.6, with the fan-in redefined for a convolution." },
 
     { t: "h2", n: "04", text: "What the framework actually buys", id: "speed" },
 
@@ -148,18 +186,23 @@ EC.receiveLesson({
 
 
 
-    { t: "out", text: `  input (8,64,32,32), 3x3 64->64  [0.30 GMAC]
-    numpy loop (float64)   :     34.6 ms
-    nn.Conv2d  (float32)   :      2.5 ms
-    PyTorch is  13.7x faster
-
-  input (16,128,56,56), 3x3 128->128  [7.40 GMAC]
-    numpy loop (float64)   :    792.2 ms
-    nn.Conv2d  (float32)   :    587.6 ms
-    PyTorch is   1.3x faster` },
+    /* program:4 */ { t: "code", lang: "python", title: "How fast is it? (executed on one CPU; your milliseconds will differ)", code: `import time
+def ms(fn, n=3):
+    fn(); t = time.perf_counter()
+    for _ in range(n): fn()
+    return (time.perf_counter() - t) / n * 1000
+for shape, c in (((8, 64, 32, 32), 64), ((16, 128, 56, 56), 128)):
+    X = np.random.randn(*shape); ours = Conv2D(c, c, 3, padding=1)
+    conv, Xt = nn.Conv2d(c, c, 3, padding=1), torch.tensor(X, dtype=torch.float32)
+    with torch.no_grad():
+        a, b = ms(lambda: ours.forward(X)), ms(lambda: conv(Xt))
+    macs = shape[0] * shape[2] * shape[3] * c * c * 9
+    print(f"input {str(shape):18s} {macs / 1e9:5.2f} G multiply-adds   NumPy {a:7.1f} ms   nn.Conv2d {b:6.1f} ms   {a / b:5.1f}x")`,
+      out: `input (8, 64, 32, 32)     0.30 G multiply-adds   NumPy    42.0 ms   nn.Conv2d    3.0 ms    14.2x
+input (16, 128, 56, 56)   7.40 G multiply-adds   NumPy  1450.9 ms   nn.Conv2d   63.5 ms    22.8x` } /* end program:4 */,
 
     { t: "callout", kind: "insight", title: "The implementation is better than 'from scratch' suggests",
-      body: [{ t: "p", text: "A 13.7× gap at small sizes narrowing to 1.3× at large ones is not what people expect, and the reason is that this NumPy version is already well vectorised. The Python loop runs `H_out × W_out` times — 1,024 iterations for a 32×32 output — and each iteration is a single large `tensordot` that BLAS executes efficiently across the whole batch and all channels. A genuinely naive implementation with six nested Python loops over batch, channels and kernel positions would be thousands of times slower. So the honest lesson is that the framework's advantage on CPU is real but moderate; the transformative gains come from the GPU, from fused kernels, and from autograd writing the backward pass you just spent twenty lines on." }] },
+      body: [{ t: "p", text: "Repeated runs put PyTorch 13 to 17 times ahead on the small input and 21 to 25 times ahead on the large one. That is a much smaller gap than people expect from 'Python against C++', because this NumPy version is already well vectorised. The Python loop runs `H_out × W_out` times — 1,024 iterations for a 32×32 output — and each iteration is a single large `tensordot` that BLAS executes efficiently across the whole batch and all channels. A genuinely naive implementation with six nested Python loops over batch, channels and kernel positions would be hundreds of times slower again. The comparison is also slightly unfair to NumPy: it works in float64 here and PyTorch in float32. So the framework's advantage on a CPU is about one order of magnitude, and larger gains come from the GPU, from fused kernels, and from autograd writing the backward pass you just spent twenty lines on." }] },
 
     { t: "exercise", kind: "practice", title: "Complete the library", difficulty: "advanced", minutes: 50,
       prompt: "Add the backward pass for MaxPool2D — the gradient goes only to the position that was the maximum in each window. Then add a ReLU and a Linear layer, assemble a small network, and train it on a handful of digits to confirm the loss falls. Gradient-check every layer against PyTorch autograd before training anything. Finally, implement the im2col trick: reshape the input so the convolution becomes a single matrix multiply, and measure the speedup against the loop version.",
@@ -299,7 +342,7 @@ loop 23 ms   im2col 13 ms   speed-up 1.8x   max diff 6.2e-15`,
     "Verified against autograd: dW 1.1e-14, db 7.1e-15, dX 8.9e-16 — float64 round-off.",
     "Using `=` instead of `+=` inside the backward loop silently gives the gradient from one position only.",
     "He init uses `fan_in = C_in · k²`; biases start at zero.",
-    "PyTorch is 13.7× faster at small sizes but only 1.3× at large ones — the tensordot is already well vectorised."
+    "PyTorch was roughly 15 to 25 times faster on this CPU. Six nested Python loops would be far further behind; the tensordot is what keeps the gap that small."
   ],
 
   quiz: { title: "Check your understanding", questions: [
@@ -315,10 +358,10 @@ loop 23 ms   im2col 13 ms   speed-up 1.8x   max diff 6.2e-15`,
       options: ["Yes, ones are a valid gradient", "No: errors can cancel in the sum", "Yes, if the shapes match", "No, ones cause overflow"],
       answer: 1,
       why: "A uniform upstream gradient is symmetric, and that symmetry can mask transposed or misrouted indices whose errors cancel in the sum. Random upstream gradients break the symmetry and expose them. With float64 you should see agreement around 1e-14; anything substantially larger is a real bug rather than round-off." },
-    { stem: "Why is PyTorch only 1.3× faster than this NumPy version on a large input?",
+    { stem: "Why is PyTorch only about 20× faster than this NumPy version, and not thousands of times?",
       options: ["PyTorch is poorly optimised", "NumPy is already vectorised", "The input was too small", "NumPy uses the GPU"],
       answer: 1,
-      why: "The Python loop runs only over output positions; batch, channels and kernel are all handled inside a single `tensordot` that BLAS executes efficiently. A naive six-loop implementation would be thousands of times slower. The framework's decisive advantages are the GPU, fused kernels and autograd — not raw CPU arithmetic." }
+      why: "The Python loop runs only over output positions; batch, channels and kernel are all handled inside a single `tensordot` that BLAS executes efficiently. A naive six-loop implementation would be hundreds of times slower than this one. PyTorch still wins clearly, because it makes one optimised call for the whole layer where NumPy makes one per output position." }
   ] },
 
   interview: { title: "Interview", sub: "Implementation questions", questions: [
@@ -330,6 +373,6 @@ loop 23 ms   im2col 13 ms   speed-up 1.8x   max diff 6.2e-15`,
       answer: [{ t: "p", text: "Build the equivalent layer in PyTorch, copy the weights across, run both forward, then backward with the *same random* upstream gradient, and compare all three gradients. I did exactly this and got dW at 1.1e-14, db at 7.1e-15 and dX at 8.9e-16 — float64 round-off, so the implementation is right. Two details matter. Use random upstream gradients rather than ones, because a uniform gradient is symmetric and can hide indexing errors whose per-element mistakes cancel in the sum. And work in float64, so that round-off sits around 1e-15 and any real bug stands out clearly instead of hiding in float32 noise around 1e-6." }] },
     { level: "Senior", q: "Why do production frameworks use im2col rather than the loop above?",
       strong: "It turns the convolution into a single matrix multiply, the most optimised routine available, at a memory cost.",
-      answer: [{ t: "p", text: "im2col unfolds every receptive field into a row, producing a (B·H_out·W_out, C·k·k) matrix; the convolution is then one GEMM against the reshaped weights. That matters because matrix multiply is the single most heavily optimised routine in numerical computing, with decades of cache-blocking and vectorisation work behind it, and on a GPU it maps directly onto tensor cores. The cost is memory — at stride 1 each input pixel is duplicated up to `k²` times, so the unfolded matrix is roughly nine times the input for a 3×3 kernel. That is why frameworks pick between im2col, FFT-based and Winograd algorithms depending on kernel size and available memory. Worth adding that the loop version isn't as bad as people assume: I measured PyTorch only 1.3× faster on a large input, because a tensordot per position is already BLAS-backed. The framework's real wins are the GPU, kernel fusion, and not having to write the backward pass at all." }] }
+      answer: [{ t: "p", text: "im2col unfolds every receptive field into a row, producing a (B·H_out·W_out, C·k·k) matrix; the convolution is then one GEMM against the reshaped weights. That matters because matrix multiply is the single most heavily optimised routine in numerical computing, with decades of cache-blocking and vectorisation work behind it, and on a GPU it maps directly onto tensor cores. The cost is memory — at stride 1 each input pixel is duplicated up to `k²` times, so the unfolded matrix is roughly nine times the input for a 3×3 kernel. That is why frameworks pick between im2col, FFT-based and Winograd algorithms depending on kernel size and available memory. Worth adding that the loop version isn't as bad as people assume: I measured PyTorch roughly 15 to 25 times faster on a CPU, not thousands, because a tensordot per position is already BLAS-backed. On top of that the framework gives you the GPU, kernel fusion, and a backward pass you do not have to write." }] }
   ] }
 });

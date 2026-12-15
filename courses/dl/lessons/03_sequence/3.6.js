@@ -37,9 +37,16 @@ EC.receiveLesson({
       ],
       edges: [["f1", "f2"], ["f2", "f3"], ["b3", "b2"], ["b2", "b1"], ["f3", "o"], ["b1", "o"]] },
 
-    { t: "out", text: `  unidirectional: output (2, 6, 16), h_n (1, 2, 16), 1,792 params
-  bidirectional : output (2, 6, 32), h_n (2, 2, 16), 3,584 params
-  exactly 2x the parameters: 2.00x` },
+    /* program:1 */ { t: "code", lang: "python", title: "Shapes and parameters (executed)", code: `import torch, torch.nn as nn
+count = lambda m: sum(p.numel() for p in m.parameters())
+torch.manual_seed(0)
+x = torch.randn(2, 6, 10)
+uni, bi = nn.LSTM(10, 16, batch_first=True), nn.LSTM(10, 16, batch_first=True, bidirectional=True)
+for name, m in (("unidirectional", uni), ("bidirectional ", bi)):
+    out, (h_n, _) = m(x)
+    print(f"{name}: output {tuple(out.shape)}, h_n {tuple(h_n.shape)}, {count(m):,} parameters")`,
+      out: `unidirectional: output (2, 6, 16), h_n (1, 2, 16), 1,792 parameters
+bidirectional : output (2, 6, 32), h_n (2, 2, 16), 3,584 parameters` } /* end program:1 */,
 
     { t: "p", text: "The motivating example is disambiguation. *\"The bank of the ___\"* is genuinely ambiguous read left to right; *\"the bank of the river\"* is not. A forward-only model at the word *bank* has no access to the evidence that resolves it. For named entity recognition, part-of-speech tagging and sentence classification that access is often decisive." },
 
@@ -55,8 +62,11 @@ EC.receiveLesson({
 
     { t: "p", text: "Change **only the final input** and look at what happens to the output at position 0:" },
 
-    { t: "out", text: `  unidirectional : changed by 0.000e+00  (causal - the future cannot reach the past)
-  bidirectional  : changed by 9.387e-02  (NOT causal - t=0 sees the whole sequence)` },
+    /* program:2 */ { t: "code", lang: "python", title: "Change the last input, watch the first output (executed)", code: `y = x.clone(); y[:, -1] += 1.0
+for name, m in (("unidirectional", uni), ("bidirectional ", bi)):
+    print(f"{name}: output at t=0 changed by {(m(x)[0][:, 0] - m(y)[0][:, 0]).abs().max():.3e}")`,
+      out: `unidirectional: output at t=0 changed by 0.000e+00
+bidirectional : output at t=0 changed by 2.387e-02` } /* end program:2 */,
 
     { t: "callout", kind: "crit", title: "This rules out generation and streaming entirely",
       body: [{ t: "p", text: "Exactly zero against 9.4e-02 is the whole story. In a bidirectional model, the representation at position 0 depends on input at position T — so if you train a language model this way it learns to predict each token from information that includes that token, scores beautifully, and generates nonsense at inference when the future does not exist. The same applies to any streaming or real-time system: the backward pass cannot start until the sequence is complete, so a bidirectional model structurally cannot emit an output until it has seen every input. Neither failure raises an error. The first shows up as a training metric that is too good; the second shows up when you try to deploy." }] },
@@ -81,9 +91,13 @@ EC.receiveLesson({
 
 
 
-    { t: "out", text: `  h_n (2, 2, 16): shape is (num_layers * num_directions, B, H)
-  h_n[0] == output[:, -1, :H] : True
-  h_n[1] == output[:,  0, H:] : True` },
+    /* program:3 */ { t: "code", lang: "python", title: "Where each direction's final state lives (executed)", code: `out, (h_n, _) = bi(x)
+print("h_n", tuple(h_n.shape), "= (layers x directions, batch, hidden)")
+print("h_n[0] == output[:, -1, :16] :", torch.allclose(h_n[0], out[:, -1, :16]))
+print("h_n[1] == output[:,  0, 16:] :", torch.allclose(h_n[1], out[:, 0, 16:]))`,
+      out: `h_n (2, 2, 16) = (layers x directions, batch, hidden)
+h_n[0] == output[:, -1, :16] : True
+h_n[1] == output[:,  0, 16:] : True` } /* end program:3 */,
 
     { t: "callout", kind: "trap", title: "The backward direction's final state lives at t = 0",
       body: [{ t: "p", text: "For a many-to-one bidirectional model you want the summary of the whole sequence, which is the forward pass at the *last* step concatenated with the backward pass at the *first* step. Reaching for `output[:, -1, :]` gives you the forward pass's genuine final state alongside the backward pass's state after it has seen only one token — half your representation is nearly empty. The correct summary is `torch.cat([h_n[-2], h_n[-1]], dim=1)`, or equivalently `torch.cat([output[:, -1, :H], output[:, 0, H:]], dim=1)`. This is one of the most common bugs in bidirectional code, and it degrades accuracy without ever failing." }] },
@@ -98,10 +112,13 @@ EC.receiveLesson({
 
 
 
-    { t: "out", text: `  1 layer(s): output (2, 6, 16), h_n (1, 2, 16),   1,792 params
-  2 layer(s): output (2, 6, 16), h_n (2, 2, 16),   3,968 params
-  3 layer(s): output (2, 6, 16), h_n (3, 2, 16),   6,144 params
-  4 layer(s): output (2, 6, 16), h_n (4, 2, 16),   8,320 params` },
+    /* program:4 */ { t: "code", lang: "python", title: "Stacking layers (executed)", code: `for n in (1, 2, 3, 4):
+    m = nn.LSTM(10, 16, num_layers=n, batch_first=True); out, (h_n, _) = m(x)
+    print(f"{n} layer(s): output {tuple(out.shape)}, h_n {tuple(h_n.shape)}, {count(m):>6,} parameters")`,
+      out: `1 layer(s): output (2, 6, 16), h_n (1, 2, 16),  1,792 parameters
+2 layer(s): output (2, 6, 16), h_n (2, 2, 16),  3,968 parameters
+3 layer(s): output (2, 6, 16), h_n (3, 2, 16),  6,144 parameters
+4 layer(s): output (2, 6, 16), h_n (4, 2, 16),  8,320 parameters` } /* end program:4 */,
 
     { t: "p", text: "Each layer's output sequence becomes the next layer's input sequence, so lower layers learn local patterns and higher ones learn longer-range structure — the temporal analogue of the spatial hierarchy in lesson 2.2. Note that **`output` is always the top layer only**, whatever the depth; `h_n` is where the per-layer states live." },
 
@@ -122,16 +139,21 @@ EC.receiveLesson({
 
 
 
-    { t: "out", text: `  num_layers=3, dropout=0.5, train mode: two passes differ by 4.212e-02
-  same model in eval mode                : 0.000e+00` },
+    /* program:5 */ { t: "code", lang: "python", title: "Dropout acts between layers, and only in training mode (executed)", code: `m = nn.LSTM(10, 16, num_layers=3, dropout=0.5, batch_first=True)
+print(f"train mode, same input twice: outputs differ by {(m(x)[0] - m(x)[0]).abs().max():.3e}")
+m.eval()
+print(f"eval mode , same input twice: outputs differ by {(m(x)[0] - m(x)[0]).abs().max():.3e}")`,
+      out: `train mode, same input twice: outputs differ by 5.349e-02
+eval mode , same input twice: outputs differ by 0.000e+00` } /* end program:5 */,
 
     { t: "p", text: "PyTorch's `dropout` argument applies **between layers**, never on the recurrent connections. That distinction matters: dropping recurrent connections randomly at each timestep injects noise into the memory path itself and disrupts exactly the temporal dependencies you are trying to learn. Variational dropout — the same mask reused at every timestep — is the technique that makes recurrent dropout work, and it is not what this argument does." },
 
     { t: "callout", kind: "trap", title: "`dropout` on a single-layer RNN does nothing",
       body: [{ t: "p", text: "With `num_layers=1` there is no between-layer position to apply it, so PyTorch emits a warning and ignores the argument entirely. People set it, see the warning scroll past in a busy log, and believe their model is regularised when it is not. If you need dropout around a single-layer RNN, apply an explicit `nn.Dropout` to the embeddings going in or the output coming out." }] },
 
-    { t: "out", text: `  3 layers, bidirectional: output (2, 6, 32), h_n (6, 2, 16)
-  h_n has 6 rows = num_layers(3) x num_directions(2)` },
+    /* program:6 */ { t: "code", lang: "python", title: "Three layers, two directions (executed)", code: `m = nn.LSTM(10, 16, num_layers=3, batch_first=True, bidirectional=True); out, (h_n, _) = m(x)
+print(f"output {tuple(out.shape)}, h_n {tuple(h_n.shape)}: 3 layers x 2 directions = {h_n.shape[0]} rows")`,
+      out: `output (2, 6, 32), h_n (6, 2, 16): 3 layers x 2 directions = 6 rows` } /* end program:6 */,
 
     { t: "exercise", kind: "practice", title: "Prove the causality violation", difficulty: "intermediate", minutes: 30,
       prompt: "Build a unidirectional and a bidirectional LSTM. Perturb only the last timestep of the input and measure how much each model's output changes at position 0 — confirm one is exactly zero and the other is not. Then train a bidirectional model as a next-token language model and compare its training perplexity against a unidirectional one; explain the gap. Finally, build a many-to-one bidirectional classifier two ways — using `output[:, -1, :]` and using the correct concatenation — and compare accuracy.",

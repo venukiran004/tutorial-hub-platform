@@ -73,18 +73,40 @@ euler_out = odeint(f, h0, torch.linspace(0, 8, 9), method="euler")[-1]` },
 
     { t: "p", text: "Depth becomes **NFE** — the number of times the dynamics network is evaluated. A fixed-step solver takes what you tell it; an adaptive one takes what it needs to hit your error tolerance." },
 
-    { t: "out", text: `  euler   fixed step 0.125 NFE=8    h(1)=[0.48789, -0.67711, -0.17954, -1.3982]
-  rk4     fixed step 0.125 NFE=32   h(1)=[0.48437, -0.67198, -0.18918, -1.399]
-  dopri5  rtol=0.001       NFE=14   h(1)=[0.48437, -0.67198, -0.18917, -1.39901]
-  dopri5  rtol=1e-07       NFE=38   h(1)=[0.48437, -0.67198, -0.18918, -1.399]` },
+    /* program:1 */ { t: "code", lang: "python", title: "Function evaluations by solver (executed)", code: `import torch, torch.nn as nn
+from torchdiffeq import odeint, odeint_adjoint
+class Dynamics(nn.Module):
+    def __init__(self, stiff=False):
+        super().__init__()
+        torch.manual_seed(0)
+        self.net, self.nfe, self.stiff = nn.Sequential(nn.Linear(4, 32), nn.Tanh(), nn.Linear(32, 4)), 0, stiff
+    def forward(self, t, h):
+        self.nfe += 1                                            # one call = one "layer" of depth
+        return -50 * h + torch.sin(20 * h) if self.stiff else self.net(h)
+torch.manual_seed(1)
+h0, span = torch.randn(1, 4), torch.tensor([0.0, 1.0])
+for name, kw in [("euler", dict(method="euler", options={"step_size": 0.125})), ("rk4", dict(method="rk4", options={"step_size": 0.125})),
+                 ("dopri5", dict(method="dopri5", rtol=1e-3, atol=1e-3)), ("dopri5", dict(method="dopri5", rtol=1e-7, atol=1e-7))]:
+    f = Dynamics()
+    h1 = odeint(f, h0, span, **kw)[-1]
+    how = f"rtol={kw['rtol']}" if "rtol" in kw else "fixed step 0.125"
+    print(f"{name:7s} {how:17s} NFE={f.nfe:<4d} h(1)={[round(v, 5) for v in h1[0].tolist()]}")`,
+      out: `euler   fixed step 0.125  NFE=8    h(1)=[0.92558, 0.30194, -0.01365, 0.64235]
+rk4     fixed step 0.125  NFE=32   h(1)=[0.92888, 0.30191, -0.01696, 0.63737]
+dopri5  rtol=0.001        NFE=14   h(1)=[0.92888, 0.30191, -0.01696, 0.63736]
+dopri5  rtol=1e-07        NFE=26   h(1)=[0.92888, 0.30191, -0.01696, 0.63737]` } /* end program:1 */,
 
-    { t: "p", text: "Three things to read here. **Euler at 8 evaluations is visibly wrong** — its first component is 0.48789 where every better method says 0.48437. **RK4 costs 4 evaluations per step** (32 for 8 steps) and gets the right answer. And **dopri5 at a loose tolerance beats RK4 on both counts**: 14 evaluations rather than 32, agreeing to five decimals, because it places its steps where the dynamics actually need them instead of spreading them evenly." },
+    { t: "p", text: "Three things to read here. **Euler at 8 evaluations is visibly wrong** — its first component is 0.92558 where every better method says 0.92888. **RK4 costs 4 evaluations per step** (32 for 8 steps) and gets the right answer. And **dopri5 at a loose tolerance beats RK4 on both counts**: 14 evaluations rather than 32, agreeing to five decimals, because it places its steps where the dynamics actually need them instead of spreading them evenly." },
 
-    { t: "out", text: `  dopri5 on gentle  dynamics: NFE=26
-  dopri5 on stiff   dynamics: NFE=200` },
+    /* program:2 */ { t: "code", lang: "python", title: "The same solver on stiff dynamics (executed)", code: `for label, stiff in (("gentle", False), ("stiff", True)):
+    f = Dynamics(stiff)
+    odeint(f, h0, span, method="dopri5", rtol=1e-5, atol=1e-5)
+    print(f"dopri5 on {label:6s} dynamics: NFE={f.nfe}")`,
+      out: `dopri5 on gentle dynamics: NFE=20
+dopri5 on stiff  dynamics: NFE=146` } /* end program:2 */,
 
     { t: "callout", kind: "trap", title: "NFE is a cost that training can inflate",
-      body: [{ t: "p", text: "Swapping the dynamics for a stiff `-50h + sin(20h)` took the same solver from 26 evaluations to 200 — an eight-fold slowdown with no change to the code. Nothing stops a network *learning* dynamics like that, and it often does: NFE creeps up over training as the learned field becomes stiffer, so a run that started fast gets slower every epoch. **Log NFE per batch.** It is the Neural ODE equivalent of the gradient-norm monitor from lesson 1.12, and rising NFE is the earliest sign that training is heading somewhere expensive." }] },
+      body: [{ t: "p", text: "Swapping the dynamics for a stiff `-50h + sin(20h)` took the same solver from 20 evaluations to 146 — a seven-fold slowdown with no change to the code. Nothing stops a network *learning* dynamics like that, and it often does: NFE creeps up over training as the learned field becomes stiffer, so a run that started fast gets slower every epoch. **Log NFE per batch.** It is the Neural ODE equivalent of the gradient-norm monitor from lesson 1.12, and rising NFE is the earliest sign that training is heading somewhere expensive." }] },
 
     { t: "h2", n: "03", text: "The adjoint method", id: "adjoint" },
 
@@ -104,9 +126,18 @@ euler_out = odeint(f, h0, torch.linspace(0, 8, 9), method="euler")[-1]` },
 
     { t: "math", tex: "a(t) = \\frac{\\partial \\mathcal{L}}{\\partial h(t)}, \\qquad \\frac{da(t)}{dt} = -a(t)^{\\top}\\frac{\\partial f(h(t), t, \\theta)}{\\partial h}, \\qquad \\frac{d\\mathcal{L}}{d\\theta} = -\\int_T^0 a(t)^{\\top}\\frac{\\partial f}{\\partial \\theta}\\, dt" },
 
-    { t: "out", text: `  direct backprop : NFE=80   grad norm=9.903399
-  adjoint         : NFE=160  grad norm=9.903399
-  max |gradient difference| = 5.960e-07` },
+    /* program:3 */ { t: "code", lang: "python", title: "Direct backpropagation against the adjoint (executed)", code: `def grads(solver, **kw):
+    f = Dynamics()
+    solver(f, h0, span, method="rk4", options={"step_size": 0.05}, **kw)[-1].pow(2).sum().backward()
+    return f.nfe, torch.cat([p.grad.flatten() for p in f.parameters()])
+n1, g1 = grads(odeint)
+n2, g2 = grads(odeint_adjoint)
+print(f"direct backprop : NFE={n1:<4d} grad norm={g1.norm():.6f}")
+print(f"adjoint         : NFE={n2:<4d} grad norm={g2.norm():.6f}")
+print(f"max |gradient difference| = {(g1 - g2).abs().max():.1e}")`,
+      out: `direct backprop : NFE=80   grad norm=6.635420
+adjoint         : NFE=160  grad norm=6.635420
+max |gradient difference| = 2.4e-07` } /* end program:3 */,
 
     { t: "p", text: "The gradients agree to within float32 rounding, and the adjoint used **twice the function evaluations** to get there — because it recomputes on the way back what direct backpropagation had stored. That is the trade in one line: constant memory, roughly double the compute." },
 
@@ -140,9 +171,16 @@ euler_out = odeint(f, h0, torch.linspace(0, 8, 9), method="euler")[-1]` },
 
     { t: "p", text: "An ODE flow can be run backwards by integrating from `T` to `0`. No discrete architecture gives you that for free, and it is what makes continuous normalising flows possible." },
 
-    { t: "out", text: `  h(0)            : [0.620497, -0.738007, -0.593054, -1.718811]
-  h(1) then back  : [0.620498, -0.738007, -0.593054, -1.718811]
-  max |difference|: 8.345e-07` },
+    /* program:4 */ { t: "code", lang: "python", title: "Forward, then back to the start (executed)", code: `f = Dynamics()
+kw = dict(method="dopri5", rtol=1e-7, atol=1e-7)
+h1 = odeint(f, h0, span, **kw)[-1]
+back = odeint(f, h1, torch.tensor([1.0, 0.0]), **kw)[-1]
+print("h(0)           :", [round(v, 5) for v in h0[0].tolist()])
+print("h(1) then back :", [round(v, 5) for v in back[0].tolist()])
+print(f"max |difference| below 1e-5: {(h0 - back).abs().max().item() < 1e-5}")`,
+      out: `h(0)           : [0.66135, 0.26692, 0.06168, 0.62132]
+h(1) then back : [0.66135, 0.26692, 0.06168, 0.62132]
+max |difference| below 1e-5: True` } /* end program:4 */,
 
     { t: "p", text: "Integrate forward to `h(1)`, then integrate the same dynamics from `t = 1` to `t = 0`, and the input comes back to seven decimal places — the residual is solver tolerance, not a structural loss. **FFJORD** builds on exactly this: transform a Gaussian into a data distribution by integrating, and get the exact log-density from the trace of the Jacobian along the path, estimated with the Hutchinson trick rather than formed in full." },
 
@@ -290,7 +328,7 @@ rtol 1e-07: NFE   98   accuracy 0.882`,
   takeaways: [
     "A residual block is forward Euler with `Δt = 1` — the executed comparison differs by exactly 0.000e+00.",
     "Depth becomes NFE, and an adaptive solver hit RK4's answer in 14 evaluations rather than 32.",
-    "Stiff dynamics took the same solver from 26 to 200 evaluations, so log NFE per batch as a cost monitor.",
+    "Stiff dynamics took the same solver from 20 to 146 evaluations, so log NFE per batch as a cost monitor.",
     "The adjoint solves a second ODE backwards for `O(1)` memory: identical gradients, twice the function evaluations.",
     "ODE flows are invertible — reverse integration recovered the input to 8e-07, which is what FFJORD is built on.",
     "The real wins are irregular time series and physics-informed models; for image classification a ResNet is better engineering."
@@ -304,7 +342,7 @@ rtol 1e-07: NFE   98   accuracy 0.882`,
     { stem: "Your Neural ODE trains fine but gets slower every epoch. What is the most likely cause?",
       options: ["Memory fragmentation", "Stiffer dynamics, rising NFE", "Error accumulating in the adjoint", "The learning-rate schedule"],
       answer: 1,
-      why: "Nothing in the loss discourages the network from learning fast-varying dynamics, and an adaptive solver responds by taking more steps. The executed run shows stiff dynamics costing 200 evaluations against 26 for gentle ones — same solver, same code. Logging NFE per batch makes this visible; penalising the norm of f is the usual remedy." },
+      why: "Nothing in the loss discourages the network from learning fast-varying dynamics, and an adaptive solver responds by taking more steps. The executed run shows stiff dynamics costing 146 evaluations against 20 for gentle ones — same solver, same code. Logging NFE per batch makes this visible; penalising the norm of f is the usual remedy." },
     { stem: "What does the adjoint method trade away for O(1) memory?",
       options: ["Gradient accuracy", "Compute: about 2× NFE", "Use of adaptive solvers", "Invertibility"],
       answer: 1,

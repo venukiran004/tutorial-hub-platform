@@ -64,10 +64,18 @@ EC.receiveLesson({
       ],
       edges: [["v", "r"], ["r", "p"], ["p", "c", "escalate"]] },
 
-    { t: "out", text: `  RTF budget for streaming on a CPU core:
-     RTF 0.3  -> comfortable, room for the rest of the pipeline
-     RTF 0.7  -> works, but any hiccup causes audio to queue
-     RTF 1.0  -> the buffer grows without bound. Not streaming.` },
+    /* program:1 */ { t: "code", lang: "python", title: "How much audio is waiting after ten minutes (executed; a queue simulation with a 2 s stall every minute)", code: `def backlog(rtf, minutes=10, stall=2.0):
+    waiting = 0.0
+    for second in range(minutes * 60):
+        budget = 1.0 - (stall if second % 60 == 0 else 0.0)      # compute seconds available during this second
+        waiting = max(0.0, waiting + 1.0 - budget / rtf)         # one second of audio arrives, budget/rtf is processed
+    return waiting
+for rtf in (0.3, 0.7, 1.0, 1.1):
+    print(f"RTF {rtf}: {backlog(rtf):6.1f} s of audio waiting after 10 minutes")`,
+      out: `RTF 0.3:    0.0 s of audio waiting after 10 minutes
+RTF 0.7:    0.0 s of audio waiting after 10 minutes
+RTF 1.0:   20.0 s of audio waiting after 10 minutes
+RTF 1.1:   72.7 s of audio waiting after 10 minutes` } /* end program:1 */,
 
     { t: "callout", kind: "crit", title: "RTF 1.0 is not 'just fast enough'",
       body: [{ t: "p", text: "At an RTF of exactly 1.0 the system processes one second of audio per second — which sounds adequate and is in fact the point at which the input buffer grows without bound. Any momentary slowdown, any other process taking the core, any longer-than-usual utterance, and the backlog never clears. You need real headroom, and 0.3 is the figure that leaves room for feature extraction, the wake word, endpointing and whatever else shares the CPU. Quantisation to int8 typically costs a few tenths of a point of WER and buys two to four times on both size and speed, which on-device is almost always a trade worth taking." }] },

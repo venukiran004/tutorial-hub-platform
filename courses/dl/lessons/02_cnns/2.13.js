@@ -109,13 +109,44 @@ lossG.backward(); optG.step()`,
     { t: "callout", kind: "insight", title: "The non-saturating trick",
       body: [{ t: "p", text: "The objective says G should minimise `log(1 − D(G(z)))`. Early in training D easily spots fakes, so `D(G(z)) ≈ 0`, and that loss is at its flattest exactly there — the generator gets almost no gradient when it most needs one. So in practice G *maximises* `log D(G(z))` instead, which is implemented by computing binary cross-entropy against a target of 1. Same fixed point, much stronger gradient when the generator is losing. Every working implementation does this, and the original paper proposed it in a footnote." }] },
 
-    { t: "out", text: `  epoch   D(real)   D(fake)   lossD   lossG   G-output-std
-    0     0.883     0.041   0.385   4.776   0.898
-    1     0.898     0.004   0.333   6.010   0.830
-    2     0.890     0.015   0.372   6.186   0.702
-    3     0.896     0.004   0.335   6.066   0.744
-    4     0.806     0.100   0.586   5.026   0.522
-    5     0.861     0.037   0.397   4.130   0.480` },
+    /* program:1 */ { t: "code", lang: "python", title: "Six epochs on 10,000 MNIST digits at 16×16 (executed; a few minutes on a CPU)", code: `import torch, torch.nn as nn, torch.nn.functional as F
+from torchvision import datasets
+class Discriminator(nn.Module):
+    def __init__(self):
+        super().__init__()
+        self.net = nn.Sequential(
+            nn.Conv2d(1, 64, 4, 2, 1), nn.LeakyReLU(0.2),                            # 16 -> 8
+            nn.Conv2d(64, 128, 4, 2, 1), nn.BatchNorm2d(128), nn.LeakyReLU(0.2),     # 8 -> 4
+            nn.Conv2d(128, 1, 4, 1, 0), nn.Flatten(), nn.Sigmoid())                  # 4 -> 1 probability
+    def forward(self, x):
+        return self.net(x).squeeze(1)
+digits = datasets.MNIST("data", train=True, download=True).data[:10_000, None].float() / 127.5 - 1
+digits = F.interpolate(digits, size=16, mode="bilinear", antialias=True)
+torch.manual_seed(0)
+G, D, bce = Generator(), Discriminator(), nn.BCELoss()
+optG = torch.optim.Adam(G.parameters(), lr=2e-4, betas=(0.5, 0.999))
+optD = torch.optim.Adam(D.parameters(), lr=2e-4, betas=(0.5, 0.999))
+print("epoch  D(real)  D(fake)  lossD  lossG")
+for epoch in range(6):
+    log = []
+    for idx in torch.randperm(len(digits)).split(128):
+        x, b = digits[idx], len(idx)
+        pr, fake = D(x), G(torch.randn(b, 100))
+        pf = D(fake.detach())
+        lossD = bce(pr, torch.full((b,), 0.9)) + bce(pf, torch.zeros(b))
+        optD.zero_grad(); lossD.backward(); optD.step()
+        lossG = bce(D(fake), torch.ones(b))
+        optG.zero_grad(); lossG.backward(); optG.step()
+        log.append([pr.mean().item(), pf.mean().item(), lossD.item(), lossG.item()])
+    r, f, ld, lg = torch.tensor(log).mean(0).tolist()
+    print(f"{epoch:4d}   {r:6.3f}   {f:6.3f}  {ld:5.3f}  {lg:5.3f}")`,
+      out: `epoch  D(real)  D(fake)  lossD  lossG
+   0    0.852    0.104  0.475  3.352
+   1    0.895    0.010  0.339  4.907
+   2    0.885    0.020  0.356  4.730
+   3    0.768    0.139  0.620  3.330
+   4    0.634    0.264  0.878  1.775
+   5    0.563    0.332  1.065  1.420` } /* end program:1 */,
 
     { t: "h2", n: "04", text: "The equilibrium that does not arrive", id: "equilibrium" },
 
@@ -129,11 +160,13 @@ lossG.backward(); optG.step()`,
 
 
 
-    { t: "out", text: `  at a perfect Nash equilibrium D(x) = 0.5 for everything
-  measured: D(real) = 0.861, D(fake) = 0.037` },
+    /* program:2 */ { t: "code", lang: "python", title: "Against the theory (executed)", code: `print("at the theoretical equilibrium, D(x) = 0.5 for every x")
+print(f"measured over the last epoch: D(real) = {r:.3f}, D(fake) = {f:.3f}")`,
+      out: `at the theoretical equilibrium, D(x) = 0.5 for every x
+measured over the last epoch: D(real) = 0.563, D(fake) = 0.332` } /* end program:2 */,
 
     { t: "callout", kind: "warn", title: "The loss curve tells you almost nothing",
-      body: [{ t: "p", text: "Theory predicts D converges to 0.5 on everything. The measured run has the discriminator confidently correct — 0.86 on real, 0.04 on fake — after six epochs, and it is not drifting towards 0.5. This is the normal state of affairs, not a failed run. Because each network's loss is computed against the *other's current weights*, a falling generator loss can mean the generator improved or merely that the discriminator got worse. `lossG` here rose from 4.78 to 6.19 and then fell back to 4.13 while the samples were steadily improving. You cannot read progress off these curves, which is why GAN work relies on looking at samples and on metrics like FID computed against real data." }] },
+      body: [{ t: "p", text: "Theory predicts D converges to 0.5 on everything. The measured run starts with the discriminator confidently correct — 0.90 on real, 0.01 on fake in epoch 1 — and has only drifted to 0.56 and 0.33 by epoch 5. Getting closer without arriving is the normal state of affairs, not a failed run. Because each network's loss is computed against the *other's current weights*, a falling generator loss can mean the generator improved or merely that the discriminator got worse. `lossG` here rose from 3.35 to 4.91 and then fell to 1.42, and neither change tells you what the samples look like. You cannot read progress off these curves, which is why GAN work relies on looking at samples and on metrics like FID computed against real data." }] },
 
     { t: "h2", n: "05", text: "Mode collapse", id: "collapse" },
 
@@ -149,11 +182,19 @@ lossG.backward(); optG.step()`,
 
     { t: "p", text: "The characteristic GAN failure: the generator finds one output that reliably fools the discriminator and produces variations of only that, ignoring most of the data distribution. It is detectable by measuring diversity directly." },
 
-    { t: "out", text: `  mean pairwise distance between 64 samples : 7.7354
-  min  pairwise distance                    : 3.4616
-  same statistic on 64 REAL images          : 8.9560` },
+    /* program:3 */ { t: "code", lang: "python", title: "Diversity: how far apart are the samples? (executed)", code: `def spread(x):
+    d = torch.pdist(x.flatten(1)); return d.mean().item(), d.min().item()
+with torch.no_grad():
+    fakes = G(torch.randn(500, 100))
+gm, gmin = spread(fakes); rm, rmin = spread(digits[:500])
+print(f"500 generated: mean pairwise distance {gm:.2f}, smallest {gmin:.2f}")
+print(f"500 real     : mean pairwise distance {rm:.2f}, smallest {rmin:.2f}")
+print(f"ratio of means {gm / rm:.2f}")`,
+      out: `500 generated: mean pairwise distance 7.93, smallest 2.47
+500 real     : mean pairwise distance 9.04, smallest 0.81
+ratio of means 0.88` } /* end program:3 */,
 
-    { t: "p", text: "Generated samples are 86 % as spread out as real ones — **diverse, but measurably less so**. The warning sign is in the training log too: the generator's output standard deviation fell steadily from 0.898 to 0.480 across six epochs. The samples are getting less varied as training proceeds, which is mode collapse beginning rather than mode collapse arrived." },
+    { t: "p", text: "Generated samples are 88 % as spread out as real ones — **diverse, but measurably less so**. One reading cannot tell you which way that is heading, so track it: compute the same ratio every epoch, and a steady fall is mode collapse beginning rather than mode collapse arrived." },
 
     { t: "dl", items: [
       ["Label smoothing", "Train D against 0.9 rather than 1.0, as used above. A discriminator that is never fully confident gives the generator usable gradients for longer."],
@@ -162,6 +203,38 @@ lossG.backward(); optG.step()`,
       ["Spectral normalisation", "Constrains the discriminator's Lipschitz constant, preventing it from overpowering the generator."],
       ["Progressive growing", "Train at 4×4, then 8×8, and so on — each stage stabilises the next."]
     ] },
+
+    { t: "h2", n: "06", text: "Conditional GANs: ask for a digit", id: "conditional" },
+
+    { t: "p", text: "So far you take whatever the generator returns. A **conditional GAN** receives the class as an extra input, and so does the discriminator. That second part is what forces the generator to listen: a perfect 3 that arrives with the label 8 is now a fake. Nothing else in the training loop changes." },
+
+    { t: "code", lang: "python", title: "A conditional GAN on MNIST (executed; a few minutes on a CPU)", code: `import torch, torch.nn as nn, torch.nn.functional as F
+from torchvision import datasets
+d = datasets.MNIST("data", train=True, download=True)
+X, y = d.data[:20000].float().flatten(1) / 127.5 - 1, d.targets[:20000]
+onehot = lambda c: F.one_hot(c, 10).float()
+torch.manual_seed(0)
+judge = nn.Sequential(nn.Linear(784, 128), nn.ReLU(), nn.Linear(128, 10)); opt = torch.optim.Adam(judge.parameters(), 1e-3)
+for _ in range(2000): b = torch.randint(0, 20000, (128,)); opt.zero_grad(); F.cross_entropy(judge(X[b]), y[b]).backward(); opt.step()
+G = nn.Sequential(nn.Linear(64 + 10, 256), nn.BatchNorm1d(256), nn.ReLU(), nn.Linear(256, 512), nn.BatchNorm1d(512), nn.ReLU(), nn.Linear(512, 784), nn.Tanh())      # noise and class
+D = nn.Sequential(nn.Linear(784 + 10, 512), nn.LeakyReLU(0.2), nn.Dropout(0.4), nn.Linear(512, 256), nn.LeakyReLU(0.2), nn.Dropout(0.4), nn.Linear(256, 1))                        # image and class
+og, od = (torch.optim.Adam(m.parameters(), 2e-4, betas=(0.5, 0.999)) for m in (G, D)); bce = F.binary_cross_entropy_with_logits
+def sample(c): return G(torch.cat([torch.randn(len(c), 64), onehot(c)], 1))
+for step in range(6001):
+    b = torch.randint(0, 20000, (128,)); c = y[b]; fake = sample(c)
+    real_s, fake_s = D(torch.cat([X[b], onehot(c)], 1)), D(torch.cat([fake.detach(), onehot(c)], 1))
+    od.zero_grad(); (bce(real_s, torch.full_like(real_s, 0.9)) + bce(fake_s, torch.zeros_like(fake_s))).backward(); od.step()
+    s = D(torch.cat([fake, onehot(c)], 1)); og.zero_grad(); bce(s, torch.ones_like(s)).backward(); og.step()
+    if step in (0, 2000, 4000, 6000):
+        with torch.no_grad(): ask = torch.arange(10).repeat(100); ok = (judge(sample(ask)).argmax(1) == ask).float().mean()
+        print(f"step {step:4d}: a digit classifier sees the requested digit in {ok:.1%} of samples")`,
+      out: `step    0: a digit classifier sees the requested digit in 9.7% of samples
+step 2000: a digit classifier sees the requested digit in 17.1% of samples
+step 4000: a digit classifier sees the requested digit in 87.2% of samples
+step 6000: a digit classifier sees the requested digit in 87.9% of samples`,
+      caption: "The judge is a separate classifier trained on real digits. It measures whether the right digit appears, not whether the images look good." },
+
+    { t: "p", text: "Guessing would give 10 %. For the first 2,000 steps the generator hardly uses the label, and by step 4,000 it produces the requested digit 87 % of the time. The same idea, a condition given to every part of the model, returns in text-to-image diffusion (Lesson 8.3)." },
 
     { t: "exercise", kind: "practice", title: "Train a GAN and diagnose it", difficulty: "advanced", minutes: 50,
       prompt: "Train the DCGAN above on MNIST and log four things every epoch: D(real), D(fake), both losses, and the mean pairwise distance between 64 generated samples. Plot all four. Then deliberately break it three ways — leave the real data in [0,1] while the generator outputs tanh; remove the label smoothing; and give the discriminator a learning rate ten times the generator's. Record how each failure looks in the logs and in the samples.",
@@ -263,7 +336,7 @@ break 3: discriminator learning rate x10
       3    0.900    0.000   0.330   9.248      11.13`,
        
         notes: [
-          { t: "p", text: "The diversity trace is the most informative plot, because it detects mode collapse before it is obvious in the samples. In my run the generator's output standard deviation fell from 0.898 to 0.480 over six epochs while sample quality was still improving — diversity shrinking steadily is the early warning. Compare against the real-data statistic: I measured 7.74 for generated against 8.96 for real, so about 86 % of the spread. A ratio that keeps falling means collapse; a number close to 1 with good samples means it is working." },
+          { t: "p", text: "The diversity trace is the most informative plot, because it detects mode collapse before it is obvious in the samples. Plot it for every epoch and compare it with the value for real images — diversity shrinking steadily is the early warning. Compare against the real-data statistic: I measured 7.93 for generated against 9.04 for real, so about 88 % of the spread. A ratio that keeps falling means collapse; a number close to 1 with good samples means it is working." },
           { t: "p", text: "The broken normalisation fails fastest and most completely. With real data in [0,1] and the generator emitting [−1,1], the discriminator separates them on value range within a handful of steps, D(fake) goes to zero and stays there, and the generator never receives a useful gradient. The samples are noise forever. It is worth seeing once because the bug is a single missing `Normalize` and produces no error of any kind." },
           { t: "p", text: "The over-powered discriminator shows up as lossG climbing steadily while lossD goes to near zero — D wins so completely that G's gradients become tiny. This is exactly what label smoothing and the non-saturating loss exist to delay. It is also the single most common way a GAN fails to train in practice, and the reason balancing the two networks' capacity and learning rates gets as much attention as the architecture does." }
         ]
@@ -279,12 +352,12 @@ break 3: discriminator learning rate x10
 
   takeaways: [
     "G maps noise to images, D classifies real against fake; they train alternately against each other.",
-    "The DCGAN generator Covers a classifier: transposed convolutions grow space while shrinking channels.",
+    "The DCGAN generator runs a classifier in reverse: transposed convolutions grow space while shrinking channels.",
     "Tanh output requires real data normalised to [−1, 1], or D wins on value range alone.",
     "Use the non-saturating generator loss — BCE against a target of 1 — for a usable gradient early on.",
-    "Measured after 6 epochs: D(real) = 0.861, D(fake) = 0.037 — nowhere near the theoretical 0.5.",
+    "Measured over the sixth epoch: D(real) = 0.563, D(fake) = 0.332 — moving towards the theoretical 0.5, and still not there.",
     "GAN losses are not a progress metric, because each is computed against the other network's current weights.",
-    "Detect mode collapse by measuring sample diversity: 7.74 generated against 8.96 for real images."
+    "Detect mode collapse by measuring sample diversity: 7.93 generated against 9.04 for real images."
   ],
 
   quiz: { title: "Check your understanding", questions: [
@@ -295,7 +368,7 @@ break 3: discriminator learning rate x10
     { stem: "Your GAN's generator loss is falling steadily. Is it improving?",
       options: ["Yes, falling loss means better samples", "Not necessarily: it depends on D's weights", "No, a falling G loss always means collapse", "Only if the discriminator loss falls too"],
       answer: 1,
-      why: "A lower generator loss can mean G improved or that D got worse — the objective is computed against a moving opponent. In the measured run lossG rose from 4.78 to 6.19 and fell back to 4.13 while samples improved throughout. Progress is judged from samples and from metrics like FID computed against real data." },
+      why: "A lower generator loss can mean G improved or that D got worse — the objective is computed against a moving opponent. In the measured run lossG rose from 3.35 to 4.91 and then fell to 1.42, and neither move says by itself whether the samples got better. Progress is judged from samples and from metrics like FID computed against real data." },
     { stem: "The generator ends with Tanh. What must you do to the training images?",
       options: ["Nothing, leave them as loaded", "Scale them to [−1, 1] to match Tanh", "Convert them to greyscale first", "Scale them to [0, 1] like usual"],
       answer: 1,
@@ -303,13 +376,13 @@ break 3: discriminator learning rate x10
     { stem: "How do you detect mode collapse?",
       options: ["Watch the discriminator's loss curve", "Measure sample diversity against real data", "Check the generator's parameter norms", "Monitor the learning-rate schedule"],
       answer: 1,
-      why: "Mode collapse means the generator produces few distinct outputs, so pairwise distances between samples shrink. Comparing against the same statistic on real images gives a reference: I measured 7.74 against 8.96, about 86 %. A ratio that falls steadily over training is the early warning — in my run the generator's output standard deviation dropped from 0.898 to 0.480." }
+      why: "Mode collapse means the generator produces few distinct outputs, so pairwise distances between samples shrink. Comparing against the same statistic on real images gives a reference: I measured 7.93 against 9.04, about 88 %. A ratio that falls steadily over training is the early warning." }
   ] },
 
   interview: { title: "Interview", sub: "GAN questions", questions: [
     { level: "Core", q: "Explain how a GAN works.",
       strong: "Two networks in competition: G maps noise to images, D classifies real against fake, trained alternately.",
-      answer: [{ t: "p", text: "A generator maps random noise to images and a discriminator tries to distinguish generated images from real ones. They train alternately: D is updated to score real images high and generated ones low, then G is updated to make D score its outputs high. The minimax objective has a theoretical equilibrium where G's distribution matches the data and D outputs 0.5 everywhere. In practice you never get there — I trained one on MNIST for six epochs and the discriminator sat at 0.86 on real and 0.04 on fake, confidently correct and not converging towards 0.5, while the samples improved steadily. Two implementation details matter: the generator uses the non-saturating loss, maximising log D(G(z)), because the theoretical form has no gradient when G is losing; and you must detach the fake batch in the discriminator step so its update does not flow into G." }] },
+      answer: [{ t: "p", text: "A generator maps random noise to images and a discriminator tries to distinguish generated images from real ones. They train alternately: D is updated to score real images high and generated ones low, then G is updated to make D score its outputs high. The minimax objective has a theoretical equilibrium where G's distribution matches the data and D outputs 0.5 everywhere. In practice you never get there — I trained one on MNIST for six epochs: the discriminator first won easily, 0.90 on real and 0.01 on fake in epoch 1, then drifted to 0.56 and 0.33 by epoch 5, closer to 0.5 but not at it. Two implementation details matter: the generator uses the non-saturating loss, maximising log D(G(z)), because the theoretical form has no gradient when G is losing; and you must detach the fake batch in the discriminator step so its update does not flow into G." }] },
     { level: "Senior", q: "What is mode collapse and how do you address it?",
       strong: "G produces few distinct outputs; detect with a diversity metric, mitigate with WGAN-GP, spectral norm or minibatch discrimination.",
       answer: [{ t: "p", text: "The generator finds a small set of outputs that reliably fool the discriminator and stops covering the rest of the distribution — perfect samples, no variety. It happens because nothing in the objective rewards diversity: fooling D on one mode scores exactly as well as covering all of them. I detect it by measuring mean pairwise distance among a batch of samples against the same statistic on real images; in my run generated samples were at 86 % of real diversity and the generator's output standard deviation was falling steadily, which is collapse starting. For fixes, Wasserstein loss with gradient penalty is the main one because it provides a meaningful gradient everywhere and a loss that actually correlates with quality. Spectral normalisation stops the discriminator overpowering the generator, minibatch discrimination lets D see the variety within a batch so identical outputs are penalised, and unrolled GANs let G anticipate D's response. I would also check the basics first — label smoothing, β₁ = 0.5, and balanced learning rates." }] },

@@ -55,7 +55,7 @@ EC.receiveLesson({
 
 
 
-    { t: "out", text: `  text -> TEXT NORMALISATION -> PHONEMES -> ACOUSTIC MODEL -> VOCODER -> waveform
+    { t: "code", lang: "text", title: "Text to speech, stage by stage", code: `  text -> TEXT NORMALISATION -> PHONEMES -> ACOUSTIC MODEL -> VOCODER -> waveform
           "$3.50" -> "three     grapheme     mel spectrogram   mel -> audio
            dollars fifty"       to phoneme` },
 

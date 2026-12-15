@@ -26,18 +26,28 @@ EC.receiveLesson({
 
 
 
-    { t: "out", text: `                     max    min normal         eps
-  float16      6.550e+04     6.104e-05   9.766e-04
-  bfloat16     3.390e+38     1.175e-38   7.812e-03
-  float32      3.403e+38     1.192e-07` },
+    /* program:1 */ { t: "code", lang: "python", title: "Three formats side by side (executed)", code: `import torch
+print("               largest   smallest normal   spacing at 1 (eps)")
+for t in (torch.float16, torch.bfloat16, torch.float32):
+    f = torch.finfo(t); print(f"{str(t)[6:]:9s}  {f.max:11.3e}   {f.tiny:15.3e}   {f.eps:18.3e}")`,
+      out: `               largest   smallest normal   spacing at 1 (eps)
+float16      6.550e+04         6.104e-05            9.766e-04
+bfloat16     3.390e+38         1.175e-38            7.812e-03
+float32      3.403e+38         1.175e-38            1.192e-07` } /* end program:1 */,
 
     { t: "callout", kind: "insight", title: "bf16 trades precision for range, and range is what matters",
       body: [{ t: "p", text: "Both 16-bit formats use 16 bits; they allocate them differently. Float16 spends more on the mantissa, giving better precision (eps 9.8e-04) and a narrow range topping out at 65,504. Bfloat16 spends more on the exponent, giving **the same range as float32** — 3.4e+38 — at worse precision (eps 7.8e-03). For training, range is the binding constraint: gradients span many orders of magnitude and precision requirements are modest, because the gradient is a noisy estimate anyway. That is why bf16 needs no loss scaling and fp16 does, and why newer hardware made bf16 the default." }] },
 
-    { t: "out", text: `  a gradient of 1e-8 in fp16: 0.0            <- UNDERFLOWS to zero
-  scaled by 1024 first       : 1.025e-05      <- survives
-  an activation of 1e5 in fp16: inf           <- OVERFLOWS to inf
-  the same value in bfloat16  : 9.984e+04     <- fine, bf16 has float32's range` },
+    /* program:2 */ { t: "code", lang: "python", title: "Underflow, rescue and overflow (executed)", code: `g = torch.tensor(1e-8)
+print("gradient 1e-8 stored in fp16    :", g.half().item())
+print("the same, multiplied by 1024    :", f"{(g * 1024).half().item():.3e}")
+a = torch.tensor(1e5)
+print("activation 1e5 stored in fp16   :", a.half().item())
+print("the same in bfloat16            :", a.bfloat16().item())`,
+      out: `gradient 1e-8 stored in fp16    : 0.0
+the same, multiplied by 1024    : 1.025e-05
+activation 1e5 stored in fp16   : inf
+the same in bfloat16            : 99840.0` } /* end program:2 */,
 
     { t: "p", text: "Both failure directions in four lines. The underflow is the insidious one: a gradient that becomes exactly zero does not raise anything, it simply means that parameter receives no update this step — so the model trains, slowly and incorrectly, with no symptom beyond disappointing results." },
 

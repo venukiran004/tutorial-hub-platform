@@ -63,9 +63,15 @@ for t in range(T):
 
 
 
-    { t: "out", text: `  T=  5: output (1, 5, 6), parameters 72 (unchanged)
-  T= 50: output (1, 50, 6), parameters 72 (unchanged)
-  T=500: output (1, 500, 6), parameters 72 (unchanged)` },
+    /* program:1 */ { t: "code", lang: "python", title: "One set of weights, three sequence lengths (executed)", code: `import torch, torch.nn as nn
+rnn = nn.RNN(input_size=4, hidden_size=6, batch_first=True)
+count = sum(p.numel() for p in rnn.parameters())                 # 6*4 + 6*6 + 6 + 6
+for T in (5, 50, 500):
+    out, h_n = rnn(torch.randn(1, T, 4))
+    print(f"T={T:3d}: output {tuple(out.shape)}, final state {tuple(h_n.shape)}, parameters {count}")`,
+      out: `T=  5: output (1, 5, 6), final state (1, 1, 6), parameters 72
+T= 50: output (1, 50, 6), final state (1, 1, 6), parameters 72
+T=500: output (1, 500, 6), final state (1, 1, 6), parameters 72` } /* end program:1 */,
 
     { t: "callout", kind: "insight", title: "Parameter count is independent of sequence length",
       body: [{ t: "p", text: "Seventy-two parameters process a sequence of 5 steps or of 500. This is the same argument as a convolution's independence from image size, rotated from space into time: because the same `W_hh` applies at every step, a pattern learned at step 3 during training is recognised at step 300 at test time. Without sharing you would need separate weights per position, the model could only handle the sequence length it was trained on, and nothing learned early would transfer late. It is also, as the next lesson shows, precisely the property that makes the gradient a product of `T` identical matrices — and therefore the source of the vanishing gradient problem." }] },
@@ -80,9 +86,12 @@ for t in range(T):
 
 
 
-    { t: "out", text: `  T=  10:    40 input values -> 6 hidden values (7:1 compression)
-  T= 100:   400 input values -> 6 hidden values (67:1 compression)
-  T=1000:  4000 input values -> 6 hidden values (667:1 compression)` },
+    /* program:2 */ { t: "code", lang: "python", title: "How much history six numbers have to hold (executed)", code: `for T in (10, 100, 1000):
+    out, h_n = rnn(torch.randn(1, T, 4))
+    print(f"T={T:4d}: {T * 4:4d} input values -> {h_n.numel()} hidden values ({T * 4 / h_n.numel():.0f}:1)")`,
+      out: `T=  10:   40 input values -> 6 hidden values (7:1)
+T= 100:  400 input values -> 6 hidden values (67:1)
+T=1000: 4000 input values -> 6 hidden values (667:1)` } /* end program:2 */,
 
     { t: "p", text: "The hidden state is a fixed-size summary of an unbounded history. At ten steps that is a mild compression; at a thousand it is 667:1, and the network must decide at every step what to keep and what to overwrite — with no mechanism for making that decision deliberately. **LSTM and GRU are, in essence, the addition of that mechanism**, and attention is the decision to abandon the fixed-size summary entirely." },
 

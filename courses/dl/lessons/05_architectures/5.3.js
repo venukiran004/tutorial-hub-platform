@@ -43,7 +43,10 @@ EC.receiveLesson({
 
     { t: "math", tex: "\\text{params} \\approx H(H + D + 1), \\qquad \\text{compute} = O(T \\cdot H^2) \\; \\text{— not parallel over } T" },
 
-    { t: "out", text: `  rnn   H=128 D=64 : formula 24,704  pytorch 24,832  (pytorch has 2 bias vectors: +128)` },
+    /* program:1 */ { t: "code", lang: "python", title: "H(H + D) + H, counted (executed)", code: `import torch, torch.nn as nn
+H, D = 128, 64
+print(f"formula {H*H + H*D + H:,}   PyTorch {sum(p.numel() for p in nn.RNN(D, H).parameters()):,}   (its second bias vector adds {H})")`,
+      out: `formula 24,704   PyTorch 24,832   (its second bias vector adds 128)` } /* end program:1 */,
 
     { t: "callout", kind: "note", title: "PyTorch keeps a second, redundant bias",
       body: [{ t: "p", text: "The formula gives 24,704 and PyTorch reports 24,832. The 128 difference is `bias_hh`, a second bias vector that PyTorch stores alongside `bias_ih` for CuDNN kernel compatibility. Mathematically they are redundant — only their sum affects the computation — which is why any hand implementation must add both to match. The same offset appears in the LSTM and GRU cards, scaled by the number of gates." }] },
@@ -80,12 +83,23 @@ EC.receiveLesson({
 
     { t: "p", text: "Two factors, both working against you. `tanh'` is at most 1 and falls away fast — 0.42 at `z=1`, 0.07 at `z=2` — so the activation alone shrinks the gradient at every step, and it shrinks *more* as the network becomes confident and its states saturate. And because the weights are shared, `W_hh` appears `t − k` times, so the product behaves like its largest eigenvalue raised to that power: below 1 it vanishes, above 1 it explodes, with no stable middle over long sequences." },
 
-    { t: "out", text: `  small init  |lambda_max| = 0.478  ->  ||dh_50/dh_0|| = 6.046e-17
-  standard    |lambda_max| = 0.957  ->  ||dh_50/dh_0|| = 3.231e-03
-  large init  |lambda_max| = 1.435  ->  ||dh_50/dh_0|| = 1.528e+00` },
+    /* program:2 */ { t: "code", lang: "python", title: "The Jacobian across fifty steps, at three weight scales (executed)", code: `torch.manual_seed(0)
+base = torch.randn(32, 32, dtype=torch.float64) / 32**0.5
+base /= torch.linalg.eigvals(base).abs().max()                   # now the largest eigenvalue is exactly 1
+for scale in (0.5, 0.95, 1.5):
+    W = base * scale
+    h = torch.zeros(32, dtype=torch.float64); J = torch.eye(32, dtype=torch.float64)
+    gen = torch.Generator().manual_seed(1)
+    for _ in range(50):
+        h = torch.tanh(W @ h + 0.1 * torch.randn(32, dtype=torch.float64, generator=gen))
+        J = torch.diag(1 - h**2) @ W @ J
+    print(f"|largest eigenvalue| = {torch.linalg.eigvals(W).abs().max():.2f}  ->  ||dh_50/dh_0|| = {J.norm():.3e}")`,
+      out: `|largest eigenvalue| = 0.50  ->  ||dh_50/dh_0|| = 1.395e-15
+|largest eigenvalue| = 0.95  ->  ||dh_50/dh_0|| = 3.788e-02
+|largest eigenvalue| = 1.50  ->  ||dh_50/dh_0|| = 8.285e-01` } /* end program:2 */,
 
-    { t: "callout", kind: "insight", title: "Even an eigenvalue of 0.957 loses three orders of magnitude",
-      body: [{ t: "p", text: "That is the argument against trying to fix this with initialisation. At an eigenvalue of essentially 1 — 0.957 — the gradient over fifty steps still falls to 3.2e-03, because the tanh derivative is pulling it down independently. There is no setting of `W_hh` that keeps gradients healthy across long sequences while remaining stable, which is precisely why the solution had to be architectural. Gated cells replace this product with a multiply by a learned gate, removing both the fixed matrix and the activation derivative from the path." }] },
+    { t: "callout", kind: "insight", title: "Even an eigenvalue of 0.95 loses 96 % of the gradient",
+      body: [{ t: "p", text: "That is the argument against trying to fix this with initialisation. At a largest eigenvalue of 0.95 the gradient over fifty steps falls to 0.04, at 0.50 to 1.4e-15, and the tanh derivative pulls it down independently. At 1.5 it survives here only because the tanh saturates and cancels the growth; a non-saturating activation would explode. There is no setting of `W_hh` that keeps gradients healthy across long sequences while remaining stable, which is precisely why the solution had to be architectural. Gated cells replace this product with a multiply by a learned gate, removing both the fixed matrix and the activation derivative from the path." }] },
 
     { t: "h2", n: "05", text: "The knobs", id: "hyperparameters" },
 

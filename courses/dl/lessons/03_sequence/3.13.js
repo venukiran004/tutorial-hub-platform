@@ -30,16 +30,24 @@ EC.receiveLesson({
 
 
 
-    { t: "out", text: `  embedding lookup  : (3, 64)  (64,000 params = V x E)
-  one-hot @ weight  : identical? True
-  same index gives same vector: True` },
+    /* program:1 */ { t: "code", lang: "python", title: "A lookup is a one-hot product (executed)", code: `import torch, torch.nn as nn, torch.nn.functional as F
+torch.manual_seed(0)
+emb = nn.Embedding(1000, 64); idx = torch.tensor([5, 42, 5])
+print("lookup:", tuple(emb(idx).shape), f"  parameters: {emb.weight.numel():,} = V x E")
+print("one-hot @ weight gives the same vectors:", torch.equal(emb(idx), F.one_hot(idx, 1000).float() @ emb.weight))
+print("rows 0 and 2 (both index 5) are identical:", torch.equal(emb(idx)[0], emb(idx)[2]))`,
+      out: `lookup: (3, 64)   parameters: 64,000 = V x E
+one-hot @ weight gives the same vectors: True
+rows 0 and 2 (both index 5) are identical: True` } /* end program:1 */,
 
     { t: "callout", kind: "insight", title: "An embedding layer is a linear layer with the multiplication skipped",
       body: [{ t: "p", text: "`nn.Embedding(V, E)` holds a `V × E` matrix, and looking up index `i` returns row `i` — which is identical to multiplying a one-hot vector by that matrix, verified exactly above. The lookup exists purely because multiplying by a one-hot vector is a wasteful way to select a row. This equivalence explains a few things at once: why embeddings are trainable like any other weights, why the gradient reaches only the rows actually used in a batch, and why tying input and output embeddings in a language model is a sensible thing to do rather than a trick." }] },
 
-    { t: "out", text: `  vocab    10,000: one-hot needs    10,000 dims; a 300-d embedding needs 300 (33x smaller)
-  vocab   100,000: one-hot needs   100,000 dims; a 300-d embedding needs 300 (333x smaller)
-  vocab 1,000,000: one-hot needs 1,000,000 dims; a 300-d embedding needs 300 (3,333x smaller)` },
+    /* program:2 */ { t: "code", lang: "python", title: "Width of the input, one-hot against dense (executed)", code: `for V in (10_000, 100_000, 1_000_000):
+    print(f"vocabulary {V:>9,}: one-hot {V:>9,} numbers per word, dense 300 ({V / 300:,.0f}x smaller)")`,
+      out: `vocabulary    10,000: one-hot    10,000 numbers per word, dense 300 (33x smaller)
+vocabulary   100,000: one-hot   100,000 numbers per word, dense 300 (333x smaller)
+vocabulary 1,000,000: one-hot 1,000,000 numbers per word, dense 300 (3,333x smaller)` } /* end program:2 */,
 
     { t: "p", text: "Size is the lesser argument. The decisive one is that **all one-hot vectors are equidistant** — `cat` is exactly as far from `dog` as from `Tuesday`, so a one-hot representation encodes no similarity whatsoever and every word must be learned about independently. A dense space can place related words near each other, so what the model learns about one transfers to its neighbours." },
 
@@ -55,11 +63,16 @@ EC.receiveLesson({
 
     { t: "p", text: "In a space deliberately constructed so that *gender* is a consistent offset vector, `king − man + woman` should land on `queen`:" },
 
-    { t: "out", text: `    cos(king - man + woman, king  ) = +0.6758
-    cos(king - man + woman, queen ) = +1.0000
-    cos(king - man + woman, man   ) = +0.3319
-    cos(king - man + woman, woman ) = +0.6201
-    cos(king - man + woman, apple ) = +0.0856` },
+    /* program:3 */ { t: "code", lang: "python", title: "Analogy as vector arithmetic, in a space built for it (executed)", code: `royal, man, woman = (torch.randn(50) for _ in range(3))
+space = {"king": royal + man, "queen": royal + woman, "man": man, "woman": woman, "apple": torch.randn(50)}
+q = space["king"] - space["man"] + space["woman"]
+for w, v in space.items():
+    print(f"cos(king - man + woman, {w:5s}) = {F.cosine_similarity(q, v, dim=0):+.4f}")`,
+      out: `cos(king - man + woman, king ) = +0.5555
+cos(king - man + woman, queen) = +1.0000
+cos(king - man + woman, man  ) = -0.0425
+cos(king - man + woman, woman) = +0.5889
+cos(king - man + woman, apple) = -0.2241` } /* end program:3 */,
 
     { t: "callout", kind: "note", title: "This space was constructed, not learned",
       body: [{ t: "p", text: "The cosine of exactly 1.0000 for `queen` is not evidence about real embeddings — I built the space so the relation held, precisely to isolate the geometric claim: analogies work when a relation is a consistent *translation* in the vector space. What is genuine is that Word2Vec and GloVe do learn approximately this structure from co-occurrence statistics alone, with nothing about gender or royalty supplied. It is worth adding that the famous result is weaker than usually presented — later analysis showed the standard evaluation excludes the input words from the candidate answers, and without that exclusion `king` itself is often the nearest vector, as the 0.676 above hints." }] },
@@ -82,13 +95,19 @@ EC.receiveLesson({
         ["FastText", "Word2Vec over character n-grams, summed", "**Yes**"]
       ] },
 
-    { t: "out", text: `  word2vec/GloVe lookup 'cat   ' -> index 0
-  word2vec/GloVe lookup 'dogs  ' -> index 2 (<unk>) - all information lost
-  word2vec/GloVe lookup 'xyzzy ' -> index 2 (<unk>) - all information lost` },
+    /* program:4 */ { t: "code", lang: "python", title: "Out of vocabulary: a table against character n-grams (executed)", code: `vocab = {"cat": 0, "dog": 1, "<unk>": 2}
+def ngrams(w, n=3):
+    w = f"<{w}>"; return {w[i:i + n] for i in range(len(w) - n + 1)}
+for w in ("cat", "dogs", "xyzzy"):
+    shared = sorted(ngrams(w) & ngrams("dog"))
+    print(f"{w:6s} table index {vocab.get(w, vocab['<unk>'])}{' (<unk>)' if w not in vocab else '        '}   trigrams shared with 'dog': {shared}")`,
+      out: `cat    table index 0           trigrams shared with 'dog': []
+dogs   table index 2 (<unk>)   trigrams shared with 'dog': ['<do', 'dog']
+xyzzy  table index 2 (<unk>)   trigrams shared with 'dog': []` } /* end program:4 */,
 
     { t: "p", text: "Out-of-vocabulary handling is the practical difference. A word not in the training vocabulary maps to `<unk>` and every word so mapped becomes indistinguishable — including morphological variants of words you *do* know. FastText represents a word as the sum of its character n-grams, so `dogs` shares most of its n-grams with `dog` and an entirely unseen word still gets a meaningful vector. This is the same motivation behind subword tokenisation (BPE, WordPiece) in modern transformers." },
 
-    { t: "code", lang: "python", title: "Training your own, and loading pretrained vectors",
+    { t: "code", lang: "python", title: "Training your own, and loading pretrained vectors (pattern, not executed)",
       code: `from gensim.models import Word2Vec            # pip install gensim
 
 w2v = Word2Vec(tokenised_sentences, vector_size=100, window=5,
@@ -99,7 +118,7 @@ w2v.wv.save_word2vec_format("vectors.txt")         # or load GloVe this way
 embedding = nn.Embedding(vocab_size, 100)
 embedding.weight.data.copy_(pretrained_glove_tensor)
 embedding.weight.requires_grad = False     # freeze, or True to fine-tune`,
-      caption: "Freeze on a small dataset — the embedding matrix is often the largest parameter block in the model and will overfit. Fine-tune when you have enough data or a domain far from the pretraining corpus." },
+      caption: "Freeze on a small dataset — the embedding matrix is often the largest parameter block in the model and will overfit. Fine-tune when you have enough data or a domain far from the pretraining corpus. If the import stops with `cannot import name 'triu'`, the installed gensim is older than the installed SciPy, which removed that function; upgrade gensim." },
 
     { t: "h2", n: "04", text: "RNN against transformer", id: "comparison" },
 
@@ -114,20 +133,24 @@ embedding.weight.requires_grad = False     # freeze, or True to fine-tune`,
         ["Pretrained models", "Few", "BERT, GPT, T5, and everything since"]
       ] },
 
-    { t: "out", text: `  T=   512: attention matrix =     0.01 GB (batch 1, 8 heads, fp32)
-  T=  2048: attention matrix =     0.13 GB
-  T=  8192: attention matrix =     2.15 GB
-  T= 32768: attention matrix =    34.36 GB` },
+    /* program:5 */ { t: "code", lang: "python", title: "Memory of one attention matrix (executed)", code: `for T in (512, 2048, 8192, 32768):
+    print(f"T={T:6d}: 8 heads x T x T x 4 bytes = {8 * T * T * 4 / 1e9:6.2f} GB")`,
+      out: `T=   512: 8 heads x T x T x 4 bytes =   0.01 GB
+T=  2048: 8 heads x T x T x 4 bytes =   0.13 GB
+T=  8192: 8 heads x T x T x 4 bytes =   2.15 GB
+T= 32768: 8 heads x T x T x 4 bytes =  34.36 GB` } /* end program:5 */,
 
     { t: "callout", kind: "crit", title: "Quadratic memory is the wall",
       body: [{ t: "p", text: "**34 GB for a single sequence of 32,768 tokens at batch size 1.** The attention matrix is `T × T` per head, so doubling the context quadruples the memory, and it is memory rather than arithmetic that stops you. This is why long-context work is overwhelmingly about *not materialising that matrix* — FlashAttention computes it in tiles that stay in fast on-chip memory, and the sparse and linear attention families approximate it. An LSTM at 32,768 tokens needs a fixed-size hidden state and would be perfectly comfortable, just slow and forgetful." }] },
 
-    { t: "out", text: `  after 5 steps the entire state is h (1, 128) + c (1, 128) = 256 floats
-
-  a transformer must keep a KV cache: 2 * n_layers * T * d per sequence
-    T=  100: KV cache ~      3.7 MB   (12 layers, d=768, fp16)
-    T= 1000: KV cache ~     36.9 MB
-    T=10000: KV cache ~    368.6 MB` },
+    /* program:6 */ { t: "code", lang: "python", title: "What each architecture carries between steps (executed)", code: `out, (h, c) = nn.LSTM(32, 128)(torch.randn(5, 1, 32))
+print(f"LSTM state, at any length: {h.numel()} + {c.numel()} = {h.numel() + c.numel()} numbers")
+for T in (100, 1000, 10000):
+    print(f"T={T:6d}: transformer key-value cache {2 * 12 * T * 768 * 2 / 1e6:6.1f} MB   (12 layers, width 768, fp16)")`,
+      out: `LSTM state, at any length: 128 + 128 = 256 numbers
+T=   100: transformer key-value cache    3.7 MB   (12 layers, width 768, fp16)
+T=  1000: transformer key-value cache   36.9 MB   (12 layers, width 768, fp16)
+T= 10000: transformer key-value cache  368.6 MB   (12 layers, width 768, fp16)` } /* end program:6 */,
 
     { t: "p", text: "This is the streaming argument. An LSTM processing a live audio feed carries 256 floats no matter how long the stream runs. A transformer generating token by token must keep every previous key and value — 369 MB per sequence at 10,000 tokens — which is why serving many concurrent long conversations is a memory problem, and why techniques like grouped-query attention exist." },
 

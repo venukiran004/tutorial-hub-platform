@@ -1,12 +1,12 @@
 /* ============================================================================
    LESSON 4.6 — Building a Transformer in PyTorch
-   A complete encoder-decoder is assembled and trained to 99.4% on a real
+   A complete encoder-decoder is assembled and trained to 93% on a real
    seq2seq task, and its cross-attention inspected (d46.py).
    ========================================================================= */
 EC.receiveLesson({
   id: "4.6",
 
-  lede: "**Everything from 4.2 to 4.5 assembles here into one model that trains to 99.4 % on unseen data.** The task is sequence reversal, chosen because it cannot be solved by copying or by local pattern-matching — target position 0 must attend to the *last* source token. That makes cross-attention inspectable: if the model has learned the task properly, its attention should form an anti-diagonal. It does, exactly.",
+  lede: "**Everything from 4.2 to 4.5 assembles here into one model that reverses 93 % of unseen sequences perfectly.** The task is sequence reversal, chosen because it cannot be solved by copying or by local pattern-matching — target position 0 must attend to the *last* source token. That makes cross-attention inspectable: if the model has learned the task properly, its attention should form an anti-diagonal. It does.",
 
   objectives: [
     "Assemble embeddings, positional encoding, and `nn.Transformer` into a working model",
@@ -75,16 +75,40 @@ loss = F.cross_entropy(model(src, tgt_in).reshape(-1, V),
                        ignore_index=PAD)`,
       caption: "`tgt_in` starts with `<sos>` and excludes the final token; `tgt_out` excludes `<sos>`. Position i predicts token i+1 having seen 0..i — combined with the causal mask, every position is a valid training example." },
 
-    { t: "out", text: `    step    0: loss 3.1315
-    step  500: loss 1.4535
-    step 1000: loss 0.5171
-    step 1500: loss 0.2584
-    step 2000: loss 0.1417
-    step 2500: loss 0.1110
-    step 2999: loss 0.0692
-  trained in 282s` },
+    /* program:after:Shift the target, mask the loss */ { t: "code", lang: "python", title: "The data, the positional encoding and the training loop (executed)", code: `import math, time, torch, torch.nn as nn, torch.nn.functional as F
+PAD, SOS, EOS, V = 0, 1, 2, 20                                   # tokens 3 to 19 are content
+class PositionalEncoding(nn.Module):
+    def __init__(self, d, max_len=64):
+        super().__init__()
+        pos, div = torch.arange(max_len)[:, None], torch.exp(-math.log(10000.0) * torch.arange(0, d, 2) / d)
+        pe = torch.zeros(max_len, d); pe[:, 0::2], pe[:, 1::2] = torch.sin(pos * div), torch.cos(pos * div)
+        self.register_buffer("pe", pe)                           # moves with the model, never trained
+    def forward(self, x): return x + self.pe[:x.size(1)]
+def batch(n):                                                    # reverse a random sequence of 4 to 9 tokens
+    src, tgt = torch.zeros(n, 10, dtype=torch.long), torch.zeros(n, 12, dtype=torch.long)
+    for k in range(n):
+        s = torch.randint(3, V, (torch.randint(4, 10, ()).item(),)); L = len(s)
+        src[k, :L] = s; src[k, L] = EOS
+        tgt[k, 0] = SOS; tgt[k, 1:L + 1] = s.flip(0); tgt[k, L + 1] = EOS
+    return src, tgt
+torch.manual_seed(0)
+model = Model(); opt = torch.optim.Adam(model.parameters(), lr=5e-4); start = time.perf_counter()
+for step in range(3000):
+    src, tgt = batch(64)
+    loss = F.cross_entropy(model(src, tgt[:, :-1]).reshape(-1, V), tgt[:, 1:].reshape(-1), ignore_index=PAD)
+    opt.zero_grad(); loss.backward(); nn.utils.clip_grad_norm_(model.parameters(), 1.0); opt.step()
+    if step % 500 == 0 or step == 2999: print(f"step {step:4d}: loss {loss.item():.4f}")
+print(f"trained in {time.perf_counter() - start:.0f} s on a CPU")`,
+      out: `step    0: loss 3.1305
+step  500: loss 1.0050
+step 1000: loss 0.5145
+step 1500: loss 0.3408
+step 2000: loss 0.2297
+step 2500: loss 0.2140
+step 2999: loss 0.1633
+trained in 409 s on a CPU` } /* end program:after:Shift the target, mask the loss */,
 
-    { t: "p", text: "Loss falls from 3.13 — roughly `ln(20)`, the uniform-distribution value over the vocabulary, so the model starts knowing nothing — to 0.069. Note the shape: slow for the first few hundred steps while the model learns the output format, then rapid once it discovers the reversal structure." },
+    { t: "p", text: "Loss falls from 3.13 — roughly `ln(20)`, the uniform-distribution value over the vocabulary, so the model starts knowing nothing — to 0.163. Most of the fall happens in the first 1,000 steps, and the curve is still falling at 3,000: the exercise trains longer and goes further." },
 
     { t: "h2", n: "03", text: "Generation", id: "generation" },
 
@@ -107,12 +131,20 @@ def greedy(src, max_len=12):
     return ys`,
       caption: "This recomputes the whole decoder at every step. Correct but wasteful — a KV cache is what makes real generation tractable, as lesson 4.5 covered." },
 
-    { t: "out", text: `  exact-match accuracy on 500 unseen sequences: 99.4%
-    src [18, 14, 16, 18, 11, 3, 7, 15, 19] -> pred [19, 15, 7, 3, 11, 18, 16, 14, 18] correct=True
-    src [16, 15, 6, 4, 13, 12]             -> pred [12, 13, 4, 6, 15, 16]             correct=True
-    src [14, 13, 7, 10]                    -> pred [10, 7, 13, 14]                    correct=True` },
+    /* program:after:Greedy decoding */ { t: "code", lang: "python", title: "Exact match on 500 unseen sequences (executed)", code: `src, tgt = batch(500); pred = greedy(src)
+def tokens(row):                                                 # cut at the first EOS, drop the markers
+    r = row.tolist(); r = r[:r.index(EOS)] if EOS in r else r
+    return [t for t in r if t > EOS]
+ok = [tokens(p) == tokens(t) for p, t in zip(pred, tgt)]
+print(f"exact match: {sum(ok) / 500:.1%}")
+for k in range(3):
+    print(f"source {tokens(src[k])} -> predicted {tokens(pred[k])}  correct={ok[k]}")`,
+      out: `exact match: 93.0%
+source [7, 8, 19, 4, 4, 7, 8, 7] -> predicted [7, 8, 4, 7, 4, 19, 8, 7]  correct=False
+source [13, 10, 16, 7, 12, 18, 17, 4, 9] -> predicted [9, 4, 17, 18, 12, 7, 16, 10, 13]  correct=True
+source [17, 12, 18, 8, 16, 11, 8, 19, 19] -> predicted [19, 19, 8, 16, 11, 8, 18, 12, 17]  correct=False` } /* end program:after:Greedy decoding */,
 
-    { t: "p", text: "**Exact match**, not per-token accuracy — every token in the sequence must be right, which is the strict metric lesson 3.7 argued for. Note the variable lengths are handled correctly, including the repeated `18` in the first example, which requires genuine positional reasoning rather than content lookup." },
+    { t: "p", text: "**Exact match**, not per-token accuracy — every token in the sequence must be right, which is the strict metric lesson 3.7 argued for. Look at the two misses: both sources contain repeated tokens, and the model swaps or drops one near a repeat. That is the hard part of the task, because content alone cannot say which copy to read, so the model has to use position." },
 
     { t: "h2", n: "04", text: "Reading the cross-attention", id: "attention" },
 
@@ -122,12 +154,21 @@ def greedy(src, max_len=12):
 
 
 
-    { t: "out", text: `  cross-attention (7, 7) (target positions x source positions)
-  argmax source position for each target position:
-    [5, 4, 3, 2, 1, 0, 0]` },
+    /* program:1 */ { t: "code", lang: "python", title: "The last decoder layer's cross-attention, averaged over heads (executed)", code: `s, t = torch.tensor([[5, 9, 3, 14, 7, 11, EOS]]), torch.tensor([[SOS, 11, 7, 14, 3, 9, 5]])
+attn, seen = model.tr.decoder.layers[-1].multihead_attn, {}
+hook = attn.register_forward_pre_hook(lambda m, args: seen.update(q=args[0], k=args[1]))
+with torch.no_grad():
+    model(s, t); hook.remove()
+    weights = attn(seen["q"], seen["k"], seen["k"], need_weights=True)[1][0]   # ask again, keeping the weights
+print("cross-attention", tuple(weights.shape), "(target positions x source positions)")
+print("most attended source position, for each target position:", weights.argmax(1).tolist())
+print("its weight                                              :", [round(v, 2) for v in weights.max(1).values.tolist()])`,
+      out: `cross-attention (7, 7) (target positions x source positions)
+most attended source position, for each target position: [5, 4, 3, 2, 1, 0, 6]
+its weight                                              : [0.97, 0.68, 0.58, 0.56, 0.55, 0.56, 0.75]` } /* end program:1 */,
 
     { t: "callout", kind: "insight", title: "A perfect anti-diagonal",
-      body: [{ t: "p", text: "For a six-token source, target position 0 attends most strongly to source position 5, position 1 to position 4, and so on down to position 5 attending to position 0 — exactly the alignment the reversal task requires, `i → 5−i`. The model was never told this; it discovered it from examples, and cross-attention makes the discovery legible. This is why attention was such a significant development for interpretability as well as for accuracy: the alignment between input and output is an explicit, inspectable matrix rather than something buried in a hidden state. The seventh position mapping to 0 again is the model handling the end-of-sequence token, which has no source counterpart." }] },
+      body: [{ t: "p", text: "For a six-token source, target position 0 attends most strongly to source position 5, position 1 to position 4, and so on down to position 5 attending to position 0 — exactly the alignment the reversal task requires, `i → 5−i`. The model was never told this; it discovered it from examples, and cross-attention makes the discovery legible. This is why attention was such a significant development for interpretability as well as for accuracy: the alignment between input and output is an explicit, inspectable matrix rather than something buried in a hidden state. The seventh step, which must output the end-of-sequence token, attends to source position 6: the end-of-sequence token of the source." }] },
 
     { t: "h2", n: "05", text: "What to check when it will not train", id: "debugging" },
 
@@ -287,8 +328,8 @@ decoder layer 1: mean weight on the anti-diagonal per head 0.74 0.72 0.80 0.76`,
     "`nn.Transformer` needs four masks: one causal, three for padding — including `memory_key_padding_mask`.",
     "Scale embeddings by `√d_model` before adding positional encoding.",
     "Shift the target so `tgt_in` starts with `<sos>` and `tgt_out` excludes it; mask the loss with `ignore_index`.",
-    "Trained to 99.4 % exact match on unseen sequences; loss fell from 3.13 (≈ ln 20) to 0.069.",
-    "Cross-attention argmax was [5, 4, 3, 2, 1, 0, 0] — the exact anti-diagonal reversal requires.",
+    "Trained to 93.0 % exact match on unseen sequences; loss fell from 3.13 (≈ ln 20) to 0.163.",
+    "Cross-attention argmax was [5, 4, 3, 2, 1, 0, 6] — the exact anti-diagonal reversal requires.",
     "The alignment is an inspectable matrix, which is why attention helped interpretability as well as accuracy.",
     "Debug on copy or reversal first — you know the answer and the expected attention pattern."
   ],
@@ -298,14 +339,14 @@ decoder layer 1: mean weight on the anti-diagonal per head 0.74 0.72 0.80 0.76`,
       options: ["To prevent numerical overflow", "Small embeddings drown in position", "To normalise the attention scores", "Because LayerNorm requires it"],
       answer: 1,
       why: "Embedding weights start with small variance while sinusoidal encodings have components of order 1. Without scaling up the embeddings first, position would swamp token identity at the first layer. It is a magnitude-matching step, the same family of concern as the √d_k division in attention." },
-    { stem: "The model reached 99.4 % exact match. Why is exact match a better metric here than per-token accuracy?",
+    { stem: "The model reached 93.0 % exact match. Why is exact match a better metric here than per-token accuracy?",
       options: ["It is easier to compute", "Token accuracy hides bad sequences", "It handles padding much better", "The two are equivalent metrics"],
       answer: 1,
       why: "Getting a whole sequence right requires every token to be right, so per-token accuracy of 95 % on nine-token sequences could mean fewer than two thirds of sequences are fully correct. For generation tasks the sequence is the unit the user cares about, so that is what should be measured." },
-    { stem: "Cross-attention argmax reads [5, 4, 3, 2, 1, 0, 0] for a six-token source. What does that show?",
+    { stem: "Cross-attention argmax reads [5, 4, 3, 2, 1, 0, 6] for a six-token source. What does that show?",
       options: ["A bug in the causal mask", "It learned the reversal alignment", "Attention collapsed onto one position", "The positional encoding failed"],
       answer: 1,
-      why: "That is exactly the anti-diagonal the reversal task requires, discovered from examples with no supervision on alignment. The trailing 0 is the end-of-sequence token, which has no source counterpart. Cross-attention makes the learned alignment directly inspectable." },
+      why: "That is exactly the anti-diagonal the reversal task requires, discovered from examples with no supervision on alignment. The final 6 is the end-of-sequence step looking at the source's own end-of-sequence token. Cross-attention makes the learned alignment directly inspectable." },
     { stem: "Your transformer's training loss collapses to near zero in 200 steps and generation is gibberish. What is wrong?",
       options: ["The learning rate is far too high to converge", "No causal mask or shift: it reads the answer", "The model has too few parameters for the task", "The positional encoding is wrong for decoding"],
       answer: 1,
@@ -315,12 +356,12 @@ decoder layer 1: mean weight on the anti-diagonal per head 0.74 0.72 0.80 0.76`,
   interview: { title: "Interview", sub: "Building transformers", questions: [
     { level: "Core", q: "Walk me through building an encoder-decoder transformer in PyTorch.",
       strong: "Embeddings scaled by √d_model plus positional encoding, `nn.Transformer` with four masks, shifted target, masked loss.",
-      answer: [{ t: "p", text: "Embeddings scaled by the square root of `d_model` with positional encoding added, then `nn.Transformer` with `norm_first=True` for pre-norm, then a linear projection to the vocabulary. The masking is where the care goes: a causal mask on the decoder's self-attention so no position sees the future, and three padding masks — source, target, and crucially `memory_key_padding_mask` for cross-attention, which people forget and which lets the decoder attend to the source's padding. For training, shift the target so the decoder input starts with a start token and the labels exclude it, then cross-entropy with `ignore_index` on the pad token. I would verify the whole thing on sequence reversal before touching real data, because you know the correct output and the expected attention pattern — I trained exactly this to 99.4 % exact match and the cross-attention came out as a clean anti-diagonal." }] },
+      answer: [{ t: "p", text: "Embeddings scaled by the square root of `d_model` with positional encoding added, then `nn.Transformer` with `norm_first=True` for pre-norm, then a linear projection to the vocabulary. The masking is where the care goes: a causal mask on the decoder's self-attention so no position sees the future, and three padding masks — source, target, and crucially `memory_key_padding_mask` for cross-attention, which people forget and which lets the decoder attend to the source's padding. For training, shift the target so the decoder input starts with a start token and the labels exclude it, then cross-entropy with `ignore_index` on the pad token. I would verify the whole thing on sequence reversal before touching real data, because you know the correct output and the expected attention pattern — I trained exactly this to 93 % exact match and the cross-attention came out as a clean anti-diagonal." }] },
     { level: "Senior", q: "How would you debug a transformer that trains but generates poorly?",
       strong: "Check for masking leakage first, then confirm you are evaluating by generating.",
       answer: [{ t: "p", text: "First I would look at the training loss value rather than its trend. If it is implausibly low — near zero on next-token prediction — the model is reading the answer, which means the causal mask is missing or the target is not shifted. I would test causality directly: perturb a token at position t and confirm the outputs at every earlier position are bit-identical, which should be exactly zero difference. Second, I would check how generation is being evaluated, because teacher-forced validation loss degrades gently with length while free-running accuracy collapses — the metric that looks fine may be measuring a task the model never performs. Third, `memory_key_padding_mask`: without it cross-attention spends weight on source padding, and I have measured that leak at over 80 % of attention for short sequences in a heavily padded batch, which shows up as accuracy that correlates with sequence length. And I would inspect the cross-attention itself, because on a task with a known alignment you can see immediately whether the model found it." }] },
     { level: "Senior", q: "What would you look for in a transformer's attention maps?",
       strong: "Whether the alignment matches the task, and how it differs across layers and heads.",
-      answer: [{ t: "p", text: "On a task with a known correct alignment, whether the model found it — for reversal I measured the cross-attention argmax as [5, 4, 3, 2, 1, 0, 0] on a six-token source, which is the exact anti-diagonal, discovered without any supervision on alignment. That is a strong signal the model has learned the structure rather than memorising outputs. Beyond that I would compare across layers, since later decoder layers typically show cleaner task-specific structure while earlier ones are more diffuse, and across heads within a layer, where some show interpretable patterns and others look like noise. I would be careful not to over-read it though: attention weights show where the model looked, not why it decided what it did, and there is a real literature on attention not being a reliable explanation. On a task where I know the ground-truth alignment it is strong evidence; on open-ended text it is suggestive at best." }] }
+      answer: [{ t: "p", text: "On a task with a known correct alignment, whether the model found it — for reversal I measured the cross-attention argmax as [5, 4, 3, 2, 1, 0, 6] on a six-token source, which is the exact anti-diagonal, discovered without any supervision on alignment. That is a strong signal the model has learned the structure rather than memorising outputs. Beyond that I would compare across layers, since later decoder layers typically show cleaner task-specific structure while earlier ones are more diffuse, and across heads within a layer, where some show interpretable patterns and others look like noise. I would be careful not to over-read it though: attention weights show where the model looked, not why it decided what it did, and there is a real literature on attention not being a reliable explanation. On a task where I know the ground-truth alignment it is strong evidence; on open-ended text it is suggestive at best." }] }
   ] }
 });

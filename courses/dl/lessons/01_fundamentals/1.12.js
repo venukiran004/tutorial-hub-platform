@@ -81,14 +81,23 @@ EC.receiveLesson({
 
     { t: "p", text: "Take 32 examples and train on them repeatedly. A model with enough capacity **must** be able to memorise them — the loss should collapse. If it cannot, no amount of data, regularisation or scheduling will help, because the problem is in the model, the loss or the labels." },
 
-    { t: "out", text: `=== overfit one batch ===
-  step   0: loss 1.1331
-  step  50: loss 0.0010
-  step 100: loss 0.0005
-  step 150: loss 0.0003
-  step 200: loss 0.0002` },
+    /* program:1 */ { t: "code", lang: "python", title: "Overfit one batch (executed)", code: `import torch, torch.nn as nn
+torch.manual_seed(0)
+X, y = torch.randn(32, 20), torch.randint(0, 3, (32,))          # random inputs, random labels: nothing to generalise
+model = nn.Sequential(nn.Linear(20, 128), nn.ReLU(), nn.Linear(128, 3))
+opt = torch.optim.Adam(model.parameters(), lr=1e-2)
+for step in range(201):
+    loss = nn.functional.cross_entropy(model(X), y)
+    if step % 50 == 0:
+        print(f"step {step:3d}: loss {loss.item():.4f}")
+    opt.zero_grad(); loss.backward(); opt.step()`,
+      out: `step   0: loss 1.2236
+step  50: loss 0.0007
+step 100: loss 0.0003
+step 150: loss 0.0002
+step 200: loss 0.0002` } /* end program:1 */,
 
-    { t: "p", text: "From 1.13 to 0.0002 in fifty steps on random labels, which is the point — the labels here are noise, and the network memorised them anyway. **That is what passing looks like.** A run that plateaus at 1.09 instead has told you something specific: the gradient is not reaching the parameters that need to change." },
+    { t: "p", text: "From 1.22 to 0.0007 in fifty steps on random labels, which is the point — the labels here are noise, and the network memorised them anyway. **That is what passing looks like.** A run that plateaus at 1.09 instead has told you something specific: the gradient is not reaching the parameters that need to change." },
 
     { t: "table", head: ["What you see", "What it rules in"],
       rows: [
@@ -175,10 +184,21 @@ m.eval();  c = m(inp); d = m(inp)` },
 
     { t: "p", text: "Both cap the gradient. Only one preserves what the gradient was telling you." },
 
-    { t: "out", text: `  original gradient      : [3.0, 4.0]  (norm 5.00)
-  clip_grad_norm_(1.0)   : [0.6, 0.8]  same direction, norm 1.00
-  clip_grad_value_(1.0)  : [1.0, 1.0]  direction CHANGED
-  cosine(original, value-clipped) = 0.9899` },
+    /* program:2 */ { t: "code", lang: "python", title: "Clipping by norm and by value (executed)", code: `def clipped(fn, limit):
+    p = nn.Parameter(torch.zeros(2))
+    p.grad = torch.tensor([3.0, 4.0])
+    fn([p], limit)
+    return p.grad
+g = torch.tensor([3.0, 4.0])
+by_norm = clipped(nn.utils.clip_grad_norm_, 1.0)
+by_value = clipped(nn.utils.clip_grad_value_, 1.0)
+cos = lambda a, b: nn.functional.cosine_similarity(a, b, dim=0).item()
+print(f"original gradient     : {g.tolist()}  norm {g.norm():.2f}")
+print(f"clip_grad_norm_(1.0)  : {[round(v, 4) for v in by_norm.tolist()]}  norm {by_norm.norm():.2f}  cosine with original {cos(g, by_norm):.4f}")
+print(f"clip_grad_value_(1.0) : {by_value.tolist()}  cosine with original {cos(g, by_value):.4f}")`,
+      out: `original gradient     : [3.0, 4.0]  norm 5.00
+clip_grad_norm_(1.0)  : [0.6, 0.8]  norm 1.00  cosine with original 1.0000
+clip_grad_value_(1.0) : [1.0, 1.0]  cosine with original 0.9899` } /* end program:2 */,
 
     { t: "p", text: "Norm clipping scales the whole vector by one factor, so `[3, 4]` becomes `[0.6, 0.8]` — the same direction, shorter. Value clipping clamps each component independently, so `[3, 4]` becomes `[1, 1]`: the second component was 33 % larger than the first and is now equal to it. The gradient is no longer pointing where steepest descent said." },
 
@@ -287,7 +307,7 @@ expected initial loss for 10 classes: ln 10 = 2.303`,
 
   takeaways: [
     "Check the initial loss against `-ln(1/k)` before training — it separates a wrong head, a wrong loss and leaking labels.",
-    "A model that cannot overfit one batch has a bug; the executed run went from 1.13 to 0.0002 on random labels.",
+    "A model that cannot overfit one batch has a bug; the executed run went from 1.22 to 0.0007 in fifty steps on random labels.",
     "`CrossEntropyLoss` and `BCEWithLogitsLoss` take logits — a softmax before them nearly doubles the loss and still trains.",
     "In `train()` mode two identical inputs give different outputs; evaluating without `eval()` produces noisy, pessimistic numbers.",
     "Clip after `backward()` and before `step()`; `clip_grad_norm_` returns the pre-clip norm, which is a free divergence monitor.",

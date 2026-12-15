@@ -233,17 +233,52 @@ max |dW2 − autograd| = 9.06e-09` },
         "The two epoch counts, with and without momentum"
       ],
       hint: "Initialise the buffers in __init__ with np.zeros_like(self.W1) and so on; update them in backward() before the parameters.",
-      solution: { lang: "python", title: "Solution sketch",
-        code: `# in __init__:
-self.momentum = momentum
-self.vW1, self.vb1, self.vW2, self.vb2 = (np.zeros_like(p) for p in (self.W1, self.b1, self.W2, self.b2))
-# in backward(), replacing the four update lines:
-b = self.momentum
-self.vW2 = b * self.vW2 + (1 - b) * dW2; self.W2 -= self.lr * self.vW2
-self.vb2 = b * self.vb2 + (1 - b) * db2; self.b2 -= self.lr * self.vb2
-self.vW1 = b * self.vW1 + (1 - b) * dW1; self.W1 -= self.lr * self.vW1
-self.vb1 = b * self.vb1 + (1 - b) * db1; self.b1 -= self.lr * self.vb1`,
-        notes: [{ t: "p", text: "With the (1 − β) convention and lr = 0.1, momentum's effective step is the same as plain SGD's once the velocity has warmed up, so the gain comes from the smoothing rather than a larger step; raise lr to 0.5 to see the acceleration the lesson-1.5 formulas promise. Whether 90 % arrives earlier depends on the seed — record both numbers and say what you observed." }] } },
+      solution: { lang: "python", title: "solution.py", code: `import numpy as np
+from sklearn.datasets import make_moons
+
+class NeuralNetwork:
+    def __init__(self, input_dim, hidden_dim, output_dim, lr=0.01, momentum=0.9):
+        self.W1 = np.random.randn(hidden_dim, input_dim) * np.sqrt(2.0 / input_dim)
+        self.b1 = np.zeros((hidden_dim, 1))
+        self.W2 = np.random.randn(output_dim, hidden_dim) * np.sqrt(2.0 / hidden_dim)
+        self.b2 = np.zeros((output_dim, 1))
+        self.lr, self.momentum = lr, momentum
+        self.v = {name: np.zeros_like(getattr(self, name)) for name in ("W1", "b1", "W2", "b2")}
+
+    def forward(self, X):
+        self.Z1 = self.W1 @ X + self.b1
+        self.A1 = np.maximum(0, self.Z1)
+        self.A2 = 1 / (1 + np.exp(-np.clip(self.W2 @ self.A1 + self.b2, -500, 500)))
+        return self.A2
+
+    def backward(self, X, Y):
+        m = X.shape[1]
+        dZ2 = self.A2 - Y
+        dZ1 = (self.W2.T @ dZ2) * (self.Z1 > 0)
+        grads = {"W2": dZ2 @ self.A1.T / m, "b2": dZ2.sum(1, keepdims=True) / m,
+                 "W1": dZ1 @ X.T / m, "b1": dZ1.sum(1, keepdims=True) / m}
+        for name, g in grads.items():          # v = beta*v + (1-beta)*grad, then step along v
+            self.v[name] = self.momentum * self.v[name] + (1 - self.momentum) * g
+            setattr(self, name, getattr(self, name) - self.lr * self.v[name])
+
+X, y = make_moons(n_samples=400, noise=0.2, random_state=0)
+Xtr, ytr, Xte, yte = X[:300].T, y[:300][None], X[300:].T, y[300:][None]
+
+for lr in (0.1, 0.5):
+    for momentum in (0.0, 0.9):
+        np.random.seed(0)
+        net, first = NeuralNetwork(2, 8, 1, lr, momentum), None
+        for epoch in range(5000):
+            acc = ((net.forward(Xtr) > 0.5) == ytr).mean()
+            if first is None and acc > 0.9: first = epoch
+            net.backward(Xtr, ytr)
+        test = ((net.forward(Xte) > 0.5) == yte).mean()
+        print(f"lr={lr}, momentum={momentum}: first above 90 % at epoch {first}, test accuracy {test:.1%}")`,
+        out: `lr=0.1, momentum=0.0: first above 90 % at epoch 3518, test accuracy 97.0%
+lr=0.1, momentum=0.9: first above 90 % at epoch 2527, test accuracy 97.0%
+lr=0.5, momentum=0.0: first above 90 % at epoch 724, test accuracy 97.0%
+lr=0.5, momentum=0.9: first above 90 % at epoch 365, test accuracy 97.0%`,
+        notes: [{ t: "p", text: "Momentum reaches 90 % earlier at both learning rates: epoch 2,527 instead of 3,518, and 365 instead of 724. With the (1 − β) convention the step is an average of recent gradients, so it is no larger than a plain step. The gain comes from cancelling the back-and-forth part of the gradient." }, { t: "p", text: "The learning rate matters more here: 0.5 without momentum beats 0.1 with it by a wide margin. All four runs end at the same test accuracy. This is one seed, so try a few more before you quote the numbers." }] } },
 
     { t: "callout", kind: "scenario", title: "Incident: a from-scratch network whose loss rose",
       body: [

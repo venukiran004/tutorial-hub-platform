@@ -104,9 +104,20 @@ weights = torch.softmax(scores, dim=-1)     # padded positions get exactly 0`,
 
 
 
-    { t: "out", text: `  loss over all 15 positions      : 2.2107
-  loss over the 10 real positions: 2.1076
-  33% of positions are padding - unmasked, the model is trained to predict padding` },
+    /* program:1 */ { t: "code", lang: "python", title: "What padding does to the loss (executed)", code: `import torch, torch.nn.functional as F
+torch.manual_seed(0)
+lengths, V = torch.tensor([5, 3, 2]), 7
+targets = torch.randint(1, V, (3, 5))
+targets[torch.arange(5)[None] >= lengths[:, None]] = 0           # 0 is the padding token
+logits = torch.randn(3, 5, V)
+flat = logits.reshape(-1, V), targets.reshape(-1)
+pad = (targets == 0).float().mean()
+print(f"loss over all {targets.numel()} positions     : {F.cross_entropy(*flat):.4f}")
+print(f"loss over the {int((targets != 0).sum())} real positions : {F.cross_entropy(*flat, ignore_index=0):.4f}")
+print(f"share of positions that are padding: {pad:.0%}")`,
+      out: `loss over all 15 positions     : 1.8521
+loss over the 10 real positions : 1.8927
+share of positions that are padding: 33%` } /* end program:1 */,
 
     { t: "code", lang: "python", title: "`ignore_index` is the clean way",
       code: `PAD = 0

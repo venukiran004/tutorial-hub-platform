@@ -47,14 +47,30 @@ EC.receiveLesson({
 
     { t: "math", tex: "\\text{WER} = \\frac{S + D + I}{N_{\\text{reference}}}" },
 
-    { t: "out", text: `   S  D  I      WER    ref S/D/I  ref WER   match
-   0  1  0   0.1429   0,1,     0     0.1429   True
-   1  0  0   0.1429   1,0,     0     0.1429   True
-   1  0  0   0.1667   1,0,     0     0.1667   True
-   0  0  2   0.5000   0,0,     2     0.5000   True
-   0  0  3   3.0000   0,0,     3     3.0000   True
-
-  all five match: True` },
+    /* program:1 */ { t: "code", lang: "python", title: "Word error rate, counted by edit distance (executed)", code: `def wer(ref, hyp, unit=str.split):
+    r, h = unit(ref), unit(hyp)
+    d = [[(i + j, 0, i, j) if not i * j else None for j in range(len(h) + 1)] for i in range(len(r) + 1)]   # cost, S, D, I
+    for i in range(1, len(r) + 1):
+        for j in range(1, len(h) + 1):
+            c, s, de, ins = d[i-1][j-1]; same = r[i-1] == h[j-1]
+            c1, s1, d1, i1 = d[i-1][j]; c2, s2, d2, i2 = d[i][j-1]
+            d[i][j] = min((c + (not same), s + (not same), de, ins), (c1 + 1, s1, d1 + 1, i1), (c2 + 1, s2, d2, i2 + 1), key=lambda t: t[0])
+    cost, S, D, I = d[-1][-1]
+    return cost / len(r), S, D, I
+pairs = [("set the temperature to twenty two degrees", "set the temperature to twenty degrees"),
+         ("set the temperature to twenty two degrees", "set the temperature to twenty two degree"),
+         ("call mum on the way home", "call mom on the way home"),
+         ("turn it off now", "turn it off now thank you"),
+         ("yes", "yes i think so")]
+print("  S  D  I     WER")
+for ref, hyp in pairs:
+    w, S, D, I = wer(ref, hyp); print(f"{S:3d}{D:3d}{I:3d}  {w:.4f}   {ref!r} heard as {hyp!r}")`,
+      out: `  S  D  I     WER
+  0  1  0  0.1429   'set the temperature to twenty two degrees' heard as 'set the temperature to twenty degrees'
+  1  0  0  0.1429   'set the temperature to twenty two degrees' heard as 'set the temperature to twenty two degree'
+  1  0  0  0.1667   'call mum on the way home' heard as 'call mom on the way home'
+  0  0  2  0.5000   'turn it off now' heard as 'turn it off now thank you'
+  0  0  3  3.0000   'yes' heard as 'yes i think so'` } /* end program:1 */,
 
     { t: "table", head: ["Reference", "Hypothesis", "WER"],
       rows: [
@@ -74,10 +90,14 @@ EC.receiveLesson({
 
 
 
-    { t: "out", text: `  exact       : WER 0.0000   (S0 D0 I0)
-  spelled out : WER 0.1667   (S1 D0 I0)
-  with comma  : WER 0.1667   (S1 D0 I0)
-  capitalised : WER 0.1667   (S1 D0 I0)` },
+    /* program:2 */ { t: "code", lang: "python", title: "Four renderings of one sentence (executed)", code: `ref = "the total is 25 dollars today"
+for name, hyp in (("exact      ", ref), ("spelled out", "the total is twenty-five dollars today"),
+                  ("with comma ", "the total is 25 dollars, today"), ("capitalised", "The total is 25 dollars today")):
+    w, S, D, I = wer(ref, hyp); print(f"{name}: WER {w:.4f}  (S{S} D{D} I{I})")`,
+      out: `exact      : WER 0.0000  (S0 D0 I0)
+spelled out: WER 0.1667  (S1 D0 I0)
+with comma : WER 0.1667  (S1 D0 I0)
+capitalised: WER 0.1667  (S1 D0 I0)` } /* end program:2 */,
 
     { t: "p", text: "Four hypotheses with **identical meaning** scoring anywhere from 0.0000 to 0.1667, purely from how numbers, punctuation and casing are rendered. Two systems on the same audio can differ by several points on this alone. **Fix one normaliser, publish it, and compare only within it** — a WER quoted without its normalisation scheme is not a comparable number." },
 
@@ -87,9 +107,11 @@ EC.receiveLesson({
 
 
 
-    { t: "out", text: `  WER 0.1429  CER 0.0976   'set the temperature to twenty degrees'
-  WER 0.1429  CER 0.0244   'set the temperature to twenty two degree'
-  WER 0.1667  CER 0.0417   'call mom on the way home'` },
+    /* program:3 */ { t: "code", lang: "python", title: "Character error rate on the first three pairs (executed)", code: `for ref, hyp in pairs[:3]:
+    print(f"WER {wer(ref, hyp)[0]:.4f}   CER {wer(ref, hyp, unit=list)[0]:.4f}   {hyp!r}")`,
+      out: `WER 0.1429   CER 0.0976   'set the temperature to twenty degrees'
+WER 0.1429   CER 0.0244   'set the temperature to twenty two degree'
+WER 0.1667   CER 0.0417   'call mom on the way home'` } /* end program:3 */,
 
     { t: "callout", kind: "insight", title: "CER separates what WER conflates",
       body: [{ t: "p", text: "Rows 1 and 2 have identical WER of 0.1429 and character error rates of **0.0976 and 0.0244** — a factor of four. Character error rate correctly registers that dropping a whole word (`two`) is a larger error than dropping one letter (`degrees` → `degree`), which is exactly the distinction WER is blind to. That does not make CER the better metric in general — it is the right choice for Chinese and Japanese, where word boundaries are not marked, and for spelling-heavy content — but it is a useful second number precisely because it fails differently." }] },
@@ -104,9 +126,12 @@ EC.receiveLesson({
         ["**Latency**", "Time to first token, and to final", "RTF can be excellent while latency is terrible, if you buffer"]
       ] },
 
-    { t: "out", text: `  fast GPU batch      3.00s to process 300.0s audio -> RTF 0.010  streams
-  streaming target    0.25s to process   1.0s audio -> RTF 0.250  streams
-  too slow            1.40s to process   1.0s audio -> RTF 1.400  CANNOT stream` },
+    /* program:4 */ { t: "code", lang: "python", title: "Real-time factor (executed; the timings are example inputs, not measurements)", code: `for name, compute, audio in (("batch job        ", 3.0, 300.0), ("streaming target ", 0.25, 1.0), ("too slow         ", 1.4, 1.0)):
+    rtf = compute / audio
+    print(f"{name} {compute:.2f} s of compute for {audio:5.1f} s of audio -> RTF {rtf:.3f}  {'can stream' if rtf < 1 else 'cannot stream'}")`,
+      out: `batch job         3.00 s of compute for 300.0 s of audio -> RTF 0.010  can stream
+streaming target  0.25 s of compute for   1.0 s of audio -> RTF 0.250  can stream
+too slow          1.40 s of compute for   1.0 s of audio -> RTF 1.400  cannot stream` } /* end program:4 */,
 
     { t: "callout", kind: "good", title: "Entity error rate is usually the metric that matters",
       body: [{ t: "p", text: "A user does not care that the model wrote `mom` for `mum`. They care enormously whether the phone number, the address, the drug name or the account reference came through correctly. Entity error rate — computed only over the spans that carry meaning — tracks product quality far better than WER, and the two frequently disagree: a system with worse WER can be clearly better in use because its errors fall on filler words rather than on names. If you are building a product rather than publishing a paper, define the entities you care about and measure those." }] },

@@ -41,10 +41,14 @@ EC.receiveLesson({
 
     { t: "p", text: "Making the query exactly equal to encoder state 2, the mechanism should retrieve that state:" },
 
-    { t: "out", text: `  query is exactly encoder state 2
-  attention weights: [0.0, 0.0, 1.0, 0.0]  (sum 1.000000)
-  argmax = position 2  <- it found the matching state
-  context vs that state: max abs diff 0.0001` },
+    /* program:1 */ { t: "code", lang: "python", title: "A query that matches one state (executed)", code: `import numpy as np, torch, torch.nn.functional as F
+rng = np.random.default_rng(0)
+states = rng.normal(size=(4, 32)) * 2.0                          # four encoder states
+context, weights = attention(states[2], states, states)
+print("attention weights:", weights.round(4).tolist(), f" sum {weights.sum():.6f}")
+print(f"argmax = position {weights.argmax()}   max |context - state 2| = {np.abs(context - states[2]).max():.1e}")`,
+      out: `attention weights: [0.0, 0.0, 1.0, 0.0]  sum 1.000000
+argmax = position 2   max |context - state 2| = 0.0e+00` } /* end program:1 */,
 
     { t: "callout", kind: "mental", title: "Attention is soft dictionary lookup",
       body: [{ t: "p", text: "A dictionary matches a key exactly and returns one value. Attention scores the query against every key, turns those scores into a distribution, and returns a weighted blend of all the values. When one key matches strongly the weights collapse to one-hot and you get a hard lookup, as above. When several are relevant you get a genuine mixture. Once you see it this way the query/key/value naming stops being arbitrary jargon: the query is what you are looking for, the keys are what you match against, and the values are what you retrieve." }] },
@@ -84,21 +88,36 @@ EC.receiveLesson({
 
     { t: "math", tex: "\\text{Attention}(Q, K, V) = \\text{softmax}\\!\\left(\\frac{QK^{T}}{\\sqrt{d_k}}\\right)V" },
 
-    { t: "out", text: `  d_k=   8: raw dot products have std   2.80, after /sqrt(d_k) -> 0.991
-  d_k=  64: raw dot products have std   7.94, after /sqrt(d_k) -> 0.993
-  d_k= 512: raw dot products have std  22.71, after /sqrt(d_k) -> 1.004` },
+    /* program:2 */ { t: "code", lang: "python", title: "Dot products grow with the dimension (executed)", code: `for d in (8, 64, 512):
+    s = (rng.normal(size=(20_000, d)) * rng.normal(size=(20_000, d))).sum(1)
+    print(f"d_k={d:4d}: standard deviation {s.std():6.2f}, after dividing by sqrt(d_k) {(s / np.sqrt(d)).std():.3f}")`,
+      out: `d_k=   8: standard deviation   2.86, after dividing by sqrt(d_k) 1.012
+d_k=  64: standard deviation   8.02, after dividing by sqrt(d_k) 1.003
+d_k= 512: standard deviation  22.58, after dividing by sqrt(d_k) 0.998` } /* end program:2 */,
 
     { t: "p", text: "A dot product of two `d_k`-dimensional random vectors has standard deviation `√d_k`, so scores grow with dimension. Dividing by `√d_k` normalises that to 1 regardless. What that does to the softmax:" },
 
-    { t: "out", text: `    d_k=   8 unscaled: max weight 0.7205, entropy 0.8475
-    d_k=   8 scaled  : max weight 0.3686, entropy 1.6189
-    d_k= 512 unscaled: max weight 1.0000, entropy 0.0004
-    d_k= 512 scaled  : max weight 0.3791, entropy 1.5984` },
+    /* program:3 */ { t: "code", lang: "python", title: "What that does to the softmax (executed, averaged over 1,000 random queries against 6 keys)", code: `def stats(scores):
+    p = np.exp(scores - scores.max(1, keepdims=True)); p /= p.sum(1, keepdims=True)
+    return p.max(1).mean(), -(p * np.log(p + 1e-30)).sum(1).mean()
+for d in (8, 512):
+    s = np.einsum("nd,nkd->nk", rng.normal(size=(1000, d)), rng.normal(size=(1000, 6, d)))
+    for name, v in (("unscaled", s), ("scaled  ", s / np.sqrt(d))):
+        m, e = stats(v)
+        print(f"d_k={d:3d} {name}: largest weight {m:.3f}, entropy {e:.3f}   (uniform would be 0.167 and {np.log(6):.3f})")`,
+      out: `d_k=  8 unscaled: largest weight 0.688, entropy 0.810   (uniform would be 0.167 and 1.792)
+d_k=  8 scaled  : largest weight 0.413, entropy 1.474   (uniform would be 0.167 and 1.792)
+d_k=512 unscaled: largest weight 0.961, entropy 0.095   (uniform would be 0.167 and 1.792)
+d_k=512 scaled  : largest weight 0.417, entropy 1.474   (uniform would be 0.167 and 1.792)` } /* end program:3 */,
 
-    { t: "callout", kind: "insight", title: "At d_k = 512 the unscaled softmax is completely saturated",
-      body: [{ t: "p", text: "Max weight **1.0000** and entropy 0.0004 — the distribution has collapsed onto a single position before any training has happened. A saturated softmax has a near-zero gradient, so the attention weights cannot be learned at all: whichever position happened to win at initialisation keeps winning. Scaling brings the max weight to 0.379 and the entropy to 1.60, a usable distribution with real gradients. Notice this is the same failure mode as a saturated sigmoid from lesson 1.4, and the fix is the same idea — control the variance of what goes into the nonlinearity." }] },
+    { t: "callout", kind: "insight", title: "At d_k = 512 the unscaled softmax is saturated",
+      body: [{ t: "p", text: "The largest weight averages **0.961** with entropy 0.095 — the distribution has collapsed onto a single position before any training has happened. A saturated softmax has a near-zero gradient, so the attention weights cannot be learned at all: whichever position happened to win at initialisation keeps winning. Scaling brings the largest weight to 0.417 and the entropy to 1.47, a usable distribution with real gradients. Notice this is the same failure mode as a saturated sigmoid from lesson 1.4, and the fix is the same idea — control the variance of what goes into the nonlinearity." }] },
 
-    { t: "out", text: `  my implementation vs F.scaled_dot_product_attention: max abs diff 2.384e-07` },
+    /* program:4 */ { t: "code", lang: "python", title: "Against PyTorch's built-in (executed)", code: `torch.manual_seed(0)
+Q, K, V = (torch.randn(2, 5, 16) for _ in range(3))
+mine = torch.softmax(Q @ K.transpose(-2, -1) / 16**0.5, dim=-1) @ V
+print(f"max |difference| from F.scaled_dot_product_attention: {(mine - F.scaled_dot_product_attention(Q, K, V)).abs().max():.1e}")`,
+      out: `max |difference| from F.scaled_dot_product_attention: 2.4e-07` } /* end program:4 */,
 
     { t: "h2", n: "04", text: "Self-attention and position", id: "self-attention" },
 
@@ -112,22 +131,32 @@ EC.receiveLesson({
 
     { t: "p", text: "In self-attention, `Q`, `K` and `V` are all projections of the *same* sequence — every position attends to every other, including itself. That gives a path of length 1 between any two positions, whatever the distance, which is the property lesson 3.3 identified as the key to long-range learning. It also creates a problem:" },
 
-    { t: "out", text: `  attention(x)[perm] vs attention(x[perm]): max abs diff 4.768e-07` },
+    /* program:5 */ { t: "code", lang: "python", title: "Shuffle the input and the output shuffles with it (executed)", code: `x, perm = torch.randn(1, 6, 16), torch.tensor([3, 0, 5, 1, 4, 2])
+att = lambda t: F.scaled_dot_product_attention(t, t, t)
+print(f"max |attention(x)[perm] - attention(x[perm])| = {(att(x)[:, perm] - att(x[:, perm])).abs().max():.1e}")`,
+      out: `max |attention(x)[perm] - attention(x[perm])| = 4.8e-07` } /* end program:5 */,
 
     { t: "callout", kind: "crit", title: "Self-attention cannot see order at all",
       body: [{ t: "p", text: "Shuffle the input and the output is shuffled identically — the operation is **permutation-equivariant**, so it treats a sentence as a bag of tokens. 'Dog bites man' and 'man bites dog' produce the same set of representations. This is not a subtle weakness; it means self-attention alone cannot model language. Position must be injected separately, which is what positional encoding exists to do, and it is why every transformer has one." }] },
 
     { t: "math", tex: "PE_{(pos,\\,2i)} = \\sin\\!\\left(\\frac{pos}{10000^{2i/d_{model}}}\\right) \\qquad PE_{(pos,\\,2i+1)} = \\cos\\!\\left(\\frac{pos}{10000^{2i/d_{model}}}\\right)" },
 
-    { t: "out", text: `  shape (64, 32), no learnable parameters
-  every position has a unique encoding: 64 distinct of 64
-  norm is constant: min 4.0000, max 4.0000
-  positions 0 and  1: cosine +0.9571
-  positions 0 and  2: cosine +0.8581
-  positions 0 and  4: cosine +0.7288
-  positions 0 and  8: cosine +0.6576
-  positions 0 and 16: cosine +0.4953
-  positions 0 and 32: cosine +0.6016` },
+    /* program:6 */ { t: "code", lang: "python", title: "Sinusoidal encoding and the similarity of positions (executed)", code: `def positional_encoding(n, d):
+    pos, i = np.arange(n)[:, None], np.arange(0, d, 2)
+    pe = np.zeros((n, d))
+    pe[:, 0::2], pe[:, 1::2] = np.sin(pos / 10000**(i / d)), np.cos(pos / 10000**(i / d))
+    return pe
+pe = positional_encoding(64, 32); norms = np.linalg.norm(pe, axis=1)
+print(f"shape {pe.shape}, {len(np.unique(pe.round(9), axis=0))} distinct rows, every row has length {norms.min():.4f} to {norms.max():.4f}")
+for k in (1, 2, 4, 8, 16, 32):
+    print(f"positions 0 and {k:2d}: cosine {pe[0] @ pe[k] / norms[0] / norms[k]:+.4f}")`,
+      out: `shape (64, 32), 64 distinct rows, every row has length 4.0000 to 4.0000
+positions 0 and  1: cosine +0.9571
+positions 0 and  2: cosine +0.8581
+positions 0 and  4: cosine +0.7288
+positions 0 and  8: cosine +0.6576
+positions 0 and 16: cosine +0.4953
+positions 0 and 32: cosine +0.6016` } /* end program:6 */,
 
     { t: "callout", kind: "note", title: "The decay is not monotonic",
       body: [{ t: "p", text: "Similarity falls from 0.957 at a gap of 1 to 0.495 at 16 — and then **rises** to 0.602 at 32. Sinusoidal encoding is a sum of periodic functions, so similarity oscillates rather than decreasing cleanly; distant positions can look more alike than nearer ones. It is often described as decaying with distance, and over short ranges it does, but the description is loose. The constant norm across all positions is a genuinely useful property though — every position contributes equally to the dot products, with no position implicitly louder than another." }] },
@@ -281,8 +310,8 @@ length  no-attention  attention   (token accuracy, free-running copy)
     "Attention is score, softmax, weighted sum — a soft dictionary lookup over all encoder states.",
     "With the query equal to an encoder state, weights collapse to one-hot on that position.",
     "Bahdanau scores additively using `s_{i−1}`; Luong multiplicatively using `s_i`. Multiplicative won on hardware efficiency.",
-    "Dot products scale as `√d_k`: at d_k = 512 the unscaled softmax reached max weight 1.0000 and entropy 0.0004 — fully saturated.",
-    "Scaling restores max weight 0.379 and entropy 1.60, giving usable gradients.",
+    "Dot products scale as `√d_k`: at d_k = 512 the unscaled softmax put an average of 0.961 on one key, with entropy 0.095 — nearly saturated.",
+    "Scaling brings the largest weight back to 0.417 and entropy to 1.47, giving usable gradients.",
     "Self-attention is permutation-equivariant (verified to 4.8e-07), so positional encoding is mandatory.",
     "Sinusoidal encoding has constant norm but its similarity oscillates rather than decaying monotonically.",
     "Multi-head splits `d_model` across `h` heads, so multiple relationships are expressible at no extra cost."
@@ -292,7 +321,7 @@ length  no-attention  attention   (token accuracy, free-running copy)
     { stem: "Why are attention scores divided by √d_k?",
       options: ["To normalise the output magnitude", "Large dot products saturate the softmax", "To make the weights sum to one", "To reduce the amount of computation"],
       answer: 1,
-      why: "Measured at d_k = 512, unscaled scores gave a maximum softmax weight of 1.0000 and entropy 0.0004 — completely saturated before training, so the attention weights cannot be learned. Scaling brings this to 0.379 and 1.60. The softmax already handles normalisation; this is specifically about gradient flow." },
+      why: "Measured at d_k = 512, unscaled scores gave an average largest softmax weight of 0.961 and entropy 0.095 — nearly saturated before training, so the attention weights cannot be learned. Scaling brings this to 0.417 and 1.47. The softmax already handles normalisation; this is specifically about gradient flow." },
     { stem: "What happens if you shuffle the input to a self-attention layer with no positional encoding?",
       options: ["The output is unchanged", "Shuffled the same way", "An error is raised", "The output becomes noise"],
       answer: 1,
@@ -316,6 +345,6 @@ length  no-attention  attention   (token accuracy, free-running copy)
       answer: [{ t: "p", text: "Self-attention computes every output as a weighted sum over all inputs, and both the scores and the sum are symmetric in position. I have verified this directly: shuffling the input shuffles the output identically, to about 5e-07. So 'dog bites man' and 'man bites dog' produce the same set of representations, and the model literally cannot express word order. Positional encoding adds position-dependent information to each token's representation before attention sees it. The original transformer used sinusoids of different frequencies, which need no parameters and extrapolate beyond training lengths; BERT and GPT used learned embeddings, which are more flexible but capped at the training length; current models mostly use RoPE, which rotates queries and keys by an angle proportional to position so that relative position emerges from the dot product naturally. One thing worth knowing about sinusoidal encodings is that their similarity does not decay monotonically with distance — it oscillates, since they are sums of periodic functions." }] },
     { level: "Senior", q: "Compare Bahdanau and Luong attention, and say which the transformer uses.",
       strong: "Additive versus multiplicative scoring; the transformer uses scaled multiplicative.",
-      answer: [{ t: "p", text: "Bahdanau's is additive: the score is `v^T tanh(W_a s + U_a h)`, a small feed-forward network over the concatenated states, using the *previous* decoder state. Luong's is multiplicative: the score is a dot product, optionally with a learned matrix in the middle, using the *current* decoder state. Bahdanau's is more flexible because the alignment function is learned, but Luong's is one matrix multiplication covering every query-key pair simultaneously, which maps directly onto hardware designed for matrix multiplication. That efficiency is why multiplicative won. The transformer uses the multiplicative form with one critical addition — dividing by the square root of the key dimension. Without it, dot products grow as √d_k and saturate the softmax: I measured a maximum attention weight of 1.0000 and an entropy of 0.0004 at d_k = 512 before any training, which means near-zero gradient and attention weights that can never be learned." }] }
+      answer: [{ t: "p", text: "Bahdanau's is additive: the score is `v^T tanh(W_a s + U_a h)`, a small feed-forward network over the concatenated states, using the *previous* decoder state. Luong's is multiplicative: the score is a dot product, optionally with a learned matrix in the middle, using the *current* decoder state. Bahdanau's is more flexible because the alignment function is learned, but Luong's is one matrix multiplication covering every query-key pair simultaneously, which maps directly onto hardware designed for matrix multiplication. That efficiency is why multiplicative won. The transformer uses the multiplicative form with one critical addition — dividing by the square root of the key dimension. Without it, dot products grow as √d_k and saturate the softmax: I measured an average largest attention weight of 0.961 over six keys at d_k = 512 before any training, which means near-zero gradient and attention weights that can never be learned." }] }
   ] }
 });

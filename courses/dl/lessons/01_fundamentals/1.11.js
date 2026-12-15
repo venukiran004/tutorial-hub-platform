@@ -226,18 +226,58 @@ for epoch in range(100):
         "The three numbers"
       ],
       hint: "Save `model.state_dict()` when val_loss improves; break when the counter reaches 10; the restored model should be evaluated in eval mode.",
-      solution: { lang: "python", title: "Solution sketch",
-        code: `best, counter, patience = float("inf"), 0, 10
-for epoch in range(100):
-    ...  # train and validate as in the training loop above
-    if val_loss < best:
-        best, counter = val_loss.item(), 0; torch.save(model.state_dict(), "best.pt")
-    else:
-        counter += 1
-        if counter >= patience: print(f"early stop at epoch {epoch}"); break
-model.load_state_dict(torch.load("best.pt")); model.eval()
-# expect: stops around epoch 19-25, restored val loss ≈ 0.15, test accuracy ≈ 0.96`,
-        notes: [{ t: "p", text: "The restored validation loss is lower than the 100-epoch run's final 0.18, and the test numbers are about the same — on this small, easy dataset the overfitting that early stopping prevents costs little in accuracy. On a harder task the gap between the best epoch and the last one is where early stopping earns its keep." }] } },
+      solution: { lang: "python", title: "solution.py", code: `import copy, torch, torch.nn as nn
+from sklearn.datasets import load_breast_cancer
+from sklearn.metrics import roc_auc_score
+from sklearn.model_selection import train_test_split
+from sklearn.preprocessing import StandardScaler
+from torch.utils.data import DataLoader, TensorDataset
+
+X, y = load_breast_cancer(return_X_y=True)
+X_tr, X_te, y_tr, y_te = train_test_split(X, y, test_size=100, random_state=0, stratify=y)
+X_train, X_val, y_train, y_val = train_test_split(X_tr, y_tr, test_size=69, random_state=0, stratify=y_tr)
+scaler = StandardScaler().fit(X_train)
+tensor = lambda a, b: (torch.tensor(scaler.transform(a), dtype=torch.float32), torch.tensor(b, dtype=torch.float32))
+train, (Xv, yv), (Xt, yt) = tensor(X_train, y_train), tensor(X_val, y_val), tensor(X_te, y_te)
+
+def mlp(d_in, hidden=(256, 128, 64), p=0.3):
+    layers = []
+    for h in hidden:
+        layers += [nn.Linear(d_in, h), nn.BatchNorm1d(h), nn.ReLU(), nn.Dropout(p)]
+        d_in = h
+    return nn.Sequential(*layers, nn.Linear(d_in, 1), nn.Flatten(0))
+
+def fit(patience, epochs=100):
+    torch.manual_seed(0)
+    model, criterion = mlp(X.shape[1]), nn.BCEWithLogitsLoss()
+    opt = torch.optim.AdamW(model.parameters(), lr=1e-3, weight_decay=0.01)
+    schedule = torch.optim.lr_scheduler.CosineAnnealingLR(opt, T_max=epochs)
+    loader = DataLoader(TensorDataset(*train), batch_size=32, shuffle=True)
+    best, best_epoch, best_weights = float("inf"), 0, None
+    for epoch in range(epochs):
+        model.train()
+        for xb, yb in loader:
+            opt.zero_grad()
+            criterion(model(xb), yb).backward()
+            opt.step()
+        schedule.step()
+        model.eval()
+        with torch.no_grad(): val = criterion(model(Xv), yv).item()
+        if val < best:
+            best, best_epoch, best_weights = val, epoch, copy.deepcopy(model.state_dict())
+        elif patience and epoch - best_epoch >= patience:
+            break
+    if patience: model.load_state_dict(best_weights)      # go back to the best epoch
+    with torch.no_grad(): val, logits = criterion(model(Xv), yv).item(), model(Xt)
+    acc = ((logits > 0) == yt).float().mean()
+    print(f"{'early stopping' if patience else 'all 100 epochs'}: ended at epoch {epoch}, best epoch {best_epoch}, "
+          f"val loss {val:.4f}, test accuracy {acc:.2f}, AUC {roc_auc_score(yt, logits):.4f}")
+
+fit(patience=None)
+fit(patience=10)`,
+        out: `all 100 epochs: ended at epoch 99, best epoch 8, val loss 0.1747, test accuracy 0.96, AUC 0.9957
+early stopping: ended at epoch 18, best epoch 8, val loss 0.1458, test accuracy 0.96, AUC 0.9944`,
+        notes: [{ t: "p", text: "The best epoch was 8, and training stopped ten epochs later, at 18. The restored validation loss is 0.1458, against 0.1747 after all 100 epochs. Test accuracy is the same and the AUC differs in the third decimal, which is noise for 100 test patients." }, { t: "p", text: "So early stopping saved about 80 % of the training time here and did not improve the test score. The 100-epoch loss differs a little from the 0.1846 in the lesson, since the batches are drawn in a different order." }] } },
 
     { t: "callout", kind: "scenario", title: "Incident: the same network in two frameworks, two different results",
       body: [

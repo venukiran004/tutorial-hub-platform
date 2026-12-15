@@ -44,7 +44,10 @@ EC.receiveLesson({
 
     { t: "math", tex: "\\text{params} = 4H(H + D + 1), \\qquad \\text{compute} = O(T \\cdot H^2) \\; \\text{— not parallel over } T" },
 
-    { t: "out", text: `  lstm  H=128 D=64 : formula 98,816  pytorch 99,328  (+512)` },
+    /* program:1 */ { t: "code", lang: "python", title: "4(H(H + D) + H), counted (executed)", code: `import torch.nn as nn
+H, D = 128, 64
+print(f"formula {4 * (H*(H + D) + H):,}   PyTorch {sum(p.numel() for p in nn.LSTM(D, H).parameters()):,}   (second bias vectors add {4 * H})")`,
+      out: `formula 98,816   PyTorch 99,328   (second bias vectors add 512)` } /* end program:1 */,
 
     { t: "p", text: "The worked example checks out exactly: `4·128·193 = 98,816`. PyTorch's extra 512 is `4H` — the second bias vector, one chunk per gate. Four gate transforms means exactly 4× a vanilla RNN and 4/3× a GRU, ratios that hold at every size." },
 

@@ -31,9 +31,14 @@ EC.receiveLesson({
       ],
       edges: [["i", "k"], ["k", "o"]] },
 
-    { t: "out", text: `  Conv2d(256, 64, 1) : 16,448 parameters
-  Conv2d(256, 64, 3) : 147,520 parameters  (9x)
-  shape (256, 28, 28) -> (64, 28, 28)  (spatial size untouched, channels mixed)` },
+    /* program:1 */ { t: "code", lang: "python", title: "A 1×1 convolution mixes channels and nothing else (executed)", code: `import torch, torch.nn as nn
+count = lambda m: sum(p.numel() for p in m.parameters())
+for k in (1, 3):
+    print(f"Conv2d(256, 64, {k}) : {count(nn.Conv2d(256, 64, k)):,} parameters")
+print("(256, 28, 28) ->", tuple(nn.Conv2d(256, 64, 1)(torch.zeros(1, 256, 28, 28)).shape[1:]))`,
+      out: `Conv2d(256, 64, 1) : 16,448 parameters
+Conv2d(256, 64, 3) : 147,520 parameters
+(256, 28, 28) -> (64, 28, 28)` } /* end program:1 */,
 
     { t: "p", text: "Nine times cheaper than the 3×3 doing the same channel change, because the parameter count is `k²·C_in·C_out` and `k²` is 1. That cheapness is what makes it a *bottleneck* — put one before an expensive 3×3 and the 3×3 now works on a quarter of the channels, which lesson 2.3 measured as a 16.9× saving on a full ResNet block." },
 
@@ -58,9 +63,17 @@ EC.receiveLesson({
 
     { t: "p", text: "The depthwise step really is per-channel. Giving channels 0, 1 and 2 distinct gains of 1, 2 and 3, and feeding in centre values 1, 2 and 3:" },
 
-    { t: "out", text: `  input centres per channel  : [1.0, 2.0, 3.0]
-  each channel x its own gain: [1.0, 4.0, 9.0]
-  depthwise weight shape (3, 1, 3, 3) - 1 filter per channel, no mixing` },
+    /* program:2 */ { t: "code", lang: "python", title: "Depthwise: one filter per channel, no mixing (executed)", code: `dw = nn.Conv2d(3, 3, 3, padding=1, groups=3, bias=False)
+nn.init.zeros_(dw.weight)
+for c, gain in enumerate((1.0, 2.0, 3.0)):
+    dw.weight.data[c, 0, 1, 1] = gain                            # each filter: multiply the centre pixel
+x = torch.ones(1, 3, 5, 5) * torch.tensor([1.0, 2.0, 3.0])[None, :, None, None]
+print("input, centre pixel per channel :", x[0, :, 2, 2].tolist())
+print("output                          :", dw(x)[0, :, 2, 2].tolist())
+print("weight shape", tuple(dw.weight.shape), "- one input channel per filter")`,
+      out: `input, centre pixel per channel : [1.0, 2.0, 3.0]
+output                          : [1.0, 4.0, 9.0]
+weight shape (3, 1, 3, 3) - one input channel per filter` } /* end program:2 */,
 
     { t: "p", text: "Each channel is multiplied by its own filter and nothing else — the weight tensor's second dimension is 1, not `C_in`. That missing factor is the whole saving." },
 
@@ -69,18 +82,21 @@ EC.receiveLesson({
     { t: "callout", kind: "trap", title: "This ratio is commonly written upside down",
       body: [{ t: "p", text: "a commonly quoted formula gives the saving as `C_out/(k²) + 1`, which would grow with the channel count rather than shrink. The correct ratio is `1/C_out + 1/k²` — and the worked example confirms it: 8,768 / 73,728 = 0.1189, and 1/128 + 1/9 = 0.1189 exactly. Since `C_out` is usually large, the `1/k²` term dominates, which is where the familiar 'about 9× cheaper for a 3×3' comes from." }] },
 
-    { t: "out", text: `  standard  3^2 x 64 x 128          = 73,728   (by hand: 73,728)
-  separable 3^2 x 64 + 64 x 128     = 8,768    (by hand: 8,768)
-  saving 8.41x  (by hand: 8.4x)
-  ratio formula 1/Cout + 1/k^2 = 1/128 + 1/9 = 0.1189
-  measured                                   = 0.1189` },
+    /* program:3 */ { t: "code", lang: "python", title: "The saving, by hand and by counting (executed)", code: `std = nn.Conv2d(64, 128, 3, bias=False)
+sep = nn.Sequential(nn.Conv2d(64, 64, 3, groups=64, bias=False), nn.Conv2d(64, 128, 1, bias=False))
+print(f"standard  3*3*64*128        = {3*3*64*128:,}   counted {count(std):,}")
+print(f"separable 3*3*64 + 64*128   = {3*3*64 + 64*128:,}    counted {count(sep):,}")
+print(f"ratio 1/C_out + 1/k² = {1/128 + 1/9:.4f}   counted {count(sep) / count(std):.4f}   ({count(std) / count(sep):.1f}x fewer)")`,
+      out: `standard  3*3*64*128        = 73,728   counted 73,728
+separable 3*3*64 + 64*128   = 8,768    counted 8,768
+ratio 1/C_out + 1/k² = 0.1189   counted 0.1189   (8.4x fewer)` } /* end program:3 */,
 
     { t: "p", text: "At a larger size the saving is bigger still, because `1/C_out` shrinks:" },
 
-    { t: "out", text: `  standard      Conv2d(128, 256, 3) : 295,168
-  depthwise+1x1 groups=128, then 1x1 : 34,304
-  saving 88.4%, a factor of 8.6
-  theory: 1/Cout + 1/k^2 = 1/256 + 1/9 = 0.1150 ; measured ratio = 0.1162` },
+    /* program:4 */ { t: "code", lang: "python", title: "The same at 128→256 channels, biases included (executed)", code: `std = nn.Conv2d(128, 256, 3)
+sep = nn.Sequential(nn.Conv2d(128, 128, 3, groups=128), nn.Conv2d(128, 256, 1))
+print(f"standard {count(std):,}   separable {count(sep):,}   {count(std) / count(sep):.1f}x fewer")`,
+      out: `standard 295,168   separable 34,304   8.6x fewer` } /* end program:4 */,
 
     { t: "callout", kind: "tradeoff", title: "Cheap in parameters is not always fast in wall-clock",
       body: [{ t: "p", text: "Depthwise convolutions have a low arithmetic intensity — few operations per byte of memory traffic — so they are memory-bound on a GPU and often reach a small fraction of peak throughput. An 8.6× parameter saving can translate to a much smaller latency saving on a big accelerator, while on a phone's CPU it delivers closer to the full benefit. This is why MobileNet is a mobile architecture rather than a universally better one, and why you should measure latency on the target device rather than trusting FLOP counts." }] },

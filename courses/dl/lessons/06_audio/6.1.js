@@ -70,9 +70,14 @@ EC.receiveLesson({
 
 
 
-    { t: "out", text: `  16,000 samples/s x 16 bits x 1 ch = 256,000 bit/s = 32 KB/s
-  one minute of raw PCM: 1.92 MB
-  same minute as 80-band log-mel at 100 fps: 6000 x 80 x 4 bytes = 1.92 MB` },
+    /* program:1 */ { t: "code", lang: "python", title: "Raw audio against its features, per minute (executed)", code: `rate, bits = 16_000, 16
+print(f"{rate:,} samples/s x {bits} bits = {rate * bits:,} bit/s = {rate * bits / 8 / 1000:.0f} KB/s")
+print(f"one minute of raw PCM            : {rate * bits / 8 * 60 / 1e6:.2f} MB")
+frames = 60 * 100                                                # 100 frames per second
+print(f"one minute of 80-band log-mel    : {frames:,} frames x 80 x 4 bytes = {frames * 80 * 4 / 1e6:.2f} MB")`,
+      out: `16,000 samples/s x 16 bits = 256,000 bit/s = 32 KB/s
+one minute of raw PCM            : 1.92 MB
+one minute of 80-band log-mel    : 6,000 frames x 80 x 4 bytes = 1.92 MB` } /* end program:1 */,
 
     { t: "callout", kind: "note", title: "The features are exactly the same size, and that is the point",
       body: [{ t: "p", text: "Both come to 1.92 MB per minute — the arithmetic checks out exactly. Log-mel is not a compression scheme, and anyone who introduces it as one has the wrong idea. It is a **perceptually weighted re-representation**: the same quantity of numbers, arranged so that the axes correspond to what matters for recognition rather than to raw physics. The learnability improves enormously; the storage does not change at all. Lesson 6.2 covers why that rearrangement helps." }] },

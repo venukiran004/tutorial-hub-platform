@@ -43,12 +43,19 @@ EC.receiveLesson({
 
     { t: "math", tex: "\\text{params} = (K \\cdot K \\cdot C_{in} + 1) \\cdot C_{out}, \\qquad \\text{compute} = O(O_H \\cdot O_W \\cdot K^2 \\cdot C_{in} \\cdot C_{out})" },
 
-    { t: "out", text: `  cnn   Conv2d(3,64,3): formula 1,792  pytorch 1,792
-
-  input   32x32: Conv2d(3,64,3) has 1,792 params, output (64, 30, 30)
-  input  224x224: Conv2d(3,64,3) has 1,792 params, output (64, 222, 222)
-  input 1024x1024: Conv2d(3,64,3) has 1,792 params, output (64, 1022, 1022)
-  a dense layer over 224x224x3 -> 64 units would need 9,633,856 (5,376x more)` },
+    /* program:1 */ { t: "code", lang: "python", title: "The formula against PyTorch, at three image sizes (executed)", code: `import torch, torch.nn as nn
+conv = nn.Conv2d(3, 64, 3); n = sum(p.numel() for p in conv.parameters())
+print(f"(3*3*3 + 1) * 64 = {(3*3*3 + 1) * 64:,}   PyTorch {n:,}")
+for s in (32, 224, 1024):
+    h = conv(torch.zeros(1, 3, s, s)).shape[-1]
+    print(f"input {s:4d}x{s:<4d}: output 64x{h}x{h}, parameters {n:,}, multiply-adds {27 * 64 * h * h / 1e6:,.1f} M")
+dense = (224 * 224 * 3 + 1) * 64
+print(f"a dense layer from 224x224x3 to 64 units: {dense:,} parameters ({dense / n:,.0f}x more)")`,
+      out: `(3*3*3 + 1) * 64 = 1,792   PyTorch 1,792
+input   32x32  : output 64x30x30, parameters 1,792, multiply-adds 1.6 M
+input  224x224 : output 64x222x222, parameters 1,792, multiply-adds 85.2 M
+input 1024x1024: output 64x1022x1022, parameters 1,792, multiply-adds 1,804.9 M
+a dense layer from 224x224x3 to 64 units: 9,633,856 parameters (5,376x more)` } /* end program:1 */,
 
     { t: "callout", kind: "insight", title: "Parameters are constant; compute is not",
       body: [{ t: "p", text: "The two halves of the formula behave completely differently. Parameters depend only on the kernel and channel counts, so they are fixed. **Compute** includes `O_H · O_W`, so it scales with the image area — a 1024×1024 input costs about a thousand times the arithmetic of a 32×32 one through the same 1,792 weights. This is why downsampling early matters so much for throughput, and why people are often surprised that a model with few parameters can be slow. Parameter count tells you about memory and overfitting risk; it tells you almost nothing about speed." }] },

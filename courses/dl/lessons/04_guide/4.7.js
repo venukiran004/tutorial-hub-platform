@@ -43,11 +43,18 @@ EC.receiveLesson({
 
 
 
-    { t: "out", text: `  RNN :    98,816
-  GRU :   296,448
-  LSTM:   395,264
-  Transformer encoder layer (d=256, ff=1024):   789,760
-  textbook formula LSTM 4h(h+d) = 393,216` },
+    /* program:1 */ { t: "code", lang: "python", title: "Parameters of each family at input 128, hidden 256 (executed)", code: `import torch.nn as nn
+count = lambda m: sum(p.numel() for p in m.parameters())
+d, h = 128, 256
+for name, m in (("RNN", nn.RNN(d, h)), ("GRU", nn.GRU(d, h)), ("LSTM", nn.LSTM(d, h)),
+                ("Transformer layer, width 256", nn.TransformerEncoderLayer(256, 8, 1024))):
+    print(f"{name:29s} {count(m):>9,}")
+print(f"LSTM by formula, 4h(h+d)      {4 * h * (h + d):>9,}")`,
+      out: `RNN                              98,816
+GRU                             296,448
+LSTM                            395,264
+Transformer layer, width 256    789,760
+LSTM by formula, 4h(h+d)        393,216` } /* end program:1 */,
 
     { t: "p", text: "At `input=128, hidden=256` the ratios are the ones module 3 established: GRU is exactly 3× an RNN, LSTM exactly 4×. The `4h(h+d) = 393,216` differs from PyTorch's 395,264 by 2,048, which is the two redundant bias vectors PyTorch keeps for CuDNN compatibility. **A single transformer layer costs about twice an LSTM** — and models use six or more of them, so the comparison is not really per-layer." },
 

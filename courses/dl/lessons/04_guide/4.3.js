@@ -23,9 +23,13 @@ EC.receiveLesson({
 
     { t: "math", tex: "\\text{MultiHead}(Q,K,V) = \\text{Concat}(\\text{head}_1,\\dots,\\text{head}_h)W^{O}, \\quad \\text{head}_i = \\text{Attention}(QW_i^{Q}, KW_i^{K}, VW_i^{V})" },
 
-    { t: "out", text: `   1 heads, d_k=512: 1,048,576 parameters
-   8 heads, d_k= 64: 1,048,576 parameters
-  16 heads, d_k= 32: 1,048,576 parameters` },
+    /* program:1 */ { t: "code", lang: "python", title: "The same parameters, however many heads (executed)", code: `import math, torch, torch.nn as nn
+for h in (1, 8, 16):
+    m = nn.MultiheadAttention(512, h, bias=False)
+    print(f"{h:2d} heads, d_k={512 // h:3d}: {sum(p.numel() for p in m.parameters()):,} parameters")`,
+      out: ` 1 heads, d_k=512: 1,048,576 parameters
+ 8 heads, d_k= 64: 1,048,576 parameters
+16 heads, d_k= 32: 1,048,576 parameters` } /* end program:1 */,
 
     { t: "callout", kind: "insight", title: "Identical parameter counts — heads partition, they do not add",
       body: [{ t: "p", text: "Because `d_k = d_model / h`, the four projection matrices are always `d_model × d_model` in total however many heads you slice them into. One head at 512 dimensions and sixteen heads at 32 dimensions each cost exactly **1,048,576 parameters**. So multi-head attention is free: you are reorganising the same weights into independent subspaces rather than buying more. The trade is expressive breadth against per-head resolution — sixteen heads can track sixteen relationships but each has only 32 dimensions in which to represent similarity." }] },
@@ -64,14 +68,21 @@ EC.receiveLesson({
 
     { t: "math", tex: "PE_{(pos,\\,2i)} = \\sin\\!\\left(\\frac{pos}{10000^{2i/d_{model}}}\\right) \\qquad PE_{(pos,\\,2i+1)} = \\cos\\!\\left(\\frac{pos}{10000^{2i/d_{model}}}\\right)" },
 
-    { t: "out", text: `  shape (64, 32), no learnable parameters
-  every position has a unique encoding: 64 distinct of 64
-  norm is constant: min 4.0000, max 4.0000
-  positions 0 and  1: cosine +0.9571
-  positions 0 and  2: cosine +0.8581
-  positions 0 and  8: cosine +0.6576
-  positions 0 and 16: cosine +0.4953
-  positions 0 and 32: cosine +0.6016` },
+    /* program:2 */ { t: "code", lang: "python", title: "The encoding matrix, measured (executed)", code: `def positional_encoding(max_len, d_model):
+    pos, i = torch.arange(max_len)[:, None].float(), torch.arange(0, d_model, 2).float()
+    div, pe = torch.exp(-math.log(10000.0) * i / d_model), torch.zeros(max_len, d_model)
+    pe[:, 0::2], pe[:, 1::2] = torch.sin(pos * div), torch.cos(pos * div)
+    return pe
+pe = positional_encoding(64, 32); n = pe.norm(dim=1)
+print(f"shape {tuple(pe.shape)}, {len(pe.unique(dim=0))} distinct rows, every row has length {n.min():.4f} to {n.max():.4f}")
+for k in (1, 2, 8, 16, 32):
+    print(f"positions 0 and {k:2d}: cosine {pe[0] @ pe[k] / n[0] / n[k]:+.4f}")`,
+      out: `shape (64, 32), 64 distinct rows, every row has length 4.0000 to 4.0000
+positions 0 and  1: cosine +0.9571
+positions 0 and  2: cosine +0.8581
+positions 0 and  8: cosine +0.6576
+positions 0 and 16: cosine +0.4953
+positions 0 and 32: cosine +0.6016` } /* end program:2 */,
 
     { t: "p", text: "Each dimension is a sinusoid at a different wavelength, from short to very long, so a position is encoded the way a binary number encodes an integer — different digits flipping at different rates. Every position gets a distinct vector, and the **norm is identical across positions**, so no position is implicitly louder than another in the dot products." },
 

@@ -30,8 +30,14 @@ EC.receiveLesson({
 
 
 
-    { t: "out", text: `  'The cat sat' : 0.9 * 0.1 = 0.09
-  'The dog ran' : 0.7 * 0.8 = 0.56   <- greedy picks 'cat' and loses` },
+    /* program:1 */ { t: "code", lang: "python", title: "Greedy against the best two-word continuation (executed)", code: `first = {"cat": 0.9, "dog": 0.7}                                 # scores as in the diagram, not normalised
+second = {"cat": ("sat", 0.1), "dog": ("ran", 0.8)}
+greedy = max(first, key=first.get)
+for w, p in first.items():
+    nxt, q = second[w]
+    print(f"The {w} {nxt}: {p} * {q} = {p * q:.2f}{'   <- greedy' if w == greedy else ''}")`,
+      out: `The cat sat: 0.9 * 0.1 = 0.09   <- greedy
+The dog ran: 0.7 * 0.8 = 0.56` } /* end program:1 */,
 
     { t: "p", text: "At step one, `cat` has probability 0.9 against `dog`'s 0.7, so greedy takes `cat` — and is then stuck in a branch where every continuation is poor. The sequence it commits to is six times less likely than the one it passed over. **A locally optimal choice is not a globally optimal sequence**, and greedy decoding has no mechanism for revisiting a decision." },
 
@@ -96,10 +102,13 @@ EC.receiveLesson({
     { t: "callout", kind: "trap", title: "Look at what widths 3 and 5 actually chose",
       body: [{ t: "p", text: "They picked `['the', '<eos>']` — a two-token sequence that terminates immediately. That is not a coincidence, it is the length bias in action. Every additional token adds a negative log-probability, so a longer sequence's score is *always* worse than its own prefix. Beam search, asked to maximise total log-probability, will therefore prefer to stop as early as the model permits. In translation this produces truncated output that drops the end of the sentence; in summarisation it produces summaries of one clause. It is the single most important practical fact about beam search, and it is entirely an artefact of the scoring function rather than of the model." }] },
 
-    { t: "out", text: `    length  3: raw log P =   -2.10   /L^0.7 = -0.973   /L^1.0 = -0.700
-    length  6: raw log P =   -4.20   /L^0.7 = -1.198   /L^1.0 = -0.700
-    length 12: raw log P =   -8.40   /L^0.7 = -1.475   /L^1.0 = -0.700
-    length 24: raw log P =  -16.80   /L^0.7 = -1.816   /L^1.0 = -0.700` },
+    /* program:2 */ { t: "code", lang: "python", title: "Equally good tokens, longer sequences, lower scores (executed)", code: `for L in (3, 6, 12, 24):
+    total = L * -0.7                                             # every token has log P = -0.7
+    print(f"length {L:2d}: raw {total:7.2f}   divided by L^0.7 {total / L**0.7:+.3f}   divided by L {total / L:+.3f}")`,
+      out: `length  3: raw   -2.10   divided by L^0.7 -0.973   divided by L -0.700
+length  6: raw   -4.20   divided by L^0.7 -1.198   divided by L -0.700
+length 12: raw   -8.40   divided by L^0.7 -1.475   divided by L -0.700
+length 24: raw  -16.80   divided by L^0.7 -1.816   divided by L -0.700` } /* end program:2 */,
 
     { t: "math", tex: "\\text{score}(y) = \\frac{1}{|y|^{\\alpha}} \\log P(y), \\qquad \\alpha \\in [0.6, 0.8]" },
 
