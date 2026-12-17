@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>NLP and Transformers — Tutorial Hub</title>
-<meta name="description" content="Natural language processing end to end: preprocessing, tokenization, embeddings and the classical task catalogue; then the transformer derived from the dot product and traced on real numbers; the modern stack from GQA to Mamba; multimodal models; and fuzzy matching — every matrix worked and every program run.">
+<meta name="description" content="Natural language processing end to end: preprocessing, tokenization, embeddings and the classical task catalogue; then the transformer derived from the dot product and traced on real numbers; the modern stack from GQA to Mamba; multimodal models; fuzzy matching; pretraining, fine-tuning and serving on a laptop CPU; and eight projects.">
 <script>try{var t=localStorage.getItem("th:theme");if(!t&&window.matchMedia&&matchMedia("(prefers-color-scheme: light)").matches)t="light";if(t&&t!=="dark")document.documentElement.setAttribute("data-theme",t);}catch(e){}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -41,20 +41,20 @@
     <span class="hero-eyebrow" id="hero-badge"></span>
     <h1>Language, <span class="dim">taken apart matrix by matrix.</span></h1>
     <p class="hero-lede">
-      The reference notes, section by section, in their own order: text turned into tokens and
-      tokens into vectors; the classical task catalogue from classification to translation; the
+      Text turned into tokens and tokens into vectors; the classical task catalogue from
+      classification to translation; recurrent networks and sequence-to-sequence models; the
       transformer derived from a dot product and then <b>traced on real numbers</b>, twice — a
       decoder-only forward pass and a full encoder–decoder translation where every matrix is
       printed; the modern stack from GQA and RoPE to MoE and Mamba; multimodal models; and the
-      fuzzy matching that still runs in production. Every formula is <b>carried through on
-      numbers</b> and every program is <b>run here with its output
-      shown</b> — then the practice programs and the interview bank, every answer folded away
-      until you ask.
+      fuzzy matching that still runs in production. Then you pretrain, fine-tune, adapt and serve
+      a model yourself, and finish <b>eight projects</b>. Formulas are <b>carried through on
+      numbers</b>, programs are <b>shown with their real output</b>, and a lesson says so where one
+      could not be run.
     </p>
     <div class="hero-cta">
-      <a class="cta primary" id="start-btn" href="lesson.html?id=1.1">
+      <a class="cta primary" id="start-btn" href="lesson.html?id=0.1">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="12" x2="19" y2="12"/><polyline points="13 6 19 12 13 18"/></svg>
-        <span id="start-label">Start with the pipeline</span>
+        <span id="start-label">Start with what NLP is</span>
       </a>
       <a class="cta ghost" href="#curriculum">View full curriculum</a>
       <span class="cta-note" id="cta-note"></span>
@@ -86,11 +86,11 @@
       </div>
       <div class="ls-step" style="--c:var(--d-advanced)">
         <div class="ls-n">04</div><div class="ls-t">I can trace one end to end</div>
-        <div class="ls-d">Every matrix in a decoder-only forward pass and in a full encoder–decoder translation, reproduced in NumPy and checked against the library's own numbers.</div>
+        <div class="ls-d">Every matrix of a forward pass reproduced in NumPy and checked, then the modern stack: what GQA, RoPE, MoE and Mamba change, and what each one costs.</div>
       </div>
       <div class="ls-step" style="--c:var(--d-expert)">
-        <div class="ls-n">05</div><div class="ls-t">I can reason about the modern stack</div>
-        <div class="ls-d">Why GQA exists and what it costs, what RoPE does that sinusoids do not, when MoE pays, where Mamba wins — and an answer for any question in the bank.</div>
+        <div class="ls-n">05</div><div class="ls-t">I can train, serve and defend a model</div>
+        <div class="ls-d">BERT's pretraining objective in code, fine-tuning and LoRA, a sentence encoder, an API with tests and drift checks, and eight projects with honest baselines.</div>
       </div>
     </div>
   </section>
@@ -104,9 +104,9 @@
       <button class="ghost-btn" id="expand-all" type="button">Expand all</button>
     </div>
     <p class="sec-lede">
-      Three tracks. <b>NLP &amp; Transformers</b> is the course — eight modules, in the order the
+      Three tracks. <b>NLP &amp; Transformers</b> is the course — eleven modules, in the order the
       ideas depend on each other. <b>Practice</b> holds the NLP programs with
-      their output and the scenario questions. <b>Interview</b> holds the question bank, answers
+      their output. <b>Interview</b> holds the question bank, answers
       hidden until you ask. Modules marked <b>soon</b> are scheduled — the shape of the whole
       course is visible from day one.
     </p>
@@ -140,7 +140,7 @@
   EC.renderCoursePage({
     icon: I.search,
     badge: "Course 08 · NLP and Transformers",
-    startLabel: "Start with the pipeline",
+    startLabel: "Start with what NLP is",
   });
 
 })();

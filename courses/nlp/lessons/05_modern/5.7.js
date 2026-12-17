@@ -2,12 +2,12 @@
    LESSON 5.7 — Vision Transformers
    The patch arithmetic is verified, a real ViT-Base is run (86,389,248
    params, 197 tokens), and its embeddings turn out to be 0.9% of the model
-   against a language model's 31.2% (n57.py).
+   against a language model's 31.0% (n57.py).
    ========================================================================= */
 EC.receiveLesson({
   id: "5.7",
 
-  lede: "**ViT's embeddings are 0.9% of its parameters. GPT-2 small's token embedding alone is 31.2%.** A language model must store a vector for every word in a 50,000-token vocabulary; a vision transformer projects arbitrary pixel patches with one small matrix and is done. That difference is the clearest sign of what actually changes when you point a transformer at images — the architecture is nearly identical, and everything around the input is not. This lesson works through the conversion and what it costs.",
+  lede: "**ViT's embeddings are 0.9% of its parameters. GPT-2 small's token embedding alone is 31.0%.** A language model must store a vector for every word in a 50,000-token vocabulary; a vision transformer projects arbitrary pixel patches with one small matrix and is done. That difference is the clearest sign of what actually changes when you point a transformer at images — the architecture is nearly identical, and everything around the input is not. This lesson works through the conversion and what it costs.",
 
   objectives: [
     "Convert an image into a token sequence and verify the patch arithmetic",
@@ -34,8 +34,12 @@ EC.receiveLesson({
       ],
       edges: [["i","p"],["p","f"],["f","l"],["l","c"],["c","e"]] },
 
-    { t: "out", text:
-"image    patch    grid      patches   values per patch\n224x224   16x16   14 x 14      196       16*16*3 = 768\n224x224   32x32    7 x  7       49       32*32*3 = 3072\n384x384   16x16   24 x 24      576       768\n448x448   16x16   28 x 28      784       768" },
+    /* program:1 */ { t: "code", lang: "python", title: "Patches per image (executed)", code: `for side, p in ((224, 16), (224, 32), (384, 16), (448, 16)):
+    print(f"{side} x {side}, patch {p}: {side // p} x {side // p} = {(side // p) ** 2:3d} patches of {p * p * 3:,} numbers")`,
+      out: `224 x 224, patch 16: 14 x 14 = 196 patches of 768 numbers
+224 x 224, patch 32: 7 x 7 =  49 patches of 3,072 numbers
+384 x 384, patch 16: 24 x 24 = 576 patches of 768 numbers
+448 x 448, patch 16: 28 x 28 = 784 patches of 768 numbers` } /* end program:1 */,
 
     { t: "callout", kind: "note", title: "768 = 768 is a coincidence, not a constraint",
       body: [{ t: "p", text: "A 16×16×3 patch flattens to exactly 768 values, and ViT-Base's `d_model` is also 768 — which makes the patch projection square and invites the assumption that it must be. It need not be. ViT-Large uses `d_model = 1024` with the same 16×16 patches, so the projection is 768 → 1024. The patch size and the model width are independent choices; they coincide here in the most-quoted configuration." }] },
@@ -48,22 +52,46 @@ EC.receiveLesson({
 
 
 
-    { t: "out", text:
-"google/vit-base-patch16-224\n\n  image 224, patch 16, hidden 768, layers 12, heads 12\n  86,389,248 params = 86.4M\n\n  patch embedding: Conv2d(768, 3, 16, 16), kernel (16,16), stride (16,16)\n  position embeddings: (1, 197, 768)\n\n  input (1, 3, 224, 224) -> last_hidden_state (1, 197, 768)\n  pooler output ([CLS] vector) (1, 768)" },
+    /* program:2 */ { t: "code", lang: "python", title: "ViT-Base, taken apart (executed)", code: `import torch
+from transformers import ViTConfig, ViTModel
+torch.manual_seed(0)
+vit = ViTModel(ViTConfig()).eval(); c = vit.config                  # the configuration of google/vit-base-patch16-224, untrained
+conv = vit.embeddings.patch_embeddings.projection
+print(f"hidden {c.hidden_size}, layers {c.num_hidden_layers}, heads {c.num_attention_heads}, {sum(p.numel() for p in vit.parameters()):,} parameters")
+print(f"patch embedding: Conv2d, {conv.in_channels} -> {conv.out_channels}, kernel {conv.kernel_size}, stride {conv.stride}")
+x = torch.randn(1, 3, 224, 224)
+with torch.no_grad(): out = vit(x).last_hidden_state
+print(f"image {tuple(x.shape)} -> {tuple(out.shape)}: 196 patches and one [CLS]")
+patches = x.unfold(2, 16, 16).unfold(3, 16, 16).permute(0, 2, 3, 1, 4, 5).reshape(1, 196, 768)
+linear = patches @ conv.weight.reshape(768, 768).T + conv.bias
+print("cutting patches and multiplying by one matrix gives the same:", torch.allclose(linear, conv(x).flatten(2).transpose(1, 2), atol=1e-5))`,
+      out: `hidden 768, layers 12, heads 12, 86,389,248 parameters
+patch embedding: Conv2d, 3 -> 768, kernel (16, 16), stride (16, 16)
+image (1, 3, 224, 224) -> (1, 197, 768): 196 patches and one [CLS]
+cutting patches and multiplying by one matrix gives the same: True` } /* end program:2 */,
 
     { t: "callout", kind: "insight", title: "The patch projection is a convolution with kernel = stride",
       body: [{ t: "p", text: "The paper describes flattening each patch and applying a linear layer. The implementation is a `Conv2d` with **kernel size equal to stride equal to the patch size** — and those are the same operation. A convolution whose stride matches its kernel visits each patch exactly once with no overlap, and applying the same weight matrix to each non-overlapping block *is* the per-patch linear projection. Writing it as a conv gets you the split and the projection in one optimised call instead of a reshape followed by a matmul. This is worth recognising because it is how every ViT implementation you will read does it, and it looks like a convolutional layer until you notice the stride." }] },
 
     { t: "h2", n: "03", text: "Where the parameters are", id: "params" },
 
-    {"kind": "trace", "title": "Embeddings are 0.9% of ViT and 31.2% of GPT-2 small", "caption": "**The MLP dominates, exactly as in any transformer — 2,359,296 per `fc1` and per `fc2`, twelve times over.** The interesting number is the comparison: **ViT's entire embedding apparatus is 742,656 parameters, 0.9% of the model, against GPT-2 small's token embedding alone at 31.2%.** The reason is structural: **a vocabulary needs one row per token type and patches need none at all** — so ViT spends nothing on an input table and everything on the encoder.", "left": "component", "codeW": 190, "vars": ["parameters", "share"], "steps": [{"code": "layers.N.mlp.fc1 / fc2 (each)", "state": ["2,359,296", "the largest tensors"], "tone": "violet"}, {"code": "all embeddings in ViT-Base", "state": ["742,656", "0.9%"], "changed": [0, 1], "tone": "good"}, {"code": "GPT-2 small token embedding", "state": ["38,597,376", "31.2%"], "changed": [0, 1], "tone": "crit"}, {"code": "why", "state": ["patches need no vocabulary", "one row per token type"], "changed": [0, 1], "tone": "accent"}], "t": "diagram", "id": "dg-5_7-03-1"},
+    {"kind": "trace", "title": "Embeddings are 0.9% of ViT and 31.0% of GPT-2 small", "caption": "**The MLP dominates, exactly as in any transformer — 2,359,296 per `fc1` and per `fc2`, twelve times over.** The interesting number is the comparison: **ViT's entire embedding apparatus is 742,656 parameters, 0.9% of the model, against GPT-2 small's token embedding alone at 31.0%.** The reason is structural: **a vocabulary needs one row per token type and patches need none at all** — so ViT spends nothing on an input table and everything on the encoder.", "left": "component", "codeW": 190, "vars": ["parameters", "share"], "steps": [{"code": "layers.N.mlp.fc1 / fc2 (each)", "state": ["2,359,296", "the largest tensors"], "tone": "violet"}, {"code": "all embeddings in ViT-Base", "state": ["742,656", "0.9%"], "changed": [0, 1], "tone": "good"}, {"code": "GPT-2 small token embedding", "state": ["38,597,376", "31.0%"], "changed": [0, 1], "tone": "crit"}, {"code": "why", "state": ["patches need no vocabulary", "one row per token type"], "changed": [0, 1], "tone": "accent"}], "t": "diagram", "id": "dg-5_7-03-1"},
 
 
 
 
 
-    { t: "out", text:
-"largest tensors in ViT-Base\n\n  layers.0.mlp.fc1.weight      2,359,296\n  layers.0.mlp.fc2.weight      2,359,296\n  layers.1.mlp.fc1.weight      2,359,296\n  ... (the MLP dominates, as in any transformer)\n\n  embeddings total               742,656   =  0.9% of the model\n\nfor comparison, GPT-2 small's token embedding alone was 31.2%" },
+    /* program:3 */ { t: "code", lang: "python", title: "Where the parameters are (executed)", code: `total = sum(p.numel() for p in vit.parameters())
+group = {"embeddings": 0, "attention": 0, "feed-forward": 0, "other": 0}
+for n, p in vit.named_parameters():
+    group["embeddings" if n.startswith("embeddings") else "attention" if any(k in n for k in ("attention", "q_proj", "k_proj", "v_proj", "o_proj")) else "feed-forward" if any(k in n for k in ("mlp", "intermediate", "output")) else "other"] += p.numel()
+for name, n in group.items(): print(f"{name:13s} {n:>11,}   {n / total:6.1%}")
+print(f"GPT-2 small's token table: {50257 * 768:,} of 124,439,808 = {50257 * 768 / 124439808:.1%}")`,
+      out: `embeddings        742,656     0.9%
+attention      28,348,416    32.8%
+feed-forward   56,669,184    65.6%
+other             628,992     0.7%
+GPT-2 small's token table: 38,597,376 of 124,439,808 = 31.0%` } /* end program:3 */,
 
     { t: "callout", kind: "insight", title: "No vocabulary means no embedding table",
       body: [{ t: "p", text: "A language model needs one learned vector per token type — 50,257 × 768 = 38.6M parameters for GPT-2 small, nearly a third of the model. A vision transformer has **no vocabulary at all**: a patch is an arbitrary array of pixel values, projected by one shared 768 × 768 matrix regardless of content. The entire embedding cost is that matrix plus 197 positional vectors plus the `[CLS]` token — 742,656 parameters. So ViT-Base at 86.4M is *almost all transformer*, where GPT-2 at 124.4M is a third lookup table. It also means there is no tokenisation step, no out-of-vocabulary problem, and none of the cross-lingual cost lesson 4.8 measured." }] },
@@ -76,8 +104,13 @@ EC.receiveLesson({
 
 
 
-    { t: "out", text:
-"image       patches   tokens   attention entries per head per layer\n224x224        196      197              38,809\n384x384        576      577             332,929\n448x448        784      785             616,225\n896x896       3136     3137           9,840,769" },
+    /* program:4 */ { t: "code", lang: "python", title: "Resolution against attention (executed)", code: `for side in (224, 384, 448, 896):
+    n = (side // 16) ** 2 + 1
+    print(f"{side} x {side}: {n:5,} tokens, {n * n:>10,} attention entries per head and layer, {n * n / 197 ** 2:6.1f}x")`,
+      out: `224 x 224:   197 tokens,     38,809 attention entries per head and layer,    1.0x
+384 x 384:   577 tokens,    332,929 attention entries per head and layer,    8.6x
+448 x 448:   785 tokens,    616,225 attention entries per head and layer,   15.9x
+896 x 896: 3,137 tokens,  9,840,769 attention entries per head and layer,  253.6x` } /* end program:4 */,
 
     { t: "callout", kind: "crit", title: "Doubling the image side multiplies attention by sixteen",
       body: [{ t: "p", text: "Patches scale with **area**, so doubling the side quadruples the sequence length — and attention is quadratic in sequence length, so the cost goes up by 16. From 224 to 896 pixels is 4x the side, 16x the tokens, and **254x** the attention entries. This is the central practical problem with ViT: images have far more natural resolution than text has tokens, and the obvious way to use it is the most expensive thing you can do to a transformer. Larger patches reduce the count but throw away detail, which is the trade every ViT configuration is making." }] },
@@ -97,16 +130,24 @@ EC.receiveLesson({
       ["What it gains", "None of those priors are imposed, so with enough data the model can learn better ones — including relationships a fixed convolutional structure cannot express."]
     ] },
 
-    { t: "out", text:
-"the crossover, as reported in the ViT paper\n\n  pretraining set     size           outcome\n  ImageNet-1k         1.3M images    ResNet wins\n  ImageNet-21k         14M images    roughly equal\n  JFT-300M            300M images    ViT wins clearly" },
+    /* program:5 */ { t: "table", head: ["Pretraining data", "Images", "Outcome reported in the ViT paper"],
+      rows: [
+        ["ImageNet-1k", "1.3 million", "ResNets ahead"],
+        ["ImageNet-21k", "14 million", "About equal"],
+        ["JFT-300M", "300 million", "ViT ahead"]
+      ] } /* end program:5 */,
 
     { t: "callout", kind: "tradeoff", title: "Inductive bias is worth a lot of data, until it isn't",
       body: [{ t: "p", text: "That table is the entire ViT result, and it generalises well beyond vision. A hard-coded prior like convolution is a substitute for data: it tells the model something true about images that it would otherwise have to learn. When data is scarce that is a decisive advantage, and ResNets win. As data grows the model can learn those regularities itself — and also learn ones the prior forbids — so the advantage inverts. At 300M images ViT wins clearly. The practical reading for anyone not sitting on 300M labelled images is that you should almost certainly start from a **pretrained** ViT, which imports someone else's data advantage, rather than training one from scratch." }] },
 
     { t: "h2", n: "06", text: "Swin: locality, restored", id: "swin" },
 
-    { t: "out", text:
-"attention pair counts, ViT global vs Swin 7x7 windows\n\n  224x224    196 patches    ViT     38,416    Swin     9,604     4x less\n  448x448    784 patches    ViT    614,656    Swin    38,416    16x less\n  896x896   3136 patches    ViT  9,834,496    Swin   153,664    64x less" },
+    /* program:6 */ { t: "code", lang: "python", title: "Windows of 7 x 7 patches (executed)", code: `for side in (224, 448, 896):
+    n = (side // 16) ** 2
+    print(f"{side} x {side}: {n:5,} patches   all pairs {n * n:>9,}   inside 7 x 7 windows {n * 49:>7,}   {n / 49:.0f}x fewer")`,
+      out: `224 x 224:   196 patches   all pairs    38,416   inside 7 x 7 windows   9,604   4x fewer
+448 x 448:   784 patches   all pairs   614,656   inside 7 x 7 windows  38,416   16x fewer
+896 x 896: 3,136 patches   all pairs 9,834,496   inside 7 x 7 windows 153,664   64x fewer` } /* end program:6 */,
 
     { t: "diagram", kind: "compare", title: "Two ways to attend over patches",
       columns: [
@@ -133,7 +174,7 @@ EC.receiveLesson({
 
     { t: "h2", n: "07", text: "What transferred, and what did not", id: "transfer" },
 
-    {"kind": "trace", "title": "Everything vision-specific lives in the first ten lines", "caption": "**The encoder is the same encoder — same multi-head attention, same Pre-LN blocks, same FFN at 4× width, same `[CLS]` pooling as BERT** — and the rows that differ are all about how the input becomes tokens. Which is the striking claim of ViT, and it is checkable: **two rows say “identical”.** The one row with a real asymmetry is positional encoding: **ViT uses a learned 1-D table over a flattened 2-D grid**, so the model is not told which patches are vertically adjacent.", "left": "component", "codeW": 150, "vars": ["language transformer", "vision transformer"], "steps": [{"code": "tokenisation", "state": ["subword vocabulary, 30k-128k", "fixed pixel patches, no vocabulary"], "tone": "crit"}, {"code": "embedding cost", "state": ["31.2% of GPT-2 small", "0.9% of ViT-Base"], "changed": [0, 1], "tone": "crit"}, {"code": "sequence length", "state": ["set by the text", "set by resolution and patch size"], "changed": [0, 1], "tone": "warn"}, {"code": "positional encoding", "state": ["learned or RoPE, 1-D", "learned 1-D over a 2-D grid"], "changed": [0, 1], "tone": "warn"}, {"code": "encoder blocks / pooling", "state": ["identical", "identical"], "changed": [0, 1], "tone": "violet"}], "t": "diagram", "id": "dg-5_7-07-4"},
+    {"kind": "trace", "title": "Everything vision-specific lives in the first ten lines", "caption": "**The encoder is the same encoder — same multi-head attention, same Pre-LN blocks, same FFN at 4× width, same `[CLS]` pooling as BERT** — and the rows that differ are all about how the input becomes tokens. Which is the striking claim of ViT, and it is checkable: **two rows say “identical”.** The one row with a real asymmetry is positional encoding: **ViT uses a learned 1-D table over a flattened 2-D grid**, so the model is not told which patches are vertically adjacent.", "left": "component", "codeW": 150, "vars": ["language transformer", "vision transformer"], "steps": [{"code": "tokenisation", "state": ["subword vocabulary, 30k-128k", "fixed pixel patches, no vocabulary"], "tone": "crit"}, {"code": "embedding cost", "state": ["31.0% of GPT-2 small", "0.9% of ViT-Base"], "changed": [0, 1], "tone": "crit"}, {"code": "sequence length", "state": ["set by the text", "set by resolution and patch size"], "changed": [0, 1], "tone": "warn"}, {"code": "positional encoding", "state": ["learned or RoPE, 1-D", "learned 1-D over a 2-D grid"], "changed": [0, 1], "tone": "warn"}, {"code": "encoder blocks / pooling", "state": ["identical", "identical"], "changed": [0, 1], "tone": "violet"}], "t": "diagram", "id": "dg-5_7-07-4"},
 
 
 
@@ -145,7 +186,7 @@ EC.receiveLesson({
       head: ["Component", "Language transformer", "Vision transformer"],
       rows: [
         ["Tokenisation", "Subword vocabulary, 30k–128k entries", "Fixed-size pixel patches, no vocabulary"],
-        ["Embedding cost", "31.2% of GPT-2 small", "0.9% of ViT-Base"],
+        ["Embedding cost", "31.0% of GPT-2 small", "0.9% of ViT-Base"],
         ["Sequence length", "Set by text length", "Set by resolution and patch size, fixed per config"],
         ["Positional encoding", "Learned or RoPE, 1-D", "Learned, 1-D over a flattened 2-D grid"],
         ["Encoder blocks", "Identical", "Identical"],
@@ -178,7 +219,6 @@ EC.receiveLesson({
       solution: {
         lang: "python", title: "vit_apart.py",
         code: `import os
-os.environ["HF_HUB_OFFLINE"] = "1"
 import numpy as np, torch
 from transformers import ViTForImageClassification
 vit = ViTForImageClassification.from_pretrained("google/vit-base-patch16-224", attn_implementation="eager").eval()
@@ -240,7 +280,7 @@ top-5 overlap between the two: 0 of 5`,
     "A 224×224 image at 16×16 patches gives 14×14 = 196 patches of 768 values each, plus [CLS] = 197 tokens.",
     "16*16*3 = 768 equalling ViT-Base's d_model is a coincidence — ViT-Large uses the same patches with d_model 1024.",
     "The patch projection is implemented as a Conv2d with kernel = stride = patch size, which is exactly the per-patch linear projection in one optimised call.",
-    "ViT-Base is 86,389,248 parameters and its embeddings are just 0.9% of them, against 31.2% for GPT-2 small's token table.",
+    "ViT-Base is 86,389,248 parameters and its embeddings are just 0.9% of them, against 31.0% for GPT-2 small's token table.",
     "There is no vocabulary, so no tokenisation, no out-of-vocabulary problem, and none of the cross-lingual token cost.",
     "Patches scale with area and attention with the square of tokens, so doubling the image side multiplies attention entries by 16.",
     "ViT discards locality, translation equivariance and hierarchy — a CNN's three priors — and must learn them from data.",
@@ -250,7 +290,7 @@ top-5 overlap between the two: 0 of 5`,
   ],
 
   quiz: { title: "Check yourself", questions: [
-    { stem: "Why are ViT's embeddings only 0.9% of its parameters when GPT-2's are 31.2%?",
+    { stem: "Why are ViT's embeddings only 0.9% of its parameters when GPT-2's are 31%?",
       options: ["ViT uses a smaller d_model", "No vocabulary: one shared projection", "ViT shares embeddings across layers", "ViT has no positional embeddings"],
       answer: 1,
       why: "GPT-2 stores 50,257 × 768 = 38.6M parameters, one vector per token type. ViT's entire embedding cost is one 768 × 768 projection plus 197 positional vectors and a [CLS] token — 742,656 parameters. A patch is arbitrary pixel values, so there is nothing to look up." },
@@ -271,7 +311,7 @@ top-5 overlap between the two: 0 of 5`,
   interview: { title: "Interview", sub: "Transformers beyond text", questions: [
     { level: "Core", q: "How does a Vision Transformer work?",
       strong: "Split the image into patches, project each to d_model, add [CLS] and positions, run a standard encoder.",
-      answer: [{ t: "p", text: "You cut the image into fixed-size non-overlapping patches — 16 by 16 for the standard configuration — flatten each one and project it linearly to d_model. For a 224 by 224 image that gives a 14 by 14 grid, so 196 patches, each 16 times 16 times 3 equals 768 values. Prepend a [CLS] token, add positional embeddings, and you have 197 tokens going into a completely standard transformer encoder, with the [CLS] output feeding a classification head. The striking thing is how little changes: the encoder is the same multi-head attention, the same Pre-LN blocks, the same 4x FFN as BERT. Everything vision-specific is in how pixels become tokens. One implementation detail worth knowing is that the patch projection is written as a Conv2d with kernel size equal to stride equal to the patch size — that's not adding convolutional bias, it's literally the same arithmetic as flattening and multiplying, done in one optimised call. And a nice structural contrast: ViT's embeddings are 0.9% of its parameters where GPT-2's token table is 31.2%, because there's no vocabulary to store." }] },
+      answer: [{ t: "p", text: "You cut the image into fixed-size non-overlapping patches — 16 by 16 for the standard configuration — flatten each one and project it linearly to d_model. For a 224 by 224 image that gives a 14 by 14 grid, so 196 patches, each 16 times 16 times 3 equals 768 values. Prepend a [CLS] token, add positional embeddings, and you have 197 tokens going into a completely standard transformer encoder, with the [CLS] output feeding a classification head. The striking thing is how little changes: the encoder is the same multi-head attention, the same Pre-LN blocks, the same 4x FFN as BERT. Everything vision-specific is in how pixels become tokens. One implementation detail worth knowing is that the patch projection is written as a Conv2d with kernel size equal to stride equal to the patch size — that's not adding convolutional bias, it's literally the same arithmetic as flattening and multiplying, done in one optimised call. And a nice structural contrast: ViT's embeddings are 0.9% of its parameters where GPT-2's token table is 31.0%, because there's no vocabulary to store." }] },
     { level: "Senior", q: "When would you use a ViT rather than a CNN?",
       strong: "When you can start from large-scale pretraining; otherwise a CNN's inductive bias wins.",
       answer: [{ t: "p", text: "The deciding factor is data, and specifically whether you can import someone else's. The ViT paper's own results are the cleanest statement of it: pretrained on ImageNet-1k at 1.3 million images a ResNet wins, at ImageNet-21k's 14 million they're roughly equal, and at JFT-300M the ViT wins clearly. The reason is that a convolution hard-codes three true facts about images — locality, translation equivariance and hierarchy — and those are a substitute for data. When data is scarce that head start is decisive. With enough data the model learns those regularities itself, plus relationships the convolutional structure forbids, and the advantage inverts. So in practice, if I'm fine-tuning from a large-scale pretrained checkpoint I'd use a ViT, because I'm importing the data advantage. If I'm training from scratch on a few thousand domain images, I'd use a CNN or a hybrid. And for detection or segmentation I'd reach for Swin rather than plain ViT, because those need high resolution and ViT's cost is quadratic in patches — I computed it at 896 by 896, where ViT needs 9.8 million attention pairs against Swin's 153,664, a 64x difference. Swin gets that by attending within local windows and shifting the window grid by half a window between layers so information still crosses boundaries." }] },

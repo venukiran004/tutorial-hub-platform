@@ -23,7 +23,7 @@ EC.receiveLesson({
 
     { t: "h2", n: "01", text: "Three families", id: "families" },
 
-    {"kind": "trace", "title": "Three families, and the row that matters is what each cannot do", "caption": "**An encoder cannot generate autoregressively and a decoder cannot see its own future** — and those two limits are not design preferences, they follow from the attention mask. Encoder-decoder has a dash in that row, which is why it survived for translation and summarisation: **it reads bidirectionally and writes causally.** The measured sizes are worth noting too — **T5-small is 60.5M against BERT-base's 109.5M**, so the family and the size are independent choices.", "left": "property", "codeW": 140, "vars": ["encoder-only", "decoder-only", "encoder-decoder"], "steps": [{"code": "attention", "state": ["bidirectional", "causal", "both + cross"], "tone": "accent"}, {"code": "objective", "state": ["masked LM", "next token", "span corruption"], "changed": [0, 1, 2], "tone": "accent"}, {"code": "CANNOT", "state": ["generate", "see its future", "-"], "changed": [0, 1, 2], "tone": "crit"}, {"code": "examples", "state": ["BERT, RoBERTa, BGE", "GPT-4, LLaMA, Claude", "T5, BART, Whisper"], "changed": [0, 1, 2], "tone": "good"}, {"code": "measured size", "state": ["109,482,240", "124,439,808", "60,506,624"], "changed": [0, 1, 2], "tone": "violet"}], "t": "diagram", "id": "dg-5_1-01-0"},
+    {"kind": "trace", "title": "Three families, and the row that matters is what each cannot do", "caption": "**An encoder cannot generate autoregressively and a decoder cannot see its own future** — and those two limits are not design preferences, they follow from the attention mask. Encoder-decoder has a dash in that row, which is why it survived for translation and summarisation: **it reads bidirectionally and writes causally.** The measured sizes are worth noting too — **T5-small is 60.5M against BERT-base's 109.5M**, so the family and the size are independent choices.", "left": "property", "codeW": 140, "vars": ["encoder-only", "decoder-only", "encoder-decoder"], "steps": [{"code": "attention", "state": ["bidirectional", "causal", "both + cross"], "tone": "accent"}, {"code": "objective", "state": ["masked LM", "next token", "span corruption"], "changed": [0, 1, 2], "tone": "accent"}, {"code": "CANNOT", "state": ["generate", "see its future", "-"], "changed": [0, 1, 2], "tone": "crit"}, {"code": "examples", "state": ["BERT, RoBERTa, BGE", "GPT-2, Llama, Mistral", "T5, BART, Whisper"], "changed": [0, 1, 2], "tone": "good"}, {"code": "measured size", "state": ["109,482,240", "124,439,808", "60,506,624"], "changed": [0, 1, 2], "tone": "violet"}], "t": "diagram", "id": "dg-5_1-01-0"},
 
 
 
@@ -37,7 +37,7 @@ EC.receiveLesson({
         ["Objective", "Masked LM", "Next-token prediction", "Span corruption / seq2seq"],
         ["Strength", "Understanding, embeddings", "Generation, in-context learning", "Source-to-target transformation"],
         ["Cannot", "Generate autoregressively", "See its own future", "—"],
-        ["Examples", "BERT, RoBERTa, DeBERTa, BGE", "GPT-4, LLaMA, Mistral, Claude", "T5, BART, FLAN-T5, Whisper"],
+        ["Examples", "BERT, RoBERTa, DeBERTa, BGE", "GPT-2, Llama, Mistral, Qwen", "T5, BART, FLAN-T5, Whisper"],
         ["Size measured", "109,482,240 (BERT-base)", "124,439,808 (GPT-2)", "60,506,624 (T5-small)"]
       ] },
 
@@ -50,8 +50,21 @@ EC.receiveLesson({
 
 
 
-    { t: "out", text:
-"\"the cat sat on the mat\", first head of the first layer\n\nbert-base-uncased  (encoder-only)\n  max attention to a FUTURE token: 0.3074\n  row 2 attends to: [0.099, 0.085, 0.113, 0.177, 0.066, 0.090, 0.201, 0.168]\n\ngpt2  (decoder-only)\n  max attention to a FUTURE token: 0.0000\n  row 2 attends to: [0.477, 0.139, 0.384, 0.000, 0.000, 0.000]" },
+    /* program:1 */ { t: "code", lang: "python", title: "Can a token see what comes after it? (executed)", code: `from transformers import AutoModel, AutoTokenizer
+for name in ("bert-base-uncased", "gpt2"):
+    tok = AutoTokenizer.from_pretrained(name)
+    model = AutoModel.from_pretrained(name, attn_implementation="eager").eval()
+    batch = tok("the cat sat on the mat", return_tensors="pt")
+    with torch.no_grad(): a = model(**batch, output_attentions=True).attentions[0][0, 0]      # first layer, first head
+    print(name, tok.convert_ids_to_tokens(batch["input_ids"][0]))
+    print(f"  largest weight on a later token: {a.triu(1).max():.4f}")
+    print("  row 2 attends to:", [round(v, 3) for v in a[2].tolist()])`,
+      out: `bert-base-uncased ['[CLS]', 'the', 'cat', 'sat', 'on', 'the', 'mat', '[SEP]']
+  largest weight on a later token: 0.3074
+  row 2 attends to: [0.099, 0.085, 0.113, 0.177, 0.066, 0.09, 0.201, 0.168]
+gpt2 ['the', 'Ġcat', 'Ġsat', 'Ġon', 'Ġthe', 'Ġmat']
+  largest weight on a later token: 0.0000
+  row 2 attends to: [0.477, 0.139, 0.384, 0.0, 0.0, 0.0]` } /* end program:1 */,
 
     { t: "callout", kind: "insight", title: "One number separates the families",
       body: [{ t: "p", text: "BERT's token 2 spreads attention across all eight positions, including the four that follow it — its single largest weight, **0.201**, goes to a token further right. GPT-2's token 2 puts **exactly 0.0** on every position after itself. That is the whole architectural distinction, and everything else follows from it: what objective you can train, whether you can generate, and what the model is good at. The causal mask is not an optimisation; it defines the family." }] },
@@ -65,11 +78,45 @@ EC.receiveLesson({
 
 
 
-    { t: "out", text:
-"MLM pre-training\n  mask 15% of tokens; of those, 80% become [MASK],\n  10% a random token, 10% are left unchanged\n\nNSP: given (sentence A, sentence B), is B the real next sentence?\n  RoBERTa showed NSP is unnecessary and removed it\n\nBERT-base   12 layers, 768 dim, 12 heads, 110M params\nBERT-large  24 layers, 1024 dim, 16 heads, 340M params" },
+    /* program:2 */ { t: "code", lang: "python", title: "How BERT's training data is masked (executed)", code: `from collections import Counter
+from transformers import DataCollatorForLanguageModeling, AutoModelForMaskedLM
+tok = AutoTokenizer.from_pretrained("bert-base-uncased")
+torch.manual_seed(0)
+ids = torch.randint(2000, 30000, (200, 128))                        # 25,600 ordinary tokens
+batch = DataCollatorForLanguageModeling(tok, mlm=True, mlm_probability=0.15)([{"input_ids": row} for row in ids])
+chosen = batch["labels"] != -100
+new = batch["input_ids"][chosen]
+print(f"positions to predict: {chosen.float().mean():.1%} of all tokens")
+print(f"  shown as [MASK]: {(new == tok.mask_token_id).float().mean():.1%}")
+print(f"  left unchanged : {(new == ids[chosen]).float().mean():.1%}")
+print(f"  a random token : {((new != tok.mask_token_id) & (new != ids[chosen])).float().mean():.1%}")
+with torch.device("meta"):
+    from transformers import BertConfig, BertModel
+    for name, c in (("BERT-base", BertConfig()), ("BERT-large", BertConfig(hidden_size=1024, num_hidden_layers=24, num_attention_heads=16, intermediate_size=4096))):
+        print(f"{name}: {c.num_hidden_layers} layers, {c.hidden_size} wide, {sum(p.numel() for p in BertModel(c).parameters()):,} parameters")`,
+      out: `positions to predict: 15.1% of all tokens
+  shown as [MASK]: 80.2%
+  left unchanged : 10.0%
+  a random token : 9.9%
+BERT-base: 12 layers, 768 wide, 109,482,240 parameters
+BERT-large: 24 layers, 1024 wide, 335,141,888 parameters` } /* end program:2 */,
 
-    { t: "out", text:
-"filling masks, top-3 predictions\n\n  \"The [MASK] sat on the mat.\"     girl 0.069, man 0.067, dog 0.056\n  \"The cat sat on the [MASK].\"     floor 0.314, bed 0.119, couch 0.107\n  \"The [MASK] sat on the [MASK].\"  man 0.045 / floor 0.208" },
+    /* program:3 */ { t: "code", lang: "python", title: "Filling one mask, and two (executed)", code: `bert = AutoModelForMaskedLM.from_pretrained("bert-base-uncased").eval()
+def fill(text, k=3):
+    batch = tok(text, return_tensors="pt")
+    with torch.no_grad(): p = bert(**batch).logits[0].softmax(-1)
+    for pos in (batch["input_ids"][0] == tok.mask_token_id).nonzero().flatten():
+        top = p[pos].topk(k)
+        print("   ", ", ".join(f"{tok.decode([i])} {v:.3f}" for v, i in zip(top.values, top.indices)))
+for text in ("The [MASK] sat on the mat.", "The cat sat on the [MASK].", "The [MASK] sat on the [MASK]."):
+    print(text); fill(text)`,
+      out: `The [MASK] sat on the mat.
+    girl 0.069, man 0.067, dog 0.056
+The cat sat on the [MASK].
+    floor 0.314, bed 0.119, couch 0.107
+The [MASK] sat on the [MASK].
+    man 0.045, phone 0.035, woman 0.030
+    floor 0.208, bed 0.160, table 0.087` } /* end program:3 */,
 
     { t: "callout", kind: "insight", title: "The second line only works because attention is bidirectional",
       body: [{ t: "p", text: "Predicting the *last* word uses only left context, which a causal model could also do. Predicting the *first* word — the one in \"The [MASK] sat on the mat\" — requires reading everything to its right. A decoder-only model structurally cannot do that, because by the time it reaches that position it has seen nothing after it. This is what makes BERT a better encoder: every token's representation is informed by the whole sentence, not just its prefix." }] },
@@ -85,8 +132,14 @@ EC.receiveLesson({
 
 
 
-    { t: "out", text:
-"one mask\n  \"The capital of France is [MASK].\"\n  -> paris 0.417, lille 0.071, lyon 0.063\n\nthree masks\n  \"The capital of France is [MASK] [MASK] [MASK].\"\n  -> \"in le ##y\"" },
+    /* program:4 */ { t: "code", lang: "python", title: "One blank, then three (executed)", code: `for text in ("The capital of France is [MASK].", "The capital of France is [MASK] [MASK] [MASK]."):
+    print(text); fill(text)`,
+      out: `The capital of France is [MASK].
+    paris 0.417, lille 0.071, lyon 0.063
+The capital of France is [MASK] [MASK] [MASK].
+    in 0.420, at 0.085, les 0.060
+    le 0.246, paris 0.105, in 0.066
+    ##y 0.092, ##court 0.077, ##en 0.055` } /* end program:4 */,
 
     { t: "callout", kind: "crit", title: "Two problems, both fatal for generation",
       body: [{ t: "p", text: "**You must decide the output length in advance.** The number of `[MASK]` tokens is part of the input, so the model cannot produce a two-word answer when you asked for three, or stop when it is finished. A decoder emits an end-of-text token and decides for itself. **And each mask is predicted independently.** There is no factorisation making mask 2 conditional on what mask 1 turned out to be, so the three positions produce individually-plausible tokens that do not form a phrase — `in le ##y`. Autoregression gets joint coherence for free from the chain rule; masked prediction does not have it at all." }] },
@@ -100,8 +153,20 @@ EC.receiveLesson({
 
 
 
-    { t: "out", text:
-"prompt \"The cat sat on the\" -> logits (1, 5, 50257)\n\none next-token distribution per position, all from ONE forward pass\n\n  after 'The'                  \\n 0.014, ' the' 0.010\n  after 'The cat'              ' was' 0.110, ' is' 0.073\n  after 'The cat sat'          ' on' 0.224, ' in' 0.132\n  after 'The cat sat on'       ' the' 0.454, ' a' 0.110\n  after 'The cat sat on the'   ' floor' 0.076, ' bed' 0.065" },
+    /* program:5 */ { t: "code", lang: "python", title: "Five next-token predictions from one pass (executed)", code: `from transformers import AutoModelForCausalLM
+gtok, gpt2 = AutoTokenizer.from_pretrained("gpt2"), AutoModelForCausalLM.from_pretrained("gpt2").eval()
+ids = gtok("The cat sat on the", return_tensors="pt")["input_ids"]
+with torch.no_grad(): p = gpt2(ids).logits[0].softmax(-1)
+print("predictions:", tuple(p.shape), "= (positions, vocabulary)")
+for i in range(len(p)):
+    top = p[i].topk(2)
+    print(f"after {gtok.decode(ids[0, :i + 1])!r:22s}", ", ".join(f"{gtok.decode([t])!r} {v:.3f}" for v, t in zip(top.values, top.indices)))`,
+      out: `predictions: (5, 50257) = (positions, vocabulary)
+after 'The'                  '\\n' 0.014, ' the' 0.010
+after 'The cat'              ' was' 0.110, ' is' 0.073
+after 'The cat sat'          ' on' 0.224, ' in' 0.132
+after 'The cat sat on'       ' the' 0.454, ' a' 0.110
+after 'The cat sat on the'   ' floor' 0.076, ' bed' 0.065` } /* end program:5 */,
 
     { t: "p", text: "Five positions, five distributions, one forward pass — this is the parallel training from lesson 4.5, made concrete. Each position is scored against the token that actually followed it, and the causal mask is what makes computing them simultaneously legitimate." },
 
@@ -112,6 +177,58 @@ EC.receiveLesson({
       ["Temperature", "Divide logits by T before the softmax. T below 1 sharpens, above 1 flattens. Orthogonal to the truncation method, and composable with it."]
     ] },
 
+    /* trace:mlm — generated by .build/nlp/add_traces.py; edit that script, not this block */
+    {
+      t: "trace",
+      kind: "grid",
+      title: "Fill the gap, or continue the text",
+      caption: "The sentence is *The capital of France is Paris.* Each row is one prediction, with real numbers from bert-base-uncased and gpt2.",
+      hint: "Three steps",
+      frames: [
+        {
+          label: "BERT",
+          rowLabels: ["the", "capital", "of", "france", "is", "paris", "."],
+          colLabels: ["best guess", "its prob.", "true word"],
+          cells: [
+            ["the", "1.00", "1.00"],
+            ["capital", "1.00", "1.00"],
+            ["of", "1.00", "1.00"],
+            ["france", "0.93", "0.93"],
+            ["is", "0.99", "0.98"],
+            ["paris", "0.42", "0.42"],
+            [".", "0.95", "0.95"]
+          ],
+          good: [[0, 0], [1, 0], [2, 0], [3, 0], [4, 0], [5, 0], [6, 0]],
+          note: "**Masked prediction.** Each word is hidden in turn and BERT sees everything else. It is right every time here, because the words on the right give the answer away."
+        },
+        {
+          label: "GPT-2",
+          rowLabels: ["the", "capital", "of", "france", "is", "paris", "."],
+          colLabels: ["best guess", "its prob.", "true word"],
+          cells: [
+            ["", "", ""],
+            ["", "0.01", "0.00"],
+            ["of", "0.16", "0.16"],
+            ["the", "0.24", "0.01"],
+            [",", "0.37", "0.12"],
+            ["the", "0.08", "0.03"],
+            [",", "0.45", "0.26"]
+          ],
+          good: [[2, 0]],
+          dim: [[0, 0], [0, 1], [0, 2]],
+          note: "**Next-word prediction.** GPT-2 sees only the words before. After *The* almost anything can follow, so its best guess has a probability of 0.01. It is a harder task at every position."
+        },
+        {
+          label: "why it matters",
+          rowLabels: ["predictions from one pass", "share of tokens that give a loss", "can continue a text"],
+          colLabels: ["BERT", "GPT-2"],
+          cells: [["masked only", "every position"], ["about 15%", "100%"], ["no", "yes"]],
+          note: "**Two training signals.** BERT learns from the hidden 15% of each text with context on both sides. GPT learns from every position and can generate, because at generation time the future does not exist either."
+        }
+      ]
+    },
+    /* end trace:mlm */
+
     { t: "h2", n: "06", text: "T5: everything is text-to-text", id: "t5" },
 
     {"kind": "trace", "title": "One model, three tasks, and the task name is in the input string", "caption": "`t5-small` translates, summarises and judges grammatical acceptability — **and the only thing that changes is the prefix.** Which is what “everything is text-to-text” means operationally: **there is no task head, no label space and no output layer per task, so adding a task means writing a prefix.** The pretraining objective matches: **span corruption drops contiguous spans and trains the decoder to emit them, and crucially a span can be any length** — which is what BERT's fixed one-token-per-mask cannot do.", "left": "input prefix", "codeW": 200, "vars": ["output"], "steps": [{"code": "'translate English to German: ...'", "state": ["'Das Haus ist wunderbar.'"], "tone": "good"}, {"code": "'summarize: ...'", "state": ["a shortened version"], "changed": [0], "tone": "good"}, {"code": "'cola sentence: ...'", "state": ["'acceptable'"], "changed": [0], "tone": "good", "note": "a classification, as text"}, {"code": "pretraining", "state": ["span corruption - any length"], "changed": [0], "tone": "violet"}], "t": "diagram", "id": "dg-5_1-06-5"},
@@ -121,16 +238,34 @@ EC.receiveLesson({
 
 
 
-    { t: "out", text:
-"t5-small, one model, three completely different tasks\n\n  \"translate English to German: The house is wonderful.\"\n    -> \"Das Haus ist wunderbar.\"\n\n  \"summarize: The transformer replaced recurrence with attention, which\n     allowed parallel training and removed the sequential bottleneck.\"\n    -> \"transformer replaced recurrence with attention, which allowed\n        parallel training.\"\n\n  \"cola sentence: The course is jumping well.\"\n    -> \"acceptable\"" },
+    /* program:6 */ { t: "code", lang: "python", title: "One model, three tasks (executed)", code: `from transformers import AutoModelForSeq2SeqLM
+t5tok, t5 = AutoTokenizer.from_pretrained("t5-small"), AutoModelForSeq2SeqLM.from_pretrained("t5-small").eval()
+def ask(text, **kw):
+    out = t5.generate(**t5tok(text, return_tensors="pt"), max_new_tokens=40, do_sample=False, **kw)
+    return t5tok.decode(out[0], skip_special_tokens=not text.startswith("The <extra"))
+print(f"t5-small, {sum(p.numel() for p in t5.parameters()):,} parameters")
+for text in ("translate English to German: The house is wonderful.",
+             "summarize: The transformer replaced recurrence with attention, which allowed parallel training and removed the sequential bottleneck.",
+             "cola sentence: The course is jumping well."):
+    print(text); print("   ->", ask(text))`,
+      out: `t5-small, 60,506,624 parameters
+translate English to German: The house is wonderful.
+   -> Das Haus ist wunderbar.
+summarize: The transformer replaced recurrence with attention, which allowed parallel training and removed the sequential bottleneck.
+   -> transformer replaced recurrence with attention. the transformer removed the sequential bottleneck.
+cola sentence: The course is jumping well.
+   -> acceptable` } /* end program:6 */,
 
     { t: "callout", kind: "insight", title: "The task lives in the input string",
       body: [{ t: "p", text: "A 60-million-parameter model translated correctly into German, summarised, and gave a grammaticality judgement — with **no task-specific heads**, no separate classifiers, and no architectural change between the three. The task prefix is just more text. That reframing, which T5 introduced, is the direct ancestor of prompting: once every task is a string in and a string out, describing a new task is something you do at inference rather than at training time." }] },
 
     { t: "p", text: "T5's pretraining objective is span corruption: drop contiguous spans, replace each with a sentinel like `<extra_id_0>`, and train the decoder to emit the dropped spans. It sits between BERT's and GPT's objectives — bidirectional reading of the corrupted input, autoregressive generation of the output — and crucially a span can be **any length**, unlike BERT's rigid one-token-per-mask." },
 
-    { t: "out", text:
-"span corruption format\n\n  in:  \"The <extra_id_0> sat on the <extra_id_1> quietly.\"\n  out: \"<extra_id_0> ... <extra_id_1> ... <extra_id_2>\"\n\nt5-small's actual output here is poor - it is a 60M model and raw\nspan filling is not what it was fine-tuned for. The format is the point." },
+    /* program:7 */ { t: "code", lang: "python", title: "Filling spans of any length (executed)", code: `text = "The <extra_id_0> walks in <extra_id_1> park."
+print("input:", text)
+print("t5-small writes:", ask(text))`,
+      out: `input: The <extra_id_0> walks in <extra_id_1> park.
+t5-small writes: <pad><extra_id_0> park offers<extra_id_1> the<extra_id_2> park.</s>` } /* end program:7 */,
 
     { t: "h2", n: "07", text: "Why decoder-only won", id: "convergence" },
 
@@ -168,6 +303,27 @@ EC.receiveLesson({
       ] },
 
 
+    { t: "disclose", summary: "docs.py: the six passages this exercise's solution reads", tag: "data", body: [{ t: "code", lang: "python", title: "docs.py", code: `DOCS = [
+    "The city council approved a new budget on Tuesday. The plan raises spending on public transport by 12 percent. "
+    "Bus routes in the northern districts will run every ten minutes at peak times. Two council members voted against the plan. "
+    "They said the money should go to road repairs first. The new timetable starts in September.",
+    "Researchers at the university tested a battery that charges in six minutes. The cell uses a silicon anode instead of graphite. "
+    "After 800 cycles it kept 91 percent of its capacity. The team warned that manufacturing costs remain high. "
+    "Several carmakers have asked for samples. Commercial production is not expected before 2028.",
+    "Our support team received 4,200 tickets in June, up from 3,100 in May. Most of the increase came from password reset requests after the login change. "
+    "Average first response time rose to nine hours. Two new agents start next week. "
+    "We will also add a self-service reset link to the help page. The goal is to bring response time under four hours by August.",
+    "Heavy rain in April delayed planting across the region. Farmers said the wheat crop could be a fifth smaller than last year. "
+    "Maize was planted later and has suffered less. Grain prices rose by eight percent in two weeks. "
+    "The farming union has asked the government for emergency loans. A decision is expected before the end of the month.",
+    "The city museum reopened on Saturday after a two-year renovation. Visitors can now see the restored ceiling of the main hall, painted in 1874. "
+    "A new gallery displays textiles from West Africa. Entry is free on the first Sunday of every month. "
+    "The museum expects 300,000 visitors this year. The cafe will open in the spring.",
+    "The software update fixes a memory leak in the export module. Large reports no longer crash the application after an hour of use. "
+    "The update also adds a dark mode. Support for the old file format ends in December. "
+    "Users should back up their projects before they install it. The next release is planned for March.",
+]` }] },
+
     { t: "exercise", kind: "Challenge", title: "Probe the families yourself", difficulty: "core", minutes: 40,
       requirements: [
         "Extract attention weights from an encoder and a decoder on the same sentence and confirm the future-attention maximum is 0 for one and not the other.",
@@ -180,13 +336,11 @@ EC.receiveLesson({
       solution: {
         lang: "python", title: "probe_families.py",
         code: `import os, time
-os.environ["HF_HUB_OFFLINE"] = "1"
 import numpy as np, torch
 from transformers import (AutoTokenizer, AutoModel, AutoModelForMaskedLM, GPT2LMHeadModel, GPT2TokenizerFast,
                           T5ForConditionalGeneration, T5TokenizerFast)
 from sentence_transformers import SentenceTransformer
-from docs import DOCS   # docs.py is yours: DOCS = [six or more multi-sentence English passages]
-                        # the output shown is from the author's passages, so your figures will differ
+from docs import DOCS                 # the six passages above, saved as docs.py
 
 s = "The engineer fixed the server before the outage spread."
 bt = AutoTokenizer.from_pretrained("bert-base-uncased"); gt = GPT2TokenizerFast.from_pretrained("gpt2")
@@ -256,13 +410,13 @@ one forward pass, logits shape (6, 50257)
 translate English to German:   -> Der Rat hat einen neuen Haushalt angenommen, der die Ausgaben für den öffentlichen Verkehr erhöht.
 summarize:                     -> the council approves a new budget that raises public transport spending.
 cola sentence:                 -> acceptable
-MiniLM encoder (22M)      recall@1 5/6   embedding time 0.16s
-GPT-2 mean-pooled (124M)  recall@1 0/6   embedding time 1.54s`,
+MiniLM encoder (22M)      recall@1 5/6   embedding time 0.18s
+GPT-2 mean-pooled (124M)  recall@1 1/6   embedding time 2.07s`,
         notes: [
           { t: "p", text: "GPT-2 put exactly 0.0000 on every future position across all 144 heads. BERT had a head putting its entire weight on a future token. The mask is the whole architectural difference between the families, and it is visible in the weights." },
           { t: "p", text: "One mask gave 'paris'. Two gave 'paris paris', because each mask is predicted independently and both choose the same most likely word. Five gave 'the the in -et'. BERT has no way to make the second blank depend on the first, which is why masked prediction does not turn into generation." },
           { t: "p", text: "One GPT-2 forward pass returned 6 × 50,257 logits, a next-token distribution after every prefix, all from a single call. That is what makes teacher-forced training parallel. T5 handled translation, summarisation and an acceptability judgement with identical weights and code; only the prefix changed." },
-          { t: "p", text: "For retrieval, the 22M-parameter MiniLM encoder found 5 of 6 answers, while mean-pooled GPT-2 states found none, in a tenth of the time. A decoder's hidden states are trained to predict the next token, not to place similar meanings near each other. Without contrastive training they are poor embeddings, whatever the model size." }
+          { t: "p", text: "For retrieval, the 22M-parameter MiniLM encoder found 5 of 6 answers, while mean-pooled GPT-2 states found 1, and MiniLM took about a tenth of the time. A decoder's hidden states are trained to predict the next token, not to place similar meanings near each other. Without contrastive training they are poor embeddings, whatever the model size." }
         ]
       } },
 

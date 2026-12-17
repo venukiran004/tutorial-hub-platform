@@ -28,8 +28,14 @@ EC.receiveLesson({
 
     { t: "p", text: "FuzzyWuzzy and RapidFuzz are **libraries, not algorithms** — they wrap edit distance in ready-made scorers returning 0 to 100. RapidFuzz is the modern replacement: the same API, C++ internals, 10–100x faster, and MIT rather than GPL licensed. Use RapidFuzz in new work." },
 
-    { t: "out", text:
-"\"New York Mets\" against \"the Mets of New York\"\n\n  ratio               48.5\n  partial_ratio       76.2\n  token_sort_ratio    78.8\n  token_set_ratio    100.0\n  WRatio              85.5" },
+    /* program:1 */ { t: "code", lang: "python", title: "Five scorers, one pair (executed)", code: `from rapidfuzz import fuzz
+scorers = ["ratio", "partial_ratio", "token_sort_ratio", "token_set_ratio", "WRatio"]
+for name in scorers: print(f"{name:17} {getattr(fuzz, name)('New York Mets', 'the Mets of New York'):5.1f}")`,
+      out: `ratio              48.5
+partial_ratio      76.2
+token_sort_ratio   78.8
+token_set_ratio   100.0
+WRatio             85.5` } /* end program:1 */,
 
     { t: "table",
       head: ["Scorer", "What it does", "Fixes", "Introduces"],
@@ -43,16 +49,23 @@ EC.receiveLesson({
 
     { t: "h2", n: "02", text: "Token sorting solves lesson 8.1's failure", id: "tokensort" },
 
-    {"kind": "trace", "title": "Sorting normalises both strings to the same thing, so the score is exactly 100", "caption": "**`token_sort_ratio` sorts the words alphabetically before comparing, so `\"New York Mets\"` and `\"Mets New York\"` both become `\"mets new york\"` — and the score is 100.0, not approximately.** Which solves 8.1's reordering failure completely for this pair. Note the plain `ratio` disagrees with the reference: **61.5 measured against ~54 quoted** — a tokenisation or normalisation difference in the library version, **and the kind of discrepancy worth checking before trusting a threshold copied from a blog post.**", "left": "scorer", "codeW": 170, "vars": ["score", "reference"], "steps": [{"code": "ratio", "state": ["61.5", "~54"], "tone": "warn", "note": "does not match"}, {"code": "token_sort_ratio", "state": ["100.0", "100"], "changed": [0, 1], "tone": "good"}, {"code": "because both become", "state": ["'mets new york'", "-"], "changed": [0, 1], "tone": "violet"}], "t": "diagram", "id": "dg-8_5-02-1"},
+    {"kind": "trace", "title": "Sorting makes both strings the same, so the score is exactly 100", "caption": "**`token_sort_ratio` sorts the words before comparing, so `\"New York Mets\"` and `\"Mets New York\"` both become `\"Mets New York\"`, and the score is exactly 100.** That solves 8.1's reordering failure completely for this pair. The plain `ratio` gives **61.5**, because it compares the characters in order.", "left": "scorer", "codeW": 170, "vars": ["score", "compares"], "steps": [{"code": "ratio", "state": ["61.5", "characters, in order"], "tone": "warn"}, {"code": "token_sort_ratio", "state": ["100.0", "sorted words"], "changed": [0, 1], "tone": "good"}, {"code": "both become", "state": ["'Mets New York'", "-"], "changed": [0, 1], "tone": "violet"}], "t": "diagram", "id": "dg-8_5-02-1"},
 
-    { t: "out", text:
-"\"New York Mets\" / \"Mets New York\"\n\n  ratio              61.5      commonly quoted ~54\n  token_sort_ratio  100.0      commonly quoted 100\n\n  because sorting normalises both to \"mets new york\"" },
+    /* program:2 */ { t: "code", lang: "python", title: "Sorting the words first (executed)", code: `a, b = "New York Mets", "Mets New York"
+print(f"ratio {fuzz.ratio(a, b):.1f}   token_sort_ratio {fuzz.token_sort_ratio(a, b):.1f}   both become {' '.join(sorted(b.split()))!r}")`,
+      out: `ratio 61.5   token_sort_ratio 100.0   both become 'Mets New York'` } /* end program:2 */,
 
-    { t: "callout", kind: "warn", title: "`ratio` gives 61.5 where ~54 is commonly quoted",
-      body: [{ t: "p", text: "A genuine implementation difference rather than an error. FuzzyWuzzy's `ratio` was built on Python's `difflib.SequenceMatcher`, which uses a longest-matching-block algorithm; RapidFuzz's uses **indel distance** — Levenshtein without substitutions. They give different numbers on the same input. The `~` acknowledges approximation, but the gap matters if you are migrating: **a threshold tuned on FuzzyWuzzy will not transfer to RapidFuzz unchanged**. Re-calibrate after switching libraries, exactly as you would after switching models." }] },
+    { t: "callout", kind: "warn", title: "The same function name, another library, another score",
+      body: [{ t: "p", text: "Older code and tutorials use FuzzyWuzzy, whose `ratio` was built on Python's `difflib.SequenceMatcher`, a longest-matching-block algorithm. RapidFuzz's `ratio` uses **indel distance**, which is Levenshtein without substitutions. The two can give different numbers for the same input, so **a threshold tuned on one library will not transfer to the other unchanged**. Re-calibrate after switching libraries, exactly as you would after switching models." }] },
 
-    { t: "out", text:
-"the reordered name pair from lesson 8.1\n\n  'John Smith' / 'Smith, John'\n\n  ratio              48\n  partial_ratio      67\n  token_sort_ratio   95\n  token_set_ratio    95" },
+    /* program:3 */ { t: "code", lang: "python", title: "The reordered name, and its comma (executed)", code: `from rapidfuzz import utils
+for name in scorers[:4]:
+    f = getattr(fuzz, name)
+    print(f"{name:17} {f('John Smith', 'Smith, John'):5.1f}   lower case, punctuation removed: {f('John Smith', 'Smith, John', processor=utils.default_process):5.1f}")`,
+      out: `ratio              47.6   lower case, punctuation removed:  47.6
+partial_ratio      66.7   lower case, punctuation removed:  66.7
+token_sort_ratio   95.2   lower case, punctuation removed: 100.0
+token_set_ratio    95.2   lower case, punctuation removed: 100.0` } /* end program:3 */,
 
     { t: "p", text: "Lesson 8.1 measured this pair at **0.0909** on normalised edit distance — effectively unmatchable. `token_sort_ratio` scores it **95**. The library has not invented anything; it sorts the tokens before comparing, which is the set-method insight from lesson 8.3 applied as a preprocessing step to an edit metric. That combination is why these scorers are the practical default." },
 
@@ -60,8 +73,15 @@ EC.receiveLesson({
 
     {"kind": "trace", "title": "Two rows where a scorer returns 100 on strings that are not the same thing", "caption": "**`'Smith'` against `'Smith Smith Smith'` scores 100 on both `partial_ratio` and `token_set_ratio`** — the first because `'Smith'` is a perfect substring, the second because repetition becomes invisible once you take a set. And **`'cat'` against `'category'` scores 100 on `partial_ratio`.** Which is the general warning: **each scorer fixes one failure and introduces another, so `partial_ratio` on short fields will match any string that happens to be a prefix.**", "left": "pair", "codeW": 180, "vars": ["ratio", "partial", "tok_sort", "tok_set"], "steps": [{"code": "'John Smith' / 'Smith, John'", "state": ["48", "67", "95", "95"], "tone": "good"}, {"code": "'John Smith' / 'Jon Smyth'", "state": ["84", "78", "84", "84"], "changed": [0, 1, 2, 3], "tone": "good"}, {"code": "'Acme Ltd' / 'Acme Limited'", "state": ["80", "86", "80", "80"], "changed": [0, 1, 2, 3], "tone": "warn"}, {"code": "'Smith' / 'Smith Smith Smith'", "state": ["45", "100", "45", "100"], "changed": [0, 1, 2, 3], "tone": "crit"}, {"code": "'cat' / 'category'", "state": ["55", "100", "55", "55"], "changed": [0, 1, 2, 3], "tone": "crit"}], "t": "diagram", "id": "dg-8_5-03-2"},
 
-    { t: "out", text:
-"pair                                ratio  partial  tok_sort  tok_set\n'John Smith' / 'Smith, John'          48      67        95       95\n'John Smith' / 'Jon Smyth'            84      78        84       84\n'Acme Ltd' / 'Acme Limited'           80      86        80       80\n'Smith' / 'Smith Smith Smith'         45     100        45      100\n'cat' / 'category'                    55     100        55       55" },
+    /* program:4 */ { t: "code", lang: "python", title: "Where each scorer breaks (executed)", code: `print(f"{'pair':28} " + "  ".join(f"{n:>16}" for n in scorers[:4]))
+for a, b in (("John Smith", "Smith, John"), ("John Smith", "Jon Smyth"), ("Acme Ltd", "Acme Limited"), ("Smith", "Smith Smith Smith"), ("cat", "category")):
+    print(f"{a + ' / ' + b:28} " + "  ".join(f"{getattr(fuzz, n)(a, b):16.0f}" for n in scorers[:4]))`,
+      out: `pair                                    ratio     partial_ratio  token_sort_ratio   token_set_ratio
+John Smith / Smith, John                   48                67                95                95
+John Smith / Jon Smyth                     84                78                84                84
+Acme Ltd / Acme Limited                    80                86                80                80
+Smith / Smith Smith Smith                  45               100                45               100
+cat / category                             55               100                55                55` } /* end program:4 */,
 
     { t: "callout", kind: "crit", title: "Two scorers return a perfect 100 on non-matches",
       body: [{ t: "p", text: "`token_set_ratio(\"Smith\", \"Smith Smith Smith\")` = **100**, because the *shared token set* is identical — a set cannot see repetition, so the strings are indistinguishable to it. `partial_ratio(\"cat\", \"category\")` = **100**, because `cat` appears exactly as a substring, and `partial_ratio` asks only whether the shorter string appears somewhere in the longer one. Both are documented behaviour and both are catastrophic in record matching: any short field will partial-match half your database, and any repeated token defeats the set scorer. **Choosing a scorer means choosing which false positives you will generate**, and `WRatio` — which picks the best of several — inherits every one of these failures while making it harder to know which fired." }] },
@@ -70,8 +90,13 @@ EC.receiveLesson({
 
     {"kind": "trace", "title": "A million records is 1.6 years of pairwise comparison", "caption": "**All pairs is `n(n−1)/2`, so 1,000 records is 50 seconds and 1,000,000 is 499,999,500,000 comparisons — 13,889 hours, or 1.6 years, at 10,000 pairs a second.** Which is why blocking is not an optimisation: **without it, matching is infeasible above about ten thousand records whatever your scorer costs.** And every blocking key trades recall for reduction: **exact first letter gives ~26× and misses a typo in the first character, while phonetic keys block `Smith` and `Smyth` together and are language-specific and noisy.**", "left": "records", "codeW": 140, "vars": ["all pairs", "at 10,000/sec"], "steps": [{"code": "1,000", "state": ["499,500", "50 seconds"], "tone": "good"}, {"code": "10,000", "state": ["49,995,000", "1.4 hours"], "changed": [0, 1], "tone": "warn"}, {"code": "100,000", "state": ["4,999,950,000", "139 hours"], "changed": [0, 1], "tone": "crit"}, {"code": "1,000,000", "state": ["499,999,500,000", "1.6 years"], "changed": [0, 1], "tone": "crit"}], "t": "diagram", "id": "dg-8_5-04-3"},
 
-    { t: "out", text:
-"records        all pairs              at 10,000 pairs/sec\n1,000                499,500          50 seconds\n10,000            49,995,000          1.4 hours\n100,000        4,999,950,000          139 hours\n1,000,000    499,999,500,000          13,889 hours = 1.6 years" },
+    /* program:5 */ { t: "code", lang: "python", title: "Comparing every pair (executed)", code: `for n in (1_000, 10_000, 100_000, 1_000_000):
+    pairs = n * (n - 1) // 2; hours = pairs / 10_000 / 3600
+    print(f"{n:9,} records: {pairs:15,} pairs, {hours * 60:11,.1f} minutes or {hours / 24:7,.1f} days at 10,000 pairs per second")`,
+      out: `    1,000 records:         499,500 pairs,         0.8 minutes or     0.0 days at 10,000 pairs per second
+   10,000 records:      49,995,000 pairs,        83.3 minutes or     0.1 days at 10,000 pairs per second
+  100,000 records:   4,999,950,000 pairs,     8,333.2 minutes or     5.8 days at 10,000 pairs per second
+1,000,000 records: 499,999,500,000 pairs,   833,332.5 minutes or   578.7 days at 10,000 pairs per second` } /* end program:5 */,
 
     { t: "callout", kind: "crit", title: "A million records is 5 × 10¹¹ pairs",
       body: [{ t: "p", text: "Pairwise comparison is `n(n−1)/2`, so ten times the records is a **hundred** times the work. At a million records that is nearly two years of continuous computation for one pass, and no amount of optimising the scorer changes the exponent. The only answer is to **not compare most pairs**: partition records into blocks and compare only within them. Blocking on the first letter alone cuts a million records from 5 × 10¹¹ pairs to about 1.9 × 10¹⁰ — a 26x reduction from one line of code, and real systems block on several keys and take the union." }] },
@@ -130,7 +155,10 @@ EC.receiveLesson({
       ] },
 
     { t: "code", lang: "python", title: "The library, with the two arguments that change the cost",
-      code: 'from rapidfuzz import fuzz, process, utils\n\nfuzz.WRatio("New York Mets", "the Mets of New York")\n\nprocess.extractOne(query, choices,\n                   scorer=fuzz.token_sort_ratio,\n                   processor=utils.default_process,\n                   score_cutoff=80)\n\nprocess.cdist(queries, choices, scorer=fuzz.ratio,\n              score_cutoff=80, workers=-1)   # the whole matrix, in parallel',
+      code: "from rapidfuzz import fuzz, process, utils\n\nteams = [\"New York Mets\", \"New York Yankees\", \"Boston Red Sox\", \"Chicago Cubs\"]\nprint(process.extractOne(\"the mets of new york\", teams,\n                         scorer=fuzz.token_set_ratio,\n                         processor=utils.default_process,\n                         score_cutoff=80))\n\n# the whole matrix of scores at once, on all cores; scores below the cutoff become 0\nqueries = [\"NY Mets\", \"Yankees New York\", \"red sox boston\"]\nprint(process.cdist(queries, teams, scorer=fuzz.token_sort_ratio,\n                    processor=utils.default_process, score_cutoff=60, workers=-1).round(0))", out: `('New York Mets', 100.0, 0)
+[[ 70.   0.   0.   0.]
+ [ 62. 100.   0.   0.]
+ [  0.   0. 100.   0.]]`,
       caption: "`score_cutoff` abandons a comparison that cannot reach the threshold; `workers=-1` uses every core." },
     { t: "p", text: "Both arguments attack §04’s arithmetic rather than the algorithm. **`score_cutoff` lets the distance computation stop as soon as the best achievable score falls below the threshold**, which on dissimilar pairs — most pairs — is most of the work avoided. **`process.cdist` with `workers=-1` computes the whole matrix across cores**, and `utils.default_process` is the normalisation step applied consistently to both sides: **lowercase, strip non-alphanumerics, collapse whitespace** — which is 8.4’s normalisation argument as a default rather than a decision." },
     { t: "callout", kind: "trap", title: "Relying on one scorer",
@@ -238,7 +266,7 @@ combined         best accuracy 18/30 at threshold 95
     "RapidFuzz replaces FuzzyWuzzy: same API, C++ internals, 10-100x faster, MIT rather than GPL licensed.",
     "Each scorer fixes one failure and introduces another — choosing one is choosing which false positives you will generate.",
     "`token_sort_ratio` scores the reordered name pair at 95 where lesson 8.1's edit similarity gave 0.0909.",
-    "`ratio` returned 61.5 where ~54 is commonly quoted — RapidFuzz uses indel distance, FuzzyWuzzy used difflib, so thresholds do not transfer between libraries.",
+    "RapidFuzz's `ratio` uses indel distance and FuzzyWuzzy's used difflib, so thresholds do not transfer between the two libraries.",
     "`token_set_ratio('Smith', 'Smith Smith Smith')` = 100, because a set cannot see repetition.",
     "`partial_ratio('cat', 'category')` = 100, because any short string contained in a long one matches perfectly.",
     "A million records is 499,999,500,000 pairs — about 1.6 years at 10,000 comparisons per second.",

@@ -7,7 +7,7 @@
 EC.receiveLesson({
   id: "7.2",
 
-  lede: "**CLIP identified a red circle at 0.9950, a blue square at 0.9998 and a green triangle at 1.0000 — images generated from scratch that no model has ever seen — and then called a page of printed text a `square` at 0.7000.** Three successes and one failure, and the failure is the more useful result: my synthetic text was horizontal black bars, which genuinely does look more like a rectangle than like typography. This lesson implements the contrastive loss, runs the real model, and is specific about where zero-shot transfer stops working.",
+  lede: "**CLIP names three shapes drawn by a program, a red circle at 0.84, a blue square at 0.74 and a green triangle at 0.98, without any training on them. It then calls a stack of black bars a `square`, and real words on a page `text` at 0.92.** No label was ever given: the model only compares an image with sentences. This lesson implements the contrastive loss behind that, runs the real model, and is specific about where such zero-shot transfer stops working.",
 
   objectives: [
     "Implement the InfoNCE contrastive loss and verify it on aligned and random data",
@@ -26,70 +26,127 @@ EC.receiveLesson({
     {"kind": "flow", "title": "Two encoders, no cross-attention, one shared space", "caption": "The architecture is deliberately minimal: **two towers that never interact, trained so that matching pairs have high cosine similarity and non-matching pairs low — on 400M (image, text) pairs.** 5.9 measured the real checkpoint: **87,456,000 vision parameters, 63,165,952 text parameters, a 512-dimensional shared space, and a learned temperature that saturated at exactly 100.00.** The absence of interaction is the feature: **both sides can be embedded offline and compared with a dot product, which is what makes retrieval at scale possible.**", "cols": 3, "nodes": [{"id": "i", "label": "Image encoder (ViT-L/14)", "sub": "87,456,000 params", "tone": "good"}, {"id": "t", "label": "Text encoder (transformer)", "sub": "63,165,952 params", "tone": "good"}, {"id": "s", "label": "One 512-dim shared space", "sub": "cosine similarity only", "tone": "violet"}, {"id": "n", "label": "No cross-attention anywhere", "sub": "which is the feature", "tone": "violet"}, {"id": "o", "label": "So both sides embed offline", "sub": "retrieval becomes a dot product", "tone": "teal"}], "edges": [["i", "s"], ["t", "s"], ["s", "n"], ["n", "o"]], "t": "diagram", "id": "dg-7_2-01-0"},
 
 
-    { t: "out", text:
-"Image encoder (ViT-L/14 or ResNet)  ->  image embedding\n                                            ^ cosine similarity\nText encoder (Transformer)          ->  text embedding\n\nTrained contrastively on 400M (image, text) pairs:\n  matching pairs     -> high similarity\n  non-matching pairs -> low similarity" },
+    /* program:1 */ { t: "table", head: ["Part", "What it does"],
+      rows: [
+        ["Image encoder", "a vision transformer or a ResNet turns an image into one vector"],
+        ["Text encoder", "a transformer turns a caption into one vector of the same size"],
+        ["Comparison", "cosine similarity between the two vectors"],
+        ["Training data", "400 million pairs of an image and its text, collected from the web"],
+        ["Objective", "matching pairs get a high similarity, all other pairs in the batch a low one"]
+      ] } /* end program:1 */,
 
     { t: "p", text: "Two encoders, no cross-attention, one shared embedding space. Lesson 5.9 measured the real checkpoint: 87,456,000 vision parameters, 63,165,952 text parameters, a 512-dimensional shared space, and a learned temperature that saturated at exactly 100.00." },
 
     { t: "h2", n: "02", text: "The loss", id: "loss" },
 
-    {"kind": "trace", "title": "0.000284 for perfect alignment and 6.0767 for none, against a chance level of 2.0794", "caption": "The loss is symmetric cross-entropy over the similarity matrix, and the three numbers bracket it exactly. **Perfect alignment gives 0.000284; random data gives 6.0767 — which is nearly three times the chance level of `ln(8) = 2.0794`, not equal to it.** That is the temperature's doing: **at `T = 0.07` the softmax is sharp, so a wrong ranking is confidently wrong rather than merely unhelpful**, which §04 measures directly.", "left": "condition", "codeW": 190, "vars": ["loss", "against chance = 2.0794"], "steps": [{"code": "perfect alignment", "state": ["0.000284", "far below"], "tone": "good"}, {"code": "chance level, ln(8)", "state": ["2.0794", "the reference"], "changed": [0, 1], "tone": "accent"}, {"code": "random data", "state": ["6.0767", "2.9x WORSE than chance"], "changed": [0, 1], "tone": "crit", "note": "the sharp softmax"}], "t": "diagram", "id": "dg-7_2-02-1"},
+    {"kind": "trace", "title": "Almost 0 for perfect alignment and 4.23 for none, against a chance level of 2.08", "caption": "The loss is symmetric cross-entropy over the similarity matrix, and the three numbers bracket it. **Perfect alignment gives 0.0003; unrelated vectors give 4.2291, twice the chance level of `ln(8) = 2.0794` and not equal to it.** That is the temperature's doing: **at `T = 0.07` the softmax is sharp, so a wrong ranking is confidently wrong rather than merely unhelpful**, which §04 measures directly.", "left": "condition", "codeW": 190, "vars": ["loss", "against chance = 2.0794"], "steps": [{"code": "perfect alignment", "state": ["0.0003", "far below"], "tone": "good"}, {"code": "chance level, ln(8)", "state": ["2.0794", "the reference"], "changed": [0, 1], "tone": "accent"}, {"code": "unrelated vectors", "state": ["4.2291", "2x WORSE than chance"], "changed": [0, 1], "tone": "crit", "note": "the sharp softmax"}], "t": "diagram", "id": "dg-7_2-02-1"},
 
 
     { t: "code", lang: "python", title: "InfoNCE, symmetric", code:
-"def clip_loss(image_embeddings, text_embeddings, temperature=0.07):\n    image_embeddings = F.normalize(image_embeddings, dim=-1)\n    text_embeddings  = F.normalize(text_embeddings,  dim=-1)\n\n    logits = image_embeddings @ text_embeddings.T / temperature\n\n    # the diagonal is the positive pairs: image i matches text i\n    labels = torch.arange(len(logits))\n\n    loss_i2t = F.cross_entropy(logits,   labels)   # image finds its caption\n    loss_t2i = F.cross_entropy(logits.T, labels)   # caption finds its image\n    return (loss_i2t + loss_t2i) / 2",
+"import torch\nimport torch.nn.functional as F\n\ndef clip_loss(image_embeddings, text_embeddings, temperature=0.07):\n    image_embeddings = F.normalize(image_embeddings, dim=-1)\n    text_embeddings  = F.normalize(text_embeddings,  dim=-1)\n\n    logits = image_embeddings @ text_embeddings.T / temperature\n\n    # the diagonal is the positive pairs: image i matches text i\n    labels = torch.arange(len(logits))\n\n    loss_i2t = F.cross_entropy(logits,   labels)   # image finds its caption\n    loss_t2i = F.cross_entropy(logits.T, labels)   # caption finds its image\n    return (loss_i2t + loss_t2i) / 2",
       caption: "Normalising first makes the dot product a cosine. The loss is **symmetric** — the model must solve the problem in both directions, which stops it degenerating into a one-way lookup." },
 
-    { t: "out", text:
-"batch 8, dim 16, temperature 0.07\n\n  PERFECT alignment (image_i identical to text_i):  loss 0.000284\n  RANDOM (no relationship at all):                  loss 6.0767\n\n  chance level = ln(batch) = ln(8) = 2.0794" },
+    /* program:after:InfoNCE, symmetric */ { t: "code", lang: "python", title: "The loss at its two extremes (executed)", code: `import math, torch
+torch.manual_seed(0)
+images = torch.randn(8, 16)                                  # 8 pairs, 16 numbers each
+print(f"caption vector equals image vector: {clip_loss(images, images).item():.4f}")
+print(f"no relation at all:                 {clip_loss(images, torch.randn(8, 16)).item():.4f}")
+print(f"guessing equally among 8 captions:  ln(8) = {math.log(8):.4f}")`,
+      out: `caption vector equals image vector: 0.0003
+no relation at all:                 4.2291
+guessing equally among 8 captions:  ln(8) = 2.0794` } /* end program:after:InfoNCE, symmetric */,
 
     { t: "callout", kind: "insight", title: "Random is worse than chance, for the same reason as lesson 6.6",
-      body: [{ t: "p", text: "A random model scores **6.0767** where uniform guessing would score **2.0794** — nearly three times worse. This is the same phenomenon the untrained translation model showed: random embeddings at temperature 0.07 produce *confident* and arbitrary similarity judgements, and cross-entropy punishes confident wrongness far harder than uncertainty. It matters practically, because it means a CLIP loss above `ln(batch)` early in training is normal rather than alarming — the model has to get *past* confidently wrong before it reaches uncertain, and only then to correct." }] },
+      body: [{ t: "p", text: "Unrelated vectors score **4.2291** where uniform guessing would score **2.0794**, twice as bad. This is what lesson 6.6 showed for an untrained translation model: random embeddings at temperature 0.07 produce *confident* and arbitrary similarity judgements, and cross-entropy punishes confident wrongness far harder than uncertainty. It matters practically, because it means a contrastive loss above `ln(batch)` at the start of training is normal rather than alarming: the model has to get *past* confidently wrong before it reaches uncertain, and only then to correct." }] },
 
     { t: "h2", n: "03", text: "Why batch size is the difficulty", id: "batch" },
 
     {"kind": "trace", "title": "The batch is the negative set, so batch size is the difficulty of the task", "caption": "**Every other item in the batch is a negative, so a batch of 8 asks the model to pick the right caption out of 8 and a batch of 32,768 asks it to pick out of 32,768.** Which makes batch size a **capability** parameter rather than a throughput one: `ln(batch)` is the chance-level loss, and **it rises from 2.08 to 10.40 across this table.** That is why CLIP trained at 32,768 and why SigLIP's sigmoid loss — **which scores each pair independently — was a real architectural contribution rather than a tweak.**", "left": "batch", "codeW": 130, "vars": ["ln(batch) = chance loss", "negatives per positive"], "steps": [{"code": "8", "state": ["2.0794", "7"], "tone": "crit"}, {"code": "256", "state": ["5.5452", "255"], "changed": [0, 1], "tone": "warn"}, {"code": "1,024", "state": ["6.9315", "1,023"], "changed": [0, 1], "tone": "good"}, {"code": "32,768", "state": ["10.3972", "32,767"], "changed": [0, 1], "tone": "violet", "note": "CLIP's batch"}], "t": "diagram", "id": "dg-7_2-03-2"},
 
 
-    { t: "out", text:
-"batch       ln(batch)     negatives per positive\n8              2.0794              7\n32             3.4657             31\n256            5.5452            255\n1,024          6.9315          1,023\n32,768        10.3972         32,767" },
+    /* program:2 */ { t: "code", lang: "python", title: "Chance level and negatives per image (executed)", code: `for n in (8, 32, 256, 1024, 32768):
+    print(f"batch {n:6,}: ln(batch) {math.log(n):7.4f}   negatives per image {n - 1:6,}")`,
+      out: `batch      8: ln(batch)  2.0794   negatives per image      7
+batch     32: ln(batch)  3.4657   negatives per image     31
+batch    256: ln(batch)  5.5452   negatives per image    255
+batch  1,024: ln(batch)  6.9315   negatives per image  1,023
+batch 32,768: ln(batch) 10.3972   negatives per image 32,767` } /* end program:2 */,
 
     { t: "callout", kind: "crit", title: "Each row is an N-way classification, and N is the batch size",
       body: [{ t: "p", text: "The negatives come *only* from the batch — there is no negative sampling step, the other items in the batch simply are the negatives. So the batch size directly sets the difficulty: CLIP trained at **32,768**, meaning every correct pair had to beat **32,767** competitors. That is why contrastive pretraining is so infrastructure-heavy, and it is a genuine barrier rather than a tuning preference. It is also exactly what **SigLIP** changed: replacing the softmax with a sigmoid makes each pair an independent binary decision, so the loss no longer couples across the batch and large batches stop being a requirement." }] },
 
     { t: "h2", n: "04", text: "Temperature", id: "temperature" },
 
-    {"kind": "trace", "title": "At T=0.01 the loss on random data is 40.62", "caption": "**At `T = 1.00` the loss on random data is 2.1244 — essentially the chance level of 2.0794, because the softmax is flat enough that being wrong costs little. At `T = 0.01` it is 40.62, because a very sharp softmax converts a slightly wrong ranking into a near-certain wrong answer.** CLIP initialises at **0.07 and learns the value from there**, which is 5.9's `logit_scale` saturating at 100.00 — **so the model chose to be sharp, and the loss landscape at low temperature is why that choice has to be learned rather than set.**", "left": "temperature", "codeW": 140, "vars": ["loss on random data", "mean diagonal p"], "steps": [{"code": "0.01", "state": ["40.6181", "0.2395"], "tone": "crit"}, {"code": "0.07", "state": ["5.0752", "0.0914"], "changed": [0, 1], "tone": "violet", "note": "CLIP's init"}, {"code": "0.20", "state": ["3.4726", "0.0508"], "changed": [0, 1], "tone": "good"}, {"code": "1.00", "state": ["2.1244", "0.1223"], "changed": [0, 1], "tone": "warn", "note": "chance is 2.0794"}], "t": "diagram", "id": "dg-7_2-04-3"},
+    {"kind": "trace", "title": "A low temperature helps good vectors and punishes bad ones", "caption": "**At `T = 1.00` unrelated pairs cost 2.2512, close to the chance level of 2.0794, because the softmax is flat enough that being wrong costs little. At `T = 0.01` they cost 49.82, because a very sharp softmax turns a slightly wrong ranking into a near-certain wrong answer.** Pairs that do match show the other side: their loss falls from 1.3177 to almost zero. CLIP starts at **0.07 and learns the value from there**; lesson 5.9 found its `logit_scale` at the limit of 100, so **the trained model chose to be sharp.**", "left": "temperature", "codeW": 140, "vars": ["loss, matching pairs", "loss, unrelated pairs"], "steps": [{"code": "0.01", "state": ["0.0000", "49.8202"], "tone": "crit"}, {"code": "0.07", "state": ["0.0009", "7.5512"], "changed": [0, 1], "tone": "violet", "note": "CLIP's init"}, {"code": "0.20", "state": ["0.1015", "3.4468"], "changed": [0, 1], "tone": "good"}, {"code": "1.00", "state": ["1.3177", "2.2512"], "changed": [0, 1], "tone": "warn", "note": "chance is 2.0794"}], "t": "diagram", "id": "dg-7_2-04-3"},
 
 
-    { t: "out", text:
-"temperature   loss (random data)   mean diagonal probability\n0.01              40.6181                 0.2395\n0.07               5.0752                 0.0914\n0.20               3.4726                 0.0508\n1.00               2.1244                 0.1223" },
+    /* program:3 */ { t: "code", lang: "python", title: "What the temperature does (executed)", code: `torch.manual_seed(0)
+a = torch.randn(8, 16)
+noisy, unrelated = a + 0.6 * torch.randn(8, 16), torch.randn(8, 16)           # captions that roughly match, and captions that do not
+for temperature in (0.01, 0.07, 0.20, 1.00):
+    print(f"temperature {temperature:.2f}: loss {clip_loss(a, noisy, temperature).item():7.4f} for matching pairs, {clip_loss(a, unrelated, temperature).item():8.4f} for unrelated ones")`,
+      out: `temperature 0.01: loss  0.0000 for matching pairs,  49.8202 for unrelated ones
+temperature 0.07: loss  0.0009 for matching pairs,   7.5512 for unrelated ones
+temperature 0.20: loss  0.1015 for matching pairs,   3.4468 for unrelated ones
+temperature 1.00: loss  1.3177 for matching pairs,   2.2512 for unrelated ones` } /* end program:3 */,
 
-    { t: "p", text: "At `T = 1.00` the loss on random data is 2.1244, essentially the chance level of 2.0794 — the softmax is flat enough that being wrong costs little. At `T = 0.01` it is **40.62**, because a very sharp softmax converts a slightly wrong ranking into a near-certain wrong answer. CLIP initialises at 0.07 and *learns* the value from there, and lesson 5.9 found the trained checkpoint had pushed it to its clamp of 100 in the `exp(logit_scale)` parameterisation — the model wanted sharper discrimination than it was allowed." },
+    { t: "p", text: "At `T = 1.00` unrelated pairs cost 2.2512, close to the chance level of 2.0794, and matching pairs cost 1.3177, so the model is hardly rewarded for being right. At `T = 0.01` being right costs nothing and being wrong costs **49.82**. CLIP initialises at 0.07 and *learns* the value from there, and lesson 5.9 found the trained checkpoint had pushed it to its clamp of 100 in the `exp(logit_scale)` parameterisation: the model wanted sharper discrimination than it was allowed." },
 
     { t: "h2", n: "05", text: "Zero-shot classification, for real", id: "zeroshot" },
 
-    {"kind": "trace", "title": "Three of four right, with no training, and the failure is the interesting one", "caption": "Four programmatically generated images and four captions, **no training, no labels, no fine-tuning — and the three shapes are classified at 0.9950, 0.9998 and 1.0000.** The failure is the block of horizontal bars standing in for printed text: **CLIP calls it a square at 0.7000.** Which is a reasonable mistake — **a filled rectangular region of bars does look like a square to a patch-based encoder** — and a useful reminder that these confidences are **not calibrated**: 0.70 on a wrong answer and 1.00 on a right one are both produced by the same sharp temperature.", "left": "image", "codeW": 150, "vars": ["top caption", "probability", "correct?"], "steps": [{"code": "red circle", "state": ["circle", "0.9950", "yes"], "tone": "good"}, {"code": "blue square", "state": ["square", "0.9998", "yes"], "changed": [0, 1], "tone": "good"}, {"code": "green triangle", "state": ["triangle", "1.0000", "yes"], "changed": [0, 1], "tone": "good"}, {"code": "black bars (as text)", "state": ["square", "0.7000", "NO"], "changed": [0, 1, 2], "tone": "crit"}], "t": "diagram", "id": "dg-7_2-05-4"},
+    {"kind": "trace", "title": "Three shapes right, and two pictures that are supposed to be text", "caption": "Five images drawn by a program and four captions, **no training, no labels, no fine-tuning: the three shapes are classified correctly at 0.84, 0.74 and 0.98.** Black bars that only look like lines of text are **called a square at 0.60**, while real words are recognised as text at 0.92. These numbers are shares among the four captions you offered, **so they are not calibrated**: add a fifth caption and all of them change.", "left": "image", "codeW": 150, "vars": ["top caption", "probability", "correct?"], "steps": [{"code": "red circle", "state": ["circle", "0.8372", "yes"], "tone": "good"}, {"code": "blue square", "state": ["square", "0.7424", "yes"], "changed": [0, 1], "tone": "good"}, {"code": "green triangle", "state": ["triangle", "0.9806", "yes"], "changed": [0, 1], "tone": "good"}, {"code": "black bars", "state": ["square", "0.6017", "a fair answer"], "changed": [0, 1, 2], "tone": "warn"}, {"code": "real words", "state": ["text", "0.9174", "yes"], "changed": [0, 1, 2], "tone": "good"}], "t": "diagram", "id": "dg-7_2-05-4"},
 
 
-    { t: "p", text: "Four images generated programmatically — a red circle, a blue square, a green triangle and a block of horizontal black bars standing in for printed text — and four candidate captions. No training, no labels, no fine-tuning." },
+    { t: "p", text: "Five images drawn by a program: a red circle, a blue square, a green triangle, a block of horizontal black bars, and the words *The cat sat on the mat*. Four candidate captions. No training, no labels, no fine-tuning." },
 
-    { t: "out", text:
-"image              circle      square      triangle    text\nred circle         0.9950      0.0040      0.0009      0.0001\nblue square        0.0000      0.9998      0.0002      0.0000\ngreen triangle     0.0000      0.0000      1.0000      0.0000\nblack text         0.0279      0.7000      0.1877      0.0844\n\ncorrect: 3/4" },
+    /* program:4 */ { t: "code", lang: "python", title: "Four drawn images, four labels (executed)", code: `from PIL import Image, ImageDraw, ImageFont
+from transformers import CLIPModel, CLIPProcessor
+clip = CLIPModel.from_pretrained("openai/clip-vit-base-patch32").eval()
+processor = CLIPProcessor.from_pretrained("openai/clip-vit-base-patch32")
+
+def draw(what):
+    im = Image.new("RGB", (224, 224), "white"); d = ImageDraw.Draw(im)
+    if what == "red circle": d.ellipse((50, 50, 174, 174), fill="red")
+    if what == "blue square": d.rectangle((50, 50, 174, 174), fill="blue")
+    if what == "green triangle": d.polygon([(112, 40), (40, 180), (184, 180)], fill="green")
+    if what == "black bars":
+        for y in range(40, 190, 24): d.rectangle((30, y, 194, y + 10), fill="black")
+    if what == "real words": d.multiline_text((24, 60), "The cat sat\\non the mat", fill="black", font=ImageFont.load_default(34))
+    return im
+
+def classify(image, labels):
+    with torch.no_grad():
+        return clip(**processor(text=labels, images=image, return_tensors="pt", padding=True)).logits_per_image.softmax(-1)[0]
+
+labels = ["a photo of a circle", "a photo of a square", "a photo of a triangle", "a photo of text"]
+print(f"{'image':15} circle  square triangle  text")
+for name in ("red circle", "blue square", "green triangle", "black bars", "real words"):
+    print(f"{name:15}" + "  ".join(f"{p:.4f}" for p in classify(draw(name), labels).tolist()))`,
+      out: `image           circle  square triangle  text
+red circle     0.8372  0.0792  0.0353  0.0483
+blue square    0.1332  0.7424  0.1102  0.0142
+green triangle 0.0023  0.0162  0.9806  0.0009
+black bars     0.2674  0.6017  0.0471  0.0838
+real words     0.0239  0.0475  0.0112  0.9174` } /* end program:4 */,
 
     { t: "callout", kind: "insight", title: "Three near-certain, and one honest failure",
-      body: [{ t: "p", text: "The shapes are recognised at 0.9950, 0.9998 and 1.0000 — from images synthesised in ten lines of PIL that resemble nothing in CLIP's training distribution. That is genuine zero-shot transfer: alignment learned from 400M web captions generalising to novel input. The fourth case failed, and it is worth being precise about why rather than calling it a CLIP weakness. My \"printed text\" was a stack of horizontal black bars. It **does** look more like a rectangle than like typography, so 0.7000 on *square* is arguably the correct answer to the image I actually produced. The lesson is about evaluation as much as about CLIP: a synthetic test probe is only as good as its resemblance to the thing it claims to represent." }] },
+      body: [{ t: "p", text: "The shapes are recognised at 0.84, 0.74 and 0.98, from images drawn in a few lines of PIL that look little like web photographs. That is zero-shot transfer: an alignment learned from 400M web captions applied to new input. The last two rows are a lesson about testing. If you had used the black bars to stand in for printed text, you would have concluded that CLIP cannot recognise text. It can: real words score 0.92. A block of bars *does* look more like a rectangle than like writing, so 0.60 on *square* is a fair answer to the image. **A synthetic probe is only as good as its resemblance to the thing it claims to represent.**" }] },
 
     { t: "h2", n: "06", text: "Prompt sensitivity", id: "prompts" },
 
-    {"kind": "trace", "title": "The same image, 0.9951 down to 0.7440, on phrasing alone", "caption": "**Four phrasings of the same concept against the same image: `“a photo of a red circle”` 0.9951, `“a red circle”` 0.9874, `“red circle”` 0.9811, `“circle”` 0.7440.** So the prompt template is worth a quarter of the score here, **which is why `“a photo of a {}”` is the standard CLIP template and why published zero-shot numbers use prompt ensembles.** The mechanism is simple: **CLIP was trained on captions, and a bare noun is not a caption** — so the text tower sees it as out of distribution.", "left": "phrasing", "codeW": 200, "vars": ["similarity", "lost"], "steps": [{"code": "'a photo of a red circle'", "state": ["0.9951", "-"], "tone": "good"}, {"code": "'a red circle'", "state": ["0.9874", "-0.008"], "changed": [0, 1], "tone": "good"}, {"code": "'red circle'", "state": ["0.9811", "-0.014"], "changed": [0, 1], "tone": "warn"}, {"code": "'circle'", "state": ["0.7440", "-0.251"], "changed": [0, 1], "tone": "crit", "note": "not a caption"}], "t": "diagram", "id": "dg-7_2-06-5"},
+    {"kind": "trace", "title": "The same image, 0.998 down to 0.684, on wording alone", "caption": "**Six wordings of the labels against the same red circle. Naming the colour is worth the most: 0.99 or more with it, 0.68 to 0.88 without. The template helps as well: `“a photo of a circle”` 0.8796, `“circle”` 0.7494, `“a circle”` 0.6839.** That is why `“a photo of a {}”` is the usual CLIP template, and why its authors average over many prompts. The mechanism is simple: **CLIP was trained on captions, and a bare noun is not a caption.**", "left": "phrasing", "codeW": 200, "vars": ["colour named", "shape only"], "steps": [{"code": "'a photo of a ...'", "state": ["0.9976", "0.8796"], "tone": "good"}, {"code": "'a ...'", "state": ["0.9933", "0.6839"], "changed": [0, 1], "tone": "crit"}, {"code": "the bare words", "state": ["0.9911", "0.7494"], "changed": [0, 1], "tone": "warn", "note": "not a caption"}], "t": "diagram", "id": "dg-7_2-06-5"},
 
 
-    { t: "out", text:
-"same image (red circle), different candidate phrasings\n\n  \"a photo of a red circle\"   ->  0.9951\n  \"a red circle\"              ->  0.9874\n  \"red circle\"                ->  0.9811\n  \"circle\"                    ->  0.7440" },
+    /* program:5 */ { t: "code", lang: "python", title: "The same image, four ways to write the labels (executed)", code: `for wording in ("a photo of a {}", "a {}", "{}"):
+    p = classify(draw("red circle"), [wording.format(s) for s in ("red circle", "blue square", "green triangle")])
+    q = classify(draw("red circle"), [wording.format(s) for s in ("circle", "square", "triangle")])
+    print(f"{wording!r:20} with the colour {p[0]:.4f}   without it {q[0]:.4f}")`,
+      out: `'a photo of a {}'    with the colour 0.9976   without it 0.8796
+'a {}'               with the colour 0.9933   without it 0.6839
+'{}'                 with the colour 0.9911   without it 0.7494` } /* end program:5 */,
 
     { t: "callout", kind: "insight", title: "The template is worth 25 points on the bare label",
-      body: [{ t: "p", text: "Dropping from `\"a photo of a red circle\"` to `\"circle\"` costs **0.9951 to 0.7440**. The reason is distributional: CLIP's text encoder was trained on web alt-text, which overwhelmingly looks like *\"a photo of a golden retriever\"* rather than *\"golden retriever\"*. A bare label is out of distribution for the text tower. This is why CLIP's own paper reports prompt-ensembling results — averaging embeddings over 80 templates — and it generalises: whenever a model has a training distribution you can name, matching it at inference is free accuracy. It is the same principle as train-serve skew in lesson 3.5, applied deliberately rather than avoided." }] },
+      body: [{ t: "p", text: "Dropping from `\"a photo of a red circle\"` to `\"circle\"` costs **0.9976 to 0.7494**. The reason is distributional: CLIP's text encoder was trained on web alt-text, which looks more like *\"a photo of a golden retriever\"* than like *\"golden retriever\"*. This is why CLIP's own paper averages embeddings over 80 templates, and it generalises: whenever a model has a training distribution you can name, matching it at inference is free accuracy. It is the same principle as train-serve skew in lesson 3.5, applied deliberately rather than avoided." }] },
 
     { t: "h2", n: "07", text: "Variants, and what each fixed", id: "variants" },
 
@@ -161,7 +218,6 @@ def text_image(text, size=(448, 120)):
 
 # ---- the exercise ----
 import os, math
-os.environ["HF_HUB_OFFLINE"] = "1"
 import torch, torch.nn.functional as F
 from transformers import CLIPModel, CLIPProcessor
 torch.manual_seed(0)
@@ -236,12 +292,12 @@ red circle above blue square: P(above) 0.631, P(below) 0.369`,
   takeaways: [
     "CLIP is two encoders with no cross-attention, aligned only by a symmetric contrastive loss over 400M pairs.",
     "The loss is symmetric so the model must match images to captions AND captions to images, preventing a one-way degenerate solution.",
-    "Perfect alignment gives loss 0.000284; random gives 6.0767 against a chance level of ln(8) = 2.0794 — random is worse than chance, so an early loss above ln(batch) is normal.",
+    "Perfect alignment gives a loss of 0.0003 and unrelated vectors 4.2291, against a chance level of ln(8) = 2.0794: worse than chance, so an early loss above ln(batch) is normal.",
     "Negatives come only from the batch, so batch size sets the difficulty: CLIP's 32,768 means every positive beat 32,767 competitors.",
     "SigLIP's sigmoid loss makes each pair independent, removing the giant-batch requirement entirely.",
-    "Temperature 0.01 gives loss 40.62 on random data against 2.12 at temperature 1.00 — a sharp softmax converts a slight misranking into a confident error.",
-    "Zero-shot on synthesised images: 0.9950, 0.9998 and 1.0000 on three shapes, with one honest failure where the probe itself was ambiguous.",
-    "Prompting matters: 'a photo of a red circle' scores 0.9951 against 0.7440 for bare 'circle', because web alt-text is the text tower's training distribution.",
+    "A temperature of 0.01 gives unrelated pairs a loss of 49.8 against 2.25 at 1.00: a sharp softmax turns a slight misranking into a confident error.",
+    "Zero-shot on drawn images: 0.84, 0.74 and 0.98 on three shapes and 0.92 on real words, while fake text made of bars was called a square.",
+    "Wording matters: 'a photo of a red circle' scores 0.9976 against 0.7494 for bare 'circle', because captions are the text tower's training distribution.",
     "CLIP is weak at reading text in images, counting, spatial relations and fine-grained distinctions — all things captions rarely state."
   ],
 
@@ -253,8 +309,8 @@ red circle above blue square: P(above) 0.631, P(below) 0.369`,
     { stem: "A CLIP model early in training has loss above ln(batch_size). Is that a problem?",
       options: ["Yes, worse than random means it is broken", "No: confident wrong guesses cost more", "Yes, the temperature must be wrong", "It is impossible to exceed ln(batch)"],
       answer: 1,
-      why: "Measured: random data at temperature 0.07 gave 6.0767 against a chance level of 2.0794. The model must get past confidently wrong before reaching uncertain, and only then to correct. It is the same phenomenon lesson 6.6 found in an untrained translation model, whose loss was 0.92 nats worse than uniform guessing." },
-    { stem: "Why does 'a photo of a red circle' beat bare 'circle' by 0.9951 to 0.7440?",
+      why: "Measured: unrelated vectors at temperature 0.07 gave 4.2291 against a chance level of 2.0794. The model must get past confidently wrong before reaching uncertain, and only then to correct. It is the same phenomenon lesson 6.6 found in an untrained translation model, whose loss was more than twice that of uniform guessing." },
+    { stem: "Why does 'a photo of a red circle' beat bare 'circle' by 0.9976 to 0.7494?",
       options: ["Longer prompts always score higher", "Bare labels are unlike its alt-text", "'photo' matches the image features", "Bare labels tokenise poorly"],
       answer: 1,
       why: "Alt-text overwhelmingly reads 'a photo of a golden retriever' rather than 'golden retriever'. Matching the training distribution at inference is free accuracy, which is why CLIP's paper reports prompt-ensembling over 80 templates. It is train-serve alignment exploited deliberately rather than avoided." },
@@ -270,7 +326,7 @@ red circle above blue square: P(above) 0.631, P(below) 0.369`,
       answer: [{ t: "p", text: "An image encoder and a text encoder each produce one vector, projected into a shared space — 512 dimensions for the base model. They're trained on around 400 million image-caption pairs with a contrastive loss: normalise both sides, compute the full similarity matrix between every image and every caption in the batch, and treat each row as a classification problem where the correct answer is the diagonal. It's symmetric, so both image-to-text and text-to-image are optimised, which prevents a degenerate one-way solution. The crucial structural detail is that the two towers never attend to each other — each embedding depends only on its own input. That's what makes CLIP a retrieval model: you can embed a corpus once offline and match any query with a dot product. It's also what enables zero-shot classification, since you just embed candidate captions and pick the nearest. I tested that on images I generated from scratch — a red circle, a blue square, a green triangle — and got 0.9950, 0.9998 and 1.0000, with no training on anything resembling them. The alignment learned from web captions genuinely transfers." }] },
     { level: "Senior", q: "What are CLIP's failure modes and where do they come from?",
       strong: "Counting, spatial relations, text in images, fine-grained distinctions — all shadows of the caption distribution.",
-      answer: [{ t: "p", text: "Its weaknesses are systematic and traceable to one cause: it learned from web alt-text, so it knows what people write in captions and not much else. It's excellent at photographed objects, scenes and artistic styles, because that's what captions describe. It's weak at counting — nobody writes 'three cats' unless the count matters. Weak at spatial relations, since 'to the left of the sofa' is rare phrasing. Weak at reading text within an image, which is why document understanding needs different models entirely. And weak at fine-grained within-category distinctions, like bird species, unless the captions happened to name them. There's also prompt sensitivity, which is really the same issue: I measured 'a photo of a red circle' scoring 0.9951 and bare 'circle' scoring 0.7440 on the identical image, because a bare label is out of distribution for a text tower trained on alt-text. That's why the paper ensembles over 80 templates. The practical upshot is that CLIP's failures aren't random noise you can average away — they're structured, predictable from the training data, and you should test the specific properties your application depends on rather than trusting an aggregate benchmark." }] },
+      answer: [{ t: "p", text: "Its weaknesses are systematic and traceable to one cause: it learned from web alt-text, so it knows what people write in captions and not much else. It's excellent at photographed objects, scenes and artistic styles, because that's what captions describe. It's weak at counting — nobody writes 'three cats' unless the count matters. Weak at spatial relations, since 'to the left of the sofa' is rare phrasing. Weak at reading text within an image, which is why document understanding needs different models entirely. And weak at fine-grained within-category distinctions, like bird species, unless the captions happened to name them. There's also prompt sensitivity, which is really the same issue: I measured 'a photo of a red circle' scoring 0.9976 and bare 'circle' scoring 0.7494 on the identical image, because a bare label is out of distribution for a text tower trained on alt-text. That's why the paper ensembles over 80 templates. The practical upshot is that CLIP's failures aren't random noise you can average away — they're structured, predictable from the training data, and you should test the specific properties your application depends on rather than trusting an aggregate benchmark." }] },
     { level: "Senior", q: "You need to train a contrastive model but cannot run batch sizes of 32,768. What are your options?",
       strong: "SigLIP's sigmoid loss, or a memory bank / momentum encoder — or don't pretrain at all.",
       answer: [{ t: "p", text: "The constraint is real and worth naming precisely: in InfoNCE the negatives come only from the batch, so batch size is literally the number of competitors each positive must beat. At 32,768 that's 32,767 negatives per pair, and that's why CLIP-scale pretraining is infrastructure-heavy rather than merely expensive. Three ways around it. First and best, SigLIP: replace the softmax with a sigmoid so each pair becomes an independent binary decision. The loss stops coupling across the batch, so large batches are no longer required and it scales down gracefully. That's the cleanest answer and I'd start there. Second, decouple the negatives from the batch — MoCo's approach, keeping a queue of embeddings from recent batches as extra negatives, updated by a momentum encoder so they don't go stale. You get a large effective negative set with a small compute batch. Third, gradient accumulation doesn't help here, which is worth knowing, because the loss needs all the similarities simultaneously rather than summed across steps. But the answer I'd actually give first is: don't pretrain. Fine-tune an existing CLIP on your domain pairs, which needs orders of magnitude less data and no giant batches, and only consider pretraining if your domain is genuinely far from web imagery — medical or satellite data, for instance." }] }

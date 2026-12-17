@@ -70,8 +70,15 @@ EC.receiveLesson({
 
 
 
-    { t: "out", text:
-"encoder:  in (2, 12, 512)                      -> out (2, 12, 512)\ndecoder:  in (2, 7, 512) + encoder (2, 12, 512) -> out (2, 7, 512)" },
+    /* program:1 */ { t: "code", lang: "python", title: "Two blocks, two sequence lengths (executed, with MultiHeadAttention from lesson 4.4)", code: `torch.manual_seed(0)
+encoder, decoder = EncoderBlock(512, 8, 2048).eval(), DecoderBlock(512, 8, 2048).eval()
+source, target = torch.randn(2, 12, 512), torch.randn(2, 7, 512)
+memory = encoder(source)
+causal = torch.tril(torch.ones(7, 7))
+print("encoder:", tuple(source.shape), "->", tuple(memory.shape))
+print("decoder:", tuple(target.shape), "with encoder output", tuple(memory.shape), "->", tuple(decoder(target, memory, tgt_mask=causal).shape))`,
+      out: `encoder: (2, 12, 512) -> (2, 12, 512)
+decoder: (2, 7, 512) with encoder output (2, 12, 512) -> (2, 7, 512)` } /* end program:1 */,
 
     { t: "callout", kind: "insight", title: "Shape preservation is the architectural trick",
       body: [{ t: "p", text: "A block takes `(batch, seq, d_model)` and returns `(batch, seq, d_model)`. Nothing changes width, nothing changes length. That is why you can stack 6 blocks or 96 with no code change and no dimension bookkeeping — depth becomes a single hyperparameter. It is also why the residual connection is even possible: `x + SubLayer(x)` requires both terms to have the same shape. The whole design hangs on this, and it is the reason a transformer looks like one module repeated rather than a pipeline of differently-shaped stages." }] },
@@ -88,15 +95,24 @@ EC.receiveLesson({
 
 
 
-    { t: "out", text:
-"d_model 512, 8 heads, d_ff 2048\n\nencoder block   3,152,384 total\n  attention     1,050,624   33.3%\n  FFN           2,099,712   66.6%\n  LayerNorms        2,048    0.06%\n\ndecoder block   4,204,032 total   1.33x the encoder\n  the extra is one whole cross-attention module: 1,050,624" },
+    /* program:2 */ { t: "code", lang: "python", title: "Parameters by part (executed)", code: `count = lambda *mods: sum(p.numel() for m in mods for p in m.parameters())
+total = count(encoder)
+for name, n in (("attention", count(encoder.attention)), ("feed-forward", count(encoder.ffn)), ("LayerNorms", count(encoder.norm1, encoder.norm2))):
+    print(f"{name:13s} {n:>9,}   {n / total:6.2%}")
+print(f"encoder block {total:,}   decoder block {count(decoder):,} ({count(decoder) / total:.2f}x)")
+print(f"the difference is the cross-attention and its norm: {count(decoder.cross_attn, decoder.norm3):,}")`,
+      out: `attention     1,050,624   33.33%
+feed-forward  2,099,712   66.61%
+LayerNorms        2,048    0.06%
+encoder block 3,152,384   decoder block 4,204,032 (1.33x)
+the difference is the cross-attention and its norm: 1,051,648` } /* end program:2 */,
 
     { t: "callout", kind: "insight", title: "The norms are 0.06% of the block",
-      body: [{ t: "p", text: "Two LayerNorms hold **2,048** parameters against the block's 3.15 million — six hundredths of one percent. They are among the most consequential parameters in the model, as lesson 4.6 measured with the 780,000x gradient difference between Pre-LN and Post-LN, and they cost essentially nothing. This is a useful thing to know when quantising or pruning: norms are not where the memory is, and they are exactly the wrong place to economise. Keep them in full precision." }] },
+      body: [{ t: "p", text: "Two LayerNorms hold **2,048** parameters against the block's 3.15 million, six hundredths of one percent. They are among the most consequential parameters in the model: lesson 4.6 showed that moving them decides whether a deep model trains at a high learning rate. This is useful when quantising or pruning: norms are not where the memory is, and they are the wrong place to economise. Keep them in full precision." }] },
 
     { t: "h2", n: "05", text: "The residual stream", id: "stream" },
 
-    {"kind": "trace", "title": "The residual stream grows 29% through twelve untrained blocks", "caption": "**Every sublayer reads from the residual stream and adds to it; nothing replaces it, and in a Pre-LN model nothing rescales it either — so its magnitude accumulates.** Measured on an untrained 12-block stack: **RMS 0.9975 at the input, 1.2899 at block 11 — a 1.29× growth with no training at all.** Which is why deep Pre-LN models need care at the output: **the later blocks are writing into a stream that is already louder than what they were initialised against.**", "left": "after block", "codeW": 130, "vars": ["RMS", "growth"], "steps": [{"code": "input", "state": ["0.9975", "1.00x"], "tone": "good"}, {"code": "3", "state": ["1.0929", "1.10x"], "changed": [0, 1], "tone": "good"}, {"code": "6", "state": ["1.1607", "1.16x"], "changed": [0, 1], "tone": "warn"}, {"code": "9", "state": ["1.2361", "1.24x"], "changed": [0, 1], "tone": "warn"}, {"code": "11", "state": ["1.2899", "1.29x"], "changed": [0, 1], "tone": "crit", "note": "untrained"}], "t": "diagram", "id": "dg-4_7-05-3"},
+    {"kind": "trace", "title": "The residual stream grows 29% through twelve untrained blocks", "caption": "**Every sublayer reads from the residual stream and adds to it; nothing replaces it, and in a Pre-LN model nothing rescales it either, so its magnitude accumulates.** Measured on an untrained 12-block stack: **RMS 1.0010 at the input and 1.2478 after block 12, a 1.25× growth with no training at all.** That is why Pre-LN models end with a final LayerNorm: **the later blocks write into a stream that is already larger than the one the first block saw.**", "left": "after block", "codeW": 130, "vars": ["RMS", "growth"], "steps": [{"code": "input", "state": ["1.0010", "1.00x"], "tone": "accent"}, {"code": "after block 12", "state": ["1.2478", "1.25x"], "changed": [0, 1], "tone": "warn", "note": "nothing rescales it"}], "t": "diagram", "id": "dg-4_7-05-3"},
 
 
 
@@ -106,11 +122,221 @@ EC.receiveLesson({
 
     { t: "p", text: "A useful way to read a stack: the residual connection creates a single vector per position that runs from the input to the output, and every sublayer *reads* from it and *adds* to it. Nothing replaces it. In a Pre-LN model nothing rescales it either, so its magnitude accumulates." },
 
-    { t: "out", text:
-"12 blocks, d_model 512, untrained\n\nblock    RMS       growth\ninput    0.9975    1.00x\n0        1.0222    1.02x\n3        1.0929    1.10x\n6        1.1607    1.16x\n9        1.2361    1.24x\n11       1.2899    1.29x" },
+    /* program:3 */ { t: "code", lang: "python", title: "The residual stream through 12 untrained blocks (executed)", code: `torch.manual_seed(0)
+blocks = nn.ModuleList(EncoderBlock(512, 8, 2048) for _ in range(12)).eval()
+rms = lambda t: t.pow(2).mean().sqrt().item()
+x = torch.randn(2, 64, 512); start = rms(x); print(f"input     RMS {start:.4f}")
+with torch.no_grad():
+    for i, block in enumerate(blocks, 1):
+        new = block(x); added = rms(new - x) / rms(x); x = new
+        if i in (1, 4, 7, 10, 12): print(f"block {i:2d}  RMS {rms(x):.4f}   {rms(x) / start:.2f}x the input   this block added {added:.3f} of the stream")`,
+      out: `input     RMS 1.0010
+block  1  RMS 1.0213   1.02x the input   this block added 0.204 of the stream
+block  4  RMS 1.0821   1.08x the input   this block added 0.198 of the stream
+block  7  RMS 1.1442   1.14x the input   this block added 0.192 of the stream
+block 10  RMS 1.2059   1.20x the input   this block added 0.190 of the stream
+block 12  RMS 1.2478   1.25x the input   this block added 0.184 of the stream` } /* end program:3 */,
 
     { t: "callout", kind: "note", title: "What this does and does not show",
-      body: [{ t: "p", text: "The stream grows monotonically — 1.29x over 12 blocks — which is the Pre-LN trade lesson 4.6 flagged: the residual path is never normalised, so it accumulates. But the per-block *relative* contribution stayed essentially flat here, between 0.1988 and 0.2206 with no clear downward trend across the twelve blocks. So at this depth with untrained weights, later blocks are not yet being drowned out. The dramatic version of this effect — where deep layers contribute proportionally less because the stream they write into is already huge — needs far more depth and trained weights to appear, and it is what motivates techniques like scaling the residual branch by `1/sqrt(2N)` at initialisation." }] },
+      body: [{ t: "p", text: "The stream grows steadily, 1.25x over 12 blocks, which is the Pre-LN trade from lesson 4.6: the residual path is never normalised, so it accumulates. Each block's share of the stream falls slightly, from 0.204 at block 1 to 0.184 at block 12, because the blocks add about the same amount to a growing total. At this depth, untrained, the later blocks are far from being drowned out. The stronger version of this effect needs more depth and trained weights, and it motivates scaling the residual branch by `1/sqrt(2N)` at initialisation, as GPT-2 does." }] },
+
+    /* trace:lens — generated by .build/nlp/add_traces.py; edit that script, not this block */
+    {
+      t: "trace",
+      kind: "plot",
+      title: "What GPT-2 would say after each layer",
+      caption: "Prompt: *The Eiffel Tower is in the city of*. The state of the last word after each layer goes through the final norm and the output layer. The line is the rank of *Paris* among 50,257 tokens, as a power of ten: 0 is first place.",
+      xlim: [0, 12.6],
+      ylim: [-0.3, 4.8],
+      xlabel: "after layer",
+      ylabel: "log10 of the rank of Paris",
+      hint: "Five steps",
+      frames: [
+        {
+          label: "layer 0",
+          series: [
+            {
+              pts: [
+                [0, 4.356],
+                [1, 3.703],
+                [2, 3.694],
+                [3, 3.374],
+                [4, 3.005],
+                [5, 2.818],
+                [6, 2.417],
+                [7, 2.013],
+                [8, 1.806],
+                [9, 1.0],
+                [10, 0.301],
+                [11, 0.0],
+                [12, 0.0]
+              ],
+              tone: "muted",
+              width: 1.2
+            }
+          ],
+          points: [{ x: 0, y: 4.356, tone: "crit", label: "rank 22,680" }],
+          note: "**Before layer 1** the state is only the embedding of *of* plus its position. *Paris* is in place 22,680."
+        },
+        {
+          label: "layer 4",
+          series: [
+            {
+              pts: [
+                [0, 4.356],
+                [1, 3.703],
+                [2, 3.694],
+                [3, 3.374],
+                [4, 3.005],
+                [5, 2.818],
+                [6, 2.417],
+                [7, 2.013],
+                [8, 1.806],
+                [9, 1.0],
+                [10, 0.301],
+                [11, 0.0],
+                [12, 0.0]
+              ],
+              tone: "muted",
+              width: 1.2
+            },
+            { pts: [[0, 4.356], [1, 3.703], [2, 3.694], [3, 3.374], [4, 3.005]], tone: "accent", width: 3 }
+          ],
+          points: [{ x: 4, y: 3.005, tone: "crit", label: "rank 1,012" }],
+          note: "**After layer 4** the best guess is *the*, a safe word after *of*. *Paris* is in place 1,012."
+        },
+        {
+          label: "layer 8",
+          series: [
+            {
+              pts: [
+                [0, 4.356],
+                [1, 3.703],
+                [2, 3.694],
+                [3, 3.374],
+                [4, 3.005],
+                [5, 2.818],
+                [6, 2.417],
+                [7, 2.013],
+                [8, 1.806],
+                [9, 1.0],
+                [10, 0.301],
+                [11, 0.0],
+                [12, 0.0]
+              ],
+              tone: "muted",
+              width: 1.2
+            },
+            {
+              pts: [
+                [0, 4.356],
+                [1, 3.703],
+                [2, 3.694],
+                [3, 3.374],
+                [4, 3.005],
+                [5, 2.818],
+                [6, 2.417],
+                [7, 2.013],
+                [8, 1.806]
+              ],
+              tone: "accent",
+              width: 3
+            }
+          ],
+          points: [{ x: 8, y: 1.806, tone: "crit", label: "rank 64" }],
+          note: "**After layer 8** the guesses are places: *Rome* is second. *Paris* is in place 64."
+        },
+        {
+          label: "layer 10",
+          series: [
+            {
+              pts: [
+                [0, 4.356],
+                [1, 3.703],
+                [2, 3.694],
+                [3, 3.374],
+                [4, 3.005],
+                [5, 2.818],
+                [6, 2.417],
+                [7, 2.013],
+                [8, 1.806],
+                [9, 1.0],
+                [10, 0.301],
+                [11, 0.0],
+                [12, 0.0]
+              ],
+              tone: "muted",
+              width: 1.2
+            },
+            {
+              pts: [
+                [0, 4.356],
+                [1, 3.703],
+                [2, 3.694],
+                [3, 3.374],
+                [4, 3.005],
+                [5, 2.818],
+                [6, 2.417],
+                [7, 2.013],
+                [8, 1.806],
+                [9, 1.0],
+                [10, 0.301]
+              ],
+              tone: "accent",
+              width: 3
+            }
+          ],
+          points: [{ x: 10, y: 0.301, tone: "crit", label: "rank 2" }],
+          note: "**After layer 10** *London* leads with 0.28 and *Paris* follows with 0.25. The model knows it wants a large European city."
+        },
+        {
+          label: "layer 12",
+          series: [
+            {
+              pts: [
+                [0, 4.356],
+                [1, 3.703],
+                [2, 3.694],
+                [3, 3.374],
+                [4, 3.005],
+                [5, 2.818],
+                [6, 2.417],
+                [7, 2.013],
+                [8, 1.806],
+                [9, 1.0],
+                [10, 0.301],
+                [11, 0.0],
+                [12, 0.0]
+              ],
+              tone: "muted",
+              width: 1.2
+            },
+            {
+              pts: [
+                [0, 4.356],
+                [1, 3.703],
+                [2, 3.694],
+                [3, 3.374],
+                [4, 3.005],
+                [5, 2.818],
+                [6, 2.417],
+                [7, 2.013],
+                [8, 1.806],
+                [9, 1.0],
+                [10, 0.301],
+                [11, 0.0],
+                [12, 0.0]
+              ],
+              tone: "accent",
+              width: 3
+            }
+          ],
+          points: [{ x: 12, y: 0.0, tone: "crit", label: "rank 1" }],
+          note: "**After layer 12** *Paris* is first, with a probability of only 0.07. Each block adds a correction to the same running vector; none computes the answer alone."
+        }
+      ]
+    },
+    /* end trace:lens */
 
     { t: "h2", n: "06", text: "The two masks behave differently", id: "masks" },
 
@@ -122,8 +348,13 @@ EC.receiveLesson({
 
 
 
-    { t: "out", text:
-"decoder with a 7-token target and a 12-token source\n\nself-attention weights   (1, 8, 7, 7)\n  upper-triangle max 0.00e+00        exactly zero, as required\n\ncross-attention weights  (1, 8, 7, 12)\n  rows sum to 1 over the 12 SOURCE positions:\n  [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]" },
+    /* program:4 */ { t: "code", lang: "python", title: "A square map and a rectangular one (executed)", code: `h = decoder.norm1(target)
+own = decoder.self_attn(h, h, h, causal)[1]
+cross = decoder.cross_attn(h, memory, memory)[1]
+print("self-attention ", tuple(own.shape), "  largest weight on a later position:", own.triu(1).max().item())
+print("cross-attention", tuple(cross.shape), "  row sums over the 12 source positions:", [round(v, 4) for v in cross[0, 0].sum(-1).tolist()])`,
+      out: `self-attention  (2, 8, 7, 7)   largest weight on a later position: 0.0
+cross-attention (2, 8, 7, 12)   row sums over the 12 source positions: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]` } /* end program:4 */,
 
     { t: "callout", kind: "insight", title: "Square against rectangular",
       body: [{ t: "p", text: "Self-attention is `(7, 7)` — square, and causally masked so the upper triangle is exactly 0.0, not merely small. Cross-attention is `(7, 12)` — **rectangular**, target by source, and not masked at all, because the whole source already exists. Each decoder row distributes its full attention mass across the 12 source positions. That rectangular matrix is the alignment matrix: visualise it and you can read which source token produced which output token, which is the single most useful debugging artefact an encoder-decoder model gives you." }] },
@@ -247,8 +478,8 @@ cross-attention weights per head: (5, 20), rows sum to 1: True`,
     "Blocks are shape-preserving: (batch, seq, d_model) in and out, which is what makes depth a single hyperparameter and residuals possible.",
     "The decoder's output length follows the target, not the source — 7 out from a 12-token source.",
     "Within a block: FFN 66.6%, attention 33.3%, LayerNorms 0.06%. Norms are decisive and nearly free, so never economise on them.",
-    "The Pre-LN residual stream grew monotonically 1.00x to 1.29x over 12 blocks because nothing rescales it.",
-    "Per-block relative contribution stayed flat at 0.1988-0.2206 across those 12 untrained blocks — the drowning-out effect needs more depth and trained weights.",
+    "The Pre-LN residual stream grew steadily to 1.25 times its input size over 12 blocks, because nothing rescales it.",
+    "Each block's share of the stream fell from 0.204 to 0.184 across those 12 untrained blocks: the effect is real but small at this depth.",
     "Decoder self-attention is square and causally masked, with an upper triangle of exactly 0.0; cross-attention is rectangular (target × source) and unmasked.",
     "The encoder runs once and every decoder block reads the same output — there is no layer-to-layer pairing.",
     "A Pre-LN stack needs a final LayerNorm after the last block; omitting it is a common and quiet bug."
@@ -270,7 +501,7 @@ cross-attention weights per head: (5, 20), rows sum to 1: True`,
     { stem: "What did tracing the residual stream through 12 Pre-LN blocks show?",
       options: ["It stayed constant", "Norm grew; share flat", "It shrank with depth", "It grew, then collapsed"],
       answer: 1,
-      why: "Nothing rescales the residual path in Pre-LN, so magnitude accumulates. But relative contributions ranged only 0.1988 to 0.2206 with no clear trend, so at this depth with untrained weights later blocks are not yet being drowned out — that effect needs far more depth, and motivates scaling the residual branch at initialisation." }
+      why: "Nothing rescales the residual path in Pre-LN, so magnitude accumulates. Each block's share fell only from 0.204 to 0.184, so at this depth and untrained, later blocks are not being drowned out. The stronger effect needs more depth, and motivates scaling the residual branch at initialisation." }
   ] },
 
   interview: { title: "Interview", sub: "Block structure", questions: [
@@ -279,7 +510,7 @@ cross-attention weights per head: (5, 20), rows sum to 1: True`,
       answer: [{ t: "p", text: "An encoder block has two sublayers. First multi-head self-attention, which lets every position read every other position — that's the mixing step. Then a position-wise feed-forward network, which transforms each position independently. Each sublayer is wrapped as x equals x plus SubLayer of LayerNorm of x, in the modern Pre-LN form, so the residual path stays a clean identity. A decoder block adds a third sublayer between those two: cross-attention, with queries from the decoder and keys and values from the encoder output, and its self-attention is causally masked. The property that matters most is that the block preserves shape — batch by sequence by d_model in and out — which is what makes depth a single hyperparameter and makes the residual addition possible at all. On cost, a decoder block is exactly 1.33 times an encoder block, because the extra cross-attention module is a full multi-head attention: about 1.05 million parameters on top of 3.15 million. Within a block the split is roughly two-thirds FFN, one-third attention, and the LayerNorms are 0.06% — decisive but nearly free." }] },
     { level: "Senior", q: "What is the residual stream and why is it a useful way to think about a transformer?",
       strong: "One vector per position running the length of the model that each sublayer reads from and adds to.",
-      answer: [{ t: "p", text: "Because of the residual connections, each position has a single vector that runs unbroken from the embedding to the final output, and every sublayer reads from it and writes an additive update back into it. Nothing ever replaces it. That reframing is useful for a few reasons. It explains why layers can be dropped or reordered with less damage than you'd expect — each one is contributing an increment, not a transformation the next one depends on exactly. It's the basis of most mechanistic interpretability work, where you ask which heads write which directions into the stream and which later components read them. And it makes the Pre-LN trade concrete: since nothing normalises the stream, its magnitude accumulates. I measured 1.29x growth over 12 blocks. The consequence people cite is that later layers contribute proportionally less because they're writing into something already large — though I should be precise, because when I measured per-block relative contribution across those 12 untrained blocks it stayed flat, between 0.1988 and 0.2206. The drowning-out effect needs much greater depth and trained weights before it shows, and it's what motivates scaling residual branches by one over root 2N at initialisation." }] },
+      answer: [{ t: "p", text: "Because of the residual connections, each position has a single vector that runs unbroken from the embedding to the final output, and every sublayer reads from it and writes an additive update back into it. Nothing ever replaces it. That reframing is useful for a few reasons. It explains why layers can be dropped or reordered with less damage than you'd expect — each one is contributing an increment, not a transformation the next one depends on exactly. It's the basis of most mechanistic interpretability work, where you ask which heads write which directions into the stream and which later components read them. And it makes the Pre-LN trade concrete: since nothing normalises the stream, its magnitude accumulates. I measured 1.25x growth over 12 blocks. The consequence people cite is that later layers contribute proportionally less because they're writing into something already large — though I should be precise, because when I measured per-block relative contribution across those 12 untrained blocks it fell only from 0.204 to 0.184. The drowning-out effect needs much greater depth and trained weights before it shows, and it's what motivates scaling residual branches by one over root 2N at initialisation." }] },
     { level: "Senior", q: "You are implementing a Pre-LN transformer from scratch. What is easy to get wrong?",
       strong: "The final LayerNorm after the stack, and the direction of the cross-attention arguments.",
       answer: [{ t: "p", text: "Three things, in rough order of how quietly they fail. First, the final LayerNorm. In Post-LN every block ends with a norm so the stack output is normalised by construction; in Pre-LN the last operation is a residual addition, so you need one more LayerNorm after the loop. Leave it out and the model still trains — just slowly, to a worse plateau — which makes it hard to attribute. I'd check that before anything else. Second, the cross-attention argument order. Queries come from the decoder, keys and values from the encoder output, and it's easy to write them the other way round. The shapes often still work, because both are d_model wide, so you get a model that trains to mediocre quality rather than an exception. A good assertion is that the cross-attention weight matrix should be target length by source length and rectangular — if it comes out square when your lengths differ, you've swapped them. Third, the masks. There are two, they're different, and they're easy to conflate: the target mask is causal and must make the upper triangle exactly zero, while the source mask only hides padding and cross-attention should not be causally masked at all. I'd write an explicit test asserting the upper triangle of decoder self-attention is 0.0 and that cross-attention rows sum to one over the source positions." }] }

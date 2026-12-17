@@ -7,7 +7,7 @@
 EC.receiveLesson({
   id: "5.3",
 
-  lede: "**My speculative decoding implementation was twice as slow as plain greedy decoding — 9.60 s against 4.85 s.** It worked correctly: at K=4 it accepted 45% of drafted tokens and produced 2.53 tokens per expensive forward pass. It was still slower, because the draft model was only 2.85x smaller than the target and the drafting cost swallowed the gain. That failure is the most useful thing in this lesson, because it shows exactly which number decides whether the technique pays: not the acceptance rate on its own, but acceptance rate weighed against draft cost.",
+  lede: "**Speculative decoding produced more than twice as many tokens per pass of the large model, and saved only a quarter of the time.** With two drafted tokens per round it took 7.3 s against 9.9 s for plain greedy decoding. With eight it was *slower*, 12.0 s, although it needed the fewest passes of all. The reason is the draft model: it is only 2.85 times smaller than the target, so drafting eats most of the gain. That shows which numbers decide whether the technique pays: the acceptance rate, weighed against the cost of the draft.",
 
   objectives: [
     "Implement speculative decoding and measure its acceptance rate",
@@ -33,23 +33,37 @@ EC.receiveLesson({
     { t: "p", text: "Decoding is sequential because token `t+1` needs token `t`. Speculative decoding attacks that dependency: a small draft model proposes `K` tokens cheaply, and the large model verifies **all K in a single forward pass**, because verification is parallel even though generation is not." },
 
     { t: "code", lang: "python", title: "the full loop", code:
-"@torch.no_grad()\ndef speculative(prompt_ids, n_new=48, K=4):\n    ids = prompt_ids.clone()\n    while ids.shape[1] - prompt_ids.shape[1] < n_new:\n        # 1. draft K tokens with the small model\n        d = ids.clone()\n        for _ in range(K):\n            nxt = draft(d).logits[:, -1].argmax(-1, keepdim=True)\n            d = torch.cat([d, nxt], 1)\n        cand = d[:, ids.shape[1]:]\n\n        # 2. ONE forward pass of the big model scores every position\n        lg = big(d).logits\n\n        # 3. accept the longest prefix where the big model agrees\n        n_acc = 0\n        for j in range(K):\n            if lg[0, ids.shape[1] - 1 + j].argmax().item() == cand[0, j].item():\n                n_acc += 1\n            else:\n                break\n\n        if n_acc == K:\n            ids = torch.cat([ids, cand], 1)\n        else:\n            # the big model's own token replaces the first rejection\n            corrected = lg[0, ids.shape[1] - 1 + n_acc].argmax().view(1, 1)\n            ids = torch.cat([ids, cand[:, :n_acc], corrected], 1)\n    return ids",
+"@torch.no_grad()\ndef speculative(prompt_ids, n_new=48, K=4):\n    ids = prompt_ids.clone()\n    stats = {\"proposed\": 0, \"accepted\": 0, \"passes\": 0}\n    while ids.shape[1] - prompt_ids.shape[1] < n_new:\n        # 1. draft K tokens with the small model\n        d = ids.clone()\n        for _ in range(K):\n            nxt = draft(d).logits[:, -1].argmax(-1, keepdim=True)\n            d = torch.cat([d, nxt], 1)\n        cand = d[0, ids.shape[1]:]\n\n        # 2. ONE forward pass of the big model scores every position\n        best = big(d).logits[0, ids.shape[1] - 1:].argmax(-1)      # K + 1 choices\n\n        # 3. accept the longest prefix where the big model agrees\n        agree = (best[:K] == cand).int()\n        n_acc = int(agree.cumprod(0).sum())\n\n        # 4. the same pass already chose the next token: a correction after a\n        #    rejection, or a free extra token when all K were accepted\n        ids = torch.cat([ids, cand[None, :n_acc], best[None, n_acc:n_acc + 1]], 1)\n        stats[\"proposed\"] += K\n        stats[\"accepted\"] += n_acc\n        stats[\"passes\"] += 1\n    return ids, stats",
       caption: "Step 3 is what makes it lossless: on a rejection you take the **target** model's token, so the output distribution is exactly the target's. Even zero accepted tokens still yields one correct token per pass." },
 
     { t: "h2", n: "02", text: "What it actually did", id: "measured" },
 
-    {"kind": "trace", "title": "Every configuration was slower than plain greedy decoding", "caption": "**Plain greedy on gpt2-medium took 4.85s. The best speculative configuration took 9.60s — twice as slow.** And the mechanism worked exactly as advertised: **tokens per target pass rose from 1.71 to 3.47 as `K` grew.** The reason it still lost is the draft: **gpt2 is 124M against gpt2-medium's 355M, so the draft costs about a third of the target per pass, and acceptance fell from 61% to 32% as `K` grew.** A 2.9× ratio is nowhere near enough.", "left": "configuration", "codeW": 140, "vars": ["time", "accepted", "tokens/pass"], "steps": [{"code": "plain greedy (medium)", "state": ["4.85 s", "-", "1.00"], "tone": "good"}, {"code": "K=2", "state": ["12.36 s", "34 of 56 (61%)", "1.71"], "changed": [0, 1, 2], "tone": "crit"}, {"code": "K=4", "state": ["9.60 s", "34 of 76 (45%)", "2.53"], "changed": [0, 1, 2], "tone": "crit", "note": "best, still 2x slower"}, {"code": "K=8", "state": ["15.04 s", "38 of 120 (32%)", "3.47"], "changed": [0, 1, 2], "tone": "crit"}], "t": "diagram", "id": "dg-5_3-02-1"},
+    {"kind": "trace", "title": "Fewer passes every time, less time only for small K", "caption": "**Plain greedy decoding on GPT-2 medium took 9.93 s. With two drafted tokens per round it took 7.27 s, and with eight 11.98 s.** The mechanism worked in every case: **tokens per target pass rose from 2.29 to 3.40 as `K` grew, and the text is identical to the target's own.** The cost is the draft: **GPT-2 has 124M parameters against 355M, so each drafted token costs roughly two fifths of a target pass, and acceptance fell from 64% to 30% as `K` grew.**", "left": "configuration", "codeW": 140, "vars": ["time", "accepted", "tokens/pass"], "steps": [{"code": "plain greedy (medium)", "state": ["9.93 s", "-", "1.00"], "tone": "accent"}, {"code": "K=2", "state": ["7.27 s", "27 of 42 (64%)", "2.29"], "changed": [0, 1, 2], "tone": "good", "note": "the fastest"}, {"code": "K=4", "state": ["8.42 s", "33 of 68 (49%)", "2.94"], "changed": [0, 1, 2], "tone": "good"}, {"code": "K=8", "state": ["11.98 s", "36 of 120 (30%)", "3.40"], "changed": [0, 1, 2], "tone": "crit", "note": "slower than no drafting"}], "t": "diagram", "id": "dg-5_3-02-1"},
 
 
 
 
 
 
-    { t: "out", text:
-"target gpt2-medium (354,823,168)   draft gpt2 (124,439,808)\n48 new tokens, greedy\n\n  K=2   12.36 s   proposed  56   accepted 34 (61%)   19 passes -> 1.71 tok/pass\n  K=4    9.60 s   proposed  76   accepted 34 (45%)   19 passes -> 2.53 tok/pass\n  K=8   15.04 s   proposed 120   accepted 38 (32%)   15 passes -> 3.47 tok/pass\n\n  plain greedy on gpt2-medium: 4.85 s, 48 passes" },
+    /* program:1 */ { t: "code", lang: "python", title: "Speculative decoding against plain greedy, GPT-2 medium with GPT-2 as the draft (executed)", code: `print(f"target {sum(p.numel() for p in big.parameters()):,} parameters, draft {sum(p.numel() for p in draft.parameters()):,}")
+@torch.no_grad()
+def greedy(ids, n_new=48):
+    for _ in range(n_new): ids = torch.cat([ids, big(ids).logits[:, -1].argmax(-1, keepdim=True)], 1)
+    return ids
+greedy(prompt, 3); start = time.perf_counter(); plain = greedy(prompt); base = time.perf_counter() - start
+print(f"plain greedy: {base:.2f} s, 48 passes of the target")
+for K in (2, 4, 8):
+    start = time.perf_counter(); out, stats = speculative(prompt, 48, K); t = time.perf_counter() - start
+    new = out.shape[1] - prompt.shape[1]
+    print(f"K={K}: {t:5.2f} s   accepted {stats['accepted']}/{stats['proposed']} ({stats['accepted'] / stats['proposed']:.0%})   {stats['passes']} passes, {new / stats['passes']:.2f} tokens each   same text: {torch.equal(out[:, :plain.shape[1]], plain)}")`,
+      out: `target 354,823,168 parameters, draft 124,439,808
+plain greedy: 9.93 s, 48 passes of the target
+K=2:  7.27 s   accepted 27/42 (64%)   21 passes, 2.29 tokens each   same text: True
+K=4:  8.42 s   accepted 33/68 (49%)   17 passes, 2.94 tokens each   same text: True
+K=8: 11.98 s   accepted 36/120 (30%)   15 passes, 3.40 tokens each   same text: True` } /* end program:1 */,
 
     { t: "callout", kind: "crit", title: "It worked, and it was still slower",
-      body: [{ t: "p", text: "Every part behaved as designed. Acceptance **fell** with K — 61%, 45%, 32% — because each additional drafted token must survive all the earlier ones being right. Tokens per expensive pass **rose** — 1.71, 2.53, 3.47 — which is the actual benefit. And it was still twice as slow as just decoding, because gpt2 is only 2.85x cheaper than gpt2-medium, so drafting four tokens costs about 1.4 target passes before the target pass even runs. Speculative decoding does not make decoding cheaper; it converts expensive sequential passes into cheap sequential passes plus one expensive parallel pass. If the draft is not dramatically cheaper, there is nothing to convert." }] },
+      body: [{ t: "p", text: "Acceptance **fell** with K (64%, 49%, 30%), because each additional drafted token must survive all the earlier ones being right. Tokens per expensive pass **rose** (2.29, 2.94, 3.40), which is the benefit. But every round also pays for K passes of the draft. Speculative decoding does not make decoding cheaper; it converts expensive sequential passes into cheap sequential passes plus one parallel pass. If the draft is not much cheaper, there is little to convert. Neither loop here uses a KV cache, and times on a shared CPU vary between runs, so trust the pattern and not the second decimal." }] },
 
     { t: "h2", n: "03", text: "The arithmetic that decides it", id: "arithmetic" },
 
@@ -62,11 +76,18 @@ EC.receiveLesson({
 
     { t: "math", tex: "\\mathbb{E}[\\text{tokens per target pass}] = \\frac{1 - a^{K+1}}{1 - a}" },
 
-    { t: "out", text:
-"expected tokens per target forward pass\n\n  a      K=1     K=2     K=4     K=8\n  0.3    1.30    1.39    1.43    1.43\n  0.5    1.50    1.75    1.94    2.00\n  0.7    1.70    2.19    2.77    3.20\n  0.8    1.80    2.44    3.36    4.33\n  0.9    1.90    2.71    4.10    6.13" },
+    /* program:2 */ { t: "code", lang: "python", title: "Expected tokens per pass of the target (executed)", code: `print("acceptance" + "".join(f"{'K=' + str(K):>8s}" for K in (1, 2, 4, 8)))
+for a in (0.3, 0.5, 0.7, 0.8, 0.9):
+    print(f"{a:10.1f}" + "".join(f"{(1 - a ** (K + 1)) / (1 - a):8.2f}" for K in (1, 2, 4, 8)))`,
+      out: `acceptance     K=1     K=2     K=4     K=8
+       0.3    1.30    1.39    1.43    1.43
+       0.5    1.50    1.75    1.94    2.00
+       0.7    1.70    2.19    2.77    3.20
+       0.8    1.80    2.44    3.36    4.33
+       0.9    1.90    2.71    4.10    6.13` } /* end program:2 */,
 
     { t: "callout", kind: "insight", title: "Acceptance rate dominates, and K saturates",
-      body: [{ t: "p", text: "At **a = 0.9** and K = 8 you get **6.13** tokens per expensive pass — a transformative speedup. At **a = 0.3**, K = 8 gives only **1.43**, barely better than K = 1's 1.30, because the chance of a long run of agreement collapses geometrically. Notice also how quickly K saturates: at a = 0.5, going from K = 4 to K = 8 moves you from 1.94 to 2.00. There is no point drafting far beyond `1/(1−a)`. The speedup condition is roughly that expected tokens per pass must exceed `1 + K·c`, where `c` is the draft's cost as a fraction of the target's. My run had a ≈ 0.45 and c ≈ 0.35, so at K=4 the requirement was 2.4 tokens per pass against an achieved 2.53 — marginal in theory, and lost in practice to Python overhead." }] },
+      body: [{ t: "p", text: "At **a = 0.9** and K = 8 you get **6.13** tokens per expensive pass. At **a = 0.3**, K = 8 gives only **1.43**, barely better than K = 1's 1.30, because the chance of a long run of agreement collapses geometrically. Notice also how quickly K saturates: at a = 0.5, going from K = 4 to K = 8 moves you from 1.94 to 2.00. There is no point drafting far beyond `1/(1−a)`. The condition for a speed-up is roughly that tokens per pass exceed `1 + K·c`, where `c` is the draft's cost as a fraction of the target's. With c ≈ 0.39 the requirements are 1.8, 2.6 and 4.1 for K = 2, 4 and 8, against 2.29, 2.94 and 3.40 achieved: a gain, a gain and a loss, which is what the clock showed." }] },
 
     { t: "p", text: "This is why production speculative decoding pairs a 7B target with a 1B draft, or uses a draft trained specifically to imitate the target rather than an arbitrary smaller model from the same family. Checking the two models at one position shows the problem directly: gpt2-medium's top token was ` 1950` and gpt2's was ` late` — they disagreed on the very first token, which costs the whole speculation round." },
 
@@ -107,8 +128,12 @@ EC.receiveLesson({
 
 
 
-    { t: "out", text:
-"precision     bytes/param    7B model     70B model\nFP32              4.0          28.0 GB      280.0 GB\nFP16 / BF16       2.0          14.0 GB      140.0 GB\nINT8              1.0           7.0 GB       70.0 GB\nINT4              0.5           3.5 GB       35.0 GB\n\nthe hand-computed 7B figures reproduce exactly" },
+    /* program:3 */ { t: "code", lang: "python", title: "Weight memory by precision (executed)", code: `for name, b in (("FP32", 4), ("FP16 or BF16", 2), ("INT8", 1), ("INT4", 0.5)):
+    print(f"{name:13s} {b:3.1f} bytes   7B model {7 * b:5.1f} GB   70B model {70 * b:6.1f} GB")`,
+      out: `FP32          4.0 bytes   7B model  28.0 GB   70B model  280.0 GB
+FP16 or BF16  2.0 bytes   7B model  14.0 GB   70B model  140.0 GB
+INT8          1.0 bytes   7B model   7.0 GB   70B model   70.0 GB
+INT4          0.5 bytes   7B model   3.5 GB   70B model   35.0 GB` } /* end program:3 */,
 
     { t: "dl", items: [
       ["GPTQ", "One-shot post-training quantisation using second-order information. Fast to apply, no retraining, widely supported."],
@@ -167,7 +192,6 @@ EC.receiveLesson({
       solution: {
         lang: "python", title: "speculative.py",
         code: `import os, time, random
-os.environ["HF_HUB_OFFLINE"] = "1"
 import numpy as np, torch
 from transformers import GPT2LMHeadModel, GPT2TokenizerFast
 torch.manual_seed(0); random.seed(0)
@@ -258,8 +282,8 @@ static batching: 2648 decode steps; continuous (ideal refill): 1060 steps -> 2.5
     "Speculative decoding drafts K tokens cheaply and verifies all K in one target pass, because verification is parallel even though generation is not.",
     "It is lossless: rejections substitute the target's own token, so the output distribution is exactly the target's.",
     "Measured acceptance fell with K — 61% at K=2, 45% at K=4, 32% at K=8 — because each extra token needs all the earlier ones to be right.",
-    "Tokens per expensive pass rose correspondingly: 1.71, 2.53, 3.47.",
-    "It was still 2x SLOWER than plain greedy (9.60 s against 4.85 s) because the draft was only 2.85x cheaper than the target.",
+    "Tokens per expensive pass rose with K: 2.29, 2.94 and 3.40 for K = 2, 4 and 8, while the acceptance rate fell from 64% to 30%.",
+    "It pays only when tokens per pass exceed 1 + K·c, with c the draft's relative cost: with c near 0.39 that predicted a gain at K = 2 and 4 and a loss at K = 8, as measured.",
     "Expected tokens per pass is (1 − a^(K+1))/(1 − a): 6.13 at a=0.9 and K=8, but only 1.43 at a=0.3.",
     "K saturates quickly — at a=0.5, K=4 gives 1.94 and K=8 gives 2.00, so drafting far beyond 1/(1−a) is wasted.",
     "Continuous batching recovers idle time; PagedAttention recovers cache memory lost to over-allocation, and enables prefix sharing.",
@@ -271,7 +295,7 @@ static batching: 2648 decode steps; continuous (ideal refill): 1060 steps -> 2.5
     { stem: "Why was speculative decoding slower than plain greedy decoding in the measurement?",
       options: ["The implementation was wrong", "The draft was not cheap enough", "The acceptance rate was zero", "The vocabularies differed"],
       answer: 1,
-      why: "It behaved correctly — 45% acceptance at K=4 and 2.53 tokens per target pass. But speculative decoding converts expensive sequential passes into cheap sequential passes plus one expensive parallel pass, and if the draft is not dramatically cheaper there is nothing to convert. Production pairs use something like a 1B draft with a 7B target." },
+      why: "At K=8 it produced 3.40 tokens per target pass, but each round also ran the draft eight times at about 0.39 of the target's cost, so it needed more than 4.1 to break even. Speculative decoding converts expensive sequential passes into cheap sequential passes plus one parallel pass, so it needs a draft that is much cheaper than the target." },
     { stem: "Why does acceptance rate fall as K increases?",
       options: ["The draft model itself degrades", "Long agreeing runs decay geometrically", "The target becomes less confident", "Numerical error accumulates"],
       answer: 1,
@@ -289,7 +313,7 @@ static batching: 2648 decode steps; continuous (ideal refill): 1060 steps -> 2.5
   interview: { title: "Interview", sub: "Serving optimisations", questions: [
     { level: "Core", q: "How does speculative decoding work and when is it worth it?",
       strong: "Draft K tokens cheaply, verify all K in one target pass; worth it only when the draft is much cheaper and agrees often.",
-      answer: [{ t: "p", text: "A small draft model generates K candidate tokens sequentially, then the large target model scores all K positions in a single forward pass, because verification is parallel even though generation isn't. You accept the longest prefix where the target agrees with the draft, and on the first disagreement you take the target's own token — which is what makes it lossless. The output distribution is exactly the target's, so there's no quality evaluation needed. Whether it's worth it comes down to two numbers: the acceptance rate and the draft's cost as a fraction of the target's. Expected tokens per target pass is one minus a to the K plus one, over one minus a. At 90% acceptance with K equals 8 that's 6.13 tokens per expensive pass, which is transformative; at 30% even K equals 8 gives only 1.43. I implemented it with gpt2 drafting for gpt2-medium and it came out twice as slow as plain greedy — 9.6 seconds against 4.85 — because gpt2 is only 2.85 times cheaper, so drafting four tokens cost more than the target passes it saved. That's the lesson: it converts expensive sequential passes into cheap ones plus a parallel verification, and if the draft isn't dramatically cheaper there's nothing to convert." }] },
+      answer: [{ t: "p", text: "A small draft model generates K candidate tokens sequentially, then the large target model scores all K positions in a single forward pass, because verification is parallel even though generation isn't. With greedy decoding you accept the longest prefix where the target agrees with the draft, and on the first disagreement you take the target's own token, so the text is exactly what the target alone would have written. Sampling needs an accept-reject rule to keep the target's distribution. Whether it is worth it comes down to two numbers: the acceptance rate and the draft's cost as a fraction of the target's. Expected tokens per target pass is one minus a to the K plus one, over one minus a. At 90% acceptance with K equals 8 that is 6.13 tokens per expensive pass; at 30% it is only 1.43. I implemented it with GPT-2 drafting for GPT-2 medium. With K equals 2 it took about a quarter less time than plain greedy; with K equals 8 it was slower, because the draft is only 2.85 times smaller and eight drafting steps cost more than the target passes they saved. So I would use a draft far smaller than the target, keep K small, and measure." }] },
     { level: "Senior", q: "What would you do first to improve LLM serving throughput?",
       strong: "The lossless wins — cache, Flash, continuous batching, paging — before anything that changes outputs.",
       answer: [{ t: "p", text: "I'd order by return per unit of risk, and the striking thing is how many high-return options are completely lossless. First, make sure the KV cache is on, which sounds trivial but turning it off is a real bug — I measured 3.46x on just 60 generated tokens, growing with length. Then FlashAttention, which is exact, not an approximation, so it's an engineering change with no evaluation burden. Then continuous batching, which recovers idle slots waiting on the longest sequence in a batch, and PagedAttention, which recovers cache memory lost to allocating for maximum length. Those last two matter more than people expect: if most requests generate 200 tokens against a 4096 reservation you're wasting 95% of the memory that caps your batch size, and paging also lets many requests share one copy of a common system prompt. Only after all of that would I reach for quantisation — the biggest single lever, halving memory and therefore halving the bandwidth bottleneck that decode is limited by, but the one genuinely lossy technique here, so it needs per-class evaluation on the artefact I actually deploy. And speculative decoding last, because it's the only one whose payoff depends on a property of my specific model pair rather than my infrastructure, and it can be net negative." }] },

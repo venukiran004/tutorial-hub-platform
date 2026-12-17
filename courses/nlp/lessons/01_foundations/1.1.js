@@ -63,12 +63,23 @@ EC.receiveLesson({
         { label: "Post-processing", sub: "decode, format, filter, validate", tone: "violet" }
       ] },
 
-    { t: "out", text: `  raw            : "  The CEO of OpenAI didn't visit NYC's offices in 2024 -- he e-mailed instead!  "
-  strip          : "The CEO of OpenAI didn't visit NYC's offices in 2024 -- he e-mailed instead!"
-  lowercase      : "the ceo of openai didn't visit nyc's offices in 2024 -- he e-mailed instead!"
-  tokenize       : ['the', 'ceo', 'of', 'openai', "didn't", 'visit', "nyc's", 'offices', 'in', '2024', 'he', 'e', 'mailed', 'instead']
-  stopwords out  : ['ceo', 'openai', "didn't", 'visit', "nyc's", 'offices', '2024', 'e', 'mailed']
-  14 tokens -> 9 after stopword removal (36% discarded)` },
+    /* program:1 */ { t: "code", lang: "python", title: "One sentence through the classical pipeline (executed)", code: `import re
+raw = "  The CEO of OpenAI didn't visit NYC's offices in 2024 -- he e-mailed instead!  "
+STOP = {"the", "of", "in", "he", "instead", "a", "is", "this", "not", "who"}     # a short list; NLTK's has about 200
+
+stripped = raw.strip()
+lower = stripped.lower()
+tokens = re.findall(r"[a-z0-9']+", lower)
+content = [t for t in tokens if t not in STOP]
+for name, value in (("raw", raw), ("strip", stripped), ("lowercase", lower), ("tokenize", tokens), ("stopwords out", content)):
+    print(f"{name:14s}: {value!r}")
+print(f"{len(tokens)} tokens -> {len(content)} after stopword removal ({1 - len(content) / len(tokens):.0%} discarded)")`,
+      out: `raw           : "  The CEO of OpenAI didn't visit NYC's offices in 2024 -- he e-mailed instead!  "
+strip         : "The CEO of OpenAI didn't visit NYC's offices in 2024 -- he e-mailed instead!"
+lowercase     : "the ceo of openai didn't visit nyc's offices in 2024 -- he e-mailed instead!"
+tokenize      : ['the', 'ceo', 'of', 'openai', "didn't", 'visit', "nyc's", 'offices', 'in', '2024', 'he', 'e', 'mailed', 'instead']
+stopwords out : ['ceo', 'openai', "didn't", 'visit', "nyc's", 'offices', '2024', 'e', 'mailed']
+14 tokens -> 9 after stopword removal (36% discarded)` } /* end program:1 */,
 
     { t: "h2", n: "03", text: "What each stage destroyed", id: "cost" },
 
@@ -88,11 +99,15 @@ EC.receiveLesson({
 
 
 
-    { t: "out", text: `  lowercasing lost the CEO/ceo distinction, and 'NYC' -> 'nyc'
-  "didn't"   -> ["didn't"]   (one token: the apostrophe is inside the class)
-  'e-mailed' -> ['e', 'mailed']   (the hyphen SPLIT it into two)
-  "NYC's"    -> ["nyc's"]   (the possessive rides along)
-  '2024' survived; '--' and '!' are gone entirely` },
+    /* program:2 */ { t: "code", lang: "python", title: "The same character class on the difficult words (executed)", code: `for word in ("CEO", "NYC's", "didn't", "e-mailed", "2024", "--", "instead!"):
+    print(f"{word!r:11} -> {re.findall(r"[a-z0-9']+", word.lower())}")`,
+      out: `'CEO'       -> ['ceo']
+"NYC's"     -> ["nyc's"]
+"didn't"    -> ["didn't"]
+'e-mailed'  -> ['e', 'mailed']
+'2024'      -> ['2024']
+'--'        -> []
+'instead!'  -> ['instead']` } /* end program:2 */,
 
     { t: "callout", kind: "trap", title: "A regex tokeniser makes decisions you did not think about",
       body: [{ t: "p", text: "`[a-z0-9']+` keeps the apostrophe, so `didn't` survives as one token — good. But the same rule has no opinion about hyphens, so **`e-mailed` becomes `e` and `mailed`**, and now your vocabulary contains a meaningless single letter. `NYC's` keeps its possessive, which may or may not be what you want. Every character class is a policy, and the policy applies to text you have not seen yet. This is the fundamental reason subword tokenisers took over: they *learn* the splits from the corpus instead of asserting them." }] },
@@ -115,12 +130,13 @@ EC.receiveLesson({
 
 
 
-    { t: "out", text: `  sentiment          'this movie is not good'
-                     -> 'movie good'
-  sentiment          'this movie is good'
-                     -> 'movie good'
-  question answering 'who is the ceo of openai'
-                     -> 'ceo openai'` },
+    /* program:3 */ { t: "code", lang: "python", title: "Stopword removal on two tasks (executed)", code: `def remove_stopwords(text):
+    return " ".join(w for w in text.split() if w not in STOP)
+for task, text in (("sentiment", "this movie is not good"), ("sentiment", "this movie is good"), ("question answering", "who is the ceo of openai")):
+    print(f"{task:18s} {text!r:27} -> {remove_stopwords(text)!r}")`,
+      out: `sentiment          'this movie is not good'    -> 'movie good'
+sentiment          'this movie is good'        -> 'movie good'
+question answering 'who is the ceo of openai'  -> 'ceo openai'` } /* end program:3 */,
 
     { t: "callout", kind: "crit", title: "The two sentiment examples became identical",
       body: [{ t: "p", text: "`not` is on virtually every standard stopword list, including NLTK's. Remove it and a negative review and a positive review reduce to the same two words — the model cannot possibly separate them, and no amount of capacity downstream recovers the distinction. The same applies to question answering: `who`, `what`, `where` and `when` are all stopwords, and they are precisely the part of the question that determines what answer is wanted. **Stopword removal is a technique for tasks where only topic matters** — document retrieval, topic modelling — and it is actively destructive for sentiment, QA, negation-sensitive extraction and anything involving function words." }] },
@@ -143,10 +159,15 @@ EC.receiveLesson({
 
 
 
-    { t: "out", text: `  raw whitespace split : 15 types
-    ['A', 'CAT', 'Cats', 'Mat', 'Sat', 'The', 'a', 'cat', 'is', 'mat', 'mats', 'on', 'sat', 'sitting', 'the']
-  after lowercasing    : 10 types  (33% smaller)
-    ['a', 'cat', 'cats', 'is', 'mat', 'mats', 'on', 'sat', 'sitting', 'the']` },
+    /* program:4 */ { t: "code", lang: "python", title: "Distinct words before and after lowercasing (executed)", code: `corpus = ["The cat Sat on the mat", "A CAT is sitting on a Mat", "Cats sat on mats", "a cat sat on the mat"]
+types = lambda texts: sorted({w for t in texts for w in t.split()})
+before, after = types(corpus), types([t.lower() for t in corpus])
+print(len(before), "types:", before)
+print(len(after), "types:", after)
+print(f"lowercasing removed {1 - len(after) / len(before):.0%} of the vocabulary")`,
+      out: `15 types: ['A', 'CAT', 'Cats', 'Mat', 'Sat', 'The', 'a', 'cat', 'is', 'mat', 'mats', 'on', 'sat', 'sitting', 'the']
+10 types: ['a', 'cat', 'cats', 'is', 'mat', 'mats', 'on', 'sat', 'sitting', 'the']
+lowercasing removed 33% of the vocabulary` } /* end program:4 */,
 
     { t: "p", text: "Across four short sentences, lowercasing collapses 15 distinct types to 10. That is the whole argument for preprocessing: **a smaller vocabulary means fewer parameters to learn and more examples per type**, which mattered enormously when the model was a linear classifier over sparse counts. Note what survives — `cat` and `cats`, `sat` and `sitting` are still separate, which is what stemming and lemmatisation go after in the next lesson." },
 
@@ -173,9 +194,12 @@ EC.receiveLesson({
         ] }
       ] },
 
-    { t: "out", text: `  NLU  (8 tasks): text classification, sentiment analysis, NER, POS tagging, ...
-  NLG  (7 tasks): summarization, machine translation, text generation, paraphrasing, ...
-  both (3 tasks): question answering, conversational AI, information extraction` },
+    /* program:5 */ { t: "table", head: ["Group", "What goes in and out", "Tasks"],
+      rows: [
+        ["Understanding (NLU)", "Text in, a label or structure out", "Text classification, sentiment analysis, NER, part-of-speech tagging, parsing"],
+        ["Generation (NLG)", "Something in, text out", "Summarisation, machine translation, text generation, paraphrasing"],
+        ["Both", "The model must understand an input and then write", "Question answering, conversational AI, information extraction into prose"]
+      ] } /* end program:5 */,
 
     { t: "p", text: "Question answering, conversational AI and information extraction sit in both columns because they require the model to understand an input and then produce a new output — which is exactly the encoder-decoder shape module 4 derives." },
 

@@ -7,7 +7,7 @@
 EC.receiveLesson({
   id: "4.1",
 
-  lede: "**At 512 tokens, attention was 25% slower than the LSTM it replaced.** 63.36 ms against 47.79 ms on CPU, and attention only won below about 256 tokens. That is not an argument against transformers — it is the start of understanding what they actually bought, which is not raw FLOPs. Attention trades *more* arithmetic for arithmetic that has no sequential dependency, and the win shows up in training parallelism and gradient path length rather than in a single forward pass. This lesson measures both sides honestly.",
+  lede: "**At 512 tokens, attention took 64 ms and the LSTM it replaced took 44 ms.** On this CPU attention won at short lengths, broke even near 256 tokens and lost badly by 1,024. That is not an argument against transformers. It is the start of understanding what they bought, which is not fewer operations. Attention does *more* arithmetic, but none of it has to wait for the previous token, and the benefit shows up in training on parallel hardware and in how far a gradient has to travel. This lesson measures both.",
 
   objectives: [
     "State precisely which RNN limitation attention removes, and which it does not",
@@ -46,7 +46,7 @@ EC.receiveLesson({
 
     { t: "h2", n: "02", text: "Timing both", id: "timing" },
 
-    {"kind": "trace", "title": "Attention is faster up to 256 tokens and slower at 512", "caption": "The crossover is the measurement worth having, because the usual summary is that attention is the fast one. **It is 1.84× faster at 32 tokens, and 0.75× — slower — at 512.** Which is exactly what the complexity says: **attention is `O(n²)` in sequence length and an LSTM is `O(n)`, so parallelism wins at short lengths and the quadratic term wins eventually.** The transformer's advantage at scale is **hardware utilisation and gradient paths, not asymptotic cost.**", "left": "sequence length", "codeW": 160, "vars": ["LSTM ms", "attention ms", "ratio"], "steps": [{"code": "32", "state": ["3.21", "1.75", "1.84x faster"], "tone": "good"}, {"code": "64", "state": ["7.05", "4.51", "1.56x"], "changed": [0, 1, 2], "tone": "good"}, {"code": "128", "state": ["12.76", "10.26", "1.24x"], "changed": [0, 1, 2], "tone": "good"}, {"code": "256", "state": ["24.01", "22.62", "1.06x"], "changed": [0, 1, 2], "tone": "warn", "note": "the crossover"}, {"code": "512", "state": ["47.79", "63.36", "0.75x - SLOWER"], "changed": [0, 1, 2], "tone": "crit"}], "t": "diagram", "id": "dg-4_1-02-1"},
+    {"kind": "trace", "title": "Attention is faster on short sequences and slower on long ones", "caption": "The crossover is the measurement worth having, because the usual summary is that attention is the fast one. **It is faster up to 128 tokens, level near 256, and slower at 512 and beyond.** That is what the complexity says: **attention is `O(n²)` in sequence length and an LSTM is `O(n)`, so parallelism wins at short lengths and the quadratic term wins eventually.** The exact crossover moves between runs and machines; the pattern does not. The transformer's advantage at scale is **hardware utilisation and gradient paths, not asymptotic cost.**", "left": "sequence length", "codeW": 160, "vars": ["LSTM ms", "attention ms", "ratio"], "steps": [{"code": "32", "state": ["3.03", "1.79", "1.69x faster"], "tone": "good"}, {"code": "128", "state": ["12.44", "6.67", "1.86x faster"], "changed": [0, 1, 2], "tone": "good"}, {"code": "256", "state": ["23.68", "20.61", "1.15x faster"], "changed": [0, 1, 2], "tone": "warn", "note": "the crossover"}, {"code": "512", "state": ["43.94", "64.31", "0.68x: slower"], "changed": [0, 1, 2], "tone": "crit"}, {"code": "1024", "state": ["85.89", "244.93", "0.35x: slower"], "changed": [0, 1, 2], "tone": "crit"}], "t": "diagram", "id": "dg-4_1-02-1"},
 
 
 
@@ -60,8 +60,28 @@ EC.receiveLesson({
 "import torch, torch.nn as nn\n\nD, B = 256, 16\nrnn  = nn.LSTM(D, D, batch_first=True).eval()\nattn = nn.MultiheadAttention(D, 8, batch_first=True).eval()\n\nfor T in [32, 64, 128, 256, 512]:\n    x = torch.randn(B, T, D)\n    with torch.no_grad():\n        r = bench(lambda: rnn(x))\n        a = bench(lambda: attn(x, x, x, need_weights=False))\n    print(T, r, a, r / a)",
       caption: "Forward pass only, four CPU threads, timed after warm-up. Both modules are the same width so the comparison is like for like." },
 
-    { t: "out", text:
-"seq len   LSTM ms    attention ms   ratio\n32        3.21       1.75           1.84x\n64        7.05       4.51           1.56x\n128      12.76      10.26           1.24x\n256      24.01      22.62           1.06x\n512      47.79      63.36           0.75x" },
+    /* program:after:LSTM against attention, same width */ { t: "code", lang: "python", title: "LSTM against attention, timed on a CPU (executed)", code: `import time, statistics, torch, torch.nn as nn
+def bench(run, repeats=15):
+    run(); times = []
+    for _ in range(repeats):
+        start = time.perf_counter(); run(); times.append((time.perf_counter() - start) * 1000)
+    return statistics.median(times)
+D, B = 256, 16
+rnn  = nn.LSTM(D, D, batch_first=True).eval()
+attn = nn.MultiheadAttention(D, 8, batch_first=True).eval()
+print("tokens   LSTM ms   attention ms   LSTM / attention")
+for T in (32, 64, 128, 256, 512, 1024):
+    x = torch.randn(B, T, D)
+    with torch.no_grad():
+        r = bench(lambda: rnn(x)); a = bench(lambda: attn(x, x, x, need_weights=False))
+    print(f"{T:6d}   {r:7.2f}   {a:12.2f}   {r / a:15.2f}")`,
+      out: `tokens   LSTM ms   attention ms   LSTM / attention
+    32      3.03           1.79              1.69
+    64      6.20           2.79              2.22
+   128     12.44           6.67              1.86
+   256     23.68          20.61              1.15
+   512     43.94          64.31              0.68
+  1024     85.89         244.93              0.35` } /* end program:after:LSTM against attention, same width */,
 
     { t: "callout", kind: "warn", title: "The \"10-100x faster\" is about training on GPUs, not this",
       body: [{ t: "p", text: "Attention's advantage *shrinks* with sequence length here and reverses by 512. That is exactly what the complexities predict: the LSTM is **O(T)** in sequential steps but each step is cheap, while attention is **O(T²)** in arithmetic but perfectly parallel. On a CPU forward pass there is little parallelism to exploit, so the quadratic term simply wins. The paper's speedup is a *training* claim on GPUs, where the RNN's sequential dependency leaves the hardware idle between steps and the transformer's matrix multiplies saturate it. Both statements are true; they measure different things, and conflating them is how people end up surprised that a transformer is slow on long inputs." }] },
@@ -70,8 +90,20 @@ EC.receiveLesson({
 
     { t: "p", text: "The durable advantage is structural rather than temporal. Count the steps a gradient must traverse to connect two positions:" },
 
-    { t: "out", text:
-"T=10     RNN:    9 steps of gradient path   attention: 1 step\nT=100    RNN:   99 steps                    attention: 1 step\nT=512    RNN:  511 steps                    attention: 1 step\nT=4096   RNN: 4095 steps                    attention: 1 step" },
+    /* program:1 */ { t: "code", lang: "python", title: "How far a gradient travels, and what is left of it (executed)", code: `torch.manual_seed(0)
+cell = nn.LSTM(64, 64, batch_first=True); layer = nn.MultiheadAttention(64, 4, batch_first=True)
+print("tokens   LSTM steps   attention steps   gradient, LSTM   gradient, attention")
+for T in (10, 100, 512):
+    norms = []
+    for model in (lambda x: cell(x)[0], lambda x: layer(x, x, x)[0]):
+        x = torch.randn(1, T, 64, requires_grad=True)
+        model(x)[0, -1].sum().backward()
+        norms.append(x.grad[0, 0].norm().item())          # how much the last output depends on the first input
+    print(f"{T:6d}   {T - 1:10d}   {1:15d}   {norms[0]:14.1e}   {norms[1]:19.1e}")`,
+      out: `tokens   LSTM steps   attention steps   gradient, LSTM   gradient, attention
+    10            9                 1          7.8e-03               3.7e-01
+   100           99                 1          2.5e-22               4.6e-02
+   512          511                 1          0.0e+00               9.4e-03` } /* end program:1 */,
 
     { t: "callout", kind: "insight", title: "Constant path length is the real win",
       body: [{ t: "p", text: "Every step an RNN's gradient passes through multiplies it by a Jacobian, and a product of 511 such factors either vanishes or explodes — the problem gating mitigates but does not remove. Attention connects any two positions in **one** step regardless of distance, so that product never forms along the time axis. This is why a transformer can learn a dependency spanning hundreds of tokens that an LSTM cannot, and it holds no matter what the wall clock says. When you hear that attention \"solved\" long-range dependencies, this is the mechanism." }] },
@@ -116,8 +148,14 @@ EC.receiveLesson({
       ["Cross-attention", "Queries from the decoder, keys and values from the encoder. This is the only place the two stacks meet."]
     ] },
 
-    { t: "out", text:
-"the original paper's configuration\n\n  d_model   512     embedding dimension\n  n_heads     8     attention heads\n  d_ff     2048     FFN inner dimension, 4 x d_model\n  N           6     encoder layers = decoder layers\n  d_k = d_v  64     d_model / n_heads" },
+    /* program:2 */ { t: "code", lang: "python", title: "The configuration PyTorch still uses as its default (executed)", code: `model = nn.Transformer()
+enc = model.encoder.layers[0]
+print("d_model", model.d_model, "  heads", model.nhead, "  d_ff", enc.linear1.out_features)
+print("encoder layers", len(model.encoder.layers), "  decoder layers", len(model.decoder.layers))
+print("d_k = d_model / heads =", model.d_model // model.nhead)`,
+      out: `d_model 512   heads 8   d_ff 2048
+encoder layers 6   decoder layers 6
+d_k = d_model / heads = 64` } /* end program:2 */,
 
     { t: "h2", n: "05", text: "Where the parameters actually are", id: "params" },
 
@@ -131,8 +169,14 @@ EC.receiveLesson({
 
 
 
-    { t: "out", text:
-"per encoder block, at the paper's configuration\n\n  attention (4 projections of 512x512)   1,050,624 params\n  FFN (512->2048->512)                    2,099,712 params\n\n  the FFN is 2.00x the attention block" },
+    /* program:3 */ { t: "code", lang: "python", title: "Parameters of one encoder block, by part (executed)", code: `count = lambda *mods: sum(p.numel() for m in mods for p in m.parameters())
+attention, ffn = count(enc.self_attn), count(enc.linear1, enc.linear2)
+print(f"attention, four 512 x 512 projections: {attention:,}")
+print(f"feed-forward, 512 -> 2048 -> 512     : {ffn:,}   ({ffn / attention:.2f}x attention)")
+print(f"two LayerNorms                       : {count(enc.norm1, enc.norm2):,}")`,
+      out: `attention, four 512 x 512 projections: 1,050,624
+feed-forward, 512 -> 2048 -> 512     : 2,099,712   (2.00x attention)
+two LayerNorms                       : 2,048` } /* end program:3 */,
 
     { t: "callout", kind: "insight", title: "Two-thirds of a block is the feed-forward network",
       body: [{ t: "p", text: "Attention gets all the attention, and it holds a third of the parameters. The FFN — two linear layers with a non-linearity between them, applied identically at every position — holds twice as many. That ratio is fixed by `d_ff = 4 x d_model`, a convention from the original paper that nearly every model since has kept. It matters practically: when you are budgeting memory or choosing what to quantise, the FFN is the larger target, and much of the recent efficiency work (mixture of experts in particular, which lesson 5.10 covers) is about making those specific parameters cheaper to use." }] },
@@ -172,7 +216,6 @@ EC.receiveLesson({
       solution: {
         lang: "python", title: "crossover.py",
         code: `import os, time
-os.environ["HF_HUB_OFFLINE"] = "1"
 import torch, torch.nn as nn
 from transformers import AutoModel
 torch.manual_seed(0); torch.set_num_threads(4)
@@ -235,7 +278,7 @@ mean L2 norm: word embeddings 1.401, position embeddings 0.437`,
   ],
 
   takeaways: [
-    "Attention beat an LSTM by 1.84x at 32 tokens and lost by 25% at 512 — its arithmetic is quadratic in sequence length.",
+    "On a CPU attention was faster than an LSTM up to about 128 tokens, level at 256 and about 1.5 times slower at 512: its arithmetic is quadratic in sequence length.",
     "The paper's 10-100x is a GPU training claim: recurrence leaves hardware idle between sequential steps, attention saturates it.",
     "The durable advantage is path length — 1 step between any two positions against up to T-1 — which removes vanishing gradients along the time axis.",
     "Original configuration: d_model 512, 8 heads, d_ff 2048, 6 layers, d_k = d_v = 64.",
@@ -246,7 +289,7 @@ mean L2 norm: word embeddings 1.401, position embeddings 0.437`,
     { stem: "Why was attention slower than the LSTM at 512 tokens?",
       options: ["A benchmarking error in the measurement", "Quadratic arithmetic with little CPU parallelism", "The LSTM had far fewer parameters to run", "MultiheadAttention is entirely unoptimised"],
       answer: 1,
-      why: "63.36 ms against 47.79 ms, with attention's advantage shrinking monotonically from 1.84x at T=32. The LSTM is O(T) sequential steps of cheap work; attention is O(T squared) arithmetic done in parallel. The paper's speedup claim is about GPU training, where the RNN's sequential dependency leaves hardware idle — a different measurement." },
+      why: "64 ms against 44 ms at 512 tokens, and three times slower at 1,024. The LSTM takes T sequential steps of cheap work; attention does T squared work in parallel. The paper's speed claim is about training on GPUs, where the RNN's sequential dependency leaves hardware idle, which is a different measurement." },
     { stem: "What is the structural advantage attention has regardless of wall clock?",
       options: ["It has fewer parameters", "Constant path length", "It uses less memory", "It initialises better"],
       answer: 1,
@@ -260,12 +303,12 @@ mean L2 norm: word embeddings 1.401, position embeddings 0.437`,
   interview: { title: "Interview", sub: "Transformer motivation", questions: [
     { level: "Core", q: "Why did transformers replace RNNs?",
       strong: "Training parallelism and constant path length — not fewer FLOPs.",
-      answer: [{ t: "p", text: "Two reasons, and it's worth being precise because the usual answer — 'they're faster' — is only true in a specific sense. The first is training parallelism. An RNN processes tokens sequentially, so on a GPU the hardware sits idle between steps and you can't use the parallelism you're paying for. Attention computes every position at once as matrix multiplies, which saturates the hardware, and that's what made it practical to train much larger models on much more text. But it's not fewer FLOPs — attention is quadratic in sequence length where recurrence is linear. I benchmarked both on CPU and attention won by 1.84x at 32 tokens, then lost by 25% at 512, because on a CPU forward pass there's little parallelism to exploit and the quadratic term simply dominates. The second reason is the durable one: path length. In an RNN a gradient connecting two positions traverses up to T-1 steps, each multiplying by a Jacobian, and at 4,096 tokens that product vanishes or explodes — gating mitigates it but doesn't remove it. Attention connects any two positions in one step, so the product never forms along the time axis. That's what actually lets a transformer learn long-range dependencies, and it holds regardless of the wall clock." }] },
+      answer: [{ t: "p", text: "Two reasons, and it's worth being precise because the usual answer — 'they're faster' — is only true in a specific sense. The first is training parallelism. An RNN processes tokens sequentially, so on a GPU the hardware sits idle between steps and you can't use the parallelism you're paying for. Attention computes every position at once as matrix multiplies, which saturates the hardware, and that's what made it practical to train much larger models on much more text. But it's not fewer FLOPs — attention is quadratic in sequence length where recurrence is linear. I benchmarked both on CPU and attention won by about 1.7x at 32 tokens, then was about 1.5x slower at 512, because on a CPU forward pass there's little parallelism to exploit and the quadratic term simply dominates. The second reason is the durable one: path length. In an RNN a gradient connecting two positions traverses up to T-1 steps, each multiplying by a Jacobian, and at 4,096 tokens that product vanishes or explodes — gating mitigates it but doesn't remove it. Attention connects any two positions in one step, so the product never forms along the time axis. That's what actually lets a transformer learn long-range dependencies, and it holds regardless of the wall clock." }] },
     { level: "Core", q: "Walk through the original encoder-decoder architecture.",
       strong: "Encoder blocks of self-attention plus FFN; decoder adds masked self-attention and cross-attention.",
       answer: [{ t: "p", text: "The encoder takes source tokens, embeds them, adds positional information, and passes them through N identical blocks. Each block is multi-head self-attention followed by a position-wise feed-forward network, with a residual connection and layer normalisation around each sublayer. The output is one contextualised vector per source token. The decoder has N blocks with three sublayers rather than two: masked self-attention over the target tokens generated so far, then cross-attention where the queries come from the decoder and the keys and values from the encoder output — that's the only place the two stacks meet — then the feed-forward network. The masking is what lets training be parallel while inference stays autoregressive: you feed the whole target sequence at once and the mask prevents each position seeing its own future. The original configuration was d_model 512, 8 heads, d_ff 2048, 6 layers each side, d_k and d_v of 64. One detail worth knowing is where the parameters sit: the FFN holds twice as many as the attention block, about 2.1M against 1.05M per encoder block, because d_ff is four times d_model. Most of a transformer is not attention." }] },
     { level: "Senior", q: "Someone says a transformer is always faster than an LSTM. How do you respond?",
       strong: "Ask which measurement — it's a training-throughput claim, and it reverses on long sequences.",
-      answer: [{ t: "p", text: "I'd ask what's being measured, because the claim is true for training throughput on a GPU and false in general. Attention is O(T squared) in arithmetic and memory where recurrence is O(T); what attention buys is that all of that work is parallel, whereas an RNN's is inherently sequential. So on a GPU during training, where the batch and sequence dimensions can saturate the hardware, transformers win enormously. On a single CPU forward pass they may not: I measured PyTorch's MultiheadAttention against an LSTM at matched width and attention led 1.84x at 32 tokens, 1.24x at 128, essentially tied at 256, and lost by 25% at 512. The advantage shrank monotonically with length, exactly as the complexities predict. This matters practically in two places. Long-context inference is where the quadratic memory term becomes the binding constraint, which is why there's a whole literature on FlashAttention, sliding windows and linear attention. And autoregressive generation is the case people find most surprising — decoding is sequential regardless of architecture, so a transformer generates one token at a time just like an RNN, and it recomputes or caches attention over the whole prefix each step. That's why KV caching exists and why state-space models like Mamba are interesting again: constant per-token state during generation is a real advantage there." }] }
+      answer: [{ t: "p", text: "I'd ask what's being measured, because the claim is true for training throughput on a GPU and false in general. Attention is O(T squared) in arithmetic and memory where recurrence is O(T); what attention buys is that all of that work is parallel, whereas an RNN's is inherently sequential. So on a GPU during training, where the batch and sequence dimensions can saturate the hardware, transformers win enormously. On a single CPU forward pass they may not: I measured PyTorch's MultiheadAttention against an LSTM at matched width and attention led by about 1.7x at 32 tokens, was roughly level at 256, about 1.5x slower at 512 and three times slower at 1,024. The advantage disappears with length, as the complexities predict. This matters practically in two places. Long-context inference is where the quadratic memory term becomes the binding constraint, which is why there's a whole literature on FlashAttention, sliding windows and linear attention. And autoregressive generation is the case people find most surprising — decoding is sequential regardless of architecture, so a transformer generates one token at a time just like an RNN, and it recomputes or caches attention over the whole prefix each step. That's why KV caching exists and why state-space models like Mamba are interesting again: constant per-token state during generation is a real advantage there." }] }
   ] }
 });

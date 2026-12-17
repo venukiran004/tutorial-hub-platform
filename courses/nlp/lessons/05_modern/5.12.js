@@ -4,7 +4,7 @@
 EC.receiveLesson({
   id: "5.12",
 
-  lede: "**Ring attention across 8 devices brings a 1M-token KV cache from 524.3 GB to 65.5 GB per device — and the result is bit-comparable to full attention, agreeing to 7.45e-08.** It is not an approximation, a windowing scheme or a compression. It is the same computation, with the sequence split across devices and partial results recombined by the online softmax from lesson 5.2. This lesson covers how long context is actually achieved, and why a model advertising 1M tokens may not usefully use them.",
+  lede: "**Ring attention across 8 devices brings a 1M-token KV cache from 524.3 GB to 65.5 GB per device — and the result matches full attention to 4.2e-07, which is float32 rounding.** It is not an approximation, a windowing scheme or a compression. It is the same computation, with the sequence split across devices and partial results recombined by the online softmax from lesson 5.2. This lesson covers how long context is actually achieved, and why a model advertising 1M tokens may not usefully use them.",
 
   objectives: [
     "Compute KV cache at extreme context and identify what limits it",
@@ -25,8 +25,11 @@ EC.receiveLesson({
 
 
 
-    { t: "out", text:
-"KV cache for a 32-layer, 4096-wide 7B model at 1,000,000 tokens, fp16\n\n  full MHA   (n_kv = 32)    524.3 GB\n  GQA8       (n_kv = 8)     131.1 GB" },
+    /* program:1 */ { t: "code", lang: "python", title: "The cache at one million tokens (executed)", code: `import math, torch
+def cache_gb(tokens, kv_heads, layers=32, d_head=128): return 2 * layers * tokens * kv_heads * d_head * 2 / 1e9
+for name, kv in (("every head its own (MHA)", 32), ("8 groups (GQA)", 8)): print(f"{name:25s} {cache_gb(1_000_000, kv):6.1f} GB")`,
+      out: `every head its own (MHA)   524.3 GB
+8 groups (GQA)             131.1 GB` } /* end program:1 */,
 
     { t: "callout", kind: "warn", title: "The \"~120 GB\" is a GQA figure",
       body: [{ t: "p", text: "It is commonly stated that a 7B model at 1M tokens needs roughly **120 GB** of KV cache. That matches **GQA with 8 groups** at 131.1 GB, not full multi-head attention, which comes to **524.3 GB** — more than four times the quoted number. The distinction matters because it changes the conclusion: at 524 GB you need seven 80GB cards for the cache alone, at 131 GB you need two. Worth stating explicitly, because \"a 7B model needs 120 GB at 1M tokens\" silently assumes an architectural choice that older models do not make." }] },
@@ -41,23 +44,43 @@ EC.receiveLesson({
         { title: "4. Combine", text: "After P steps every Q has seen every KV. The running (max, denominator, output) statistics merge the partial results exactly." }
       ] },
 
-    { t: "out", text:
-"1,000,000 tokens, 32 layers, d_model 4096, fp16, full MHA\n\ndevices   tokens/device   KV per device   fits on 80GB?\n1         1,000,000         524.3 GB        no\n2           500,000         262.1 GB        no\n4           250,000         131.1 GB        no\n8           125,000          65.5 GB        yes\n16           62,500          32.8 GB        yes\n64           15,625           8.2 GB        yes" },
+    /* program:2 */ { t: "code", lang: "python", title: "The same cache around a ring (executed)", code: `for n in (1, 2, 4, 8, 16, 64):
+    each = cache_gb(1_000_000 // n, 32); print(f"{n:2d} devices: {1_000_000 // n:>9,} tokens and {each:6.1f} GB each   fits in 80 GB: {each < 80}")`,
+      out: ` 1 devices: 1,000,000 tokens and  524.3 GB each   fits in 80 GB: False
+ 2 devices:   500,000 tokens and  262.1 GB each   fits in 80 GB: False
+ 4 devices:   250,000 tokens and  131.1 GB each   fits in 80 GB: False
+ 8 devices:   125,000 tokens and   65.5 GB each   fits in 80 GB: True
+16 devices:    62,500 tokens and   32.8 GB each   fits in 80 GB: True
+64 devices:    15,625 tokens and    8.2 GB each   fits in 80 GB: True` } /* end program:2 */,
 
     { t: "h2", n: "03", text: "Proving it is exact", id: "exact" },
 
-    {"kind": "trace", "title": "Four devices, four partial answers, and the last one is exact", "caption": "**Each device attends to one KV block at a time and must combine `P` partial results into the true softmax over all `N` keys — which is precisely 5.2's running-statistics update, so FlashAttention's online softmax is the enabling idea for ring attention rather than merely a related one.** The partials are meaningless on the way: **+0.334320, then +0.137551, then +0.122937** — and the final value is **+0.187467 against full attention's +0.187466, a difference of 7.45e-08.**", "left": "after device", "codeW": 150, "vars": ["running output[0,0]", "meaningful?"], "steps": [{"code": "0", "state": ["+0.334320", "no - partial"], "tone": "crit"}, {"code": "1", "state": ["+0.137551", "no"], "changed": [0], "tone": "crit"}, {"code": "2", "state": ["+0.122937", "no"], "changed": [0], "tone": "crit"}, {"code": "3", "state": ["+0.187467", "yes"], "changed": [0, 1], "tone": "good"}, {"code": "full attention", "state": ["+0.187466", "diff 7.451e-08"], "changed": [0, 1], "tone": "violet"}], "t": "diagram", "id": "dg-5_12-03-1"},
+    {"kind": "trace", "title": "Four devices, four partial answers, and the last one is exact", "caption": "**Each device attends to one KV block at a time and must combine `P` partial results into the true softmax over all `N` keys, which is precisely 5.2's running update. So FlashAttention's online softmax is what makes ring attention possible.** The partial values mean nothing on the way: **-0.1741, then -0.1140, then -0.0482.** The final value is **-0.0824, the same as full attention**, and the largest difference anywhere is 4.2e-07.", "left": "after device", "codeW": 150, "vars": ["running output[0,0]", "meaningful?"], "steps": [{"code": "after block 0", "state": ["-0.1741", "a partial value"], "tone": "warn"}, {"code": "after block 1", "state": ["-0.1140", "a partial value"], "changed": [0], "tone": "warn"}, {"code": "after block 2", "state": ["-0.0482", "a partial value"], "changed": [0], "tone": "warn"}, {"code": "after block 3", "state": ["-0.0824", "complete"], "changed": [0, 1], "tone": "good"}, {"code": "full attention", "state": ["-0.0824", "largest difference 4.2e-07"], "changed": [1], "tone": "violet"}], "t": "diagram", "id": "dg-5_12-03-1"},
 
 
 
 
     { t: "p", text: "Each device attends to one KV block at a time and must combine `P` partial results into the true softmax over all `N` keys. That is precisely the running-statistics update from lesson 5.2 — which is why FlashAttention's online softmax is the enabling idea for ring attention, not merely a related one." },
 
-    { t: "out", text:
-"4 devices, the running output as KV blocks rotate\n\n  after device 0: partial output[0,0] = +0.334320\n  after device 1: partial output[0,0] = +0.137551\n  after device 2: partial output[0,0] = +0.122937\n  after device 3: partial output[0,0] = +0.187467\n\n  final ring result   +0.187467\n  full attention      +0.187466\n  max abs difference   7.451e-08" },
+    /* program:3 */ { t: "code", lang: "python", title: "Four blocks of keys, one after another (executed)", code: `torch.manual_seed(0)
+Q, K, V = torch.randn(64, 32), torch.randn(64, 32), torch.randn(64, 32)
+full = (Q @ K.T / math.sqrt(32)).softmax(-1) @ V
+m, l, O = torch.full((64, 1), -torch.inf), torch.zeros(64, 1), torch.zeros(64, 32)
+for device in range(4):                                               # each device holds 16 of the 64 keys and values
+    Kb, Vb = K[16 * device:16 * device + 16], V[16 * device:16 * device + 16]
+    s = Q @ Kb.T / math.sqrt(32)
+    m_new = torch.maximum(m, s.max(-1, keepdim=True).values); fix = torch.exp(m - m_new); p = torch.exp(s - m_new)
+    l, O, m = fix * l + p.sum(-1, keepdim=True), fix * O + p @ Vb, m_new
+    print(f"after block {device}: first output value {(O / l)[0, 0]:+.4f}")
+print(f"full attention:      first output value {full[0, 0]:+.4f}   largest difference anywhere {(O / l - full).abs().max():.1e}")`,
+      out: `after block 0: first output value -0.1741
+after block 1: first output value -0.1140
+after block 2: first output value -0.0482
+after block 3: first output value -0.0824
+full attention:      first output value -0.0824   largest difference anywhere 4.2e-07` } /* end program:3 */,
 
     { t: "callout", kind: "insight", title: "The intermediate values are meaningless, and the final one is exact",
-      body: [{ t: "p", text: "After device 0 the running output is **+0.334320**, which is not an approximation of the answer — it is a partial sum normalised by a partial denominator, and it bears no particular relationship to the truth. Each subsequent block rescales everything accumulated so far by `exp(m − m_new)` and adds its own contribution. Only after all four does the value land on **+0.187467** against full attention's **+0.187466**. That is exactness by construction, not convergence. Communication also overlaps with computation — while a device attends to its current KV block, the next one is already in flight — so the ring costs bandwidth rather than latency." }] },
+      body: [{ t: "p", text: "After device 0 the running output is **-0.1741**, which is not an approximation of the answer. It is a partial sum divided by a partial denominator, and it bears no particular relationship to the truth: after block 2 it is further away than after block 1. Each block rescales everything accumulated so far by `exp(m − m_new)` and adds its own contribution. Only after all four does the value land on **-0.0824**, the same as full attention. That is exactness by construction, not convergence. Communication also overlaps with computation: while a device attends to its current KV block, the next one is already in flight, so the ring costs bandwidth more than latency." }] },
 
     { t: "table",
       head: ["Technique", "How it splits", "Advantage", "Cost"],
@@ -80,8 +103,16 @@ EC.receiveLesson({
 
     { t: "p", text: "Mistral's approach is different: restrict every token to attending only to the previous `W` positions. That is `O(N·W)` instead of `O(N²)`, and it looks like it should destroy long-range dependency — except that stacking layers recovers it." },
 
-    { t: "out", text:
-"window W = 4096\n\nlayers    effective receptive field\n1              4,096 tokens\n4             16,384\n8             32,768\n16            65,536\n32           131,072\n\nMistral 7B: 32 layers x 4096 = 131,072 tokens of reach\n\ncompute saving\n  N =   8,192    full 67,108,864    window   33,554,432     2x less\n  N =  32,768    full  1.07e9       window  134,217,728     8x less\n  N = 131,072    full  1.72e10      window  536,870,912    32x less" },
+    /* program:4 */ { t: "code", lang: "python", title: "How far a 4,096-token window reaches (executed)", code: `for layers in (1, 4, 8, 16, 32): print(f"{layers:2d} layers: {layers * 4096:>7,} tokens of reach")
+for n in (8192, 32768, 131072): print(f"{n:>7,} tokens: full attention {n * n:.2e} scores, window {n * 4096:.2e}, {n // 4096}x fewer")`,
+      out: ` 1 layers:   4,096 tokens of reach
+ 4 layers:  16,384 tokens of reach
+ 8 layers:  32,768 tokens of reach
+16 layers:  65,536 tokens of reach
+32 layers: 131,072 tokens of reach
+  8,192 tokens: full attention 6.71e+07 scores, window 3.36e+07, 2x fewer
+ 32,768 tokens: full attention 1.07e+09 scores, window 1.34e+08, 8x fewer
+131,072 tokens: full attention 1.72e+10 scores, window 5.37e+08, 32x fewer` } /* end program:4 */,
 
     { t: "callout", kind: "insight", title: "Depth buys range, exactly as in a CNN",
       body: [{ t: "p", text: "A token at layer 1 sees 4,096 positions back. At layer 2 it sees tokens that themselves saw 4,096 back, so its effective reach is 8,192 — and after 32 layers, **131,072**. This is precisely the receptive-field argument from lesson 5.7 about convolutional hierarchy, applied along the sequence instead of across an image. Information genuinely propagates the full distance; it just takes several hops rather than one. The cost is that a long-range dependency must survive being relayed through intermediate representations, which is weaker than attending directly — the same distinction that made attention better than recurrence in lesson 4.1, reappearing at a coarser granularity." }] },
@@ -134,41 +165,19 @@ EC.receiveLesson({
         ["ZeRO / FSDP", "Optimiser state, gradients, parameters", "Optimiser state too large", "Communication at every step"]
       ] },
 
-    { t: "out", text:
-"training memory, fp16 weights with fp32 Adam and master weights\n\n  7B    weights  14.0 + grads  14.0 + Adam  56.0 + master  28.0 =  112.0 GB\n  70B   weights 140.0 + grads 140.0 + Adam 560.0 + master 280.0 = 1120.0 GB" },
+    /* program:5 */ { t: "code", lang: "python", title: "Training memory for 7B and 70B parameters (executed)", code: `for b in (7, 70):
+    parts = {"weights": 2 * b, "gradients": 2 * b, "Adam moments": 8 * b, "32-bit master copy": 4 * b}
+    print(f"{b}B: " + " + ".join(f"{k} {v}" for k, v in parts.items()) + f" = {sum(parts.values())} GB")`,
+      out: `7B: weights 14 + gradients 14 + Adam moments 56 + 32-bit master copy 28 = 112 GB
+70B: weights 140 + gradients 140 + Adam moments 560 + 32-bit master copy 280 = 1120 GB` } /* end program:5 */,
 
     { t: "callout", kind: "insight", title: "The optimiser state is the biggest term",
       body: [{ t: "p", text: "For a 7B model, weights are 14 GB and **Adam's two fp32 moments are 56 GB** — four times the weights, and the single largest item. Add fp32 master weights and you are at 112 GB before a single activation. That is why **ZeRO stage 1**, which shards only the optimiser state, already removes half the problem, and why LoRA's saving in lesson 5.6 was so large: eliminating trainable parameters eliminates this term. The techniques compose — a large run typically uses data, tensor and pipeline parallelism together with FSDP, which is what \"3D parallelism\" refers to." }] },
 
-    { t: "code", lang: "python", title: "FSDP: sharding the states that do not fit, and the one argument that decides throughput",
-      code: `import torch
-from torch.distributed.fsdp import FullyShardedDataParallel as FSDP
-from torch.distributed.fsdp import ShardingStrategy, MixedPrecision, CPUOffload
-from torch.distributed.fsdp.wrap import transformer_auto_wrap_policy
-
-# WHAT IS SHARDED: parameters, gradients and optimizer states -- the three
-# things that make a 7B model need far more than 7B of memory. Each rank holds
-# a slice, and gathers a layer's full parameters only while computing it.
-model = FSDP(
-    model,
-    sharding_strategy=ShardingStrategy.FULL_SHARD,       # ZeRO-3 equivalent
-    auto_wrap_policy=partial(transformer_auto_wrap_policy,
-                             transformer_layer_cls={TransformerBlock}),
-    mixed_precision=MixedPrecision(param_dtype=torch.bfloat16,
-                                   reduce_dtype=torch.float32),
-    device_id=torch.cuda.current_device(),
-)
-
-# auto_wrap_policy IS THE SETTING THAT MATTERS. Wrapping the whole model as one
-# unit means gathering every parameter at once, which defeats the point;
-# wrapping per transformer block means one block's parameters are resident at a
-# time, and the gather for block k+1 overlaps the compute for block k.
-#
-# SHARD_GRAD_OP (ZeRO-2) shards gradients and optimizer states only: more
-# memory, less communication. CPUOffload is the last resort -- it works, and
-# the PCIe transfer becomes the bottleneck.`,
-      caption: "**`auto_wrap_policy` is the difference between FSDP working and FSDP being slower than it has to be.** Wrapping the model as a single unit gathers every parameter at once, which is the memory problem you started with; wrapping per transformer block keeps one block resident and lets the gather for the next block overlap the compute for the current one." },
-    { t: "p", text: "**The strategies are a memory-against-communication dial, and the right setting depends on your interconnect.** `FULL_SHARD` holds the least and communicates the most, so it is right on NVLink and often wrong across a slow network, where `SHARD_GRAD_OP` keeps parameters resident and halves the traffic. `CPUOffload` is the option that makes an impossible model merely slow, with the PCIe link as the new bottleneck." },
+    { t: "code", lang: "python", title: "FSDP: sharding the states that do not fit, block by block",
+      code: "import torch\nfrom torch.distributed.device_mesh import init_device_mesh\nfrom torch.distributed.fsdp import MixedPrecisionPolicy, fully_shard\n\n# Run under torchrun, after torch.distributed.init_process_group(\"nccl\").\n# WHAT IS SHARDED: parameters, gradients and optimizer states -- the three\n# things that make a 7B model need far more than 7B of memory. Each rank holds\n# a slice, and gathers a layer's full parameters only while computing it.\nmesh = init_device_mesh(\"cuda\", (torch.distributed.get_world_size(),))\nprecision = MixedPrecisionPolicy(param_dtype=torch.bfloat16,\n                                 reduce_dtype=torch.float32)\n\n# WHERE YOU CALL IT IS THE SETTING THAT MATTERS. Sharding the whole model as\n# one unit means gathering every parameter at once, which defeats the point.\n# Sharding each transformer block first means one block's parameters are\n# gathered at a time, and the gather for block k+1 overlaps the work of block k.\nfor block in model.layers:\n    fully_shard(block, mesh=mesh, mp_policy=precision)\nfully_shard(model, mesh=mesh, mp_policy=precision)   # embeddings, final norm\n\n# Create the optimizer AFTER sharding, so that its states are sharded too.\noptimizer = torch.optim.AdamW(model.parameters(), lr=3e-4)\n\n# offload_policy=CPUOffloadPolicy() also moves the shards to main memory. It\n# is the last resort: it works, and the PCIe transfer becomes the bottleneck.",
+      caption: "**Where you call `fully_shard` decides whether FSDP helps.** Sharding the model as a single unit gathers every parameter at once, which is the memory problem you started with; sharding each transformer block keeps one block's parameters gathered at a time and lets the gather for the next block overlap the compute for the current one. The calls were checked on one CPU process; real sharding needs several GPUs. Older code uses the class `FullyShardedDataParallel` with an `auto_wrap_policy` for the same purpose." },
+    { t: "p", text: "**Sharding trades memory against communication, and the right setting depends on your interconnect.** Sharding the parameters as well as the gradients and optimiser states, as `fully_shard` does, holds the least and communicates the most, so it suits fast links between GPUs and can be slow across a slow network. ZeRO stage 2 keeps the parameters on every device and so communicates less. CPU offload makes an impossible model merely slow, with the PCIe link as the new bottleneck." },
 
     { t: "callout", kind: "trap", title: "Treating the advertised context length as usable",
 
@@ -193,7 +202,6 @@ model = FSDP(
       solution: {
         lang: "python", title: "long_context.py",
         code: `import os
-os.environ["HF_HUB_OFFLINE"] = "1"
 import torch
 from transformers import GPT2LMHeadModel, GPT2TokenizerFast
 
@@ -276,8 +284,8 @@ ZeRO-3 (+ weights)           14.0 GB per GPU fits (leaving ~20 GB for activation
   takeaways: [
     "A 7B model at 1M tokens needs 524.3 GB of KV cache under full MHA and 131.1 GB under GQA8 — the ~120 GB is the GQA figure.",
     "Ring attention splits the sequence across P devices, rotating KV blocks; memory per device is O(N/P), and 8 devices bring 524.3 GB down to 65.5 GB each.",
-    "It is exact, not approximate: agreement with full attention to 7.45e-08, because the online softmax recombines partial results correctly.",
-    "Intermediate ring values are meaningless partial sums — +0.334320 after the first block against a true +0.187467 — and only the final combination is correct.",
+    "It is exact, not approximate: agreement with full attention to 4.2e-07 in float32, because the online softmax recombines partial results correctly.",
+    "Intermediate ring values are meaningless partial sums (-0.1741 after the first block, -0.0482 after the third, against a true -0.0824), and only the final combination is correct.",
     "A causal mask makes ring attention load-imbalanced; striped attention assigns tokens round-robin to fix it.",
     "Sliding-window attention is O(N·W), and depth recovers range: Mistral's 32 layers × 4096 window reaches 131,072 tokens.",
     "Infini-attention's compressive memory is structurally an SSM running alongside local attention — the same hybrid resolution reached from the attention side.",
@@ -290,7 +298,7 @@ ZeRO-3 (+ weights)           14.0 GB per GPU fits (leaving ~20 GB for activation
     { stem: "Is ring attention an approximation?",
       options: ["Yes, it drops distant attention", "No: online softmax recombines it", "Yes, it uses lower precision", "Only under a causal mask"],
       answer: 1,
-      why: "Each device attends to one KV block at a time and merges partial results using the running max, denominator and output from FlashAttention's online softmax. The intermediate values are meaningless — +0.334320 after the first of four blocks against a true +0.187467 — but the final combination is exact by construction, not by convergence." },
+      why: "Each device attends to one KV block at a time and merges partial results using the running max, denominator and output from FlashAttention's online softmax. The intermediate values are meaningless, -0.1741 after the first of four blocks against a true -0.0824, but the final combination is exact by construction, not by convergence." },
     { stem: "How does sliding-window attention still capture long-range dependencies?",
       options: ["It does not capture them at all", "Each layer moves information W further", "It relies on special global tokens", "The window widens with each layer"],
       answer: 1,
@@ -308,7 +316,7 @@ ZeRO-3 (+ weights)           14.0 GB per GPU fits (leaving ~20 GB for activation
   interview: { title: "Interview", sub: "Scale", questions: [
     { level: "Core", q: "How do models handle a one-million-token context?",
       strong: "Distribute the sequence (ring attention), restrict attention (sliding window), or compress the past.",
-      answer: [{ t: "p", text: "Three broad families. Distribute it: ring attention splits the sequence across devices, each keeping its own query block while KV blocks rotate around a ring, so memory per device is order N over P. I computed that for a 7B model at 1M tokens — 524 GB of KV cache under full MHA becomes 65.5 GB per device across eight devices, which fits. The crucial property is that it's exact, agreeing with full attention to 7.45e-08, because partial results are merged using the same online softmax statistics that make FlashAttention work. Restrict it: sliding-window attention lets each token see only the previous W positions, order N times W instead of N squared, and depth recovers the range — Mistral's 32 layers with a 4096 window reaches 131,072 tokens, the same receptive-field argument as a CNN. Compress it: Infini-attention keeps local attention plus a fixed-size compressive memory of everything earlier, which is structurally a state space model bolted onto attention. And separately from all three, you extend a trained model's positional encoding with YaRN or NTK scaling, which is lesson 4.9's material. In practice a long-context model uses several of these at once." }] },
+      answer: [{ t: "p", text: "Three broad families. Distribute it: ring attention splits the sequence across devices, each keeping its own query block while KV blocks rotate around a ring, so memory per device is order N over P. I computed that for a 7B model at 1M tokens — 524 GB of KV cache under full MHA becomes 65.5 GB per device across eight devices, which fits. The crucial property is that it's exact, agreeing with full attention to float32 rounding, 4.2e-07 in my test, because partial results are merged using the same online softmax statistics that make FlashAttention work. Restrict it: sliding-window attention lets each token see only the previous W positions, order N times W instead of N squared, and depth recovers the range — Mistral's 32 layers with a 4096 window reaches 131,072 tokens, the same receptive-field argument as a CNN. Compress it: Infini-attention keeps local attention plus a fixed-size compressive memory of everything earlier, which is structurally a state space model bolted onto attention. And separately from all three, you extend a trained model's positional encoding with YaRN or NTK scaling, which is lesson 4.9's material. In practice a long-context model uses several of these at once." }] },
     { level: "Senior", q: "A model advertises 128K context. What do you check before relying on it?",
       strong: "Effective context by needle-in-a-haystack at your own lengths and positions — advertised is not usable.",
       answer: [{ t: "p", text: "I'd measure it rather than trust it, because effective context is routinely much shorter than the maximum. The standard test is needle-in-a-haystack: hide a specific fact at a known position in a long context and ask for it, sweeping both the position and the total length. What you typically see is a U-shape — good retrieval near the start, good near the end, a pronounced dip in the middle — and I'd expect that from mechanisms I've measured directly. Attention sinks mean early positions attract attention regardless of content; I measured a head sending 86.4% of its mass to a structural token. And RoPE's distance decay means recent tokens are structurally easier to attend to; aligned query-key scores fell to 5.36% of their distance-zero value by 2,048 positions. The start is favoured by one mechanism, the end by the other, the middle by neither. So I'd run that benchmark at the lengths and positions my application actually uses, not at a round number, and I'd use a needle that resembles my real content rather than a synthetic sentence, since a jarringly out-of-place fact is easier to find than a plausible one. If effective context turns out to be well short of the advertised figure, the right response is usually retrieval into a shorter window rather than pushing the long context harder — retrieve-then-read is competing with long context, not obsoleted by it." }] },

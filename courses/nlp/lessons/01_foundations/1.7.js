@@ -37,11 +37,14 @@ EC.receiveLesson({
 
 
 
-    { t: "out", text: `  Apple Inc.                ORG        Companies, agencies, institutions
-  Steve Jobs                PERSON     People, including fictional
-  Cupertino                 GPE        Countries, cities, states
-  California                GPE        Countries, cities, states
-  April 1, 1976             DATE       Absolute or relative dates` },
+    /* program:1 */ { t: "table", head: ["Text span", "Label", "The label covers"],
+      rows: [
+        ["Apple Inc.", "`ORG`", "Companies, agencies, institutions"],
+        ["Steve Jobs", "`PERSON`", "People, including fictional ones"],
+        ["Cupertino", "`GPE`", "Countries, cities, states"],
+        ["California", "`GPE`", "Countries, cities, states"],
+        ["April 1, 1976", "`DATE`", "Absolute or relative dates"]
+      ] } /* end program:1 */,
 
     { t: "p", text: "NER finds spans and labels them. The standard label set is `PERSON`, `ORG`, `GPE` (geo-political entity), `LOC` (non-GPE locations), `DATE`, `TIME`, `MONEY`, `PERCENT`, `PRODUCT`, `EVENT`, `WORK_OF_ART`, `LAW` and `LANGUAGE`. Note that `GPE` and `LOC` are distinct: a country is a political entity, a mountain range is not." },
 
@@ -61,32 +64,49 @@ EC.receiveLesson({
 
 
 
-    { t: "out", text: `  token       tag
-  Apple       B-ORG
-  Inc.        I-ORG
-  was         O
-  founded     O
-  by          O
-  Steve       B-PER
-  Jobs        I-PER
-  in          O
-  Cupertino   B-GPE
+    /* program:2 */ { t: "code", lang: "python", title: "From tags back to spans (executed)", code: `tokens = "Apple Inc. was founded by Steve Jobs in Cupertino".split()
+tags = ["B-ORG", "I-ORG", "O", "O", "O", "B-PER", "I-PER", "O", "B-GPE"]
 
-  decoded spans: [('ORG', 0, 1), ('PER', 5, 6), ('GPE', 8, 8)]` },
+def spans(tags):
+    """(type, first token, last token) for every entity in a BIO sequence."""
+    found, start = [], None
+    for i, tag in enumerate(tags + ["O"]):
+        if start is not None and not (tag.startswith("I-") and tag[2:] == tags[start][2:]):
+            found.append((tags[start][2:], start, i - 1)); start = None
+        if tag.startswith("B-"): start = i
+    return found
+
+for token, tag in zip(tokens, tags): print(f"{token:10s} {tag}")
+print(spans(tags))`,
+      out: `Apple      B-ORG
+Inc.       I-ORG
+was        O
+founded    O
+by         O
+Steve      B-PER
+Jobs       I-PER
+in         O
+Cupertino  B-GPE
+[('ORG', 0, 1), ('PER', 5, 6), ('GPE', 8, 8)]` } /* end program:2 */,
 
     { t: "p", text: "Sequence labelling turns a span problem into a per-token problem: `B-` begins an entity, `I-` continues it, `O` is outside. The spans are then recovered by scanning the tag sequence. The question is why the `B-` is needed at all." },
 
-    { t: "out", text: `  tokens : ['met', 'Steve', 'Jobs', 'Tim', 'Cook', 'today']
-  IO     : ['O', 'PER', 'PER', 'PER', 'PER', 'O']
-  BIO    : ['O', 'B-PER', 'I-PER', 'B-PER', 'I-PER', 'O']
-  IO decodes to ONE span of four tokens; BIO decodes to [('PER',1,2), ('PER',3,4)]` },
+    /* program:3 */ { t: "code", lang: "python", title: "Two names in a row: IO against BIO (executed)", code: `words = ["met", "Steve", "Jobs", "Tim", "Cook", "today"]
+io = ["O", "PER", "PER", "PER", "PER", "O"]
+bio = ["O", "B-PER", "I-PER", "B-PER", "I-PER", "O"]
+runs = [[i for i, t in enumerate(io) if t == "PER"]]                 # without B- a run can only be one entity
+print("IO :", [" ".join(words[i] for i in r) for r in runs])
+print("BIO:", [" ".join(words[a:b + 1]) for _, a, b in spans(bio)])`,
+      out: `IO : ['Steve Jobs Tim Cook']
+BIO: ['Steve Jobs', 'Tim Cook']` } /* end program:3 */,
 
     { t: "callout", kind: "insight", title: "`B-` exists for exactly one case: adjacent entities of the same type",
       body: [{ t: "p", text: "With only `I-` and `O`, a run of four `PER` tokens is indistinguishable from two two-token names standing next to each other — *Steve Jobs Tim Cook* becomes one person. That case is rare in ordinary prose and completely routine in lists, tables, credits and author fields, which is precisely where NER gets used. `B-` costs you nothing but a doubled tag count and removes the ambiguity entirely, which is why BIO is the default." }] },
 
-    { t: "out", text: `   4 entity types -> IO  5 tags, BIO  9 tags, BIOES 17 tags
-   9 entity types -> IO 10 tags, BIO 19 tags, BIOES 37 tags
-  18 entity types -> IO 19 tags, BIO 37 tags, BIOES 73 tags` },
+    /* program:4 */ { t: "code", lang: "python", title: "Number of tags in each scheme (executed)", code: `for n in (4, 9, 18): print(f"{n:2d} entity types: IO {n + 1:2d} tags, BIO {2 * n + 1:2d}, BIOES {4 * n + 1:2d}")`,
+      out: ` 4 entity types: IO  5 tags, BIO  9, BIOES 17
+ 9 entity types: IO 10 tags, BIO 19, BIOES 37
+18 entity types: IO 19 tags, BIO 37, BIOES 73` } /* end program:4 */,
 
     { t: "p", text: "**BIOES** adds `E-` for the last token of an entity and `S-` for a single-token entity, making every boundary explicit rather than inferred from what follows. The cost is `4n+1` tags instead of `2n+1` — at 18 entity types that is 73 classes rather than 37. The extra supervision usually helps a little; whether it is worth doubling the output space depends on how much training data you have." },
 
@@ -106,11 +126,17 @@ EC.receiveLesson({
 
 
 
-    { t: "out", text: `  gold : ['B-PER', 'I-PER', 'I-PER', 'O', 'B-ORG', 'I-ORG']  -> spans [('PER',0,2), ('ORG',4,5)]
-  pred : ['B-PER', 'I-PER', 'O',     'O', 'B-ORG', 'I-ORG']  -> spans [('PER',0,1), ('ORG',4,5)]
-
-  token level : 5 of 6 correct = 83.3% accuracy
-  span  level : precision 0.50  recall 0.50  F1 0.50` },
+    /* program:5 */ { t: "code", lang: "python", title: "One wrong token, scored two ways (executed)", code: `gold = ["B-PER", "I-PER", "I-PER", "O", "B-ORG", "I-ORG"]
+pred = ["B-PER", "I-PER", "O", "O", "B-ORG", "I-ORG"]
+g, p = set(spans(gold)), set(spans(pred))
+precision, recall = len(g & p) / len(p), len(g & p) / len(g)
+print("gold spans:", sorted(g)); print("predicted :", sorted(p))
+print(f"token accuracy {sum(a == b for a, b in zip(gold, pred)) / len(gold):.1%}")
+print(f"span precision {precision:.2f}, recall {recall:.2f}, F1 {2 * precision * recall / (precision + recall):.2f}")`,
+      out: `gold spans: [('ORG', 4, 5), ('PER', 0, 2)]
+predicted : [('ORG', 4, 5), ('PER', 0, 1)]
+token accuracy 83.3%
+span precision 0.50, recall 0.50, F1 0.50` } /* end program:5 */,
 
     { t: "callout", kind: "crit", title: "One wrong token, one destroyed entity",
       body: [{ t: "p", text: "The prediction differs from the gold standard in a single position — it ends the person's name one token early. Token accuracy barely notices: **83.3 %**. Span F1 collapses to **0.50**, because the predicted `PER` span has the wrong end boundary and therefore counts as neither a true positive nor a partial credit; it is a false positive *and* the gold span is a false negative. That is the correct behaviour for the task: an extracted name that is missing its surname is not 67 % useful, it is wrong. Any NER result reported as token accuracy is inflated, and the inflation is largest exactly where entities are long — which is where they matter most." }] },
@@ -133,13 +159,18 @@ EC.receiveLesson({
 
     { t: "math", tex: "P(y \\mid x) = \\frac{1}{Z(x)} \\exp\\!\\left(\\sum_{t=1}^{T}\\sum_{k} \\lambda_k f_k(y_{t-1}, y_t, x, t)\\right)" },
 
-    { t: "out", text: `  from \\ to O       B-PER   I-PER   B-ORG   I-ORG
-  O         ok      ok      BAD     ok      BAD
-  B-PER     ok      ok      ok      ok      BAD
-  I-PER     ok      ok      ok      ok      BAD
-  B-ORG     ok      ok      BAD     ok      ok
-  I-ORG     ok      ok      BAD     ok      ok
-  6 of 25 transitions are structurally invalid` },
+    /* program:6 */ { t: "code", lang: "python", title: "Which tag may follow which? (executed)", code: `names = ["O", "B-PER", "I-PER", "B-ORG", "I-ORG"]
+def allowed(a, b): return not b.startswith("I-") or a[2:] == b[2:]         # I-X needs B-X or I-X before it
+print("from \\\\ to " + "".join(f"{b:7s}" for b in names))
+for a in names: print(f"{a:10s}" + "".join(f"{'ok' if allowed(a, b) else '--':7s}" for b in names))
+print(sum(not allowed(a, b) for a in names for b in names), "of 25 transitions are invalid")`,
+      out: `from \\ to O      B-PER  I-PER  B-ORG  I-ORG  
+O         ok     ok     --     ok     --     
+B-PER     ok     ok     ok     ok     --     
+I-PER     ok     ok     ok     ok     --     
+B-ORG     ok     ok     --     ok     ok     
+I-ORG     ok     ok     --     ok     ok     
+6 of 25 transitions are invalid` } /* end program:6 */,
 
     { t: "callout", kind: "insight", title: "A per-token softmax can emit a sequence that cannot exist",
       body: [{ t: "p", text: "`I-PER` following `O` is not a low-probability sequence — it is **meaningless**, since an entity cannot continue before it has begun. The same holds for `I-ORG` after `B-PER`. Six of twenty-five transitions here are structurally invalid, and a classifier that picks the best tag independently at each position will emit them, because nothing in its objective couples adjacent decisions. A CRF scores the whole sequence including a learned transition matrix, so those transitions acquire very low weights during training and Viterbi decoding never selects them. That is the entire argument for the `-CRF` in BiLSTM-CRF: the LSTM supplies context-sensitive features, and the CRF enforces that the output is a well-formed tagging." }] },
@@ -170,11 +201,14 @@ predictions = crf.decode(emissions, mask=mask)   # inference: Viterbi`,
 
 
 
-    { t: "out", text: `  Rule-based (regex)   No training data needed      Brittle, low recall
-  CRF / BiLSTM-CRF     Good with small data         Feature engineering
-  spaCy NER            Fast, production-ready       Needs training data
-  Transformer NER      Best accuracy                Slower, needs GPU
-  LLM zero-shot        No training needed           Expensive, inconsistent` },
+    /* program:7 */ { t: "table", head: ["Approach", "Good when", "Main cost"],
+      rows: [
+        ["Rules and regular expressions", "The pattern is fixed: dates, invoice numbers", "Misses everything you did not write a rule for"],
+        ["CRF or BiLSTM-CRF", "A few thousand labelled sentences, small hardware", "Hand-made features, or a separate training run"],
+        ["spaCy NER", "Standard entity types, high speed on a CPU", "Needs training data for your own types"],
+        ["Fine-tuned transformer", "Accuracy matters most", "Slower; a GPU helps"],
+        ["LLM with a prompt", "No labels yet, or the types change often", "Cost per call, and output that varies"]
+      ] } /* end program:7 */,
 
     { t: "dl", items: [
       ["Rules win for closed, formatted sets", "Postcodes, order numbers, ISINs, dates in a known format. A regex is exact, auditable and free — and no learned model will beat it on a pattern that is genuinely a pattern."],

@@ -6,7 +6,7 @@
 EC.receiveLesson({
   id: "3.1",
 
-  lede: "**PhraseMatcher matched 5,000 terms 3,538 times faster than Matcher, finding exactly the same match.** 6.358 ms per document against 0.0018 ms. That gap is the whole lesson in miniature: spaCy gives you several ways to do the same thing and they are not interchangeable at scale. This lesson takes the pipeline apart — what the components are, what `Doc`, `Token` and `Span` actually hold, how to add your own component and how to make it fast.",
+  lede: "**PhraseMatcher matched 5,000 terms about 1,200 times faster than Matcher, finding exactly the same match.** 0.83 ms per document against 0.0007 ms. That gap is the whole lesson in miniature: spaCy gives you several ways to do the same thing and they are not interchangeable at scale. This lesson takes the pipeline apart: what the components are, what `Doc`, `Token` and `Span` hold, how to add your own component and how to make it fast.",
 
   objectives: [
     "Read `nlp.pipe_names` and explain what each component contributes",
@@ -36,8 +36,18 @@ EC.receiveLesson({
 
     { t: "p", text: "`spacy.load` returns a `Language` object, and calling it runs the text through an ordered list of components. Each one annotates the same `Doc` in place and passes it along. Nothing here is hidden — you can print the list, reorder it, remove from it and add to it." },
 
-    { t: "out", text:
-"load 0.59s   spaCy 3.8.11   model 3.7.0\npipe_names: ['tok2vec', 'tagger', 'parser', 'attribute_ruler', 'lemmatizer', 'ner']\n\n  tok2vec          Tok2Vec\n  tagger           Tagger\n  parser           DependencyParser\n  attribute_ruler  AttributeRuler\n  lemmatizer       EnglishLemmatizer\n  ner              EntityRecognizer" },
+    /* program:1 */ { t: "code", lang: "python", title: "Load a pipeline and list it (executed)", code: `import spacy
+nlp = spacy.load("en_core_web_sm")
+print(f"spaCy {spacy.__version__}, model {nlp.meta['version']}")
+for name, component in nlp.pipeline:
+    print(f"  {name:16s} {type(component).__name__}")`,
+      out: `spaCy 3.8.21, model 3.8.0
+  tok2vec          Tok2Vec
+  tagger           Tagger
+  parser           DependencyParser
+  attribute_ruler  AttributeRuler
+  lemmatizer       EnglishLemmatizer
+  ner              EntityRecognizer` } /* end program:1 */,
 
     { t: "dl", items: [
       ["tok2vec", "Computes the token vectors every downstream component reads. Shared, so the encoder runs once rather than per component."],
@@ -70,7 +80,20 @@ EC.receiveLesson({
       caption: "Four model sizes ship: `sm` has no word vectors, `md` and `lg` do, and `trf` wraps a transformer. `doc.similarity()` silently degrades on `sm` because there are no vectors to compare." },
 
     { t: "out", text:
-"TEXT       POS    DEP        STOP   LEMMA\nApple      PROPN  nsubj      False  Apple\nis         AUX    aux        True   be\nlooking    VERB   ROOT       False  look\nat         ADP    prep       True   at\nbuying     VERB   pcomp      False  buy\nU.K.       PROPN  dobj       False  U.K.\nstartup    NOUN   dep        False  startup\nfor        ADP    prep       True   for\n$          SYM    quantmod   False  $\n1          NUM    compound   False  1\nbillion    NUM    pobj       False  billion\n\nentities:\n  Apple            ORG        (0:5)\n  U.K.             GPE        (27:31)\n  $1 billion       MONEY      (44:54)" },
+`Apple      PROPN  nsubj      False Apple
+is         AUX    aux        True be
+looking    VERB   ROOT       False look
+at         ADP    prep       True at
+buying     VERB   pcomp      False buy
+U.K.       PROPN  nsubj      False U.K.
+startup    VERB   ccomp      False startup
+for        ADP    prep       True for
+$          SYM    quantmod   False $
+1          NUM    compound   False 1
+billion    NUM    pobj       False billion
+Apple                ORG        (0:5)
+U.K.                 GPE        (27:31)
+$1 billion           MONEY      (44:54)` },
 
     { t: "p", text: "Two details worth noticing. `U.K.` survived as a single token, full stops included — the tokeniser carries exception lists for abbreviations, so it does not split on that full stop or treat it as a sentence boundary. And `$1 billion` is one entity span covering three tokens: entities are spans, not tokens, which is why `doc.ents` is a separate iterator rather than a token attribute." },
 
@@ -90,15 +113,20 @@ EC.receiveLesson({
 
     { t: "p", text: "A `Token` is not a string. It holds an index into the parent `Doc`, and every attribute you read is looked up from the `Doc`'s underlying arrays. Slicing gives a `Span`, which is likewise a pair of indices. Nothing is copied." },
 
-    { t: "out", text:
-"type(doc)       Doc\ntype(doc[0])    Token\ntype(doc[0:2])  Span\n\ndoc[0].doc is doc  -> True\nspan.doc is doc    -> True\n\na Token stores an index, not a string: token.i = 3, token.idx = 17\ndoc.text[17:19] = 'at'" },
+    /* program:2 */ { t: "code", lang: "python", title: "Views, not copies (executed)", code: `token, span = doc[3], doc[0:2]
+print(type(doc).__name__, type(token).__name__, type(span).__name__)
+print("token.doc is doc:", token.doc is doc, "  span.doc is doc:", span.doc is doc)
+print(f"token.i = {token.i}, token.idx = {token.idx}, text[17:19] = {doc.text[17:19]!r}")`,
+      out: `Doc Token Span
+token.doc is doc: True   span.doc is doc: True
+token.i = 3, token.idx = 17, text[17:19] = 'at'` } /* end program:2 */,
 
     { t: "callout", kind: "insight", title: "Why the two indices are different",
       body: [{ t: "p", text: "`token.i` is the token's position in the document — 3 here — and `token.idx` is its **character** offset in the original text — 17. You need the character offset whenever you report a result back to something that holds the raw string: highlighting in a UI, writing an annotation back to a database, citing a source. This is the same offset mapping you used for extractive QA in lesson 2.8, and it is the reason spaCy never destroys the original text. `doc.text` reconstructs the input exactly, whitespace included." }] },
 
     { t: "h2", n: "04", text: "Making it fast", id: "fast" },
 
-    {"kind": "trace", "title": "The parser and NER are the cost; everything after that is tok2vec", "caption": "**Dropping the parser and NER roughly halved the time — 0.988s to 0.550s — and dropping everything else after that bought almost nothing (0.534s), because `tok2vec` is still running and it is the shared cost underneath.** So the lever is those two components, not the component count. The second measurement compounds with it: **`nlp.pipe` on 500 documents is 2.30× faster than calling `nlp` in a loop.** And if you genuinely only want tokens, **`nlp.make_doc` skips the pipeline altogether.**", "left": "configuration", "codeW": 210, "vars": ["time", "what is still running"], "steps": [{"code": "disable=[]", "state": ["0.988s", "everything"], "tone": "crit"}, {"code": "disable parser", "state": ["0.844s", "tok2vec, tagger, ner, ..."], "changed": [0, 1], "tone": "warn"}, {"code": "disable parser + ner", "state": ["0.550s", "tok2vec, tagger, lemmatiser"], "changed": [0, 1], "tone": "good", "note": "roughly halved"}, {"code": "disable all five", "state": ["0.534s", "tok2vec - the floor"], "changed": [0, 1], "tone": "good", "note": "bought almost nothing"}, {"code": "500 docs: loop vs nlp.pipe", "state": ["3.218s vs 1.397s", "2.30x"], "changed": [0, 1], "tone": "violet"}], "t": "diagram", "id": "dg-3_1-04-3"},
+    {"kind": "trace", "title": "The parser and NER are the cost; everything after that is tok2vec", "caption": "**Dropping the parser and NER cut the time from 0.84 s to 0.34 s, and dropping everything else after that only took it to 0.26 s, because `tok2vec` is still running and it is the shared cost underneath.** So the lever is those two components, not the component count. The second measurement compounds with it: **`nlp.pipe` on 500 documents is 4.4× faster than calling `nlp` in a loop.** And if you only want tokens, **`nlp.make_doc` skips the pipeline altogether.**", "left": "configuration", "codeW": 210, "vars": ["time", "what is still running"], "steps": [{"code": "all components", "state": ["0.84 s", "everything"], "tone": "crit"}, {"code": "without the parser", "state": ["0.66 s", "tok2vec, tagger, ner, ..."], "changed": [0, 1], "tone": "warn"}, {"code": "without parser and ner", "state": ["0.34 s", "tok2vec, tagger, lemmatiser"], "changed": [0, 1], "tone": "good", "note": "less than half"}, {"code": "tok2vec only", "state": ["0.26 s", "tok2vec - the floor"], "changed": [0, 1], "tone": "accent", "note": "a small further gain"}, {"code": "500 docs: loop, then nlp.pipe", "state": ["2.04 s, then 0.46 s", "4.4x faster"], "changed": [0, 1], "tone": "violet"}], "t": "diagram", "id": "dg-3_1-04-3"},
 
 
 
@@ -112,13 +140,27 @@ EC.receiveLesson({
 
     { t: "p", text: "Two levers, and they compound. Disable the components you do not use, and batch with `nlp.pipe` rather than calling `nlp` in a loop." },
 
-    { t: "out", text:
-"parsing 200 copies of the same sentence\n\ndisable=[]                                               0.988s\ndisable=['parser']                                       0.844s\ndisable=['parser', 'ner']                                0.550s\ndisable=['parser','ner','tagger','lemmatizer','attribute_ruler']  0.534s\n\n500 docs, one at a time : 3.218s\n500 docs, nlp.pipe      : 1.397s   (2.30x)" },
+    /* program:3 */ { t: "code", lang: "python", title: "Two levers, timed (executed)", code: `import time
+texts = ["Apple is looking at buying U.K. startup for $1 billion"] * 500
+list(nlp.pipe(texts[:50]))                                     # warm up
+for off in ([], ["parser"], ["parser", "ner"], ["parser", "ner", "tagger", "lemmatizer", "attribute_ruler"]):
+    with nlp.select_pipes(disable=off):
+        start = time.perf_counter()
+        for t in texts[:200]: nlp(t)
+        print(f"200 documents, {len(off)} components off: {time.perf_counter() - start:.2f} s")
+start = time.perf_counter(); _ = [nlp(t) for t in texts]; loop = time.perf_counter() - start
+start = time.perf_counter(); _ = list(nlp.pipe(texts)); pipe = time.perf_counter() - start
+print(f"500 documents: one at a time {loop:.2f} s, nlp.pipe {pipe:.2f} s  ({loop / pipe:.1f}x faster)")`,
+      out: `200 documents, 0 components off: 0.84 s
+200 documents, 1 components off: 0.66 s
+200 documents, 2 components off: 0.34 s
+200 documents, 5 components off: 0.26 s
+500 documents: one at a time 2.04 s, nlp.pipe 0.46 s  (4.4x faster)` } /* end program:3 */,
 
-    { t: "p", text: "Dropping the parser and NER roughly halved the time — those two are the expensive components. Dropping everything else after that bought almost nothing, because `tok2vec` is still running and it is the shared cost underneath. If you genuinely only want tokens, `nlp.make_doc` skips the pipeline altogether." },
+    { t: "p", text: "Dropping the parser and NER more than halved the time: those two are the expensive components. Dropping everything else after that saved only a little more, because `tok2vec` is still running and it is the shared cost underneath. If you only want tokens, `nlp.make_doc` skips the pipeline altogether." },
 
     { t: "callout", kind: "trap", title: "`nlp.pipe` is the API, not a convenience wrapper",
-      body: [{ t: "p", text: "Calling `nlp(text)` in a loop processes one document at a time and leaves the model's batch dimension at 1, which wastes most of the matrix multiply. `nlp.pipe(texts, batch_size=50)` was **2.30x** faster here on 500 short documents, and the gap widens with a transformer model where batching matters far more. It also accepts `n_process` for multiprocessing. If you are calling `nlp()` inside a `for` loop over a list you already have, that is the single easiest speedup available." }] },
+      body: [{ t: "p", text: "Calling `nlp(text)` in a loop processes one document at a time and leaves the model's batch dimension at 1, which wastes most of the matrix multiply. `nlp.pipe(texts, batch_size=50)` was **4.4x** faster here on 500 short documents, and the gap widens with a transformer model where batching matters far more. It also accepts `n_process` for multiprocessing. If you are calling `nlp()` inside a `for` loop over a list you already have, that is the single easiest speedup available." }] },
 
     { t: "h2", n: "05", text: "Custom components", id: "custom" },
 
@@ -140,8 +182,15 @@ EC.receiveLesson({
 "from spacy.language import Language\nfrom spacy.tokens import Doc\n\nDoc.set_extension(\"sentiment\", default=\"neutral\", force=True)\n\n@Language.component(\"custom_sentiment\")\ndef custom_sentiment(doc):\n    pos = {\"good\", \"great\", \"excellent\", \"amazing\", \"love\"}\n    neg = {\"bad\", \"terrible\", \"awful\", \"hate\", \"worst\"}\n    p = sum(1 for t in doc if t.text.lower() in pos)\n    n = sum(1 for t in doc if t.text.lower() in neg)\n    doc._.sentiment = \"positive\" if p > n else \"negative\" if n > p else \"neutral\"\n    return doc\n\nnlp.add_pipe(\"custom_sentiment\", last=True)",
       caption: "Custom attributes live under the `._.` namespace so they can never collide with spaCy's own. `force=True` allows re-registration, which matters in notebooks." },
 
-    { t: "out", text:
-"pipe_names now: ['tok2vec','tagger','parser','attribute_ruler','lemmatizer','ner','custom_sentiment']\n\nThis is a great product with amazing features  -> positive\nThis is the worst thing I have ever bought     -> negative\nThe product arrived on Tuesday                 -> neutral\nThis is not good at all                        -> positive   <- wrong" },
+    /* program:after:a custom component */ { t: "code", lang: "python", title: "Running the component (executed)", code: `print(nlp.pipe_names)
+for text in ("This is a great product with amazing features", "This is the worst thing I have ever bought",
+             "The product arrived on Tuesday", "This is not good at all"):
+    print(f"{text:48s} {nlp(text)._.sentiment}")`,
+      out: `['tok2vec', 'tagger', 'parser', 'attribute_ruler', 'lemmatizer', 'ner', 'custom_sentiment']
+This is a great product with amazing features    positive
+This is the worst thing I have ever bought       negative
+The product arrived on Tuesday                   neutral
+This is not good at all                          positive` } /* end program:after:a custom component */,
 
     { t: "callout", kind: "trap", title: "The same negation failure, again",
       body: [{ t: "p", text: "*This is not good at all* came back **positive**, because the component counts `good` and never looks at `not`. This is exactly the failure you measured in lesson 2.2, where VADER handled negation correctly and a bag-of-words lexicon did not. It is worth seeing twice: the mechanism that makes a lexicon component fast — independent word lookups with no context — is precisely the mechanism that makes it wrong. If you write a component like this, put a negation window in it or accept that it will invert on negated sentences." }] },
@@ -165,16 +214,28 @@ EC.receiveLesson({
     { t: "p", text: "Statistical models are not always the right tool. If you know the exact strings or the exact grammatical shape you want, a matcher is faster, exact, and debuggable. spaCy has two, and choosing wrongly costs you three orders of magnitude." },
 
     { t: "code", lang: "python", title: "Matcher: token-level patterns", code:
-"from spacy.matcher import Matcher, PhraseMatcher\n\nmatcher = Matcher(nlp.vocab)\nmatcher.add(\"ML_PATTERN\", [[{\"LOWER\": \"machine\"}, {\"LOWER\": \"learning\"}]])\nmatcher.add(\"ADJ_MODEL\",  [[{\"POS\": \"ADJ\"},       {\"LOWER\": \"model\"}]])\n\ndoc = nlp(\"Machine Learning uses a large model for deep learning tasks\")\nfor match_id, start, end in matcher(doc):\n    print(nlp.vocab.strings[match_id], doc[start:end].text)\n\n# PhraseMatcher: exact phrases, hashed\nphrase = PhraseMatcher(nlp.vocab, attr=\"LOWER\")\nphrase.add(\"NLP_TERMS\", [nlp.make_doc(t) for t in\n                         [\"machine learning\", \"deep learning\",\n                          \"natural language processing\"]])",
+"from spacy.matcher import Matcher, PhraseMatcher\n\nmatcher = Matcher(nlp.vocab)\nmatcher.add(\"ML_PATTERN\", [[{\"LOWER\": \"machine\"}, {\"LOWER\": \"learning\"}]])\nmatcher.add(\"ADJ_MODEL\",  [[{\"POS\": \"ADJ\"},       {\"LOWER\": \"model\"}]])\n\ndoc = nlp(\"Machine Learning uses a large model for deep learning tasks\")\nfor match_id, start, end in matcher(doc):\n    print(nlp.vocab.strings[match_id], doc[start:end].text)\n\n# PhraseMatcher: exact phrases, hashed\nphrase = PhraseMatcher(nlp.vocab, attr=\"LOWER\")\nphrase.add(\"NLP_TERMS\", [nlp.make_doc(t) for t in\n                         [\"machine learning\", \"deep learning\",\n                          \"natural language processing\"]])\nfor match_id, start, end in phrase(doc):\n    print(\"PhraseMatcher:\", doc[start:end].text)",
       caption: "`Matcher` patterns can reference any token attribute — `POS`, `LEMMA`, `IS_DIGIT`, `OP` for quantifiers. `PhraseMatcher` only does literal sequences, which is why it can hash them." },
 
     { t: "out", text:
-"ML_PATTERN    Machine Learning\nADJ_MODEL     large model\n\nphrase: Machine Learning\nphrase: Deep Learning" },
+`ML_PATTERN Machine Learning
+ADJ_MODEL large model
+PhraseMatcher: Machine Learning
+PhraseMatcher: deep learning` },
 
     { t: "h2", n: "07", text: "Which matcher, and why it matters", id: "benchmark" },
 
-    { t: "out", text:
-"5000 patterns, 500 runs over a 12-token document\nboth matchers found exactly 1 match\n\n                 build     per document\nMatcher          0.381s    6.3580 ms\nPhraseMatcher    0.164s    0.0018 ms\n\nPhraseMatcher is 3538x faster at match time" },
+    /* program:4 */ { t: "code", lang: "python", title: "5,000 patterns, both matchers (executed)", code: `terms = [f"term{i} phrase{i}" for i in range(4999)] + ["machine learning"]
+doc = nlp("The team used machine learning to sort the incoming support tickets today")
+a = Matcher(nlp.vocab); b = PhraseMatcher(nlp.vocab, attr="LOWER")
+for i, t in enumerate(terms): a.add(str(i), [[{"LOWER": w} for w in t.split()]])
+b.add("TERMS", [nlp.make_doc(t) for t in terms])
+for name, m, runs in (("Matcher", a, 200), ("PhraseMatcher", b, 20000)):
+    start = time.perf_counter()
+    for _ in range(runs): found = m(doc)
+    print(f"{name:14s} {(time.perf_counter() - start) / runs * 1000:8.4f} ms per document, {len(found)} match")`,
+      out: `Matcher          0.8327 ms per document, 1 match
+PhraseMatcher    0.0007 ms per document, 1 match` } /* end program:4 */,
 
     { t: "callout", kind: "insight", title: "Why the gap is three orders of magnitude",
       body: [{ t: "p", text: "`Matcher` evaluates patterns as small state machines over the token sequence — with 5,000 patterns it has 5,000 machines to advance at every token, and attribute predicates like `POS` have to be checked at each step. `PhraseMatcher` compiles literal phrases into a hash-based trie keyed on the token attribute, so each token is one hash lookup regardless of how many phrases are registered. The cost stops depending on the pattern count. If your patterns are literal strings — product names, drug names, a gazetteer — use `PhraseMatcher`. Keep `Matcher` for patterns that genuinely need grammar." }] },
@@ -185,7 +246,7 @@ EC.receiveLesson({
           "Token patterns with attributes",
           "POS, LEMMA, SHAPE, regex, quantifiers",
           "Cost grows with pattern count",
-          "6.358 ms/doc at 5000 patterns",
+          "0.83 ms/doc at 5000 patterns",
           "Needs the tagger for POS patterns",
           "Use for grammatical shapes"
         ] },
@@ -193,7 +254,7 @@ EC.receiveLesson({
           "Literal phrase sequences only",
           "Match on LOWER, ORTH or LEMMA",
           "Cost independent of pattern count",
-          "0.0018 ms/doc at 5000 patterns",
+          "0.0007 ms/doc at 5000 patterns",
           "Runs on make_doc output alone",
           "Use for gazetteers and term lists"
         ] }
@@ -218,6 +279,27 @@ EC.receiveLesson({
     { t: "callout", kind: "tradeoff", title: "Where spaCy stops being the answer",
       body: [{ t: "p", text: "When the task is classification or generation rather than linguistic annotation, spaCy is the wrong shape — you want HuggingFace and a fine-tuned model, which lesson 3.3 covers. When you need state-of-the-art NER on a specialised domain, spaCy's pretrained pipelines will underperform a domain-tuned transformer, though you can wrap one in a spaCy component and keep the surrounding machinery. And for one-off research or teaching, NLTK's breadth of corpora and algorithms is genuinely more useful, which is the subject of the next lesson." }] },
 
+    { t: "disclose", summary: "docs.py: the six passages this exercise's solution reads", tag: "data", body: [{ t: "code", lang: "python", title: "docs.py", code: `DOCS = [
+    "The city council approved a new budget on Tuesday. The plan raises spending on public transport by 12 percent. "
+    "Bus routes in the northern districts will run every ten minutes at peak times. Two council members voted against the plan. "
+    "They said the money should go to road repairs first. The new timetable starts in September.",
+    "Researchers at the university tested a battery that charges in six minutes. The cell uses a silicon anode instead of graphite. "
+    "After 800 cycles it kept 91 percent of its capacity. The team warned that manufacturing costs remain high. "
+    "Several carmakers have asked for samples. Commercial production is not expected before 2028.",
+    "Our support team received 4,200 tickets in June, up from 3,100 in May. Most of the increase came from password reset requests after the login change. "
+    "Average first response time rose to nine hours. Two new agents start next week. "
+    "We will also add a self-service reset link to the help page. The goal is to bring response time under four hours by August.",
+    "Heavy rain in April delayed planting across the region. Farmers said the wheat crop could be a fifth smaller than last year. "
+    "Maize was planted later and has suffered less. Grain prices rose by eight percent in two weeks. "
+    "The farming union has asked the government for emergency loans. A decision is expected before the end of the month.",
+    "The city museum reopened on Saturday after a two-year renovation. Visitors can now see the restored ceiling of the main hall, painted in 1874. "
+    "A new gallery displays textiles from West Africa. Entry is free on the first Sunday of every month. "
+    "The museum expects 300,000 visitors this year. The cafe will open in the spring.",
+    "The software update fixes a memory leak in the export module. Large reports no longer crash the application after an hour of use. "
+    "The update also adds a dark mode. Support for the old file format ends in December. "
+    "Users should back up their projects before they install it. The next release is planned for March.",
+]` }] },
+
     { t: "exercise", kind: "Challenge", title: "Take the pipeline apart", difficulty: "core", minutes: 45,
       requirements: [
         "Print `nlp.pipe_names`, then load with each component disabled in turn and find which attributes go empty. Confirm the lemmatiser degrades when the tagger is off.",
@@ -235,8 +317,7 @@ import spacy
 from spacy.language import Language
 from spacy.tokens import Span
 from spacy.matcher import Matcher, PhraseMatcher
-from docs import DOCS   # docs.py is yours: DOCS = [six or more multi-sentence English passages]
-                        # the output shown is from the author's passages, so your figures will differ
+from docs import DOCS                 # the six passages above, saved as docs.py
 
 nlp = spacy.load("en_core_web_sm")
 print("pipe_names:", nlp.pipe_names)
@@ -293,12 +374,12 @@ without attribute_ruler   lemmas=['runners', 'were', 'running'] pos=['', ''] ent
 without lemmatizer        lemmas=['', 'be', ''] pos=['NOUN', 'AUX'] ents=['Paris']
 without ner               lemmas=['runner', 'be', 'run'] pos=['NOUN', 'AUX'] ents=[]
 
-loop over 300 docs: 6.14s
-nlp.pipe batch_size=1    6.31s
-nlp.pipe batch_size=8    5.23s
-nlp.pipe batch_size=32   4.77s
-nlp.pipe batch_size=128  4.75s
-nlp.pipe batch_size=512  4.41s
+loop over 300 docs: 2.61s
+nlp.pipe batch_size=1    2.60s
+nlp.pipe batch_size=8    1.71s
+nlp.pipe batch_size=32   1.44s
+nlp.pipe batch_size=128  1.35s
+nlp.pipe batch_size=512  1.36s
 
   9  The city council approved a new budget on Tuesday.
  10  The plan raises spending on public transport by 12 percent.
@@ -307,12 +388,12 @@ nlp.pipe batch_size=512  4.41s
 -1  The food was not good.
 +1  Nothing about the food was good.
 +0  Not only good, it was great.
-PhraseMatcher    0.023 ms/doc, 2 matches
-Matcher         96.479 ms/doc, 2 matches`,
+PhraseMatcher    0.157 ms/doc, 2 matches
+Matcher          8.336 ms/doc, 2 matches`,
         notes: [
           { t: "p", text: "Turning off the tagger or the attribute ruler emptied the part-of-speech tags, and the lemmatiser then returned the surface forms ('runners', 'running'). The rule-based lemmatiser needs POS to choose a rule, so it degrades silently. Turning off `tok2vec` also broke lemmas even though the tagger was still there. In this pipeline the tagger listens to the shared `tok2vec`, which is why that component is the real cost." },
-          { t: "p", text: "`nlp.pipe` with a batch size of 1 was no faster than the loop. The gain arrived by 32 and flattened afterwards: 6.14 s for the loop, 4.4–4.8 s batched. On a small CPU model the win is modest. On transformer pipelines it is much larger, so measure on the model you deploy." },
-          { t: "p", text: "The three-token negation window fixed 'not good' and failed on 'Nothing about the food was good.' The negator is more than three tokens away. 'Not only good, it was great' scored zero because 'not' flipped 'good'. Windowed negation is a heuristic; scope needs the dependency parse. At 10,000 terms, PhraseMatcher cost 0.02 ms per document against 96 ms for Matcher, with identical matches. Use Matcher only when the patterns need token attributes that a phrase cannot express." }
+          { t: "p", text: "`nlp.pipe` with a batch size of 1 was no faster than the loop. The gain arrived by 32 and flattened afterwards: 2.61 s for the loop, about 1.4 s batched. On a small CPU model the win is modest. On transformer pipelines it is usually larger, so measure on the model you deploy." },
+          { t: "p", text: "The three-token negation window fixed 'not good' and failed on 'Nothing about the food was good.' The negator is more than three tokens away. 'Not only good, it was great' scored zero because 'not' flipped 'good'. Windowed negation is a heuristic; scope needs the dependency parse. At 10,000 terms, PhraseMatcher cost 0.16 ms per document against 8.3 ms for Matcher, with identical matches. Use Matcher only when the patterns need token attributes that a phrase cannot express." }
         ]
       } },
 
@@ -328,23 +409,23 @@ Matcher         96.479 ms/doc, 2 matches`,
     "`nlp.pipe_names` lists the components; tokenisation happens before them and cannot be disabled.",
     "`Token` and `Span` are views into the parent `Doc` — `token.i` is the token index, `token.idx` the character offset you need for citation.",
     "Disabling the parser and NER roughly halved runtime; disabling the rest bought almost nothing, because `tok2vec` is the shared cost.",
-    "`nlp.pipe` was 2.30x faster than a loop on 500 documents, and the gap widens with larger models.",
+    "`nlp.pipe` was 4.4x faster than a loop on 500 short documents, because it batches the neural components.",
     "A custom component is any `Doc` to `Doc` callable; custom attributes live under `._.` so they cannot collide.",
     "The word-counting sentiment component scored 'This is not good at all' as positive — the same negation blindness measured in lesson 2.2.",
-    "PhraseMatcher beat Matcher by 3538x on 5,000 patterns (0.0018 ms against 6.358 ms per document) because hashing does not scale with pattern count.",
+    "PhraseMatcher beat Matcher by about 1,200x on 5,000 patterns (0.0007 ms against 0.83 ms per document), because hashing does not scale with pattern count.",
     "Use Matcher when patterns need grammar, PhraseMatcher when they are literal strings."
   ],
 
   quiz: { title: "Check yourself", questions: [
-    { stem: "Why did disabling the tagger and lemmatiser barely change runtime after the parser and NER were already off?",
+    { stem: "Why did disabling the tagger and lemmatiser save so little after the parser and NER were already off?",
       options: ["They were never running at all", "tok2vec underneath is the real cost", "The document was too short to matter", "spaCy caches the earlier results"],
       answer: 1,
-      why: "Timing went 0.988s to 0.550s when the parser and NER came out, then only to 0.534s when everything else did. The tok2vec component computes the token vectors all downstream components read, and it dominates what remains. To skip it entirely you need `nlp.make_doc`, which runs only the tokeniser." },
+      why: "Timing went from 0.84 s to 0.34 s when the parser and NER came out, then only to 0.26 s when everything else did. The tok2vec component computes the token vectors the downstream components read, and it dominates what remains. To skip it entirely you need `nlp.make_doc`, which runs only the tokeniser." },
     { stem: "What is the difference between `token.i` and `token.idx`?",
       options: ["They are aliases for the same value", "Token index versus character offset", "`idx` is the token's vocabulary hash", "`i` is the sentence number"],
       answer: 1,
       why: "For the token 'at' in the example, `i` was 3 and `idx` was 17 — and `doc.text[17:19]` returns 'at'. The character offset is what you need to highlight a result in a UI or write an annotation back against the raw string, which is why spaCy never discards the original text." },
-    { stem: "Why is PhraseMatcher 3538x faster than Matcher at 5,000 patterns?",
+    { stem: "Why is PhraseMatcher about 1,200 times faster than Matcher at 5,000 patterns?",
       options: ["It runs in C, whereas Matcher does not", "It hashes phrases; Matcher steps per pattern", "It only ever checks the first token", "It spreads the work across threads"],
       answer: 1,
       why: "Matcher evaluates each pattern as a state machine over the tokens, so 5,000 patterns means 5,000 machines to advance at every position, with attribute predicates checked at each step. PhraseMatcher compiles literal sequences into a hash-keyed trie — one lookup per token no matter how many phrases are registered. Both found exactly the same single match." },
@@ -360,9 +441,9 @@ Matcher         96.479 ms/doc, 2 matches`,
       answer: [{ t: "p", text: "The tokeniser runs first and produces a `Doc` — that step is not a pipeline component and cannot be disabled. Then the components in `nlp.pipe_names` run in order, each annotating that same `Doc` and passing it on: `tok2vec` computes the shared token vectors, `tagger` adds POS, `parser` adds dependencies and sentence boundaries, `attribute_ruler` and `lemmatizer` fill lemmas, and `ner` adds entity spans. The ordering encodes real dependencies — the lemmatizer needs the tagger's output, so putting a component in the wrong place gets you empty attributes rather than an error. What matters in practice is that this is all inspectable and editable: you can disable components you don't need, which roughly halved my runtime when I dropped the parser and NER, and you can insert your own anywhere in the sequence." }] },
     { level: "Core", q: "When would you use spaCy's Matcher versus PhraseMatcher?",
       strong: "PhraseMatcher for literal term lists, Matcher only when the pattern needs grammar — the performance gap is three orders of magnitude.",
-      answer: [{ t: "p", text: "PhraseMatcher whenever the patterns are literal strings — a product catalogue, a drug list, a gazetteer of place names — because it compiles them into a hash-keyed trie and its cost per document does not grow with the number of phrases. Matcher when the pattern genuinely needs linguistic attributes: an adjective followed by a particular noun, a lemma rather than a surface form, a quantifier over optional tokens. The gap is not small. I benchmarked 5,000 patterns over a twelve-token document and got 6.358 ms per document for Matcher against 0.0018 ms for PhraseMatcher — about 3,538 times — with both finding exactly the same single match. Matcher has to advance one state machine per pattern at every token; PhraseMatcher does one hash lookup. So the rule I use is: if you can express it as a literal list, express it as a literal list, and reach for Matcher only when you actually need the grammar." }] },
+      answer: [{ t: "p", text: "PhraseMatcher whenever the patterns are literal strings — a product catalogue, a drug list, a gazetteer of place names — because it compiles them into a hash-keyed trie and its cost per document does not grow with the number of phrases. Matcher when the pattern genuinely needs linguistic attributes: an adjective followed by a particular noun, a lemma rather than a surface form, a quantifier over optional tokens. The gap is not small. I benchmarked 5,000 patterns over a twelve-token document and got 0.83 ms per document for Matcher against 0.0007 ms for PhraseMatcher, about 1,200 times, with both finding exactly the same single match. Matcher has to advance one state machine per pattern at every token; PhraseMatcher does one hash lookup. So the rule I use is: if you can express it as a literal list, express it as a literal list, and reach for Matcher only when you actually need the grammar." }] },
     { level: "Senior", q: "How would you deploy a spaCy pipeline handling millions of documents a day?",
       strong: "Disable unused components, batch with nlp.pipe, pin the model version, and watch for train-serve tokenisation skew.",
-      answer: [{ t: "p", text: "First, cut what I'm not using — the parser and NER are the expensive components, and dropping them roughly halved runtime in my measurements. If a downstream consumer only needs entities, there's no reason to be running the parser. Second, batch: `nlp.pipe` with a tuned `batch_size` was 2.30x faster than a loop on 500 short documents, and with `n_process` for multiprocessing on top. Third, pin the model version as a build artefact, not a download at startup — `en_core_web_sm` 3.7.0 and 3.8.0 produce different annotations, and if that changes under you the downstream features shift silently. That's the same train-serve skew problem as any other preprocessing step, and it's the one I'd put monitoring on: track the distribution of entity types and tokens per document over time, because a tokenisation change shows up there before it shows up in an accuracy metric anyone is watching. For throughput beyond what that gives, the options are horizontal scaling behind a queue, or moving the heavy statistical components off the hot path entirely and running them asynchronously, keeping only tokenisation and matching synchronous." }] }
+      answer: [{ t: "p", text: "First, cut what I'm not using — the parser and NER are the expensive components, and dropping them cut the runtime from 0.84 to 0.34 seconds in my measurements. If a downstream consumer only needs entities, there's no reason to be running the parser. Second, batch: `nlp.pipe` with a tuned `batch_size` was 4.4x faster than a loop on 500 short documents, and with `n_process` for multiprocessing on top. Third, pin the model version as a build artefact, not a download at startup , because two versions of `en_core_web_sm` can produce different annotations, and if that changes under you the downstream features shift silently. That's the same train-serve skew problem as any other preprocessing step, and it's the one I'd put monitoring on: track the distribution of entity types and tokens per document over time, because a tokenisation change shows up there before it shows up in an accuracy metric anyone is watching. For throughput beyond what that gives, the options are horizontal scaling behind a queue, or moving the heavy statistical components off the hot path entirely and running them asynchronously, keeping only tokenisation and matching synchronous." }] }
   ] }
 });

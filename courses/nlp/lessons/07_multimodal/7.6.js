@@ -26,8 +26,12 @@ EC.receiveLesson({
     {"kind": "flow", "title": "One space, and the queries can cross", "caption": "The mechanism is just §02's shared space with more encoders attached — **and what it buys is that a query in one modality retrieves in another: text finds images, an image finds descriptions, audio finds video clips.** The models differ only in how many towers they bind: **CLIP two, CLAP two, ImageBind six — image, text, audio, depth, thermal and IMU.** Which raises the question §04 answers: **you cannot have paired data for all fifteen modality pairs, so how is six achieved?**", "cols": 3, "nodes": [{"id": "e", "label": "One encoder per modality", "sub": "image, text, audio, ...", "tone": "good"}, {"id": "s", "label": "All outputs in ONE space", "sub": "comparable by cosine", "tone": "violet"}, {"id": "c", "label": "So a query can cross modalities", "sub": "text -> image, audio -> video", "tone": "good"}, {"id": "n", "label": "CLIP 2, CLAP 2, ImageBind 6", "sub": "the only difference is the count", "tone": "accent"}, {"id": "q", "label": "But 6 modalities is 15 pairs", "sub": "which section 04 answers", "tone": "warn"}], "edges": [["e", "s"], ["s", "c"], ["c", "n"], ["n", "q"]], "t": "diagram", "id": "dg-7_6-01-0"},
 
 
-    { t: "out", text:
-"Image -> image encoder -> embedding\nText  -> text encoder  -> embedding      all in the SAME space\nAudio -> audio encoder -> embedding\n\nwhich enables:\n  text query   -> find matching images\n  image query  -> find matching descriptions\n  audio query  -> find matching video clips" },
+    /* program:1 */ { t: "table", head: ["You have", "You can find", "Because"],
+      rows: [
+        ["a text query", "matching images", "both encoders write into the same space"],
+        ["an image", "matching descriptions", "the comparison works in both directions"],
+        ["a sound", "matching video clips", "an audio encoder was trained to land in that space too"]
+      ] } /* end program:1 */,
 
     { t: "table",
       head: ["Model", "Modalities", "Use"],
@@ -40,22 +44,55 @@ EC.receiveLesson({
 
     { t: "h2", n: "02", text: "Cross-modal retrieval, run", id: "retrieval" },
 
-    {"kind": "trace", "title": "Three of three, on a margin of 0.03 to 0.10", "caption": "**Every query retrieves the right image — and the diagonal values are 0.2857, 0.3191 and 0.3493 against off-diagonals in the 0.21–0.25 range.** So the retrieval works on **a margin of about 0.03 to 0.10, with every absolute value in a narrow band**, which is 3.6's anisotropy appearing a third time. **Read the gap, not the score: 0.2857 sounds like weak evidence and it is the strongest cell in its row.**", "left": "query", "codeW": 170, "vars": ["-> circle", "-> square", "-> triangle"], "steps": [{"code": "'a photo of a red circle'", "state": ["0.2857", "0.2219", "0.2102"], "tone": "good"}, {"code": "'a photo of a blue square'", "state": ["0.2248", "0.3191", "0.2406"], "changed": [0, 1, 2], "tone": "good"}, {"code": "'a photo of a green triangle'", "state": ["0.2115", "0.2495", "0.3493"], "changed": [0, 1, 2], "tone": "good"}, {"code": "margin", "state": ["0.03 to 0.10", "in a narrow band", "3/3 correct"], "changed": [0, 1, 2], "tone": "violet"}], "t": "diagram", "id": "dg-7_6-02-1"},
+    {"kind": "trace", "title": "Three of three, on a margin of 0.04 to 0.10", "caption": "**Every query retrieves the right image: the diagonal values are 0.2977, 0.3345 and 0.3501 against 0.21 to 0.26 elsewhere.** So the retrieval works on **a margin of about 0.04 to 0.10, with every absolute value in a narrow band**, which is 3.6's anisotropy appearing a third time. **Read the gap, not the score: 0.2977 sounds like weak evidence and it is the strongest cell in its row.**", "left": "query", "codeW": 170, "vars": ["-> circle", "-> square", "-> triangle"], "steps": [{"code": "'a photo of a red circle'", "state": ["0.2977", "0.2545", "0.2213"], "tone": "good"}, {"code": "'a photo of a blue square'", "state": ["0.2357", "0.3345", "0.2319"], "changed": [0, 1, 2], "tone": "good"}, {"code": "'a photo of a green triangle'", "state": ["0.2200", "0.2540", "0.3501"], "changed": [0, 1, 2], "tone": "good"}, {"code": "margin", "state": ["0.04 to 0.10", "in a narrow band", "3/3 correct"], "changed": [0, 1, 2], "tone": "violet"}], "t": "diagram", "id": "dg-7_6-02-1"},
 
 
-    { t: "out", text:
-"text queries against three generated images\n\n  query                          circle      square      triangle\n  a photo of a red circle        0.2857      0.2219      0.2102\n  a photo of a blue square       0.2248      0.3191      0.2406\n  a photo of a green triangle    0.2115      0.2495      0.3493\n\n  retrieval correct: 3/3" },
+    /* program:2 */ { t: "code", lang: "python", title: "Text queries against drawn images (executed)", code: `import torch
+from PIL import Image, ImageDraw
+from transformers import CLIPModel, CLIPProcessor
+name = "openai/clip-vit-base-patch32"
+clip = CLIPModel.from_pretrained(name).eval(); processor = CLIPProcessor.from_pretrained(name)
+
+def draw(what):
+    im = Image.new("RGB", (224, 224), "white"); d = ImageDraw.Draw(im)
+    if what == "circle": d.ellipse((50, 50, 174, 174), fill="red")
+    if what == "square": d.rectangle((50, 50, 174, 174), fill="blue")
+    if what == "triangle": d.polygon([(112, 40), (40, 180), (184, 180)], fill="green")
+    return im
+
+def embed(texts, images):
+    with torch.no_grad(): out = clip(**processor(text=texts, images=images, return_tensors="pt", padding=True))
+    return out.text_embeds, out.image_embeds       # both already have length 1
+
+queries = ["a photo of a red circle", "a photo of a blue square", "a photo of a green triangle"]
+T, I = embed(queries, [draw(w) for w in ("circle", "square", "triangle")])
+S = T @ I.T
+print(f"{'query':30} circle  square  triangle")
+for q, row in zip(queries, S.tolist()): print(f"{q:30} " + "  ".join(f"{v:.4f}" for v in row))
+print("retrieved correctly:", int((S.argmax(1) == torch.arange(3)).sum()), "of 3")`,
+      out: `query                          circle  square  triangle
+a photo of a red circle        0.2977  0.2545  0.2213
+a photo of a blue square       0.2357  0.3345  0.2319
+a photo of a green triangle    0.2200  0.2540  0.3501
+retrieved correctly: 3 of 3` } /* end program:2 */,
 
     { t: "callout", kind: "insight", title: "Correct ranking, compressed range",
-      body: [{ t: "p", text: "Every query retrieves its image — but the correct score is 0.2857 and the worst distractor is 0.2102, a gap of only 0.0755 on an absolute scale where 1.0 is identity. That narrow band is the **anisotropy** lesson 3.6 measured in BERT's final layer and lesson 5.9 noted in CLIP's text space: embeddings occupy a narrow cone, so cosines cluster high and close. It does not harm retrieval, which only needs the ranking, and it does mean a similarity threshold chosen on one dataset will not transfer to another." }] },
+      body: [{ t: "p", text: "Every query retrieves its image, but for the red circle the correct score is 0.2977 and the best distractor 0.2545, a gap of only 0.043 on a scale where 1.0 is identity. That narrow band is the **anisotropy** lesson 3.6 measured in BERT's final layer and lesson 5.9 noted in CLIP's text space: embeddings occupy a narrow cone, so cosines cluster close together. It does not harm retrieval, which only needs the ranking, and it does mean that a similarity threshold chosen on one dataset will not transfer to another." }] },
 
     { t: "h2", n: "03", text: "Transfer to untrained pairings", id: "transfer" },
 
     {"kind": "trace", "title": "Text-to-text similarity works, on a pairing the loss never compared", "caption": "**CLIP's contrastive loss only ever compares images against texts — it never scores two texts against each other. And yet: `'a red circle'` against `'a crimson round shape'` is 0.8064, while against `'a blue square'` it is 0.6762.** Which is the property that makes a shared space more than a lookup table: **aligning both towers to each other forces structure *within* each tower**, so relationships the training objective never mentioned are nonetheless preserved. The dog/puppy pair at **0.9594 against 0.8323** shows it again.", "left": "pair (text vs text)", "codeW": 200, "vars": ["similarity", "compared in training?"], "steps": [{"code": "'red circle' / 'crimson round shape'", "state": ["0.8064", "never"], "tone": "good"}, {"code": "'red circle' / 'blue square'", "state": ["0.6762", "never"], "changed": [0], "tone": "warn"}, {"code": "'a dog' / 'a puppy'", "state": ["0.9594", "never"], "changed": [0], "tone": "good"}, {"code": "'a dog' / 'an engine'", "state": ["0.8323", "never"], "changed": [0], "tone": "warn", "note": "structure, not luck"}], "t": "diagram", "id": "dg-7_6-03-2"},
 
 
-    { t: "out", text:
-"text-to-text similarity — a pairing CLIP's loss NEVER compared\n\n  0.8064   'a photo of a red circle' / 'a photo of a crimson round shape'\n  0.6762   'a photo of a red circle' / 'a photo of a blue square'\n\n  0.9594   'a photo of a dog'        / 'a photo of a puppy'\n  0.8323   'a photo of a dog'        / 'a photo of an engine'" },
+    /* program:3 */ { t: "code", lang: "python", title: "Text against text, which CLIP never trained on (executed)", code: `pairs = [("a photo of a red circle", "a photo of a crimson round shape"), ("a photo of a red circle", "a photo of a blue square"),
+         ("a photo of a dog", "a photo of a puppy"), ("a photo of a dog", "a photo of an engine")]
+for a, b in pairs:
+    T, _ = embed([a, b], [draw("circle")])
+    print(f"{(T[0] @ T[1]).item():.4f}  {a} / {b}")`,
+      out: `0.8064  a photo of a red circle / a photo of a crimson round shape
+0.6762  a photo of a red circle / a photo of a blue square
+0.9594  a photo of a dog / a photo of a puppy
+0.8323  a photo of a dog / a photo of an engine` } /* end program:3 */,
 
     { t: "callout", kind: "insight", title: "Within each pair the ordering is right; across pairs it is meaningless",
       body: [{ t: "p", text: "Paraphrase beats contrast in both cases — 0.8064 over 0.6762, and 0.9594 over 0.8323. CLIP was never trained to compare two texts, only text against images, so this is **emergent transfer**: forcing both modalities into one space aligns text with text as a side effect. But notice that *dog*/*engine*, two completely unrelated concepts, scores **0.8323** — higher than *red circle*/*blue square* at 0.6762, which are at least both simple coloured shapes. The absolute value carries almost no information across different comparisons. Use these scores to **rank within a query** and never to threshold across queries, which is a standing rule for embedding retrieval and the reason recall@k is the metric rather than a similarity cutoff." }] },
@@ -65,8 +102,14 @@ EC.receiveLesson({
     {"kind": "trace", "title": "Bind everything to images and six modalities share one space from five pair types", "caption": "**The observation is that images appear in all the natural pairings — captions give image-text, video with sound gives image-audio, RGBD cameras give image-depth, thermal cameras give image-thermal, video with motion sensors gives image-IMU.** So **you never need an audio-thermal dataset: bind each modality to images and all six end up in one space**, with the cross-pairs emerging the way §03's text-to-text similarity did. **Five pair types instead of fifteen**, and images are the only modality that could have served as the anchor.", "left": "pairing", "codeW": 150, "vars": ["data source", "needs a new dataset?"], "steps": [{"code": "image <-> text", "state": ["caption pairs", "no - CLIP-style"], "tone": "good"}, {"code": "image <-> audio", "state": ["video with sound", "no"], "changed": [0, 1], "tone": "good"}, {"code": "image <-> depth", "state": ["RGBD cameras", "no"], "changed": [0, 1], "tone": "good"}, {"code": "image <-> thermal / IMU", "state": ["thermal cameras, motion sensors", "no"], "changed": [0, 1], "tone": "good"}, {"code": "audio <-> thermal", "state": ["nothing - and not needed", "emerges"], "changed": [0, 1], "tone": "violet"}], "t": "diagram", "id": "dg-7_6-04-3"},
 
 
-    { t: "out", text:
-"the key observation: images appear in all the natural pairings\n\n  image <-> text       from CLIP-style caption pairs\n  image <-> audio      from video with sound\n  image <-> depth      from RGBD cameras\n  image <-> thermal    from thermal cameras\n  image <-> IMU        from video with motion sensors\n\nbind each modality to IMAGES, and all six share one space" },
+    /* program:4 */ { t: "table", head: ["Pair", "Where it occurs naturally"],
+      rows: [
+        ["image and text", "captions on the web"],
+        ["image and audio", "video with sound"],
+        ["image and depth", "depth cameras"],
+        ["image and thermal", "thermal cameras next to normal ones"],
+        ["image and motion sensor", "video from a headset or a phone"]
+      ] } /* end program:4 */,
 
     { t: "callout", kind: "crit", title: "Audio can retrieve images from a pairing never trained",
       body: [{ t: "p", text: "ImageBind never trains audio against text. It trains audio against images, and text against images, and the shared anchor makes audio-to-text work anyway — the same emergent transfer just measured for text-to-text in CLIP, scaled up. This matters because **paired data is the binding constraint in multimodal learning**. Image-text pairs exist in enormous quantity as web alt-text; audio-text pairs are far scarcer; thermal-text pairs essentially do not exist. Routing everything through the one modality that co-occurs with everything else turns an impossible data problem into a tractable one. The cost is that quality degrades for pairs mediated through the anchor rather than trained directly." }] },
@@ -99,8 +142,11 @@ EC.receiveLesson({
     {"kind": "flow", "title": "Skip the parsing entirely: render the page and embed the image", "caption": "**PDF text extraction destroys exactly what makes documents comprehensible — table structure becomes a jumble of cells, figures vanish, column layout interleaves, and a chart's meaning disappears entirely.** ColPali's answer is to not do it: **render the page as an image and embed it with a vision model, so the document is preserved as the thing it actually is.** Which is 7.7's “position is semantics” argument taken to its conclusion — **if the layout carries the meaning, do not project it to one dimension at all.**", "cols": 3, "nodes": [{"id": "t", "label": "PDF -> parse -> text -> embed", "sub": "the traditional pipeline", "tone": "crit"}, {"id": "l", "label": "Tables jumble, figures vanish", "sub": "columns interleave", "tone": "crit"}, {"id": "c", "label": "ColPali: render the page as an image", "sub": "then embed it", "tone": "good"}, {"id": "p", "label": "The document is preserved", "sub": "as what it is", "tone": "violet"}, {"id": "s", "label": "7.7's argument, concluded", "sub": "do not flatten 2-D to 1-D", "tone": "teal"}], "edges": [["t", "l"], ["l", "c"], ["c", "p"], ["p", "s"]], "t": "diagram", "id": "dg-7_6-06-4"},
 
 
-    { t: "out", text:
-"traditional:  PDF -> parse -> extract text -> embed text -> retrieve\nColPali:      PDF -> render page as image -> embed with a vision model" },
+    /* program:5 */ { t: "table", head: ["Route", "Steps"],
+      rows: [
+        ["Text extraction", "PDF, find the layout, extract the text, embed the text, retrieve"],
+        ["ColPali", "PDF, render each page as an image, embed the image patches with a vision model, retrieve"]
+      ] } /* end program:5 */,
 
     { t: "callout", kind: "insight", title: "Parsing is where the information is lost",
       body: [{ t: "p", text: "PDF text extraction destroys exactly what makes documents comprehensible: table structure becomes a jumble of cells, figures vanish, column layout interleaves, and a chart's meaning disappears entirely. ColPali skips it — render the page, embed the image, retrieve on that. The document is preserved as it appears. This inverts the usual instinct that text is the canonical representation and images are a degraded form; for documents, **the rendered page is the canonical form** and the extracted text is the degradation. The cost is storage and compute per page, and that the retrieval model must be strong at reading text in images — which lesson 7.2 identified as one of CLIP's weakest areas, hence the specialised models." }] },
@@ -157,7 +203,6 @@ def text_image(text, size=(448, 120)):
 
 # ---- the exercise ----
 import os
-os.environ["HF_HUB_OFFLINE"] = "1"
 import torch, torch.nn.functional as F
 from transformers import CLIPModel, CLIPProcessor, BlipForConditionalGeneration, BlipProcessor
 
@@ -226,7 +271,7 @@ caption index     recall@5 16/16`,
 
   takeaways: [
     "A unified embedding space lets any modality query any other, provided all encoders project into it.",
-    "Cross-modal retrieval scored 3/3, but the correct match at 0.2857 beat the best distractor at 0.2102 by only 0.0755 — anisotropy compresses the range.",
+    "Cross-modal retrieval scored 3/3, but the smallest margin was 0.2977 against 0.2545: the useful differences are small, so use the ranking and not a fixed threshold.",
     "CLIP's loss never compared text to text, yet dog/puppy scores 0.9594 against dog/engine's 0.8323 — alignment transfers to untrained pairings.",
     "But dog/engine at 0.8323 exceeds red-circle/blue-square at 0.6762, so absolute scores are meaningless across different comparisons.",
     "Rank within a query; never threshold across queries. That is why recall@k is the metric rather than a similarity cutoff.",

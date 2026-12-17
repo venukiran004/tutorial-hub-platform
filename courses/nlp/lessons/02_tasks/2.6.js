@@ -118,7 +118,7 @@ EC.receiveLesson({
     { t: "p", text: "Abstractive models are encoder-decoders: the encoder reads the document, the decoder generates the summary one token at a time. T5 frames every task as text-to-text and needs the prefix `summarize: `; BART was fine-tuned on CNN/DailyMail news and needs no prefix." },
 
     { t: "callout", kind: "warn", title: "The pipeline call no longer runs",
-      body: [{ t: "p", text: "`pipeline(\"summarization\", model=\"t5-small\")` raises `KeyError: Unknown task summarization` on **transformers 5.17**. The `summarization`, `translation` and `question-answering` tasks were removed from the pipeline registry in the 5.x line. The models are unchanged — call `AutoModelForSeq2SeqLM` and `.generate()` directly, which is what the pipeline wrapped. On transformers 4.x the code runs as written." }] },
+      body: [{ t: "p", text: "`pipeline(\"summarization\", model=\"t5-small\")` raises `KeyError: The task summarization has been removed from transformers` in **transformers 5** (checked on 5.27.1). The `summarization`, `translation` and `question-answering` tasks were removed from the pipeline registry in the 5.x line. The models are unchanged — call `AutoModelForSeq2SeqLM` and `.generate()` directly, which is what the pipeline wrapped. On transformers 4.x the code runs as written." }] },
 
     { t: "code", lang: "python", title: "driving the model directly", code:
 "import torch\nfrom transformers import AutoTokenizer, AutoModelForSeq2SeqLM\n\nname, prefix = \"t5-small\", \"summarize: \"        # BART needs no prefix\ntok = AutoTokenizer.from_pretrained(name)\nmod = AutoModelForSeq2SeqLM.from_pretrained(name).eval()\n\nids = tok(prefix + ARTICLE, return_tensors=\"pt\", truncation=True, max_length=512)\nwith torch.no_grad():\n    g = mod.generate(**ids, max_length=80, min_length=30,\n                     num_beams=4, do_sample=False)\nprint(tok.decode(g[0], skip_special_tokens=True))",
@@ -176,8 +176,26 @@ EC.receiveLesson({
 
     { t: "math", tex: "\\text{ROUGE-N} = \\frac{\\sum_{S \\in \\text{ref}} \\sum_{g \\in S} \\text{Count}_{\\text{match}}(g)}{\\sum_{S \\in \\text{ref}} \\sum_{g \\in S} \\text{Count}(g)}" },
 
-    { t: "out", text:
-"reference : the cat sat on the mat\nhypothesis: the cat was on the mat\n\nROUGE-1  overlap 5  recall 0.8333  precision 0.8333  F1 0.8333\nROUGE-2  overlap 3  recall 0.6000  precision 0.6000  F1 0.6000\nROUGE-L  LCS 5     recall 0.8333  precision 0.8333  F1 0.8333" },
+    /* program:1 */ { t: "code", lang: "python", title: "ROUGE by hand, checked against the library (executed)", code: `from collections import Counter
+from rouge_score import rouge_scorer
+ref, hyp = "the cat sat on the mat", "the cat was on the mat"
+r, h = ref.split(), hyp.split()
+def lcs(a, b):
+    t = [[0] * (len(b) + 1) for _ in range(len(a) + 1)]
+    for i, x in enumerate(a):
+        for j, y in enumerate(b): t[i + 1][j + 1] = t[i][j] + 1 if x == y else max(t[i][j + 1], t[i + 1][j])
+    return t[-1][-1]
+def show(name, overlap, n_ref, n_hyp): print(f"{name}: overlap {overlap}, recall {overlap}/{n_ref} = {overlap / n_ref:.4f}, precision {overlap}/{n_hyp} = {overlap / n_hyp:.4f}")
+for n in (1, 2):
+    a, b = (Counter(zip(*(t[i:] for i in range(n)))) for t in (r, h))
+    show(f"ROUGE-{n}", (a & b).total(), a.total(), b.total())
+show("ROUGE-L", lcs(r, h), len(r), len(h))
+library = rouge_scorer.RougeScorer(["rouge1", "rouge2", "rougeL"]).score(ref, hyp)
+print("rouge_score F1:", {k: round(v.fmeasure, 4) for k, v in library.items()})`,
+      out: `ROUGE-1: overlap 5, recall 5/6 = 0.8333, precision 5/6 = 0.8333
+ROUGE-2: overlap 3, recall 3/5 = 0.6000, precision 3/5 = 0.6000
+ROUGE-L: overlap 5, recall 5/6 = 0.8333, precision 5/6 = 0.8333
+rouge_score F1: {'rouge1': 0.8333, 'rouge2': 0.6, 'rougeL': 0.8333}` } /* end program:1 */,
 
     { t: "table",
       head: ["Variant", "Counts", "Catches"],
@@ -220,6 +238,27 @@ EC.receiveLesson({
     { t: "callout", kind: "tradeoff", title: "Faithfulness against fluency",
       body: [{ t: "p", text: "In a regulated setting — medical, legal, financial — extraction is often the correct answer not because it reads better but because a summary that cannot invent a fact needs no factuality review. Every sentence traces to a source offset you can cite. The moment you generate, you inherit a verification problem: you need either a human in the loop or an entailment check of each summary sentence against the source. Pick the architecture that matches the review budget you actually have." }] },
 
+    { t: "disclose", summary: "docs.py: the six passages this exercise's solution reads", tag: "data", body: [{ t: "code", lang: "python", title: "docs.py", code: `DOCS = [
+    "The city council approved a new budget on Tuesday. The plan raises spending on public transport by 12 percent. "
+    "Bus routes in the northern districts will run every ten minutes at peak times. Two council members voted against the plan. "
+    "They said the money should go to road repairs first. The new timetable starts in September.",
+    "Researchers at the university tested a battery that charges in six minutes. The cell uses a silicon anode instead of graphite. "
+    "After 800 cycles it kept 91 percent of its capacity. The team warned that manufacturing costs remain high. "
+    "Several carmakers have asked for samples. Commercial production is not expected before 2028.",
+    "Our support team received 4,200 tickets in June, up from 3,100 in May. Most of the increase came from password reset requests after the login change. "
+    "Average first response time rose to nine hours. Two new agents start next week. "
+    "We will also add a self-service reset link to the help page. The goal is to bring response time under four hours by August.",
+    "Heavy rain in April delayed planting across the region. Farmers said the wheat crop could be a fifth smaller than last year. "
+    "Maize was planted later and has suffered less. Grain prices rose by eight percent in two weeks. "
+    "The farming union has asked the government for emergency loans. A decision is expected before the end of the month.",
+    "The city museum reopened on Saturday after a two-year renovation. Visitors can now see the restored ceiling of the main hall, painted in 1874. "
+    "A new gallery displays textiles from West Africa. Entry is free on the first Sunday of every month. "
+    "The museum expects 300,000 visitors this year. The cafe will open in the spring.",
+    "The software update fixes a memory leak in the export module. Large reports no longer crash the application after an hour of use. "
+    "The update also adds a dark mode. Support for the old file format ends in December. "
+    "Users should back up their projects before they install it. The next release is planned for March.",
+]` }] },
+
     { t: "exercise", kind: "Challenge", title: "Measure your own copy rate", difficulty: "core", minutes: 45,
       requirements: [
         "Run the TF-IDF scorer on a document of your own and check whether the top-scoring sentence is the one you would have picked. Note what it ranked above it.",
@@ -232,12 +271,10 @@ EC.receiveLesson({
       solution: {
         lang: "python", title: "copy_rate.py",
         code: `import os, re, time
-os.environ["HF_HUB_OFFLINE"] = "1"
 import numpy as np, torch
 from sklearn.feature_extraction.text import TfidfVectorizer
 from transformers import AutoTokenizer, AutoModelForSeq2SeqLM
-from docs import DOCS   # docs.py is yours: DOCS = [six or more multi-sentence English passages]
-                        # the output shown is from the author's passages, so your figures will differ
+from docs import DOCS                 # the six passages above, saved as docs.py
 
 split = lambda t: [s.strip() for s in re.split(r"(?<=[.!?])\\s+", t) if s.strip()]
 
@@ -283,28 +320,28 @@ else:
 print("\\nsummary to fact-check by hand:", summ)
 `,
         out: `sentence                                               words  summed  per-word
-Most of the increase came from password reset requests    14  3.577  0.255
 We will also add a self-service reset link to the help    12  3.436  0.286
+Most of the increase came from password reset requests    13  3.434  0.264
 The goal is to bring response time under four hours by    12  3.434  0.286
 Our support team received 4,200 tickets in June, up fr    13  3.347  0.257
 Average first response time rose to nine hours.            8  2.806  0.351
 Two new agents start next week.                            6  2.449  0.408
-top by sum: 1 | top by per-word: 3
+top by sum: 4 | top by per-word: 3
 
 input words  summary words  copy rate  longest run
-         63             29     100.0%           21
-         52             29     100.0%           12
-         68             32     100.0%           24
-         57             27     100.0%           19
-         51             23     100.0%           23
-         57             32     100.0%           23
+         56             30     100.0%           30
+         52             31     100.0%           31
+         67             29     100.0%           15
+         59             30     100.0%           30
+         58             33     100.0%           33
+         56             30     100.0%           30
 copy rate is 100% on all 6 documents: no length effect to correlate
 
-summary to fact-check by hand: The software release fixes a memory leak in the export module. Large reports no longer crash the application after an hour of use. Support for the old file format ends in December.`,
+summary to fact-check by hand: The software update fixes a memory leak in the export module. Large reports no longer crash the application after an hour of use. The update also adds a dark mode.`,
         notes: [
-          { t: "p", text: "Dividing by length did not fix summed TF-IDF. It replaced one bias with another. The summed score preferred the 14-word sentence about password resets. The per-word score promoted 'Two new agents start next week.', the shortest and least informative sentence in the document. A sentence of a few rare words wins on per-word mass. Neither score is safe to ship alone. A square-root length penalty, or a floor on length, is the usual compromise. Check it on your own documents before you trust it." },
-          { t: "p", text: "BART copied every word on all six documents, with verbatim runs of 12 to 24 words. That is why the length correlation is reported as undefined, not as a number: with constant copy rate there is nothing to correlate. On short, clean news-like text this model is an extractive system that writes like an abstractive one. Run the same loop on long transcripts before you conclude it never composes." },
-          { t: "p", text: "Step 5 cannot be automated honestly. The printed summary is the one to check by hand against its source. Time yourself. Even a fully copied summary needs the check, because selection can change meaning: dropping 'Users should back up their projects' changes the advice a reader takes away." }
+          { t: "p", text: "Dividing by length did not fix summed TF-IDF. It replaced one bias with another. Four of the 12- and 13-word sentences are almost tied on the summed score, 3.35 to 3.44, so the winner is decided by the third decimal. The per-word score promoted 'Two new agents start next week.', the shortest sentence and not the main news. A sentence of a few rare words wins on per-word mass. A square-root length penalty, or a floor on length, is the usual compromise. Check it on your own documents before you trust it." },
+          { t: "p", text: "BART copied every word on all six documents, and the verbatim runs are 15 to 33 words long: in five of the six the whole summary is one copied stretch. With constant copy rate there is nothing to correlate with length. On short, clean, news-like text this model is an extractive system that writes like an abstractive one. Run the same loop on long transcripts before you conclude it never composes." },
+          { t: "p", text: "Step 5 cannot be automated honestly. The printed summary is the one to check by hand against its source. Even a fully copied summary needs the check, because selection can change meaning. This one leaves out that support for the old file format ends in December, which is the one fact a reader has to act on." }
         ]
       } },
 

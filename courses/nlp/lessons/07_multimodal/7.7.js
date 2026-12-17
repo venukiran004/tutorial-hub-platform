@@ -65,8 +65,12 @@ EC.receiveLesson({
 
     { t: "p", text: "The idea is small and effective. A text transformer embeds a token and adds a **1-D** positional encoding for its index in the sequence. LayoutLM adds **2-D** positional embeddings as well — the token's bounding box on the page — so the model knows not just that a word is fifth but that it sits at a particular x and y." },
 
-    { t: "out", text:
-"standard text model      token embedding + 1-D position (index in sequence)\nLayoutLM                 token embedding + 1-D position\n                                          + 2-D position (x0, y0, x1, y1)\n                                          + image patch features" },
+    /* program:1 */ { t: "table", head: ["Model", "What each token carries"],
+      rows: [
+        ["An ordinary text model", "its word embedding and its index in the sequence"],
+        ["LayoutLM", "the same, plus the position of its box on the page (x0, y0, x1, y1)"],
+        ["LayoutLMv3", "the same, plus patches of the page image as extra tokens"]
+      ] } /* end program:1 */,
 
     { t: "callout", kind: "insight", title: "The same trick as lesson 4.2, one dimension higher",
       body: [{ t: "p", text: "Lesson 4.2 established that attention is permutation-equivariant and position must be **added** to the input. LayoutLM applies exactly that reasoning to two dimensions: attention cannot tell that a token sits above another unless you tell it, so you embed the bounding-box coordinates and add them in. Note the contrast with lesson 5.7's observation that ViT flattens a 14×14 grid and applies **1-D** positional embeddings, leaving the model to infer two-dimensional structure. LayoutLM does the thing ViT did not, and for documents — where a cell's column position is the whole meaning — that is not optional." }] },

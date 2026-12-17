@@ -29,7 +29,8 @@ EC.receiveLesson({
      "text": "With positional encoding: torch.Size([4, 20, 64])\nLearnable params: torch.Size([512, 64])"
     }
    ],
-   "kind": "program"
+   "kind": "program",
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -39,15 +40,20 @@ EC.receiveLesson({
     {
      "t": "code",
      "lang": "python",
-     "code": "import torch\n\ndef apply_rotary_emb(x, cos, sin):\n    x1, x2 = x[..., ::2], x[..., 1::2]\n    x_rotated = torch.stack([-x2, x1], dim=-1).flatten(-2)\n    return x * cos + x_rotated * sin\n\ndef precompute_rope(dim, max_len=512, base=10000):\n    freqs = 1.0 / (base ** (torch.arange(0, dim, 2).float() / dim))\n    t = torch.arange(max_len).float()\n    angles = torch.outer(t, freqs)\n    cos = torch.cos(angles).repeat(1, 2)[None, :, None, :]\n    sin = torch.sin(angles).repeat(1, 2)[None, :, None, :]\n    return cos, sin\n\nd_model = 64\ncos_cached, sin_cached = precompute_rope(d_model)\nq = torch.randn(1, 10, 4, d_model)  # batch, seq, heads, dim\nq_rotated = apply_rotary_emb(q, cos_cached[:, :10], sin_cached[:, :10])\nprint(f\"Query: {q.shape} → Rotated: {q_rotated.shape}\")"
+     "code": "import torch\ntorch.manual_seed(0)\n\ndef precompute_rope(dim, max_len=512, base=10000):\n    freqs = 1.0 / base ** (torch.arange(0, dim, 2).float() / dim)\n    angles = torch.outer(torch.arange(max_len).float(), freqs)\n    angles = angles.repeat_interleave(2, dim=-1)       # dims (0,1) share an angle, (2,3) the next one\n    return angles.cos(), angles.sin()\n\ndef apply_rope(x, cos, sin):                           # x: (..., seq, dim)\n    x1, x2 = x[..., ::2], x[..., 1::2]\n    rotated = torch.stack([-x2, x1], dim=-1).flatten(-2)\n    return x * cos + rotated * sin\n\ncos, sin = precompute_rope(64)\nq, k = torch.randn(64), torch.randn(64)\ndef score(m, n):                                       # q at position m, k at position n\n    return (apply_rope(q, cos[m], sin[m]) @ apply_rope(k, cos[n], sin[n])).item()\n\nprint(f\"norm before {q.norm():.4f}, after {apply_rope(q, cos[7], sin[7]).norm():.4f}\")\nfor m, n in [(5, 2), (105, 102), (400, 397), (5, 4)]:\n    print(f\"positions {m:3d},{n:3d}  distance {m-n}  score {score(m, n):.4f}\")"
     },
     {
      "t": "out",
      "label": "Output when run",
-     "text": "Query: torch.Size([1, 10, 4, 64]) → Rotated: torch.Size([1, 10, 4, 64])"
+     "text": "norm before 8.3705, after 8.3705\npositions   5,  2  distance 3  score -8.2811\npositions 105,102  distance 3  score -8.2811\npositions 400,397  distance 3  score -8.2811\npositions   5,  4  distance 1  score -11.4563"
+    },
+    {
+     "t": "p",
+     "text": "The score depends only on the **distance** between the two positions, and the norm is unchanged. A common bug is pairing interleaved dimensions with `repeat(1, 2)` angles: the code still runs and the shapes still match, but this check fails."
     }
    ],
-   "kind": "program"
+   "kind": "program",
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -57,15 +63,20 @@ EC.receiveLesson({
     {
      "t": "code",
      "lang": "python",
-     "code": "import torch\nimport torch.nn as nn\n\nclass CachedAttention(nn.Module):\n    def __init__(self, d_model=64, num_heads=4):\n        super().__init__()\n        self.attn = nn.MultiheadAttention(d_model, num_heads, batch_first=True)\n        self.k_cache = None\n        self.v_cache = None\n    \n    def forward(self, q, k, v, use_cache=False):\n        if use_cache and self.k_cache is not None:\n            k = torch.cat([self.k_cache, k], dim=1)\n            v = torch.cat([self.v_cache, v], dim=1)\n        if use_cache:\n            self.k_cache = k.detach()\n            self.v_cache = v.detach()\n        return self.attn(q, k, v)[0]\n\nattn = CachedAttention()\n# Prefill\nfull_q = torch.randn(1, 10, 64)\nout = attn(full_q, full_q, full_q, use_cache=True)\nprint(f\"Prefill output: {out.shape}\")\n\n# Decode (single token)\nnew_token = torch.randn(1, 1, 64)\nout = attn(new_token, new_token, new_token, use_cache=True)\nprint(f\"Decode output: {out.shape}, KV cache: {attn.k_cache.shape}\")"
+     "code": "import torch\nimport torch.nn as nn\nimport torch.nn.functional as F\ntorch.manual_seed(0)\n\nclass CachedSelfAttention(nn.Module):\n    def __init__(self, d_model=64, heads=4):\n        super().__init__()\n        self.h, self.dk = heads, d_model // heads\n        self.qkv, self.out = nn.Linear(d_model, 3 * d_model), nn.Linear(d_model, d_model)\n\n    def forward(self, x, cache=None):\n        B, T, D = x.shape\n        q, k, v = (t.view(B, T, self.h, self.dk).transpose(1, 2) for t in self.qkv(x).chunk(3, -1))\n        if cache is not None:                          # append the PROJECTED keys and values\n            k, v = torch.cat([cache[0], k], 2), torch.cat([cache[1], v], 2)\n        y = F.scaled_dot_product_attention(q, k, v, is_causal=cache is None)\n        return self.out(y.transpose(1, 2).reshape(B, T, D)), (k, v)\n\nattn = CachedSelfAttention().eval()\nx = torch.randn(1, 11, 64)\nwith torch.no_grad():\n    full, _ = attn(x)                                  # all 11 tokens at once\n    _, cache = attn(x[:, :10])                         # prefill 10 tokens\n    step, cache = attn(x[:, 10:], cache)               # decode 1 token\nprint(\"cached keys:\", tuple(cache[0].shape))\nprint(\"same as the full pass:\", torch.allclose(step[:, 0], full[:, 10], atol=1e-6))"
     },
     {
      "t": "out",
      "label": "Output when run",
-     "text": "Prefill output: torch.Size([1, 10, 64])\nDecode output: torch.Size([1, 1, 64]), KV cache: torch.Size([1, 11, 64])"
+     "text": "cached keys: (1, 4, 11, 16)\nsame as the full pass: True"
+    },
+    {
+     "t": "p",
+     "text": "The cache holds projected keys and values, not the raw inputs. The equality test is the one to keep: a wrong cache usually produces fluent but different text, not an error."
     }
    ],
-   "kind": "program"
+   "kind": "program",
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -83,7 +94,8 @@ EC.receiveLesson({
      "text": "Input: torch.Size([4, 30]), Tag logits: torch.Size([4, 30, 9])\nPredicted tags: tensor([6, 6, 6, 6, 8, 6, 7, 6, 6, 3])"
     }
    ],
-   "kind": "program"
+   "kind": "program",
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -99,9 +111,14 @@ EC.receiveLesson({
      "t": "out",
      "label": "Output when run",
      "text": "  [0.0359] Python is great for ML\n  [-0.1521] PyTorch is a DL framework"
+    },
+    {
+     "t": "p",
+     "text": "The vectors are random, so the ranking means nothing here. The program shows only the retrieval mechanics; replace the random vectors with a sentence encoder (Lesson 5.11)."
     }
    ],
-   "kind": "program"
+   "kind": "program",
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -117,9 +134,14 @@ EC.receiveLesson({
      "t": "out",
      "label": "Output when run",
      "text": "Whitespace: ['machine', 'learning', 'models']\nCharacter:  ['m', 'a', 'c', 'h', 'i', 'n', 'e', ' ', 'l', 'e', 'a', 'r', 'n', 'i', 'n', 'g', ' ', 'm', 'o', 'd', 'e', 'l', 's']\nWordPiece:  ['machine', 'learn', '##ing', 'model', '##s']"
+    },
+    {
+     "t": "p",
+     "text": "WordPiece is greedy longest match from the left. The reference implementation returns a single `[UNK]` for the **whole word** if any part fails; this version keeps the pieces found before the failure."
     }
    ],
-   "kind": "program"
+   "kind": "program",
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -135,9 +157,14 @@ EC.receiveLesson({
      "t": "out",
      "label": "Output when run",
      "text": "Source: torch.Size([4, 20]), Target: torch.Size([4, 15]), Output: torch.Size([4, 15, 1000])"
+    },
+    {
+     "t": "p",
+     "text": "The decoder receives the target sequence (teacher forcing). At inference there is no target, so the model must feed back its own output. Lesson 3.10 builds that loop."
     }
    ],
-   "kind": "program"
+   "kind": "program",
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -153,9 +180,14 @@ EC.receiveLesson({
      "t": "out",
      "label": "Output when run",
      "text": "Viterbi path: [2, 0, 4, 4, 0, 3, 3, 3, 2, 0]\nScore: 16.9276"
+    },
+    {
+     "t": "p",
+     "text": "Viterbi keeps the best score per tag at each step, so it costs O(T·K²) rather than Kᵀ. The transitions are random here; a trained CRF learns them jointly with the emissions."
     }
    ],
-   "kind": "program"
+   "kind": "program",
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -171,9 +203,14 @@ EC.receiveLesson({
      "t": "out",
      "label": "Output when run",
      "text": "Fixed-size chunks:\n  0: This is sentence one. This\n  1: This is sentence two. Third\n  2: Third sentence here. Fourth one.\n  3: one. Fifth one. Sixth.\n\nSentence chunks:\n  0: This is sentence one. This is sentence two.\n  1: Third sentence here. Fourth one.\n  2: Fifth one. Sixth."
+    },
+    {
+     "t": "p",
+     "text": "Overlap protects a sentence that falls on a boundary, at the cost of storing some words twice."
     }
    ],
-   "kind": "program"
+   "kind": "program",
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -189,9 +226,14 @@ EC.receiveLesson({
      "t": "out",
      "label": "Output when run",
      "text": "Original: This is a sample text with many stop words in it\nFiltered: sample text many stop words"
+    },
+    {
+     "t": "p",
+     "text": "The list contains \"not\" and \"no\". For sentiment, removing them reverses the meaning of the sentence."
     }
    ],
-   "kind": "program"
+   "kind": "program",
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -207,9 +249,14 @@ EC.receiveLesson({
      "t": "out",
      "label": "Output when run",
      "text": "  running         → runn\n  happiness       → happi\n  beautiful       → beauti\n  effectively     → effective\n  processed       → process\n  computers       → computer\n  learning        → learn"
+    },
+    {
+     "t": "p",
+     "text": "\"running\" becomes \"runn\" because nothing undoes the doubled consonant. The Porter stemmer has rules for that; a lemmatizer returns a dictionary word."
     }
    ],
-   "kind": "program"
+   "kind": "program",
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -225,9 +272,14 @@ EC.receiveLesson({
      "t": "out",
      "label": "Output when run",
      "text": "Window 0: The quick brown fox\nWindow 1: brown fox jumps over\nWindow 2: jumps over the lazy\nWindow 3: the lazy dog near\nWindow 4: dog near the river"
+    },
+    {
+     "t": "p",
+     "text": "The loop stops at the last full window. If the stride does not line up with the length, the final tokens are dropped, so production code adds one last window."
     }
    ],
-   "kind": "program"
+   "kind": "program",
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -243,9 +295,14 @@ EC.receiveLesson({
      "t": "out",
      "label": "Output when run",
      "text": "Sentence embeddings: torch.Size([1, 64]), torch.Size([1, 64])\nSimilarity: 0.3321"
+    },
+    {
+     "t": "p",
+     "text": "The encoder is untrained and its dropout is active, so the similarity is meaningless: call `model.eval()`, and mask padding before taking the mean."
     }
    ],
-   "kind": "program"
+   "kind": "program",
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -261,9 +318,14 @@ EC.receiveLesson({
      "t": "out",
      "label": "Output when run",
      "text": "Word embeddings: torch.Size([3, 10, 64])\nDocument embedding: torch.Size([1, 64])"
+    },
+    {
+     "t": "p",
+     "text": "Attention pooling happens twice: words to sentence, then sentences to document. The weights can be inspected, but a high weight is not proof that a word caused the prediction."
     }
    ],
-   "kind": "program"
+   "kind": "program",
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -279,9 +341,14 @@ EC.receiveLesson({
      "t": "out",
      "label": "Output when run",
      "text": "Bi-Encoder score:    torch.Size([4])\nCross-Encoder score: torch.Size([4, 1])"
+    },
+    {
+     "t": "p",
+     "text": "The bi-encoder can store document vectors in advance; the cross-encoder must run once per query and document pair. Both are untrained here, so only the shapes are informative."
     }
    ],
-   "kind": "program"
+   "kind": "program",
+   "level": "intermediate"
   }
  ],
  "takeaways": [],

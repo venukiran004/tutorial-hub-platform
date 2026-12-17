@@ -230,11 +230,171 @@ def key(r):
         "The score distribution should be visibly bimodal, and the middle band is the overlap.",
         "Recall is the metric blocking damages; precision is the metric thresholds control."
       ],
-      solution: {
+      solution: { lang: "python", title: "solution.py", code: `import math, random, time
+from collections import Counter, defaultdict
+from itertools import combinations
+random.seed(7)
+L = "abcdefghijklmnopqrstuvwxyz"
+name = lambda n: "".join(random.choice("bcdfglmnprst") + random.choice("aeiou") for _ in range(n))
+SUR, FOR = [name(3) for _ in range(900)], [name(2) for _ in range(150)]
+POST = [f"{random.choice(L)}{random.randint(1, 99)} {random.randint(1, 9)}{random.choice(L)}" for _ in range(1500)]
+FIELDS = ["surname", "forename", "dob", "postcode", "gender"]
+
+def person(i):
+    return dict(id=i, surname=random.choice(SUR), forename=random.choice(FOR), gender=random.choice("fm"), postcode=random.choice(POST),
+                dob=f"{random.randint(1940, 2005)}-{random.randint(1, 12):02d}-{random.randint(1, 28):02d}")
+def typo(s):
+    i = random.randrange(len(s)); return s[:i] + random.choice(L) + s[i + 1:]
+def damage(r, new):
+    d = dict(r, id=new)
+    if random.random() < .20: d["surname"] = random.choice(SUR) if random.random() < .3 else typo(d["surname"])
+    if random.random() < .15: d["forename"] = typo(d["forename"])
+    if random.random() < .10: y, m, day = d["dob"].split("-"); d["dob"] = f"{y}-{day}-{m}"
+    if random.random() < .25: d["postcode"] = "" if random.random() < .5 else random.choice(POST)
+    return d
+
+R = [person(i) for i in range(4750)]
+truth = set()
+for k, r in enumerate(random.sample(R, 250)):
+    R.append(damage(r, 4750 + k)); truth.add((r["id"], 4750 + k))
+
+agree = lambda a, b: tuple(a[f] == b[f] if a[f] and b[f] else None for f in FIELDS)        # None: a missing value says nothing
+t = time.perf_counter(); n = sum(1 for a, b in combinations(R, 2) if a["surname"] == b["surname"]); dt = time.perf_counter() - t
+total = len(R) * (len(R) - 1) // 2
+print(f"all pairs: {total:,}; one field comparison each took {dt:.1f} s on this machine")
+
+def block(*keys):
+    out = set()
+    for key in keys:
+        g = defaultdict(list)
+        for r in R:
+            if key(r): g[key(r)].append(r["id"])
+        for ids in g.values(): out |= set(combinations(sorted(ids), 2))
+    return out
+post, dob, names = (lambda r: r["postcode"]), (lambda r: r["dob"]), (lambda r: r["surname"][:4] + r["forename"][:2])
+for label, keys in (("postcode", [post]), ("postcode + dob + names", [post, dob, names])):
+    c = block(*keys); print(f"block on {label:<23} {len(c):6,} pairs ({len(c) / total:.3%})  recall {len(c & truth) / len(truth):.3f}")
+pairs = block(post, dob, names)
+
+# u from random pairs; m from a small hand-checked sample of matches (here, 100 true pairs)
+def rate(ps, j):
+    v = [agree(R[a], R[b])[j] for a, b in ps]; v = [x for x in v if x is not None]
+    return min(max((sum(v) + .5) / (len(v) + 1), 1e-5), 1 - 1e-5)
+rand = [tuple(random.sample(range(len(R)), 2)) for _ in range(200_000)]
+labelled = random.sample(sorted(truth), 100)
+M, U = [rate(labelled, j) for j in range(5)], [rate(rand, j) for j in range(5)]
+print("field weights if they agree:", {f: round(math.log2(m / u), 1) for f, m, u in zip(FIELDS, M, U)})
+def weight(p):
+    return sum(0 if x is None else math.log2(m / u) if x else math.log2((1 - m) / (1 - u)) for x, m, u in zip(agree(R[p[0]], R[p[1]]), M, U))
+W = {p: weight(p) for p in pairs}
+for lo in range(-20, 41, 10):
+    b = [p for p in W if lo <= W[p] < lo + 10]; print(f"  {lo:>3} to {lo + 10:<3} {len(b):5d} pairs, {sum(p in truth for p in b):4d} true")
+LOW, HIGH = 10, 20
+auto = {p for p in W if W[p] >= HIGH}; review = {p for p in W if LOW <= W[p] < HIGH}
+print(f"merge automatically {len(auto)}: precision {len(auto & truth) / len(auto):.3f}, recall {len(auto & truth) / len(truth):.3f}")
+print(f"send to a person {len(review)}: {len(review & truth)} are true; recall with a perfect reviewer {len((auto | review) & truth) / len(truth):.3f}")
+
+def golden(a, b):                                  # survivorship: keep the first record's value, fill gaps from the second
+    return {f: a[f] or b[f] for f in FIELDS} | {"sources": [a["id"], b["id"]]}
+p = min(auto & truth, key=W.get); print("a golden record:", golden(R[p[0]], R[p[1]]))`,
+ out: `all pairs: 12,497,500; one field comparison each took 0.7 s on this machine
+block on postcode                 8,456 pairs (0.068%)  recall 0.784
+block on postcode + dob + names   9,437 pairs (0.076%)  recall 0.996
+field weights if they agree: {'surname': 9.4, 'forename': 7.0, 'dob': 13.6, 'postcode': 10.2, 'gender': 1.0}
+  -20 to -10    50 pairs,    0 true
+  -10 to 0    4405 pairs,    0 true
+    0 to 10   4649 pairs,    1 true
+   10 to 20    109 pairs,   24 true
+   20 to 30     71 pairs,   71 true
+   30 to 40     34 pairs,   34 true
+   40 to 50    119 pairs,  119 true
+merge automatically 224: precision 1.000, recall 0.896
+send to a person 109: 24 are true; recall with a perfect reviewer 0.992
+a golden record: {'surname': 'bisoli', 'forename': 'bima', 'dob': '1966-09-16', 'postcode': 'u29 5m', 'gender': 'f', 'sources': [932, 4796]}`, lang: "python", title: "solution.py", code: `import math, random, time
+from collections import Counter, defaultdict
+from itertools import combinations
+random.seed(7)
+L = "abcdefghijklmnopqrstuvwxyz"
+name = lambda n: "".join(random.choice("bcdfglmnprst") + random.choice("aeiou") for _ in range(n))
+SUR, FOR = [name(3) for _ in range(900)], [name(2) for _ in range(150)]
+POST = [f"{random.choice(L)}{random.randint(1, 99)} {random.randint(1, 9)}{random.choice(L)}" for _ in range(1500)]
+FIELDS = ["surname", "forename", "dob", "postcode", "gender"]
+
+def person(i):
+    return dict(id=i, surname=random.choice(SUR), forename=random.choice(FOR), gender=random.choice("fm"), postcode=random.choice(POST),
+                dob=f"{random.randint(1940, 2005)}-{random.randint(1, 12):02d}-{random.randint(1, 28):02d}")
+def typo(s):
+    i = random.randrange(len(s)); return s[:i] + random.choice(L) + s[i + 1:]
+def damage(r, new):
+    d = dict(r, id=new)
+    if random.random() < .20: d["surname"] = random.choice(SUR) if random.random() < .3 else typo(d["surname"])
+    if random.random() < .15: d["forename"] = typo(d["forename"])
+    if random.random() < .10: y, m, day = d["dob"].split("-"); d["dob"] = f"{y}-{day}-{m}"
+    if random.random() < .25: d["postcode"] = "" if random.random() < .5 else random.choice(POST)
+    return d
+
+R = [person(i) for i in range(4750)]
+truth = set()
+for k, r in enumerate(random.sample(R, 250)):
+    R.append(damage(r, 4750 + k)); truth.add((r["id"], 4750 + k))
+
+agree = lambda a, b: tuple(a[f] == b[f] if a[f] and b[f] else None for f in FIELDS)        # None: a missing value says nothing
+t = time.perf_counter(); n = sum(1 for a, b in combinations(R, 2) if a["surname"] == b["surname"]); dt = time.perf_counter() - t
+total = len(R) * (len(R) - 1) // 2
+print(f"all pairs: {total:,}; one field comparison each took {dt:.1f} s on this machine")
+
+def block(*keys):
+    out = set()
+    for key in keys:
+        g = defaultdict(list)
+        for r in R:
+            if key(r): g[key(r)].append(r["id"])
+        for ids in g.values(): out |= set(combinations(sorted(ids), 2))
+    return out
+post, dob, names = (lambda r: r["postcode"]), (lambda r: r["dob"]), (lambda r: r["surname"][:4] + r["forename"][:2])
+for label, keys in (("postcode", [post]), ("postcode + dob + names", [post, dob, names])):
+    c = block(*keys); print(f"block on {label:<23} {len(c):6,} pairs ({len(c) / total:.3%})  recall {len(c & truth) / len(truth):.3f}")
+pairs = block(post, dob, names)
+
+# u from random pairs; m from a small hand-checked sample of matches (here, 100 true pairs)
+def rate(ps, j):
+    v = [agree(R[a], R[b])[j] for a, b in ps]; v = [x for x in v if x is not None]
+    return min(max((sum(v) + .5) / (len(v) + 1), 1e-5), 1 - 1e-5)
+rand = [tuple(random.sample(range(len(R)), 2)) for _ in range(200_000)]
+labelled = random.sample(sorted(truth), 100)
+M, U = [rate(labelled, j) for j in range(5)], [rate(rand, j) for j in range(5)]
+print("field weights if they agree:", {f: round(math.log2(m / u), 1) for f, m, u in zip(FIELDS, M, U)})
+def weight(p):
+    return sum(0 if x is None else math.log2(m / u) if x else math.log2((1 - m) / (1 - u)) for x, m, u in zip(agree(R[p[0]], R[p[1]]), M, U))
+W = {p: weight(p) for p in pairs}
+for lo in range(-20, 41, 10):
+    b = [p for p in W if lo <= W[p] < lo + 10]; print(f"  {lo:>3} to {lo + 10:<3} {len(b):5d} pairs, {sum(p in truth for p in b):4d} true")
+LOW, HIGH = 10, 20
+auto = {p for p in W if W[p] >= HIGH}; review = {p for p in W if LOW <= W[p] < HIGH}
+print(f"merge automatically {len(auto)}: precision {len(auto & truth) / len(auto):.3f}, recall {len(auto & truth) / len(truth):.3f}")
+print(f"send to a person {len(review)}: {len(review & truth)} are true; recall with a perfect reviewer {len((auto | review) & truth) / len(truth):.3f}")
+
+def golden(a, b):                                  # survivorship: keep the first record's value, fill gaps from the second
+    return {f: a[f] or b[f] for f in FIELDS} | {"sources": [a["id"], b["id"]]}
+p = min(auto & truth, key=W.get); print("a golden record:", golden(R[p[0]], R[p[1]]))`,
+ out: `all pairs: 12,497,500; one field comparison each took 0.7 s on this machine
+block on postcode                 8,456 pairs (0.068%)  recall 0.784
+block on postcode + dob + names   9,437 pairs (0.076%)  recall 0.996
+field weights if they agree: {'surname': 9.4, 'forename': 7.0, 'dob': 13.6, 'postcode': 10.2, 'gender': 1.0}
+  -20 to -10    50 pairs,    0 true
+  -10 to 0    4405 pairs,    0 true
+    0 to 10   4649 pairs,    1 true
+   10 to 20    109 pairs,   24 true
+   20 to 30     71 pairs,   71 true
+   30 to 40     34 pairs,   34 true
+   40 to 50    119 pairs,  119 true
+merge automatically 224: precision 1.000, recall 0.896
+send to a person 109: 24 are true; recall with a perfect reviewer 0.992
+a golden record: {'surname': 'bisoli', 'forename': 'bima', 'dob': '1966-09-16', 'postcode': 'u29 5m', 'gender': 'f', 'sources': [932, 4796]}`,
         notes: [
-          { t: "p", text: "Step 2 is the one worth dwelling on, because the lost matches are not random — they are precisely the records whose postcode was corrupted, which are also the dirtiest records and often the ones a human would most want to see. Single-key blocking has a recall ceiling set by the error rate in that one field, and no amount of downstream scoring recovers a pair that was never generated as a candidate." },
-          { t: "p", text: "Step 3 is where the multi-pass argument stops being theory: unioning three passes typically recovers most of what any single pass lost, because a record has to be corrupted in all three keys to vanish. The candidate count rises, and that is the trade — blocking recall is bought with comparison budget." },
-          { t: "p", text: "In step 5 the bimodality is the thing to look at. Two clear peaks with a thin middle means the fields are discriminating and the thresholds can be close together; a broad overlap means the middle band will be large and someone has to staff it. That shape is the honest input to the question of whether this pipeline can run with the review capacity you actually have." }
+          { t: "p", text: "Blocking on postcode alone found 78.4% of the true pairs. The lost matches are not random: they are exactly the records whose postcode was changed or missing. No scoring later on can recover a pair that was never compared, so blocking recall is the ceiling for the whole pipeline." },
+          { t: "p", text: "Three passes together reached 99.6% recall and still compared only 0.076% of all pairs. A match is lost only when all three keys are damaged. Adding passes is cheap here because most blocks are small; check the largest block before you assume the same on your data." },
+          { t: "p", text: "The scores form two groups. Every pair above 20 bits is a true match, and between 10 and 20 the two kinds mix: 24 true out of 109. Merging automatically above 20 gives precision 1.000 and recall 0.896, and a person checking 109 pairs brings recall to 0.992. The records are simulated with independent errors, so real data will overlap more. The m values come from 100 labelled pairs, which is a realistic amount of checking; with no labels, the EM algorithm estimates them from the pairs themselves." }
         ]
       } },
 

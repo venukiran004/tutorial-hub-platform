@@ -7,7 +7,7 @@
 EC.receiveLesson({
   id: "3.8",
 
-  lede: "**Naive synonym replacement turned `The service at this restaurant was excellent` into `The Robert William Service at this restaurant was fantabulous`.** WordNet lists the Canadian poet as a synonym of *service*, and nothing in the method knows the difference. It did the same to *product*, promoting it to *Cartesian product*. Two of three augmented sentences were corrupted — and an NLI model flagged both, scoring them NEUTRAL against their originals at 0.995 and 0.997. This lesson covers entailment as a task, as a hallucination detector, and as the validator that makes augmentation safe.",
+  lede: "**Naive synonym replacement turned `The service at this restaurant was excellent` into `The divine service at this restaurant was fantabulous`.** WordNet lists *divine service*, a church service, as a synonym of *service*, and nothing in the method knows the difference. It turned *product* into *Cartesian product*. An entailment model then checked all nine new sentences against their originals: it rejected both mathematical products, and it let the divine service through at 0.878. This lesson covers entailment as a task, as a hallucination detector, and as the filter that makes augmentation much safer, though not perfectly safe.",
 
   objectives: [
     "Define entailment, contradiction and neutral, and run an NLI model",
@@ -47,8 +47,18 @@ EC.receiveLesson({
 "import torch\nfrom transformers import AutoTokenizer, AutoModelForSequenceClassification\n\nname = \"roberta-large-mnli\"\ntok = AutoTokenizer.from_pretrained(name)\nmod = AutoModelForSequenceClassification.from_pretrained(name).eval()\n\ndef nli(premise, hypothesis):\n    enc = tok(premise, hypothesis, return_tensors=\"pt\", truncation=True)\n    with torch.no_grad():\n        probs = torch.softmax(mod(**enc).logits, -1)[0]\n    return {mod.config.id2label[i]: probs[i].item()\n            for i in range(len(probs))}",
       caption: "The premise and hypothesis go in as a sentence *pair* — this is where `token_type_ids` earns its keep, marking which segment is which." },
 
-    { t: "out", text:
-"premise: \"A man is playing a guitar on stage.\"\n\n  A man is performing music.             ENTAILMENT      0.990\n  A man is sleeping at home.             CONTRADICTION   0.999\n  The man is a professional musician.    NEUTRAL         0.997\n\npremise: \"The company reported record profits.\"\n  The company lost money.                CONTRADICTION   0.999\n\npremise: \"Two dogs are running in a field.\"\n  Animals are outdoors.                  ENTAILMENT      0.978" },
+    /* program:after:running NLI */ { t: "code", lang: "python", title: "Five premise and hypothesis pairs (executed)", code: `def verdict(premise, hypothesis):
+    label, p = max(nli(premise, hypothesis).items(), key=lambda kv: kv[1])
+    return f"{label:13s} {p:.3f}"
+for p, h in (("A man is playing a guitar on stage.", "A man is performing music."), ("A man is playing a guitar on stage.", "A man is sleeping at home."),
+             ("A man is playing a guitar on stage.", "The man is a professional musician."),
+             ("The company reported record profits.", "The company lost money."), ("Two dogs are running in a field.", "Animals are outdoors.")):
+    print(f"{p:38s}{h:38s}{verdict(p, h)}")`,
+      out: `A man is playing a guitar on stage.   A man is performing music.            ENTAILMENT    0.990
+A man is playing a guitar on stage.   A man is sleeping at home.            CONTRADICTION 0.999
+A man is playing a guitar on stage.   The man is a professional musician.   NEUTRAL       0.997
+The company reported record profits.  The company lost money.               CONTRADICTION 0.999
+Two dogs are running in a field.      Animals are outdoors.                 ENTAILMENT    0.978` } /* end program:after:running NLI */,
 
     { t: "callout", kind: "insight", title: "Neutral is the useful class",
       body: [{ t: "p", text: "*The man is a professional musician* is perfectly plausible given someone playing guitar on stage — and it does not follow. The model scored it NEUTRAL at **0.997**, cleanly separated from the entailment at 0.990 and the contradiction at 0.999. That distinction between *not contradicted* and *supported* is exactly what a binary true/false classifier cannot express, and it is the reason NLI is useful as a tool. Most hallucinations are not contradictions; they are plausible additions nothing in the source supports." }] },
@@ -68,8 +78,16 @@ EC.receiveLesson({
 
     { t: "p", text: "Lessons 2.6 and 3.4 both ended at the same wall: ROUGE and BERTScore cannot see a hallucinated fact. NLI can. Treat the source document as the premise and each generated sentence as a hypothesis." },
 
-    { t: "out", text:
-"source: \"The company reported revenue of 4.2 million dollars in the first\n         quarter, up from 3.1 million in the same quarter last year. The\n         chief executive said the growth came from enterprise customers.\"\n\ncandidate summary sentence                    expected       NLI verdict\nRevenue rose to 4.2 million dollars in Q1.    faithful       ENTAILMENT      0.993\nRevenue grew year over year.                  faithful       ENTAILMENT      0.990\nGrowth was driven by enterprise customers.    faithful       ENTAILMENT      0.977\nRevenue fell to 4.2 million dollars.          contradicted   CONTRADICTION   0.989\nThe company expects 6 million next quarter.   unsupported    NEUTRAL         0.997" },
+    /* program:1 */ { t: "code", lang: "python", title: "Checking a summary sentence by sentence (executed)", code: `source = ("The company reported revenue of 4.2 million dollars in the first quarter, up from 3.1 million in the same quarter "
+          "last year. The chief executive said the growth came from enterprise customers.")
+for claim in ("Revenue rose to 4.2 million dollars in Q1.", "Revenue grew year over year.", "Growth was driven by enterprise customers.",
+              "Revenue fell to 4.2 million dollars.", "The company expects 6 million next quarter."):
+    print(f"{claim:46s}{verdict(source, claim)}")`,
+      out: `Revenue rose to 4.2 million dollars in Q1.    ENTAILMENT    0.993
+Revenue grew year over year.                  ENTAILMENT    0.990
+Growth was driven by enterprise customers.    ENTAILMENT    0.977
+Revenue fell to 4.2 million dollars.          CONTRADICTION 0.989
+The company expects 6 million next quarter.   NEUTRAL       0.997` } /* end program:1 */,
 
     { t: "callout", kind: "insight", title: "Five for five, and the two failure types separate",
       body: [{ t: "p", text: "The three faithful sentences came back ENTAILMENT at 0.977 and above. The contradicted sentence — revenue *fell* rather than rose — came back CONTRADICTION at 0.989. And the fabricated forward-looking claim came back NEUTRAL at 0.997, which is the right answer: the source neither supports nor denies a forecast. That three-way split is operationally useful. **Contradiction is an urgent bug**; **neutral is a hallucination**; only entailment is safe to ship unreviewed. A ROUGE score cannot distinguish any of these, which is precisely the gap lesson 3.4 left open." }] },
@@ -89,14 +107,18 @@ EC.receiveLesson({
 
 
 
-    { t: "out", text:
-"text: \"I want to book a flight to Paris\"\n\nhypothesis                            entailment\n\"This example is about travel.\"       0.9438\n\"This example is about sports.\"       0.0205\n\"This example is about cooking.\"      0.0033" },
+    /* program:2 */ { t: "code", lang: "python", title: "Zero-shot classification, written out (executed)", code: `for topic in ("travel", "sports", "cooking"):
+    h = f"This example is about {topic}."
+    print(f"{h:34s}entailment {nli('I want to book a flight to Paris', h)['ENTAILMENT']:.4f}")`,
+      out: `This example is about travel.     entailment 0.9438
+This example is about sports.     entailment 0.0205
+This example is about cooking.    entailment 0.0033` } /* end program:2 */,
 
     { t: "p", text: "This is the zero-shot pipeline from lesson 3.3, written out. There is no separate zero-shot model — `facebook/bart-large-mnli` is an NLI model, and the pipeline loops over candidate labels, builds a hypothesis from a template, and normalises the entailment probabilities. Knowing that tells you how to improve it: the hypothesis template is a prompt you can tune. *This example is about travel* works less well for some label sets than *This text describes a travel-related request*, and trying a few templates is the cheapest accuracy gain available." },
 
     { t: "h2", n: "04", text: "Text augmentation", id: "augmentation" },
 
-    {"kind": "trace", "title": "Synonym replacement produced “The Robert William Service at this restaurant”", "caption": "**The premise is that a label-preserving transformation produces a valid new example, and the whole difficulty is whether it actually does.** Here is what WordNet synonym replacement produced: **`service` became the proper noun `Robert William Service`, `product` became `Cartesian product`, and `terrible` became `dead abominable`.** The first four EDA methods are **easy in exactly the way that hides the problem** — senses and proper nouns leak in, and the output is training data the model then learns from.", "left": "original", "codeW": 210, "vars": ["augmented", "what leaked"], "steps": [{"code": "'...absolutely terrible and I hated...'", "state": ["'dead abominable'", "an odd register"], "tone": "warn"}, {"code": "'The service at this restaurant was excellent'", "state": ["'The Robert William Service'", "a proper noun"], "changed": [0, 1], "tone": "crit"}, {"code": "'...recommend this product to anyone'", "state": ["'this Cartesian product'", "the wrong sense"], "changed": [0, 1], "tone": "crit"}], "t": "diagram", "id": "dg-3_8-04-3"},
+    {"kind": "trace", "title": "Synonym replacement produced \"The divine service at this restaurant\"", "caption": "**The premise is that a label-preserving transformation produces a valid new example, and the whole difficulty is whether it actually does.** Here is what WordNet synonym replacement produced: **`service` became `divine service`, `product` became `Cartesian product`, and `minute` became `min`.** The first four methods in the table are easy in a way that hides the problem: other senses of a word leak in, and the output is training data the model then learns from.", "left": "original", "codeW": 210, "vars": ["augmented", "what leaked"], "steps": [{"code": "every minute", "state": ["'every min'", "an odd register"]}, {"code": "The service", "state": ["'The divine service'", "a church service"], "changed": [0, 1], "tone": "crit"}, {"code": "this product", "state": ["'this Cartesian product'", "a term from mathematics"], "changed": [0, 1], "tone": "crit"}], "t": "diagram", "id": "dg-3_8-04-3"},
 
 
 
@@ -122,21 +144,56 @@ EC.receiveLesson({
 
     { t: "p", text: "The first four are EDA — Easy Data Augmentation — and they are easy in exactly the way that hides the problem. Here is what synonym replacement actually produced:" },
 
-    { t: "out", text:
-"original   The movie was absolutely terrible and I hated every minute\naugmented  The movie was dead abominable and I hated every minute\n\noriginal   The service at this restaurant was excellent\naugmented  The Robert William Service at this restaurant was fantabulous\n\noriginal   I would not recommend this product to anyone\naugmented  I would not advocate this Cartesian product to anyone" },
+    /* program:3 */ { t: "code", lang: "python", title: "Synonym replacement with no checks (executed)", code: `import random
+from nltk import pos_tag, word_tokenize
+from nltk.corpus import wordnet, stopwords
+stop = set(stopwords.words("english"))
+def synonym_replace(sentence, n=2, seed=0):
+    rng = random.Random(seed); words = word_tokenize(sentence)
+    spots = [i for i, w in enumerate(words) if w.lower() not in stop and wordnet.synsets(w)]
+    for i in rng.sample(spots, min(n, len(spots))):
+        options = sorted({l.name().replace("_", " ") for s in wordnet.synsets(words[i]) for l in s.lemmas()} - {words[i]})
+        if options: words[i] = rng.choice(options)
+    return " ".join(words)
+originals = ["The movie was absolutely terrible and I hated every minute", "The service at this restaurant was excellent",
+             "I would not recommend this product to anyone"]
+augmented = [(s, synonym_replace(s, seed=k)) for s in originals for k in (1, 2, 3)]
+for s, a in augmented: print(a)`,
+      out: `The movie was dead terrible and I hated every minute
+The flick was absolutely terrible and I hated every min
+The movie was utterly terrible and I hated every minute
+The divine service at this restaurant was fantabulous
+The Service at this restaurant was first-class
+The help at this restaurant was splendid
+I would not commend this Cartesian product to anyone
+I would not advocate this mathematical product to anyone
+I would not commend this production to anyone` } /* end program:3 */,
 
     { t: "callout", kind: "crit", title: "WordNet does not know which sense you meant",
-      body: [{ t: "p", text: "*service* became **Robert William Service**, the Canadian poet, because WordNet contains a proper-noun synset for that name. *product* became **Cartesian product**, the mathematical sense. This is the same polysemy that lessons 1.6 and 3.6 measured, arriving as a data-corruption bug: WordNet lists 18 senses for *bank* and a synonym-replacement routine picks among all of them with no idea which is in play. Feed these into training with the original labels and you are teaching the model that sentences about a dead poet carry restaurant sentiment." }] },
+      body: [{ t: "p", text: "*service* became **divine service**, a church service, and *product* became **Cartesian product**, a term from set theory. This is the same polysemy that lessons 1.6 and 3.6 measured, arriving as a data-corruption bug: WordNet lists 18 senses for *bank*, and a synonym-replacement routine picks among all of them with no idea which is in play. Feed these into training with the original labels and you teach the model that church services carry restaurant sentiment." }] },
 
     { t: "h2", n: "05", text: "Validating augmentation with NLI", id: "validating" },
 
     { t: "p", text: "The fix is not a better synonym heuristic. It is to stop trusting the transformation and check it — the original entails the augmentation, or the augmentation is discarded." },
 
-    { t: "out", text:
-"augmented sentence                              NLI vs original\nThe movie was dead abominable and I hated...    ENTAILMENT   0.972    keep\nThe Robert William Service at this restaur...   NEUTRAL      0.995    discard\nI would not advocate this Cartesian product...  NEUTRAL      0.997    discard" },
+    /* program:4 */ { t: "code", lang: "python", title: "Keep only what the original entails (executed)", code: `kept = 0
+for s, a in augmented:
+    v = verdict(s, a); keep = v.startswith("ENTAILMENT"); kept += keep
+    print(f"{'keep   ' if keep else 'discard'} {v}  {a}")
+print(f"{kept} of {len(augmented)} kept")`,
+      out: `keep    ENTAILMENT    0.990  The movie was dead terrible and I hated every minute
+keep    ENTAILMENT    0.989  The flick was absolutely terrible and I hated every min
+keep    ENTAILMENT    0.989  The movie was utterly terrible and I hated every minute
+keep    ENTAILMENT    0.878  The divine service at this restaurant was fantabulous
+keep    ENTAILMENT    0.981  The Service at this restaurant was first-class
+keep    ENTAILMENT    0.979  The help at this restaurant was splendid
+discard NEUTRAL       0.996  I would not commend this Cartesian product to anyone
+discard NEUTRAL       0.997  I would not advocate this mathematical product to anyone
+keep    ENTAILMENT    0.973  I would not commend this production to anyone
+7 of 9 kept` } /* end program:4 */,
 
-    { t: "callout", kind: "insight", title: "The filter caught both corruptions and kept the good one",
-      body: [{ t: "p", text: "Two of three augmentations were corrupt, and NLI identified exactly those two, at 0.995 and 0.997 confidence. The surviving one — *dead abominable* for *absolutely terrible* — is stilted but genuinely meaning-preserving, and entailment scored it 0.972. So the augmentation pipeline becomes: generate liberally, then filter on entailment against the source, keeping only what survives. You get fewer examples than you generated and all of them are valid, which is strictly better than more examples of unknown quality. One forward pass per candidate is a negligible cost next to training on poisoned data." }] },
+    { t: "callout", kind: "insight", title: "The filter caught two of three corruptions",
+      body: [{ t: "p", text: "Seven of nine sentences were kept. Both mathematical products were rejected as NEUTRAL at above 0.99. But *The divine service at this restaurant was fantabulous* was accepted, at 0.878, because the model read it as an odd way to praise the service. It is also the lowest score among the kept sentences, so a threshold of 0.95 would have removed it. The pipeline becomes: generate liberally, filter on entailment with a threshold, and read a sample. You get fewer examples than you generated and far fewer bad ones, at the cost of one forward pass per candidate." }] },
 
     { t: "diagram", kind: "flow", title: "Augment, then verify", cols: 3,
       nodes: [
@@ -175,28 +232,11 @@ EC.receiveLesson({
     { t: "callout", kind: "tradeoff", title: "Augmentation is a small-data technique",
       body: [{ t: "p", text: "The honest framing: EDA-style augmentation gives meaningful gains at a few hundred examples per class and approximately nothing at tens of thousands, where the model has already seen the variation you are synthesising. Before reaching for it, check whether you have a data *quantity* problem at all — if the failures are concentrated in one class or one input type, targeted collection beats augmentation decisively. And if you do augment, hold the validation and test sets **pristine**: augmenting them inflates your metrics and measures your transformation rather than your model." }] },
 
-    { t: "code", lang: "python", title: "nlpaug: augmentation at three levels, and the one that preserves the label",
-      code: `import nlpaug.augmenter.char as nac
-import nlpaug.augmenter.word as naw
-
-text = "The delivery arrived two days late and the box was damaged."
-
-# CHARACTER LEVEL -- simulates typos and OCR noise. Label-safe, and the right
-# choice when production input is typed by humans or scanned.
-nac.KeyboardAug(aug_char_p=0.1).augment(text)      # keys adjacent on a QWERTY layout
-nac.OcrAug().augment(text)                         # 0/O, l/1, rn/m confusions
-
-# WORD LEVEL -- the risky ones, because meaning can move.
-naw.SynonymAug(aug_src="wordnet").augment(text)    # WordNet synonyms
-naw.ContextualWordEmbsAug(model_path="bert-base-uncased",
-                          action="substitute").augment(text)
-naw.BackTranslationAug(from_model_name="facebook/wmt19-en-de",
-                       to_model_name="facebook/wmt19-de-en").augment(text)
-
-# THE TRAP: on a sentiment task, a WordNet synonym for "late" or "damaged" can
-# weaken or invert the label the augmented row still carries. Back-translation
-# is the safest of the word-level methods because it rewrites the whole
-# sentence under a meaning-preserving objective rather than swapping tokens.`,
+    { t: "code", lang: "python", title: "Augmentation at three levels: characters, words, the whole sentence",
+      code: "import random, torch\nfrom transformers import AutoTokenizer, AutoModelForMaskedLM, MarianMTModel, MarianTokenizer\n\ntext = \"The delivery arrived two days late and the box was damaged.\"\n\n# CHARACTER LEVEL: swap a letter for a neighbour on the keyboard. The label is safe,\n# and it suits input that people type.\nNEAR = {\"a\": \"qs\", \"e\": \"wr\", \"i\": \"uo\", \"o\": \"ip\", \"r\": \"et\", \"t\": \"ry\", \"s\": \"ad\", \"d\": \"sf\", \"l\": \"k\", \"n\": \"bm\"}\ndef typos(s, p=0.15, seed=4):\n    rng = random.Random(seed)\n    return \"\".join(rng.choice(NEAR[c]) if c in NEAR and rng.random() < p else c for c in s)\n\n# WORD LEVEL: hide one word and let a masked language model fill it. Fluent, but it\n# chooses words that fit the sentence, not words that keep its meaning.\nmlm_tok, mlm = AutoTokenizer.from_pretrained(\"bert-base-uncased\"), AutoModelForMaskedLM.from_pretrained(\"bert-base-uncased\").eval()\ndef fill(s, word, k=3):\n    enc = mlm_tok(s.replace(word, \"[MASK]\"), return_tensors=\"pt\")\n    with torch.no_grad(): logits = mlm(**enc).logits[enc[\"input_ids\"] == mlm_tok.mask_token_id][0]\n    return [mlm_tok.decode([i]).strip() for i in logits.topk(k).indices]\n\n# SENTENCE LEVEL: translate to French and back. The whole sentence is rewritten by\n# models trained to preserve meaning.\ndef translate(s, pair):\n    t, m = MarianTokenizer.from_pretrained(f\"Helsinki-NLP/opus-mt-{pair}\"), MarianMTModel.from_pretrained(f\"Helsinki-NLP/opus-mt-{pair}\").eval()\n    return t.decode(m.generate(**t(s, return_tensors=\"pt\"))[0], skip_special_tokens=True)\n\nprint(\"typos           \", typos(text))\nprint(\"masked 'late'   \", fill(text, \"late\"))\nprint(\"masked 'damaged'\", fill(text, \"damaged\"))\nprint(\"back-translated \", translate(translate(text, \"en-fr\"), \"fr-en\"))", out: `typos            The fekivery arrives twp days late snd the bpx wss damaged.
+masked 'late'    ['later', 'earlier', 'after']
+masked 'damaged' ['empty', 'opened', 'sold']
+back-translated  Delivery arrived two days late and the box was damaged.`,
       caption: "**Character-level augmentation is label-safe and word-level is not** — a WordNet synonym substituted into \u201carrived two days late\u201d can soften the very word the sentiment label depends on, and the augmented row keeps the original label regardless. Back-translation is the safest of the word-level family because it rewrites the whole sentence under a meaning-preserving objective instead of swapping individual tokens." },
     { t: "p", text: "**Two rules make augmentation safe rather than merely plausible: augment the training split only, and inspect a sample before trusting the pipeline.** Augmenting before the split puts near-duplicates of the same sentence on both sides of it, which inflates the validation score exactly as a duplicate row would — and reading twenty augmented examples takes a minute and catches the inverted labels no metric will show you." },
 
@@ -211,6 +251,27 @@ naw.BackTranslationAug(from_model_name="facebook/wmt19-en-de",
       ] },
 
 
+    { t: "disclose", summary: "docs.py: the six passages this exercise's solution reads", tag: "data", body: [{ t: "code", lang: "python", title: "docs.py", code: `DOCS = [
+    "The city council approved a new budget on Tuesday. The plan raises spending on public transport by 12 percent. "
+    "Bus routes in the northern districts will run every ten minutes at peak times. Two council members voted against the plan. "
+    "They said the money should go to road repairs first. The new timetable starts in September.",
+    "Researchers at the university tested a battery that charges in six minutes. The cell uses a silicon anode instead of graphite. "
+    "After 800 cycles it kept 91 percent of its capacity. The team warned that manufacturing costs remain high. "
+    "Several carmakers have asked for samples. Commercial production is not expected before 2028.",
+    "Our support team received 4,200 tickets in June, up from 3,100 in May. Most of the increase came from password reset requests after the login change. "
+    "Average first response time rose to nine hours. Two new agents start next week. "
+    "We will also add a self-service reset link to the help page. The goal is to bring response time under four hours by August.",
+    "Heavy rain in April delayed planting across the region. Farmers said the wheat crop could be a fifth smaller than last year. "
+    "Maize was planted later and has suffered less. Grain prices rose by eight percent in two weeks. "
+    "The farming union has asked the government for emergency loans. A decision is expected before the end of the month.",
+    "The city museum reopened on Saturday after a two-year renovation. Visitors can now see the restored ceiling of the main hall, painted in 1874. "
+    "A new gallery displays textiles from West Africa. Entry is free on the first Sunday of every month. "
+    "The museum expects 300,000 visitors this year. The cafe will open in the spring.",
+    "The software update fixes a memory leak in the export module. Large reports no longer crash the application after an hour of use. "
+    "The update also adds a dark mode. Support for the old file format ends in December. "
+    "Users should back up their projects before they install it. The next release is planned for March.",
+]` }] },
+
     { t: "exercise", kind: "Challenge", title: "Build a verified augmentation pipeline", difficulty: "stretch", minutes: 50,
       requirements: [
         "Run synonym replacement over 100 of your own sentences and count how many survive an entailment filter.",
@@ -223,13 +284,11 @@ naw.BackTranslationAug(from_model_name="facebook/wmt19-en-de",
       solution: {
         lang: "python", title: "verified_augmentation.py",
         code: `import os, random, re, collections
-os.environ["HF_HUB_OFFLINE"] = "1"
 import torch
 from nltk.corpus import wordnet as wn
 from nltk import pos_tag, word_tokenize
 from transformers import AutoTokenizer, AutoModelForSequenceClassification, MarianMTModel, MarianTokenizer
-from docs import DOCS   # docs.py is yours: DOCS = [six or more multi-sentence English passages]
-                        # the output shown is from the author's passages, so your figures will differ
+from docs import DOCS                 # the six passages above, saved as docs.py
 random.seed(0)
 
 nli_tok = AutoTokenizer.from_pretrained("roberta-large-mnli")
@@ -286,31 +345,31 @@ for h in summary:
     print(f"  {lab:13} {p:.3f}  {h}")
 print("summary sentences by label:", dict(counts))
 `,
-        out: `synonym replacement, 28 sentences: 27 pass with entailment > 0.5, 23 with >= 0.9 both ways
+        out: `synonym replacement, 28 sentences: 26 pass with entailment > 0.5, 21 with >= 0.9 both ways
+  0.023 ('black lead'): The cell uses a silicon anode instead of black lead.
   0.488 ('grand'): The goal is to bring response time under four hours by grand.
-  0.530 ('motorbike'): After 800 motorbike it kept 91 percent of its capacity.
-  0.557 ('make up'): The team warned that make up costs remain high.
-  0.597 ('offstage'): A new offstage displays textiles from West Africa.
-  0.767 ('bang'): Researchers at the university tested a battery that bang in six minutes.
-  0.928 ('dorm'): Visitors can now see the restored ceiling of the main dorm, painted in 1874.
+  0.700 ('calendar month'): A decision is expected before the end of the calendar month.
+  0.733 ('raise'): The raise union has asked the government for emergency loans.
+  0.785 ('biennial'): The city museum reopened on Saturday after a biennial renovation.
+  0.815 ('liberal'): Entry is liberal on the first Sunday of every month.
 
-back-translation: 29/30 survive at >= 0.9 both ways; 25 of them actually changed the text
-  entailment    0.993  The update fixes a memory leak in the export module.
-  entailment    0.992  Dark mode is added in this release.
+back-translation: 27/30 survive at >= 0.9 both ways; 22 of them actually changed the text
+  entailment    0.994  The update fixes a memory leak in the export module.
+  entailment    0.993  Dark mode is added in this release.
   contradiction 0.994  Support for the old file format ends in January.
-  neutral       0.997  The update makes exports twice as fast.
+  neutral       0.996  The update makes exports twice as fast.
 summary sentences by label: {'entailment': 2, 'contradiction': 1, 'neutral': 1}`,
         notes: [
-          { t: "p", text: "Argmax filtering is too weak. 'After 800 motorbike it kept 91 percent of its capacity' was labelled entailment, with entailment at 0.53 just ahead of neutral. A label-only filter kept 27 of 28 corrupted-or-not sentences. Requiring 0.9 in both directions dropped five, and the lowest scores are exactly the broken ones: wrong part of speech ('by grand'), wrong sense ('make up costs'), nonsense ('a battery that bang')." },
-          { t: "p", text: "No threshold catches everything. 'The restored ceiling of the main dorm' passed at 0.928. The NLI model tolerates a plausible noun swap, so sample and read the survivors as well as the rejects." },
-          { t: "p", text: "Back-translation changed 25 of 30 sentences and 29 survived the strict filter. That is a far better survival rate than WordNet synonyms, because the translation model chooses words in context. As a faithfulness check, NLI separated all four summary sentences correctly: two entailed, a wrong date as contradiction (0.994), and an invented speed claim as neutral (0.997). The 10x augmentation scaling experiment needs a training set and several fine-tuning runs, so it is not run here." }
+          { t: "p", text: "Filtering at 0.5 is too weak. 'The raise union has asked the government for emergency loans' passed with 0.733, because *farming* and *raise* share a WordNet entry. The weak filter kept 26 of 28 sentences. Requiring 0.9 in both directions kept 21, and the lowest scores are mostly the broken ones: wrong sense ('silicon anode instead of black lead'), wrong word class ('by grand')." },
+          { t: "p", text: "No threshold separates the two kinds cleanly. 'The end of the calendar month' is a fine paraphrase and scored only 0.700, below the broken 'raise union'. Sample and read the survivors as well as the rejects." },
+          { t: "p", text: "Back-translation changed 22 of 30 sentences and 27 survived the strict filter. That is a better survival rate than WordNet synonyms, because the translation model chooses words in context. As a faithfulness check, NLI separated all four summary sentences correctly: two entailed, a wrong date as contradiction, and an invented speed claim as neutral. The 10x augmentation scaling experiment needs a training set and several fine-tuning runs, so it is not run here." }
         ]
       } },
 
     { t: "callout", kind: "scenario", title: "Incident: augmented training data that taught nonsense",
       body: [
         { t: "p", text: "**Symptom.** Adding synonym-augmented reviews to training lowered the sentiment model's accuracy." },
-        { t: "p", text: "**Mechanism.** WordNet synonym replacement produced sentences such as 'The Robert William Service at this restaurant was fantabulous'. Many augmented examples no longer meant what their labels said." },
+        { t: "p", text: "**Mechanism.** WordNet synonym replacement produced sentences such as 'The divine service at this restaurant was fantabulous'. Many augmented examples no longer meant what their labels said." },
         { t: "p", text: "**Fix.** Augmented sentences are kept only if an NLI model judges them to be entailed by the original, and the model is evaluated with and without augmentation." }
       ] }
   ],
@@ -320,8 +379,8 @@ summary sentences by label: {'entailment': 2, 'contradiction': 1, 'neutral': 1}`
     "As a faithfulness checker it got five of five: faithful sentences ENTAILMENT at 0.977+, a contradicted one CONTRADICTION 0.989, a fabricated forecast NEUTRAL 0.997.",
     "Contradiction is an urgent bug, neutral is a hallucination, entailment is safe — a distinction ROUGE and BERTScore cannot make at all.",
     "Zero-shot classification is an NLI model looped over label templates; the template is a tunable prompt.",
-    "Naive synonym replacement produced 'Robert William Service' for 'service' and 'Cartesian product' for 'product' — WordNet polysemy as a data-corruption bug.",
-    "NLI flagged both corrupted augmentations at 0.995 and 0.997 NEUTRAL and kept the valid one at 0.972 ENTAILMENT.",
+    "Naive synonym replacement produced 'divine service' for 'service' and 'Cartesian product' for 'product': WordNet lists every sense of a word, and the method cannot tell them apart.",
+    "An NLI filter rejected two of the three corrupted sentences and accepted one at 0.878; use a threshold near 0.95 and still read a sample.",
     "Generate liberally, then filter on entailment: fewer valid examples beat more examples of unknown quality.",
     "Deletion destroys sentiment labels, swapping destroys NER offsets, and augmentation stops helping once you have tens of thousands of examples per class.",
     "Never augment the validation or test set."
@@ -336,14 +395,14 @@ summary sentences by label: {'entailment': 2, 'contradiction': 1, 'neutral': 1}`
       options: ["It is simply more accurate than both", "It checks support, not textual overlap", "It runs a much larger model underneath", "It does not; the three are equivalent"],
       answer: 1,
       why: "Overlap metrics score similarity of form. A hallucinated sentence built from words present in the source scores well on both. NLI asks a different question — does the premise force the hypothesis — so it separated a contradicted sentence (0.989) from a fabricated one (0.997 neutral) from three faithful ones (0.977+)." },
-    { stem: "Why did synonym replacement produce 'Robert William Service'?",
+    { stem: "Why did synonym replacement produce 'divine service' in a restaurant review?",
       options: ["A bug in NLTK's synonym lookup code", "A proper-noun synset; the sense is unknown", "The sentence was tokenised incorrectly", "The random seed happened to be unlucky"],
       answer: 1,
-      why: "It is the polysemy problem from lessons 1.6 and 3.6 arriving as data corruption. WordNet lists every sense of a word, including proper nouns, and a replacement routine samples among them blindly. 'product' became 'Cartesian product' the same way. Training on these with the original labels teaches the model falsehoods." },
+      why: "It is the polysemy problem from lessons 1.6 and 3.6 arriving as data corruption. WordNet lists every sense of a word, and a replacement routine samples among them blindly. 'product' became 'Cartesian product' the same way. Training on these with the original labels teaches the model falsehoods." },
     { stem: "What is the right way to use augmentation you cannot fully trust?",
       options: ["Use a smaller replacement probability", "Generate freely, then keep only entailed text", "Augment the test set too, for consistency", "Use back-translation and nothing else"],
       answer: 1,
-      why: "The filter caught both corrupted sentences at 0.995 and 0.997 NEUTRAL and kept the valid one at 0.972 ENTAILMENT. One forward pass per candidate is negligible against the cost of training on poisoned data, and fewer verified examples beat more of unknown quality. The test set is never augmented." }
+      why: "The filter rejected both 'mathematical product' sentences and would have rejected the 'divine service' one with a threshold of 0.95. One forward pass per candidate costs little next to training on poisoned data, and fewer verified examples beat more of unknown quality. The test set is never augmented." }
   ] },
 
   interview: { title: "Interview", sub: "NLI and data augmentation", questions: [
@@ -352,7 +411,7 @@ summary sentences by label: {'entailment': 2, 'contradiction': 1, 'neutral': 1}`
       answer: [{ t: "p", text: "It classifies a premise-hypothesis pair as entailment, contradiction or neutral. As a benchmark it's a measure of language understanding, but what makes it valuable in production is that it's a reusable *tool*. The main use I'd reach for is hallucination detection: treat the source document as the premise and each generated sentence as the hypothesis, and anything not entailed gets flagged. I ran this on a summarisation case and it got five of five — three faithful sentences at 0.977 entailment and above, a sentence saying revenue fell when it rose as contradiction at 0.989, and a fabricated forward-looking claim as neutral at 0.997. That three-way split is operationally useful in a way a binary check isn't: contradiction is an urgent bug, neutral is a hallucination, and only entailment is safe unreviewed. It's also what closes the gap that ROUGE and BERTScore leave — both are blind to hallucination because they measure overlap of form. The second use is zero-shot classification, which is literally an NLI model looped over hypothesis templates. And the third is validating augmented training data." }] },
     { level: "Core", q: "When does text augmentation help, and when does it hurt?",
       strong: "Helps at a few hundred examples per class; hurts whenever the transformation silently changes the label.",
-      answer: [{ t: "p", text: "It helps when you're genuinely data-limited — a few hundred examples per class — and the gains fade to essentially nothing by tens of thousands, where the model has already seen the variation you're synthesising. It hurts whenever the transformation changes the label without telling you, and that's more common than people assume. I ran naive WordNet synonym replacement on three sentences and two came back corrupted: 'service' became 'Robert William Service', the Canadian poet, and 'product' became 'Cartesian product'. WordNet lists every sense including proper nouns, and the method has no idea which one is in play. Train on those with the original sentiment labels and you're teaching falsehoods. The task matters too: random deletion is usually fine for topic classification, where the signal is spread across many words, and catastrophic for sentiment, where deleting one word like 'terrible' inverts the label. Word swapping destroys NER entirely because span offsets are part of the annotation. So my approach is: check whether it's actually a data-quantity problem first, because targeted collection beats augmentation when failures are concentrated; prefer back-translation or contextual insertion over EDA; and never, under any circumstances, augment the validation or test set." }] },
+      answer: [{ t: "p", text: "It helps when you are genuinely short of data, a few hundred examples per class, and the gains fade by tens of thousands, where the model has already seen the variation you are synthesising. It hurts whenever the transformation changes the label without telling you, and that is more common than people assume. I ran WordNet synonym replacement on three sentences, three times each, and a third of the results were corrupted: 'service' in a restaurant review became 'divine service', and 'product' became 'Cartesian product'. WordNet lists every sense, and the method has no idea which one is in play. Train on those with the original sentiment labels and you are teaching falsehoods. The task matters too: random deletion is usually fine for topic classification, where the signal is spread across many words, and catastrophic for sentiment, where deleting one word like 'terrible' changes the label. Word swapping destroys NER because span offsets are part of the annotation. So my approach is: check whether it is a data-quantity problem first, because targeted collection beats augmentation when failures are concentrated; prefer back-translation; filter the results with an entailment model and read a sample, because the filter misses some; and never augment the validation or test set." }] },
     { level: "Senior", q: "How would you build a hallucination detector for a summarisation system?",
       strong: "Sentence-level NLI against the source, with the three classes routed differently.",
       answer: [{ t: "p", text: "Split the generated summary into sentences and run each one as a hypothesis against the source document as premise, using an MNLI-trained model — MNLI rather than SNLI because the genre diversity transfers better to real documents. Then route by class rather than thresholding a single score, because the three classes mean different things operationally. Contradiction is the urgent case: the summary asserts something the source denies, and that's a bug worth alerting on. Neutral is the common hallucination — a plausible claim the source simply doesn't support, like a forward-looking statement in a report about past results — and those get flagged for review or dropped. Only entailment ships unreviewed. In my measurements that separation was clean: faithful sentences at 0.977 and above, a contradiction at 0.989, a fabricated forecast at 0.997 neutral. There are two practical complications. First, long sources exceed the model's context, so you need to retrieve the relevant passage per claim rather than passing the whole document — which makes this a retrieval problem too, and a retrieval miss looks exactly like a hallucination. Second, the entailment threshold is a product decision, same as the abstention threshold in QA: it trades false alarms against missed hallucinations, and the right point depends on whether a reviewer is in the loop. I'd also report the entailment rate as a headline metric alongside ROUGE, because it measures the thing ROUGE structurally cannot." }] }

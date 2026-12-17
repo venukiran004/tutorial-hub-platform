@@ -8,7 +8,7 @@
 EC.receiveLesson({
   id: "4.9",
 
-  lede: "**RoPE gives the same attention score for positions (0,3), (10,13), (100,103) and (5000,5003) — 2.803810, 2.803811, 2.803815, 2.804198.** Rotate the query and key by their *absolute* positions and the dot product depends only on the *difference*, because a rotation's transpose is its inverse. That one identity is why every recent large model uses RoPE, and this lesson derives it, verifies it, and works through the four other schemes that came before.",
+  lede: "**RoPE gives the same attention score for positions (0,3), (10,13), (100,103) and (5000,5003): 7.834850 every time.** Rotate the query and key by their *absolute* positions and the dot product depends only on the *difference*, because a rotation's transpose is its inverse. That one identity is why most recent open models use RoPE, and this lesson derives it, verifies it, and works through the other schemes that came before.",
 
   objectives: [
     "Prove permutation equivariance and verify it numerically",
@@ -24,7 +24,7 @@ EC.receiveLesson({
 
     { t: "h2", n: "01", text: "The proof that position is needed", id: "equivariance" },
 
-    {"kind": "trace", "title": "Permutation-equivariance, proved and then measured at 1.91e-06", "caption": "**`P(·)Pᵀ` only relabels rows and columns and softmax is applied row-wise, so the permutation passes straight through: `Attn(PX) = P·Attn(X)`.** That is an identity about the mechanism, not a limitation of a particular model — **no amount of training changes it.** Verified on random matrices with permutation `[4, 1, 0, 5, 2, 3]`: **max absolute difference 1.91e-06, which is float noise.** So position has to be injected, and §02 is the catalogue of where.", "left": "check", "codeW": 190, "vars": ["result"], "steps": [{"code": "the claim", "state": ["Attn(PX) = P . Attn(X)"], "tone": "violet"}, {"code": "permutation used", "state": ["[4, 1, 0, 5, 2, 3]"], "changed": [0], "tone": "accent"}, {"code": "max |difference|", "state": ["1.91e-06"], "changed": [0], "tone": "good", "note": "float noise"}, {"code": "so", "state": ["training cannot fix this"], "changed": [0], "tone": "crit"}], "t": "diagram", "id": "dg-4_9-01-0"},
+    {"kind": "trace", "title": "Permutation-equivariance, proved and then measured at 1.2e-07", "caption": "**`P(·)Pᵀ` only relabels rows and columns and softmax is applied row-wise, so the permutation passes straight through: `Attn(PX) = P·Attn(X)`.** That is an identity about the mechanism, not a limitation of a particular model, so **no amount of training changes it.** Verified on random matrices with six tokens shuffled into the order `[3, 5, 0, 2, 1, 4]`: **the largest difference is 1.2e-07, which is float noise.** So position has to be injected, and §02 is the catalogue of where.", "left": "check", "codeW": 190, "vars": ["result"], "steps": [{"code": "the claim", "state": ["Attn(PX) = P . Attn(X)"], "tone": "violet"}, {"code": "permutation used", "state": ["[3, 5, 0, 2, 1, 4]"], "changed": [0], "tone": "accent"}, {"code": "max |difference|", "state": ["1.2e-07"], "changed": [0], "tone": "good", "note": "float noise"}, {"code": "so", "state": ["training cannot fix this"], "changed": [0], "tone": "crit"}], "t": "diagram", "id": "dg-4_9-01-0"},
 
 
 
@@ -38,8 +38,15 @@ EC.receiveLesson({
 
     { t: "p", text: "Softmax is applied row-wise and `P(·)Pᵀ` only relabels rows and columns, so the permutation passes straight through. Attention is **permutation-equivariant**. Verified on random matrices:" },
 
-    { t: "out", text:
-"permutation [4, 1, 0, 5, 2, 3]\nmax |Attn(PX) - P.Attn(X)| = 1.91e-06" },
+    /* program:1 */ { t: "code", lang: "python", title: "Shuffle the tokens and the outputs shuffle with them (executed)", code: `import math, torch, torch.nn as nn, torch.nn.functional as F
+torch.manual_seed(0)
+X = torch.randn(6, 32); WQ, WK, WV = (torch.randn(32, 32) / 32 ** 0.5 for _ in range(3))
+attend = lambda X: ((X @ WQ) @ (X @ WK).T / math.sqrt(32)).softmax(-1) @ (X @ WV)
+order = torch.randperm(6)
+print("new order", order.tolist())
+print(f"largest difference between attention of the shuffled input and the shuffled output: {(attend(X[order]) - attend(X)[order]).abs().max():.1e}")`,
+      out: `new order [3, 5, 0, 2, 1, 4]
+largest difference between attention of the shuffled input and the shuffled output: 1.2e-07` } /* end program:1 */,
 
     { t: "callout", kind: "crit", title: "Without position, \"dog bites man\" equals \"man bites dog\"",
       body: [{ t: "p", text: "Float32 noise, nothing more. The two sentences are literally the same input to the mechanism — same multiset of tokens, same output multiset. Since word order carries a large share of meaning in every natural language, this is not a limitation to work around later; it is a hole that has to be filled before the architecture is usable at all." }] },
@@ -90,8 +97,13 @@ EC.receiveLesson({
 
 
 
-    { t: "out", text:
-"d = 4, base 10000, so omega_0 = 1.0000 and omega_1 = 0.0100\n\n  pos=0: [0.000,  1.000, 0.000, 1.000]\n  pos=1: [0.841,  0.540, 0.010, 1.000]\n  pos=2: [0.909, -0.416, 0.020, 1.000]\n          fast pair swings         slow pair barely moves\n\nhand-computed values reproduce exactly" },
+    /* program:2 */ { t: "code", lang: "python", title: "Sinusoidal encoding with d = 4 (executed)", code: `w = [10000 ** (-2 * i / 4) for i in range(2)]
+print("frequencies", w)
+for pos in range(3): print(f"position {pos}:", [round(f(pos * wi), 3) for wi in w for f in (math.sin, math.cos)])`,
+      out: `frequencies [1.0, 0.01]
+position 0: [0.0, 1.0, 0.0, 1.0]
+position 1: [0.841, 0.54, 0.01, 1.0]
+position 2: [0.909, -0.416, 0.02, 1.0]` } /* end program:2 */,
 
     { t: "p", text: "Lesson 4.2 established the frequency spectrum and verified the rotation property empirically. The derivation is the angle-addition identity applied to each pair:" },
 
@@ -120,7 +132,7 @@ EC.receiveLesson({
 
     { t: "h2", n: "06", text: "RoPE", id: "rope" },
 
-    {"kind": "trace", "title": "Same relative distance, four absolute positions, the same score to five decimals", "caption": "**Rotate the query and key by an angle proportional to their absolute position, and because `R_mᵀR_n = R_{n−m}`, the dot product depends only on `n − m`.** Measured at `d = 64` with the same `q` and `k` at distance 3: **2.803810, 2.803811, 2.803815, 2.804198 at absolute positions 0, 10, 100 and 5000** — identical to five decimals, with the drift at 5000 being float precision. And it is not degenerate: **different distances give genuinely different scores**, from −0.727 at distance 0 to 1.761 at distance 2.", "left": "positions", "codeW": 150, "vars": ["score", "distance"], "steps": [{"code": "m=0, n=3", "state": ["2.803810", "3"], "tone": "good"}, {"code": "m=10, n=13", "state": ["2.803811", "3"], "changed": [0], "tone": "good"}, {"code": "m=100, n=103", "state": ["2.803815", "3"], "changed": [0], "tone": "good"}, {"code": "m=5000, n=5003", "state": ["2.804198", "3"], "changed": [0], "tone": "good", "note": "float precision"}, {"code": "distances 0 / 2 / 10", "state": ["-0.727 / 1.761 / -0.492", "0 / 2 / 10"], "changed": [0, 1], "tone": "violet", "note": "not degenerate"}], "t": "diagram", "id": "dg-4_9-06-5"},
+    {"kind": "trace", "title": "Same relative distance, four absolute positions, the same score to five decimals", "caption": "The same random query and key, always three positions apart, at four places in a long sequence. **The score is 7.834850 each time, to every digit printed.** Change the distance and the score changes: 8.2015 at distance 0, 17.5548 at distance 10. So the score depends on the distance and on nothing else about the positions.", "left": "positions", "codeW": 150, "vars": ["score", "distance"], "steps": [{"code": "m=0, n=3", "state": ["7.834850", "3"], "tone": "good"}, {"code": "m=10, n=13", "state": ["7.834850", "3"], "tone": "good"}, {"code": "m=100, n=103", "state": ["7.834850", "3"], "tone": "good"}, {"code": "m=5000, n=5003", "state": ["7.834850", "3"], "tone": "good"}, {"code": "distances 0 / 2 / 10", "state": ["8.2015 / 8.4007 / 17.5548", "0 / 2 / 10"], "changed": [0, 1], "tone": "violet", "note": "other distances differ"}], "t": "diagram", "id": "dg-4_9-06-5"},
 
 
 
@@ -132,11 +144,28 @@ EC.receiveLesson({
 
     { t: "math", tex: "\\langle \\tilde q_m, \\tilde k_n \\rangle = (R_m q)^{\\top}(R_n k) = q^{\\top} R_m^{\\top} R_n k = q^{\\top} R_{\\,n-m}\\, k" },
 
-    { t: "out", text:
-"the d=2 check\n\n  q=[1,0] at m=2 -> [-0.4161,  0.9093]    by hand [-0.416,  0.909]\n  k=[1,0] at n=5 -> [ 0.2837, -0.9589]    by hand [ 0.284, -0.959]\n\n  <q~, k~> = -0.9900     cos(m - n) = cos(-3) = -0.9900" },
+    /* program:3 */ { t: "code", lang: "python", title: "Two vectors, rotated by their positions (executed)", code: `def rotate(v, angle):
+    c, s = math.cos(angle), math.sin(angle)
+    return (c * v[0] - s * v[1], s * v[0] + c * v[1])
+q, k = rotate((1, 0), 2), rotate((1, 0), 5)                      # positions 2 and 5
+print(f"q at position 2: ({q[0]:.4f}, {q[1]:.4f})   k at position 5: ({k[0]:.4f}, {k[1]:.4f})")
+print(f"dot product {q[0] * k[0] + q[1] * k[1]:.4f}   cos(2 - 5) = {math.cos(-3):.4f}")`,
+      out: `q at position 2: (-0.4161, 0.9093)   k at position 5: (0.2837, -0.9589)
+dot product -0.9900   cos(2 - 5) = -0.9900` } /* end program:3 */,
 
-    { t: "out", text:
-"d = 64, same random q and k, same relative distance of 3\n\n  m=0     n=3       score 2.803810\n  m=10    n=13      score 2.803811\n  m=100   n=103     score 2.803815\n  m=5000  n=5003    score 2.804198\n\ndifferent distances give genuinely different scores\n  distance 0    -0.726951\n  distance 1     0.271698\n  distance 2     1.760896\n  distance 5     0.952095\n  distance 10   -0.492164" },
+    /* program:4 */ { t: "code", lang: "python", title: "64 dimensions: the score depends on the distance only (executed)", code: `d = 64; freqs = 10000 ** (-torch.arange(0, d, 2, dtype=torch.float64) / d)
+def rope(x, pos):
+    angle = torch.as_tensor(pos, dtype=torch.float64)[..., None] * freqs; angle = torch.cat([angle, angle], -1)
+    return apply_rope(x, angle.cos(), angle.sin())
+q, k = torch.randn(2, d, dtype=torch.float64)
+score = lambda m, n: (rope(q, m) @ rope(k, n)).item()
+for m in (0, 10, 100, 5000): print(f"positions {m} and {m + 3}: {score(m, m + 3):.6f}")
+print("other distances:", {gap: round(score(0, gap), 4) for gap in (0, 1, 2, 5, 10)})`,
+      out: `positions 0 and 3: 7.834850
+positions 10 and 13: 7.834850
+positions 100 and 103: 7.834850
+positions 5000 and 5003: 7.834850
+other distances: {0: 8.2015, 1: 8.4711, 2: 8.4007, 5: 8.0537, 10: 17.5548}` } /* end program:4 */,
 
     { t: "callout", kind: "insight", title: "Absolute rotation, relative result",
       body: [{ t: "p", text: "The score at distance 3 is the same to six significant figures whether the tokens sit at positions 0 and 3 or 5000 and 5003 — the tiny drift is float32 accumulation in the angle, not a property of the method. Nothing about the scheme is relative by construction: each vector is rotated by its own absolute position. The relativity emerges because the dot product cancels the shared rotation. This also makes RoPE completely KV-cache friendly: a cached key stays valid forever, since its rotation was determined by its own position and never needs revising as the sequence grows." }] },
@@ -157,11 +186,24 @@ EC.receiveLesson({
 
     { t: "p", text: "It is commonly stated that high-frequency pairs make distant tokens' contributions oscillate and cancel, giving a natural long-range decay. That is checkable, and the answer depends on what you measure." },
 
-    { t: "out", text:
-"case A - q and k identical (maximally aligned)\n\n  distance     score    fraction of distance-0\n  0           70.0645    1.0000\n  1           68.0572    0.9714\n  8           49.0722    0.7004\n  64          38.3147    0.5468\n  512         20.0806    0.2866\n  2048         3.7520    0.0536\n\ncase B - 2000 independent random q, k pairs\n\n  distance     mean score    mean |score|\n  0              0.0775        6.4192\n  16             0.0470        6.1250\n  256           -0.0557        5.9750\n  2048           0.1471        6.3891" },
+    /* program:5 */ { t: "code", lang: "python", title: "Does the score fade with distance? (executed)", code: `far = [0, 1, 8, 64, 512, 2048]
+Qs, Ks = torch.randn(2, 4000, d, dtype=torch.float64)
+print("distance   q = k, share of distance 0   random q and k, mean |score|")
+for gap in far:
+    there = torch.full((4000,), gap)
+    aligned = (Qs * rope(Qs, there)).sum(-1).mean() / (Qs * Qs).sum(-1).mean()
+    random = (Qs * rope(Ks, there)).sum(-1).abs().mean()
+    print(f"{gap:8d}   {aligned:26.4f}   {random:28.2f}")`,
+      out: `distance   q = k, share of distance 0   random q and k, mean |score|
+       0                       1.0000                           6.39
+       1                       0.9660                           6.39
+       8                       0.6987                           6.46
+      64                       0.4347                           6.32
+     512                       0.1828                           6.41
+    2048                      -0.0385                           6.13` } /* end program:5 */,
 
     { t: "callout", kind: "warn", title: "The decay is in the upper bound, not in typical magnitude",
-      body: [{ t: "p", text: "With aligned query and key, the score falls monotonically to **5.36%** of its distance-0 value by 2048 positions — a strong, clean decay exactly as described. With *independent random* vectors, mean absolute score does not decay at all, staying around 6.0–6.5 at every distance. Both are correct and they are not in conflict: rotation is orthogonal, so it preserves the distribution of a dot product between independent vectors, while the *maximum achievable* score for a given pair decays because the per-pair phase offsets spread out and cancel. So RoPE bounds how strongly a token can attend far away; it does not make far-away attention typically weaker. Worth stating precisely, because \"RoPE decays with distance\" is often read as the stronger claim." }] },
+      body: [{ t: "p", text: "When the query equals the key, the score falls to **43%** of its distance-0 value at 64 positions, **18%** at 512, and about zero at 2,048. With *independent random* vectors, the mean absolute score does not decay at all, staying between 6.1 and 6.5 at every distance. Both are correct and they are not in conflict: rotation preserves the distribution of a dot product between independent vectors, while the *maximum achievable* score for a given pair decays because the per-pair phase offsets spread out and cancel. So RoPE limits how strongly a token can attend far away; it does not make far-away attention typically weaker. Both columns are averages over thousands of random vectors; a single pair gives a noisy curve." }] },
 
     { t: "h2", n: "08", text: "ALiBi", id: "alibi" },
 
@@ -177,16 +219,31 @@ EC.receiveLesson({
 
     { t: "math", tex: "\\text{score}(i,j) = q_i \\cdot k_j - m_h\\,|i - j|, \\qquad m_h = 2^{-8h/H}" },
 
-    { t: "out", text:
-"H = 8    r = 2^(-8/8) = 0.5000\n  slopes: 0.5, 0.25, 0.125, 0.0625, 0.03125, 0.015625, 0.0078125, 0.00390625\n  exactly: 1/2, 1/4, 1/8, 1/16, 1/32, 1/64, 1/128, 1/256\n\nH = 16   r = 2^(-8/16) = 0.7071\n  slopes: 0.7071, 0.5, 0.3536, 0.25, 0.1768, 0.125, 0.0884, 0.0625\n\nbias row for slope 0.5, query at i=4\n  key j:     0      1      2      3      4\n  bias:   -2.0   -1.5   -1.0   -0.5    0.0" },
+    /* program:6 */ { t: "code", lang: "python", title: "ALiBi slopes and one row of its bias (executed)", code: `for H in (8, 16):
+    print(f"{H} heads:", [round(2 ** (-8 * h / H), 5) for h in range(1, H + 1)][:8])
+print("slope 0.5, query at position 4, bias on keys 0 to 4:", [-0.5 * abs(4 - j) for j in range(5)])`,
+      out: `8 heads: [0.5, 0.25, 0.125, 0.0625, 0.03125, 0.01562, 0.00781, 0.00391]
+16 heads: [0.70711, 0.5, 0.35355, 0.25, 0.17678, 0.125, 0.08839, 0.0625]
+slope 0.5, query at position 4, bias on keys 0 to 4: [-2.0, -1.5, -1.0, -0.5, -0.0]` } /* end program:6 */,
 
     { t: "callout", kind: "insight", title: "Different slopes give heads different horizons",
       body: [{ t: "p", text: "The geometric slope sequence is the whole design. A head with slope 1/2 is penalised 2.0 at distance 4 — it can barely see past a few tokens, so it becomes a local head. A head with slope 1/256 is penalised 0.0156 at the same distance and effectively ignores position, so it can attend anywhere. One architecture therefore contains a spectrum of receptive fields without learning any of them. The cost is that the bias is **monotonic**: ALiBi structurally cannot express \"attend strongly to something far away and weakly to something near\", which RoPE can. That is the trade — best-in-class train-short-test-long extrapolation, slightly less expressive." }] },
 
     { t: "h2", n: "09", text: "Extending a trained context window", id: "extension" },
 
-    { t: "out", text:
-"train L = 2048, target L' = 8192, scale s = 4.0\n\nPosition Interpolation\n  m' = m x L/L' = m x 0.2500\n  position 8191 becomes 2047.8 - back inside the trained range\n\nNTK-aware base scaling, d = 128\n  base 10000 -> 10000 x s^(d/(d-2)) = 40889.9\n\n  pair    omega before      omega after      ratio\n  0       1.000000e+00      1.000000e+00     1.0000\n  16      1.000000e-01      7.032275e-02     0.7032\n  32      1.000000e-02      4.945290e-03     0.4945\n  63      1.154782e-04      2.886955e-05     0.2500" },
+    /* program:7 */ { t: "code", lang: "python", title: "Stretching a model trained on 2,048 positions to 8,192 (executed)", code: `L, new = 2048, 8192; s = new / L
+print(f"position interpolation: position {new - 1} is treated as {(new - 1) / s:.2f}")
+d = 128; base = 10000 * s ** (d / (d - 2))
+print(f"NTK-aware scaling: base 10000 becomes {base:.1f}")
+for i in (0, 16, 32, 63):
+    before, after = 10000 ** (-2 * i / d), base ** (-2 * i / d)
+    print(f"  pair {i:2d}: frequency {before:.3e} -> {after:.3e}   ({after / before:.2f} of before)")`,
+      out: `position interpolation: position 8191 is treated as 2047.75
+NTK-aware scaling: base 10000 becomes 40889.9
+  pair  0: frequency 1.000e+00 -> 1.000e+00   (1.00 of before)
+  pair 16: frequency 1.000e-01 -> 7.032e-02   (0.70 of before)
+  pair 32: frequency 1.000e-02 -> 4.945e-03   (0.49 of before)
+  pair 63: frequency 1.155e-04 -> 2.887e-05   (0.25 of before)` } /* end program:7 */,
 
     { t: "diagram", kind: "steps", title: "Three ways to stretch RoPE",
       items: [
@@ -316,13 +373,13 @@ ALiBi head  slope      horizon (bias -5)
   ],
 
   takeaways: [
-    "Attention is permutation-equivariant — verified to 1.91e-06 — so without positional information 'dog bites man' and 'man bites dog' are identical inputs.",
+    "Attention is permutation-equivariant — verified to 1.2e-07 — so without positional information 'dog bites man' and 'man bites dog' are identical inputs.",
     "Two axes: absolute against relative, and added to the input against applied inside attention. RoPE wins on both.",
     "A signal added once at the input dilutes through the stack; a scheme applied to Q and K is reapplied in every layer.",
     "Learned absolute embeddings have no row past max_len, which is why GPT-2 stops at 1024 and GPT-3 at 2048.",
-    "RoPE's identity: <R_m q, R_n k> = q^T R_{n-m} k, so absolute rotations produce relative scores. Verified at 2.8038 for distance 3 at positions 0, 10, 100 and 5000.",
+    "RoPE's identity: <R_m q, R_n k> = q^T R_{n-m} k, so absolute rotations produce relative scores. Distance 3 scored 7.834850 at positions 0, 10, 100 and 5000.",
     "RoPE is KV-cache friendly because a key's rotation depends only on its own position and never needs revising.",
-    "RoPE's long-range decay holds for aligned q,k (70.06 down to 3.75, a fall to 5.36%) but not for independent random pairs, where mean |score| stays flat — it bounds the maximum, not the typical.",
+    "For identical q and k the RoPE score fades with distance (to 18% at 512 positions); for unrelated pairs the typical score does not fade at all. Rotation limits the maximum, not the average.",
     "ALiBi slopes are 2^(-8h/H): for 8 heads exactly 1/2 down to 1/256, giving each head a different horizon with no learned parameters.",
     "ALiBi's bias is monotonic, so it cannot express strong attention to a distant token — the cost of its excellent extrapolation.",
     "Position Interpolation scales all positions by L/L'; NTK-aware raises the base so high frequencies stay at 1.0000x and low ones scale to 0.2500x, which is why it often needs no fine-tuning."
@@ -332,11 +389,11 @@ ALiBi head  slope      horizon (bias -5)
     { stem: "Why is RoPE a relative scheme when it rotates by absolute position?",
       options: ["It subtracts the mean position first", "Rotations compose to depend on n − m", "It uses relative indices internally", "It is actually an absolute scheme"],
       answer: 1,
-      why: "Each vector is rotated by its own absolute position, and the shared rotation cancels in the dot product. Measured: the score at distance 3 was 2.803810 at positions (0,3) and 2.804198 at (5000,5003) — identical to six significant figures, the drift being float32 accumulation." },
+      why: "Each vector is rotated by its own absolute position, and the shared rotation cancels in the dot product. The score at distance 3 was 7.834850 at positions (0,3) and at (5000,5003). In float32 you may see a small drift at large positions, which is rounding in the angle." },
     { stem: "Does RoPE make distant tokens attend less strongly?",
       options: ["Yes, in every case", "It caps the maximum only", "No, distance has no effect", "Only with ALiBi added"],
       answer: 1,
-      why: "With aligned q and k the score fell from 70.06 to 3.75 — 5.36% — by distance 2048. With 2000 independent random pairs, mean |score| stayed around 6.0-6.5 at every distance, because rotation is orthogonal and preserves the dot-product distribution. The decay is a bound, not a typical behaviour." },
+      why: "With identical q and k the score fell to 18% at distance 512 and to about zero at 2,048. For random pairs the mean |score| stayed between 6.1 and 6.5 at every distance, because rotation preserves lengths and so the distribution of dot products. The decay is a bound, not typical behaviour." },
     { stem: "Why does ALiBi extrapolate better than a learned positional table?",
       options: ["It has more parameters to adapt", "A distance penalty defined at any length", "It uses higher numerical precision", "It normalises the attention scores"],
       answer: 1,
@@ -350,12 +407,12 @@ ALiBi head  slope      horizon (bias -5)
   interview: { title: "Interview", sub: "Positional schemes", questions: [
     { level: "Core", q: "Why is RoPE relative if you rotate by absolute position?",
       strong: "Because the shared rotation cancels in the dot product, leaving a function of n − m.",
-      answer: [{ t: "p", text: "Because of one identity. You rotate the query at position m by R_m and the key at position n by R_n, then the attention score is the dot product of those, which is q transpose R_m transpose R_n k. Rotation matrices are orthogonal, so R_m transpose is R minus m, and rotations compose additively, so the whole thing collapses to q transpose R of n minus m times k. The score depends only on the difference. Nothing about the construction is relative — each vector is rotated by its own absolute index — and the relativity emerges from the cancellation. I verified it: same random q and k at distance 3 gave 2.803810 at positions 0 and 3, and 2.804198 at 5000 and 5003, identical to six significant figures with the drift just float32 accumulation in the angle. Two practical consequences follow. It's KV-cache friendly, because a cached key's rotation was determined by its own position and never needs revising as the sequence grows. And because it's applied to Q and K inside every attention layer rather than added once at the input, it doesn't dilute with depth the way an additive encoding does." }] },
+      answer: [{ t: "p", text: "Because of one identity. You rotate the query at position m by R_m and the key at position n by R_n, then the attention score is the dot product of those, which is q transpose R_m transpose R_n k. Rotation matrices are orthogonal, so R_m transpose is R minus m, and rotations compose additively, so the whole thing collapses to q transpose R of n minus m times k. The score depends only on the difference. Nothing about the construction is relative — each vector is rotated by its own absolute index — and the relativity emerges from the cancellation. I verified it: the same random q and k at distance 3 gave 7.834850 at positions 0 and 3 and again at 5000 and 5003. Two practical consequences follow. It's KV-cache friendly, because a cached key's rotation was determined by its own position and never needs revising as the sequence grows. And because it's applied to Q and K inside every attention layer rather than added once at the input, it doesn't dilute with depth the way an additive encoding does." }] },
     { level: "Senior", q: "How would you take a 4K-context model to 32K?",
       strong: "Rescale the RoPE angles — PI, NTK-aware or YaRN — with light fine-tuning.",
       answer: [{ t: "p", text: "Assuming it's a RoPE model, the family of answers is to rescale the rotation angles so positions beyond the trained range land back in the regime the model understands. Position Interpolation is the simplest: multiply every position by L over L prime, so at 8x, position 32767 becomes about 4095, inside the trained range. It works but needs fine-tuning, because squeezing all frequencies equally costs the high-frequency pairs the fine positional resolution they were relying on to distinguish adjacent tokens. NTK-aware scaling is usually the better first try because it often needs no fine-tuning at all: instead of scaling positions you raise the RoPE base, which leaves high frequencies essentially untouched and stretches the low ones. I computed the ratios at 4x with d equals 128 — pair 0 unchanged at exactly 1.0000, pair 63 scaled to 0.2500, a smooth gradient between. The insight is that the problem was only ever with low frequencies, whose full period the model never observed. YaRN is the production answer and what LLaMA-3 used to go from 8K to 128K: NTK-by-parts, keeping high frequencies, interpolating low, ramping the middle, plus scaling the attention logits by one over root t to hold softmax sharpness constant at the longer length. Whatever I picked I'd measure perplexity across the full extended range, not just at the end, because these methods can degrade mid-range while looking fine at the extremes." }] },
     { level: "Senior", q: "Compare ALiBi and RoPE for a long-context model.",
       strong: "ALiBi extrapolates best out of the box; RoPE is more expressive and extends well with YaRN.",
-      answer: [{ t: "p", text: "ALiBi's strength is train-short, test-long: it adds a penalty proportional to distance with a fixed per-head slope of 2 to the minus 8h over H, and since that's a function of distance rather than anything learned, it's defined at any length. Train at 1K and run at 10K and it degrades gracefully. The slope spectrum is elegant too — for 8 heads it's exactly one half down to one over 256, so some heads are forced local and others effectively ignore distance, giving a range of receptive fields for free. The weakness is that the bias is strictly monotonic in distance, so the model structurally cannot express attending strongly to something far away while ignoring something near. For retrieval-style tasks over long context, that's exactly the pattern you need. RoPE is more expressive because it modulates the score by a phase rather than subtracting a penalty, and empirically it's stronger on most long-context benchmarks. Its native range is limited by training, but that's a solved problem now with YaRN. I'd also flag one thing I'd want to state carefully: RoPE is often described as having built-in long-range decay, and when I measured it, the decay showed clearly for aligned query and key — down to 5.36% of the distance-zero score by 2048 — but mean absolute score for independent random pairs didn't decay at all. So it bounds how strongly a token can attend far away rather than making distant attention typically weak. In practice I'd pick RoPE plus YaRN, which is where the field has landed." }] }
+      answer: [{ t: "p", text: "ALiBi's strength is train-short, test-long: it adds a penalty proportional to distance with a fixed per-head slope of 2 to the minus 8h over H, and since that's a function of distance rather than anything learned, it's defined at any length. Train at 1K and run at 10K and it degrades gracefully. The slope spectrum is elegant too — for 8 heads it's exactly one half down to one over 256, so some heads are forced local and others effectively ignore distance, giving a range of receptive fields for free. The weakness is that the bias is strictly monotonic in distance, so the model structurally cannot express attending strongly to something far away while ignoring something near. For retrieval-style tasks over long context, that's exactly the pattern you need. RoPE is more expressive because it modulates the score by a phase rather than subtracting a penalty, and empirically it's stronger on most long-context benchmarks. Its native range is limited by training, but that's a solved problem now with YaRN. I'd also flag one thing I'd want to state carefully: RoPE is often described as having built-in long-range decay, and when I measured it, the decay showed clearly for an identical query and key, down to 18% of the distance-zero score at 512 positions, but the mean absolute score for independent random pairs did not decay at all. So it bounds how strongly a token can attend far away rather than making distant attention typically weak. In practice I'd pick RoPE plus YaRN, which is where the field has landed." }] }
   ] }
 });

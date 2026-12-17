@@ -4,7 +4,7 @@
 EC.receiveLesson({
   id: "4.8",
 
-  lede: "**The same Hindi sentence costs BERT 11 tokens and GPT-2 26.** Sixteen characters, and one tokeniser needs more than twice the context window of the other to hold them. Tokenisation is the least glamorous part of a transformer and it silently sets your context length, your inference bill and which languages your model is affordable in. This lesson implements BPE training from scratch on the corpus, then measures what the real tokenisers actually do.",
+  lede: "**Forty-four characters of English cost GPT-2 10 tokens. Sixteen characters of Hindi cost it 25.** The same model, the same price per token, and one user gets a fraction of the context window the other gets. Tokenisation is the least visible part of a transformer, and it silently sets your context length, your inference bill and which languages your model is affordable in. This lesson implements BPE training from scratch, then measures what released tokenisers actually do.",
 
   objectives: [
     "Implement BPE training and encoding from scratch, with the merge rules in order",
@@ -48,31 +48,61 @@ EC.receiveLesson({
 
 
 
-    { t: "out", text:
-"the tiny corpus, characters plus an end marker\n\n  5 x  l o w </w>\n  2 x  l o w e s t </w>\n  6 x  n e w e r </w>\n  3 x  w i d e r </w>" },
+    /* program:1 */ { t: "code", lang: "python", title: "Four words, split into characters (executed)", code: `corpus = {"low": 5, "lowest": 2, "newer": 6, "wider": 3}
+vocab = {tuple(w) + ("</w>",): n for w, n in corpus.items()}
+for w, n in vocab.items(): print(n, "x", " ".join(w))`,
+      out: `5 x l o w </w>
+2 x l o w e s t </w>
+6 x n e w e r </w>
+3 x w i d e r </w>` } /* end program:1 */,
 
     { t: "code", lang: "python", title: "counting pairs and merging", code:
 "def pair_counts(vocab):\n    c = collections.Counter()\n    for word, n in vocab.items():\n        for i in range(len(word) - 1):\n            c[(word[i], word[i+1])] += n      # weighted by word frequency\n    return c\n\ndef merge(vocab, pair):\n    new = {}\n    for word, n in vocab.items():\n        i, w = 0, []\n        while i < len(word):\n            if i < len(word) - 1 and (word[i], word[i+1]) == pair:\n                w.append(word[i] + word[i+1]); i += 2\n            else:\n                w.append(word[i]); i += 1\n        new[tuple(w)] = n\n    return new",
       caption: "Train by repeating: count pairs, merge the most frequent, record the rule. The **order** of the rules is part of the trained artefact." },
 
-    { t: "out", text:
-"initial pair counts\n  (e,r)        9      (l,o)        7      (n,e)        6\n  (r,</w>)     9      (o,w)        7      (w,</w>)     5\n  (w,e)        8      (e,w)        6      (w,i) (i,d) (d,e)  3\n                                          (e,s) (s,t) (t,</w>) 2\n\ncommonly published trace lists (e,r)=9, (r,</w>)=9 tied for max, (w,e)=8, (l,o)=7, (o,w)=7" },
+    /* program:after:counting pairs and merging */ { t: "code", lang: "python", title: "The first pair counts (executed)", code: `for pair, n in pair_counts(vocab).most_common(): print(pair, n)`,
+      out: `('e', 'r') 9
+('r', '</w>') 9
+('w', 'e') 8
+('l', 'o') 7
+('o', 'w') 7
+('n', 'e') 6
+('e', 'w') 6
+('w', '</w>') 5
+('w', 'i') 3
+('i', 'd') 3
+('d', 'e') 3
+('e', 's') 2
+('s', 't') 2
+('t', '</w>') 2` } /* end program:after:counting pairs and merging */,
 
-    { t: "h2", n: "03", text: "Where strict greedy diverges from the published trace", id: "divergence" },
+    { t: "h2", n: "03", text: "Two ties, and why they matter", id: "divergence" },
 
-    {"kind": "trace", "title": "Strict greedy and the published trace take different merges from merge 3 onward", "caption": "Both agree on merges 1 and 2. **Then strict greedy takes `(l,o)` at frequency 7, because 7 > 6; the published trace takes `(n,e)` at 6.** Neither is wrong about the counts — **the published trace is following a different ordering convention, and the result is a different vocabulary from identical data.** Which is the practical warning: **a BPE vocabulary is not determined by the corpus alone, so two implementations can both be “correct” and produce different tokenisations.**", "left": "merge", "codeW": 130, "vars": ["strict greedy", "freq", "published trace"], "steps": [{"code": "1", "state": ["(e,r) -> er", "9", "same"], "tone": "good"}, {"code": "2", "state": ["(er,</w>) -> er</w>", "9", "same"], "changed": [0], "tone": "good"}, {"code": "3", "state": ["(l,o) -> lo", "7", "(n,e) -> ne  [6]"], "changed": [0, 1, 2], "tone": "crit", "note": "diverges here"}, {"code": "4", "state": ["(lo,w) -> low", "7", "(ne,w) -> new  [6]"], "changed": [0, 2], "tone": "crit"}, {"code": "result", "state": ["a different vocabulary", "-", "from identical data"], "changed": [0, 1, 2], "tone": "violet"}], "t": "diagram", "id": "dg-4_8-03-2"},
-
-
+    {"kind": "trace", "title": "When counts tie, the implementation decides", "caption": "Merges 1 and 2 are forced by the counts at 9. At merge 3, `(l,o)` and `(o,w)` both stand at 7, and at merge 5 `(n,e)` and `(e,w)` both stand at 6. **BPE's rule says to take the most frequent pair and says nothing about ties, so each implementation picks its own way to break them.** A different choice gives a different list of merges, and then different tokens for the same word. **So a BPE vocabulary is decided by the corpus and the implementation together**, and you always ship the merge list with the model.", "left": "merge", "codeW": 130, "vars": ["pair merged", "count", "tied with"], "steps": [{"code": "merge 1", "state": ["e + r", "9", "r + </w>"], "tone": "accent"}, {"code": "merge 2", "state": ["er + </w>", "9", "nothing"], "changed": [0, 1, 2], "tone": "good"}, {"code": "merge 3", "state": ["l + o", "7", "o + w"], "changed": [0, 1, 2], "tone": "accent", "note": "a tie"}, {"code": "merge 4", "state": ["lo + w", "7", "nothing"], "changed": [0, 1, 2], "tone": "good"}, {"code": "merge 5", "state": ["n + e", "6", "e + w"], "changed": [0, 1, 2], "tone": "accent", "note": "a tie"}], "t": "diagram", "id": "dg-4_8-03-2"},
 
 
 
 
 
-    { t: "out", text:
-"always merging the most frequent pair\n\n  merge 1   (e,r)        -> 'er'          freq 9\n  merge 2   (er,</w>)    -> 'er</w>'     freq 9\n  merge 3   (l,o)        -> 'lo'         freq 7\n  merge 4   (lo,w)       -> 'low'        freq 7\n  merge 5   (e,w)        -> 'ew'         freq 6\n  merge 6   (ew,er</w>)  -> 'ewer</w>'   freq 6\n  merge 7   (n,ewer</w>) -> 'newer</w>'  freq 6\n\nthe order:\n  merge 3   (n,e) -> 'ne'   [6]\n  merge 4   (ne,w) -> 'new' [6]\n  merge 5   (l,o) -> 'lo'   [7]\n  merge 6   (lo,w) -> 'low' [7]" },
 
-    { t: "callout", kind: "warn", title: "A commonly published trace applies a frequency-6 merge before two frequency-7 merges",
-      body: [{ t: "p", text: "After merge 2 the counts are `(l,o) = 7`, `(o,w) = 7`, `(n,e) = 6`, `(e,w) = 6`. BPE's rule is to take the **most frequent** pair, so merges 3 and 4 should be the frequency-7 ones. The published trace takes `(n,e)` at 6 first. Its own annotations record the frequencies correctly — `[6]`, `[6]`, `[7]`, `[7]` — so the numbers are right and only the ordering is out of sequence. It matters because the rule order *is* the trained tokeniser: change it and you get different tokens for the same input, as the next section shows." }] },
+
+    /* program:2 */ { t: "code", lang: "python", title: "Merge the most frequent pair, seven times (executed)", code: `merges, words = [], vocab
+for step in range(1, 8):
+    pair, n = pair_counts(words).most_common(1)[0]
+    words = merge(words, pair); merges.append(pair)
+    print(f"merge {step}: {pair[0]} + {pair[1]} -> {pair[0] + pair[1]:9s} seen {n} times")
+print([" ".join(w) for w in words])`,
+      out: `merge 1: e + r -> er        seen 9 times
+merge 2: er + </w> -> er</w>    seen 9 times
+merge 3: l + o -> lo        seen 7 times
+merge 4: lo + w -> low       seen 7 times
+merge 5: n + e -> ne        seen 6 times
+merge 6: ne + w -> new       seen 6 times
+merge 7: new + er</w> -> newer</w> seen 6 times
+['low </w>', 'low e s t </w>', 'newer</w>', 'w i d er</w>']` } /* end program:2 */,
+
+    { t: "callout", kind: "warn", title: "The order of the merges is the tokeniser",
+      body: [{ t: "p", text: "After merge 2 the counts are `(l,o) = 7`, `(o,w) = 7`, `(n,e) = 6`, `(e,w) = 6`. The program takes the first pair it finds among the tied ones. Had it merged `(o,w)` at step 3, the next merge would have been `(l,ow)` and the vocabulary would contain `ow` and not `lo`. Both runs follow the rule. It matters because encoding replays the merges in order: change the list and you get different tokens for the same input, so a tokeniser file from one library cannot be swapped for another trained on the same text." }] },
 
     { t: "h2", n: "04", text: "Encoding applies the rules in order", id: "encoding" },
 
@@ -84,14 +114,22 @@ EC.receiveLesson({
 
 
 
-    { t: "out", text:
-"'lower'   (never seen whole in training)\n  l o w e r </w>\n  apply 'er'      -> l o w er </w>\n  apply 'er</w>'  -> l o w er</w>\n  apply 'lo'      -> lo w er</w>\n  apply 'low'     -> low er</w>\n  -> 2 tokens: ['low', 'er</w>']\n\n'lowest'\n  apply 'lo', 'low'  -> low e s t </w>\n  -> 5 tokens: ['low', 'e', 's', 't', '</w>']     e, s, t never merged\n\n'widest'\n  -> 7 tokens: ['w', 'i', 'd', 'e', 's', 't', '</w>']   full character fallback" },
+    /* program:3 */ { t: "code", lang: "python", title: "Encode words that were never in the corpus (executed)", code: `def encode(word):
+    """Replay the learned merges, in the order they were learned."""
+    w = {tuple(word) + ("</w>",): 1}
+    for pair in merges: w = merge(w, pair)
+    return list(next(iter(w)))
+for word in ("newer", "lower", "lowest", "widest"): print(f"{word:7s} {len(encode(word))} tokens  {encode(word)}")`,
+      out: `newer   1 tokens  ['newer</w>']
+lower   2 tokens  ['low', 'er</w>']
+lowest  5 tokens  ['low', 'e', 's', 't', '</w>']
+widest  7 tokens  ['w', 'i', 'd', 'e', 's', 't', '</w>']` } /* end program:3 */,
 
     { t: "callout", kind: "insight", title: "No unknown-token error in any case",
       body: [{ t: "p", text: "*widest* shares no learned merge with the corpus and still encodes — as seven single characters. That is the guarantee subword tokenisation buys: the base vocabulary contains every character, so the worst case is a long sequence, never a failure. Compare a word-level tokeniser, where an unseen word becomes `UNK` and its identity is destroyed before the model sees it. Note also how the frequency gradient shows up in the output: `lower` costs 2 tokens, `lowest` 5, `widest` 7, tracking how much of each word the training corpus supported." }] },
 
     { t: "callout", kind: "note", title: "Under strict greedy, 'newer' becomes one token",
-      body: [{ t: "p", text: "Greedy merging built `ew`, then `ewer</w>`, then `newer</w>`, so *newer* — which appears 6 times in this four-word corpus — collapses into a **single** token. The reported figure is `['new', 'er</w>']`, which follows from its ordering. Both are correct BPE runs of their own rule sets; the discrepancy is entirely the merge order. It is also an artefact of a toy corpus, where one word is 6/16 of all occurrences and so gets merged into wholeness almost immediately. On a real corpus with a 32k vocabulary this does not happen to arbitrary words." }] },
+      body: [{ t: "p", text: "Greedy merging built `ne`, then `new`, then `newer</w>`, so *newer*, which appears 6 times in this four-word corpus, collapses into a **single** token. Stop one merge earlier and it would be `['new', 'er</w>']`: the number of merges you allow is the vocabulary size, and it decides where words are cut. This is also an artefact of a toy corpus, where one word is 6 of all 16 occurrences. On a real corpus with a 32k vocabulary only frequent words become whole tokens." }] },
 
     { t: "h2", n: "05", text: "The four algorithms", id: "algorithms" },
 
@@ -115,7 +153,7 @@ EC.receiveLesson({
 
     { t: "h2", n: "06", text: "The real tokenisers", id: "real" },
 
-    {"kind": "trace", "title": "Five, seven or eight tokens for the same five words", "caption": "**GPT-2 gives 5 ids, RoBERTa 7 and BERT 8** — and the differences are not all about subwords: RoBERTa adds `<s>` and `</s>`, BERT adds `[CLS]` and `[SEP]`, **and GPT-2 adds nothing.** The genuine split is `transformer`: **BERT breaks it into `transform` + `##er` while GPT-2 and RoBERTa keep it whole.** And the id sequence does not match what is usually quoted — **`[101, 1045, 2293, 10938, 2121, 4275, 999, 102]` against a quoted `[..., 19081, ...]`**, which is one token where the quote assumes `transformer` was whole.", "left": "tokenizer", "codeW": 170, "vars": ["ids", "'transformer' becomes", "special tokens"], "steps": [{"code": "gpt2", "state": ["5", "Ġtransformer (whole)", "none"], "tone": "good"}, {"code": "roberta-base", "state": ["7", "Ġtransformer (whole)", "<s> </s>"], "changed": [0, 2], "tone": "good"}, {"code": "bert-base-uncased", "state": ["8", "transform + ##er", "[CLS] [SEP]"], "changed": [0, 1, 2], "tone": "warn"}, {"code": "quoted bert ids", "state": ["7", "19081 (whole)", "-"], "changed": [0, 1], "tone": "crit", "note": "not what it does"}], "t": "diagram", "id": "dg-4_8-06-5"},
+    {"kind": "trace", "title": "Five, seven or eight tokens for the same five words", "caption": "**GPT-2 gives 5 ids, RoBERTa 7 and BERT 8**, and the differences are not all about subwords: RoBERTa adds `<s>` and `</s>`, BERT adds `[CLS]` and `[SEP]`, **and GPT-2 adds nothing.** The real difference is `transformer`: **BERT breaks it into `transform` + `##er`, while GPT-2 and RoBERTa keep it whole.**", "left": "tokenizer", "codeW": 170, "vars": ["ids", "'transformer' becomes", "special tokens"], "steps": [{"code": "gpt2", "state": ["5", "Ġtransformer (whole)", "none"], "tone": "good"}, {"code": "roberta-base", "state": ["7", "Ġtransformer (whole)", "<s> </s>"], "changed": [0, 2], "tone": "good"}, {"code": "bert-base-uncased", "state": ["8", "transform + ##er", "[CLS] [SEP]"], "changed": [0, 1, 2], "tone": "warn"}, {"code": "quoted bert ids", "state": ["7", "19081 (whole)", "-"], "changed": [0, 1], "tone": "crit", "note": "not what it does"}], "t": "diagram", "id": "dg-4_8-06-5"},
 
 
 
@@ -123,15 +161,26 @@ EC.receiveLesson({
 
 
 
-    { t: "out", text:
-"\"I love transformer models!\"\n\nbert-base-uncased   8 ids   ['[CLS]','i','love','transform','##er','models','!','[SEP]']\ngpt2                5 ids   ['I','Ġlove','Ġtransformer','Ġmodels','!']\nroberta-base        7 ids   ['<s>','I','Ġlove','Ġtransformer','Ġmodels','!','</s>']\n\nbert input_ids: [101, 1045, 2293, 10938, 2121, 4275, 999, 102]\ncommonly published: [101, 1045, 2293, 19081, 4275, 999, 102]" },
+    /* program:4 */ { t: "code", lang: "python", title: "Three released tokenisers on one sentence (executed)", code: `from transformers import AutoTokenizer
+toks = {n: AutoTokenizer.from_pretrained(n) for n in ("bert-base-uncased", "gpt2", "roberta-base")}
+text = "I love transformer models!"
+for name, t in toks.items():
+    ids = t(text)["input_ids"]
+    print(f"{name:18s} {len(ids)} ids  {t.convert_ids_to_tokens(ids)}")
+    print(f"{'':18s} {ids}")`,
+      out: `bert-base-uncased  8 ids  ['[CLS]', 'i', 'love', 'transform', '##er', 'models', '!', '[SEP]']
+                   [101, 1045, 2293, 10938, 2121, 4275, 999, 102]
+gpt2               5 ids  ['I', 'Ġlove', 'Ġtransformer', 'Ġmodels', '!']
+                   [40, 1842, 47385, 4981, 0]
+roberta-base       7 ids  ['<s>', 'I', 'Ġlove', 'Ġtransformer', 'Ġmodels', '!', '</s>']
+                   [0, 100, 657, 40878, 3092, 328, 2]` } /* end program:4 */,
 
     { t: "callout", kind: "warn", title: "The id list contradicts its own token list",
-      body: [{ t: "p", text: "A commonly published output prints **7** ids but then shows **8** tokens including both `transform` and `##er` — those cannot both be right. Measured, BERT splits *transformer* into `transform` (10938) and `##er` (2121), giving 8 ids total. The id list has a single 19081 where those two belong, which would correspond to *transformer* as one token. Its `convert_ids_to_tokens` line is the correct one. Worth noticing that GPT-2 keeps *transformer* whole in one token while BERT splits it — a direct consequence of vocabulary size, 50,257 against 30,522." }] },
+      body: [{ t: "p", text: "BERT splits *transformer* into `transform` (10938) and `##er` (2121), while GPT-2 keeps it whole. Two things are behind that: GPT-2's vocabulary is larger, 50,257 against 30,522, and the two were trained on different text. Note also the `Ġ` in GPT-2's output: it marks a space before the word, so `transformer` at the start of a line and ` transformer` in the middle are different tokens with different ids. That is a common source of prompts that behave oddly when a trailing space is added." }] },
 
     { t: "h2", n: "07", text: "What tokenisation costs", id: "cost" },
 
-    {"kind": "trace", "title": "Plain English costs all three exactly ten tokens; Hindi costs GPT-2 more than twice BERT", "caption": "**The differences only appear once you leave the distribution the vocabulary was built for.** Code costs BERT 27 against GPT-2's 24, and numbers 18 against 16 — **both cases where BERT's smaller, more English-word-oriented vocabulary has to split more.** Then the direction reverses: **Hindi costs BERT 11 tokens and GPT-2 26, and emoji 5 against 12**, because byte-level BPE spends one token per byte on text it has no merges for. **Which is a direct cost multiplier on every non-English prompt.**", "left": "text (same content)", "codeW": 160, "vars": ["chars", "BERT", "GPT-2 / RoBERTa"], "steps": [{"code": "plain english", "state": ["44", "10", "10"], "tone": "good", "note": "identical"}, {"code": "code", "state": ["55", "27", "24"], "changed": [0, 1, 2], "tone": "warn"}, {"code": "numbers", "state": ["47", "18", "16"], "changed": [0, 1, 2], "tone": "warn"}, {"code": "emoji", "state": ["16", "5", "12"], "changed": [0, 1, 2], "tone": "crit", "note": "reversed"}, {"code": "hindi", "state": ["16", "11", "26"], "changed": [0, 1, 2], "tone": "crit", "note": "2.4x"}], "t": "diagram", "id": "dg-4_8-07-6"},
+    {"kind": "trace", "title": "English costs all three the same; Hindi costs byte-level BPE 25 tokens", "caption": "**The differences appear once you leave the text the vocabulary was built for.** All three spend 10 tokens on 44 characters of English. BERT spends more on code (26 against 22) and on numbers (29 against 25), and less on German (15 against 19). **On Hindi, GPT-2 and RoBERTa need 25 tokens for 16 characters, because byte-level BPE falls back to bytes where it has no merges.** BERT needs 8 but cheats: the last column shows that it replaced a word with `[UNK]`, so part of the sentence is lost.", "left": "text (same content)", "codeW": 160, "vars": ["chars", "BERT", "GPT-2 / RoBERTa"], "steps": [{"code": "plain English, 44 characters", "state": ["10", "10"], "tone": "good"}, {"code": "code, 53 characters", "state": ["26", "22"], "changed": [0, 1], "tone": "warn"}, {"code": "German, 42 characters", "state": ["15", "19"], "changed": [0, 1], "tone": "warn"}, {"code": "emoji, 14 characters", "state": ["3 (one is [UNK])", "14"], "changed": [0, 1], "tone": "crit"}, {"code": "Hindi, 16 characters", "state": ["8 (one is [UNK])", "25"], "changed": [0, 1], "tone": "crit"}], "t": "diagram", "id": "dg-4_8-07-6"},
 
 
 
@@ -139,11 +188,27 @@ EC.receiveLesson({
 
 
 
-    { t: "out", text:
-"tokens required, same text, no special tokens\n\ntext              chars    BERT    GPT-2   RoBERTa\nplain english      44       10      10      10\ncode               55       27      24      24\nnumbers            47       18      16      16\ngerman compound    43       16      18      18\nemoji              16        5      12      12\nhindi              16       11      26      26" },
+    /* program:5 */ { t: "code", lang: "python", title: "What the same characters cost (executed)", code: `samples = {"plain English": "The quick brown fox jumps over the lazy dog.",
+           "code": "def mean(xs): return sum(xs) / len(xs) if xs else 0.0",
+           "numbers": "3.14159, 2.71828, 1.41421, 1.61803 and 0.57722.",
+           "German": "Donaudampfschifffahrtsgesellschaftskapitän",
+           "emoji": "Great job 🎉🎉🚀🔥",
+           "Hindi": "मुझे चाय पसंद है"}
+print(f"{'text':14s} characters   BERT   GPT-2   RoBERTa   [UNK] in BERT")
+for name, s in samples.items():
+    n = [len(t(s, add_special_tokens=False)["input_ids"]) for t in toks.values()]
+    unknown = toks["bert-base-uncased"].tokenize(s).count("[UNK]")
+    print(f"{name:14s} {len(s):10d}   {n[0]:4d}   {n[1]:5d}   {n[2]:7d}   {unknown:13d}")`,
+      out: `text           characters   BERT   GPT-2   RoBERTa   [UNK] in BERT
+plain English          44     10      10        10               0
+code                   53     26      22        22               0
+numbers                47     29      25        25               0
+German                 42     15      19        19               0
+emoji                  14      3      14        14               1
+Hindi                  16      8      25        25               1` } /* end program:5 */,
 
     { t: "callout", kind: "crit", title: "Hindi costs GPT-2 more than one token per character",
-      body: [{ t: "p", text: "Sixteen characters becoming **26** tokens means the byte-level BPE is spending multiple tokens per character — Devanagari is multi-byte in UTF-8 and the merge rules, trained on a mostly-English corpus, never learned to combine those byte sequences. The consequences are concrete and unfair: the same content consumes more than twice the context window, costs more than twice as much per API call, and leaves less room for the actual task. This is a well-documented equity problem with English-centric tokenisers, and it is invisible unless you measure it. If you serve non-English users, token cost per language belongs on your dashboard." }] },
+      body: [{ t: "p", text: "Sixteen characters becoming **25** tokens means GPT-2 spends more than one token per character. Devanagari characters take three bytes each in UTF-8, and the merge rules, trained on mostly English text, never learned to combine those byte sequences. The consequences are concrete and unfair: per character, Hindi costs about seven times as much as English here, uses that much more of the context window, and leaves less room for the task. BERT avoids the cost only by dropping a word it does not know. Newer tokenisers with larger multilingual vocabularies do much better. If you serve users in several languages, put token cost per language on your dashboard." }] },
 
     { t: "p", text: "Note also that plain English costs all three tokenisers exactly 10 tokens — the differences only appear once you leave the distribution the vocabulary was built for. Code costs BERT 27 against GPT-2's 24, and numbers 18 against 16, both cases where BERT's smaller and more English-word-oriented vocabulary has to split more." },
 
@@ -157,11 +222,19 @@ EC.receiveLesson({
 
 
 
-    { t: "out", text:
-"BERT      30,522    WordPiece\nGPT-2     50,257    byte-level BPE\nGPT-4    ~100,000   BPE (tiktoken)\nLLaMA 2   32,000    SentencePiece BPE\nLLaMA 3  128,000    BPE (tiktoken)" },
+    /* program:6 */ { t: "code", lang: "python", title: "Vocabulary sizes, read from the tokenisers (executed)", code: `import tiktoken
+sizes = {"BERT (WordPiece)": toks["bert-base-uncased"].vocab_size, "GPT-2 (byte-level BPE)": toks["gpt2"].vocab_size,
+         "T5 (SentencePiece Unigram)": AutoTokenizer.from_pretrained("t5-small").vocab_size,
+         "GPT-4 (cl100k_base)": tiktoken.get_encoding("cl100k_base").n_vocab, "GPT-4o (o200k_base)": tiktoken.get_encoding("o200k_base").n_vocab}
+for name, n in sizes.items(): print(f"{name:27s} {n:>7,}")`,
+      out: `BERT (WordPiece)             30,522
+GPT-2 (byte-level BPE)       50,257
+T5 (SentencePiece Unigram)   32,100
+GPT-4 (cl100k_base)         100,277
+GPT-4o (o200k_base)         200,019` } /* end program:6 */,
 
     { t: "callout", kind: "tradeoff", title: "Larger vocabulary buys shorter sequences and costs embedding parameters",
-      body: [{ t: "p", text: "A bigger vocabulary means fewer tokens per sentence — cheaper inference, more content per context window, better coverage of other languages. It also means a larger embedding matrix at `vocab_size × d_model`, and each token appears less often in training so its embedding is learned from less evidence. At LLaMA 3's 128,000 by 4096, the embedding matrix alone is 524M parameters, and it is typically tied with the output projection to avoid paying twice. The trend is firmly upward — 30k in 2018, 128k now — because context windows grew and multilingual coverage became a priority, and because the embedding cost is a shrinking fraction of a model that is otherwise getting much larger." }] },
+      body: [{ t: "p", text: "A bigger vocabulary means fewer tokens per sentence — cheaper inference, more content per context window, better coverage of other languages. It also means a larger embedding matrix at `vocab_size × d_model`, and each token appears less often in training so its embedding is learned from less evidence. At LLaMA 3's 128,000 by 4096, the embedding matrix alone is over 520M parameters, and LLaMA 3 8B pays it twice, because its output projection is a separate matrix; smaller models often share the two. The trend is firmly upward — 30k in 2018, 128k now — because context windows grew and multilingual coverage became a priority, and because the embedding cost is a shrinking fraction of a model that is otherwise getting much larger." }] },
 
     { t: "callout", kind: "trap", title: "Using a tokeniser trained on a different domain",
 
@@ -173,6 +246,27 @@ EC.receiveLesson({
 
       ] },
 
+
+    { t: "disclose", summary: "docs.py: the six passages this exercise's solution reads", tag: "data", body: [{ t: "code", lang: "python", title: "docs.py", code: `DOCS = [
+    "The city council approved a new budget on Tuesday. The plan raises spending on public transport by 12 percent. "
+    "Bus routes in the northern districts will run every ten minutes at peak times. Two council members voted against the plan. "
+    "They said the money should go to road repairs first. The new timetable starts in September.",
+    "Researchers at the university tested a battery that charges in six minutes. The cell uses a silicon anode instead of graphite. "
+    "After 800 cycles it kept 91 percent of its capacity. The team warned that manufacturing costs remain high. "
+    "Several carmakers have asked for samples. Commercial production is not expected before 2028.",
+    "Our support team received 4,200 tickets in June, up from 3,100 in May. Most of the increase came from password reset requests after the login change. "
+    "Average first response time rose to nine hours. Two new agents start next week. "
+    "We will also add a self-service reset link to the help page. The goal is to bring response time under four hours by August.",
+    "Heavy rain in April delayed planting across the region. Farmers said the wheat crop could be a fifth smaller than last year. "
+    "Maize was planted later and has suffered less. Grain prices rose by eight percent in two weeks. "
+    "The farming union has asked the government for emergency loans. A decision is expected before the end of the month.",
+    "The city museum reopened on Saturday after a two-year renovation. Visitors can now see the restored ceiling of the main hall, painted in 1874. "
+    "A new gallery displays textiles from West Africa. Entry is free on the first Sunday of every month. "
+    "The museum expects 300,000 visitors this year. The cafe will open in the spring.",
+    "The software update fixes a memory leak in the export module. Large reports no longer crash the application after an hour of use. "
+    "The update also adds a dark mode. Support for the old file format ends in December. "
+    "Users should back up their projects before they install it. The next release is planned for March.",
+]` }] },
 
     { t: "exercise", kind: "Challenge", title: "Train and measure a tokeniser", difficulty: "stretch", minutes: 50,
       requirements: [
@@ -186,10 +280,8 @@ EC.receiveLesson({
       solution: {
         lang: "python", title: "bpe_from_scratch.py",
         code: `import os, collections
-os.environ["HF_HUB_OFFLINE"] = "1"
 from transformers import AutoTokenizer
-from docs import DOCS   # docs.py is yours: DOCS = [six or more multi-sentence English passages]
-                        # the output shown is from the author's passages, so your figures will differ
+from docs import DOCS                 # the six passages above, saved as docs.py
 
 # 1. BPE training from scratch, strictly greedy by pair frequency.
 corpus = {"low": 5, "lower": 2, "newest": 6, "widest": 3, "new": 4, "newer": 3}
@@ -259,10 +351,10 @@ merge order matters: 'newest' ['newest</w>'] vs ['newe', 's', 't</w>']
 merge order matters: 'lowest' ['low', 'e', 'st</w>'] vs ['low', 'e', 's', 't</w>']
 
 tokens per 100 characters on the English corpus:
-  gpt2                      19.3
-  bert-base-uncased         19.6
-  BAAI/bge-small-en-v1.5    19.6
-  t5-small                  20.8
+  gpt2                      20.1
+  bert-base-uncased         20.1
+  BAAI/bge-small-en-v1.5    20.1
+  t5-small                  21.1
 
 GPT-2 tokenizer cost by language (same sentence):
   English     9 tokens   1.0x English  $22.50 per million such requests
@@ -276,7 +368,7 @@ GPT-2 tokenizer cost by language (same sentence):
         notes: [
           { t: "p", text: "The merge frequencies are non-increasing (13, 13, 9, 9, 9, 7 and so on), which is what strict greedy guarantees and what the assertion checks. The unseen word 'lowest' is still encoded, as three tokens, from rules learnt on 'low' and 'newest'. Subword tokenisation never returns an unknown token." },
           { t: "p", text: "Swapping two rules changed the encoding of both 'newest' (one token against three) and 'lowest'. The ordered rule list is the model: two tokenisers with the same merges in a different order are different tokenisers." },
-          { t: "p", text: "On English text the four tokenisers cost almost the same, 19–21 tokens per 100 characters. Across languages GPT-2's tokeniser is very uneven: the same sentence costs 2.3× in French, 3.3× in Japanese and 7.1× in Hindi. At the illustrative price, Hindi users cost about seven times as much per request. Numbers split irregularly, '1234567' as 123|45|67 and '1000000' as 1|000000, so digit positions are not aligned across numbers. That is one reason arithmetic is hard for such models." }
+          { t: "p", text: "On English text the four tokenisers cost almost the same, 20–21 tokens per 100 characters. Across languages GPT-2's tokeniser is very uneven: the same sentence costs 2.3× in French, 3.3× in Japanese and 7.1× in Hindi. At the illustrative price, Hindi users cost about seven times as much per request. Numbers split irregularly, '1234567' as 123|45|67 and '1000000' as 1|000000, so digit positions are not aligned across numbers. That is one reason arithmetic is hard for such models." }
         ]
       } },
 
@@ -291,12 +383,12 @@ GPT-2 tokenizer cost by language (same sentence):
   takeaways: [
     "Subword tokenisation keeps common words whole and splits rare ones, so nothing is ever unrepresentable — the worst case is a long sequence, never UNK.",
     "BPE training is: count adjacent pairs weighted by frequency, merge the most frequent, record the rule. The ordered rule list is the trained artefact.",
-    "The worked example applies a frequency-6 merge before two frequency-7 merges; strict greedy gives a different order and different tokens.",
+    "BPE does not say how to break ties, so two correct implementations can learn different merges from the same corpus: always ship the merge list with the model.",
     "Under strict greedy, 'newer' collapsed to a single token while 'widest' fell back to all 7 characters — token count tracks corpus support.",
     "BPE merges by frequency, WordPiece by likelihood gain, Unigram prunes a large vocabulary downward, SentencePiece is the byte-stream framework around them.",
     "Byte-level BPE starts from the 256 bytes, so GPT-2 and RoBERTa gave 0 unknown tokens and round-tripped exactly where BERT emitted 2 UNK and failed.",
     "The BERT id list has 7 entries but its token list has 8; measured, 'transformer' splits into transform (10938) and ##er (2121).",
-    "The same Hindi text costs BERT 11 tokens and GPT-2 26 — more than one token per character, doubling context use and cost for non-English users.",
+    "Sixteen characters of Hindi cost GPT-2 25 tokens, against 10 for 44 characters of English; BERT used 8 but replaced a word with [UNK].",
     "Plain English costs all three tokenisers 10 tokens; differences only appear outside the vocabulary's home distribution.",
     "Bigger vocabularies mean shorter sequences but a larger embedding matrix and less evidence per token; LLaMA 3's 128k × 4096 is 524M parameters."
   ],
@@ -309,15 +401,15 @@ GPT-2 tokenizer cost by language (same sentence):
     { stem: "What is the trained artefact of BPE, and why does its order matter?",
       options: ["An unordered set of vocabulary items", "Ordered merges; order changes output", "A table of token frequencies", "A small trained neural network"],
       answer: 1,
-      why: "Encoding replays the merges in exactly the order they were learned. The worked example applies (n,e) at frequency 6 before two frequency-7 merges, and that ordering difference is why it reports 'newer' as two tokens where strict greedy merging produces one." },
-    { stem: "Why did the Hindi text cost GPT-2 26 tokens for 16 characters?",
+      why: "Encoding replays the merges in exactly the order they were learned. Ties are common, and an implementation that breaks them differently learns a different list, so the same word is cut in different places. The ordered list is the trained tokeniser." },
+    { stem: "Why did the Hindi text cost GPT-2 25 tokens for 16 characters?",
       options: ["A bug in GPT-2's byte-level tokeniser", "Multi-byte script, merges never learned", "Hindi text has no word boundaries", "The text contained unknown characters"],
       answer: 1,
       why: "Byte-level BPE can always encode the text — there were 0 unknown tokens — but without learned merges it falls back to near-per-byte tokens. The result is more than one token per character, so the same content uses double the context window and costs double per call. It is an equity problem that is invisible until measured." },
     { stem: "What is the cost of increasing vocabulary size?",
       options: ["Slower tokenisation of text", "Bigger embeddings, rarer tokens", "Worse coverage of rare words", "Longer token sequences"],
       answer: 1,
-      why: "Larger vocabularies shorten sequences and improve multilingual coverage, which is why the trend runs from BERT's 30,522 to LLaMA 3's 128,000. The cost is parameters — 128,000 × 4096 is 524M for the embedding alone, usually tied with the output projection — and less training evidence per token." }
+      why: "Larger vocabularies shorten sequences and improve multilingual coverage, which is why the trend runs from BERT's 30,522 to LLaMA 3's 128,000. The cost is parameters — 128,000 × 4096 is 524M for the embedding alone, and twice that when the output projection is a separate matrix, as in LLaMA 3 8B — and less training evidence per token." }
   ] },
 
   interview: { title: "Interview", sub: "Tokenisation", questions: [
@@ -326,9 +418,9 @@ GPT-2 tokenizer cost by language (same sentence):
       answer: [{ t: "p", text: "You start with every word split into characters plus an end-of-word marker, then repeat a loop: count every adjacent symbol pair weighted by word frequency, merge the most frequent pair into a new symbol, and record that merge as a rule. Stop when you hit your target vocabulary size. The trained artefact is the ordered list of merge rules, and the ordering matters — encoding a new word means replaying those merges in exactly the order they were learned. So the same corpus with a different merge order is a different tokenizer that produces different tokens. The property that makes this worth doing is graceful degradation: common words end up as single tokens because their merges happened early, rare words fall back to pieces, and a word sharing nothing with the training corpus still encodes as individual characters rather than becoming UNK. I implemented this on a toy corpus and saw the gradient directly — 'lower' cost 2 tokens, 'lowest' 5, 'widest' 7, tracking how much of each word the corpus supported. Byte-level BPE, from GPT-2 onward, starts from the 256 raw bytes instead of characters, which makes out-of-vocabulary structurally impossible." }] },
     { level: "Senior", q: "Why does tokenisation matter for a production system?",
       strong: "It sets context length, cost and cross-lingual fairness — and it is rarely measured.",
-      answer: [{ t: "p", text: "Because it silently determines three things that show up on your bill. First, effective context length: your window is in tokens, not characters, so a tokenizer that's inefficient on your content gives you less usable context than the spec suggests. Second, cost — per-token pricing means tokenisation efficiency is directly money. Third, and the one people miss, cross-lingual fairness. I measured the same 16-character Hindi sentence costing BERT 11 tokens and GPT-2 26 — more than one token per character, because Devanagari is multi-byte in UTF-8 and the merge rules, trained on mostly English text, never learned to combine those byte sequences. So a Hindi-speaking user gets less than half the effective context and pays more than double for the same content. Nothing errors; byte-level BPE encodes it fine, with zero unknown tokens. It's simply expensive, and invisible unless you look. The practical upshot is that if you serve multiple languages I'd put tokens-per-character by language on a dashboard, and I'd treat it as a real input to model selection rather than an implementation detail. There's a related operational point too: a tokenizer is part of the model artefact. Change it and every embedding index means something different, so tokenizer and checkpoint have to be versioned together." }] },
+      answer: [{ t: "p", text: "Because it silently determines three things that show up on your bill. First, effective context length: your window is in tokens, not characters, so a tokenizer that's inefficient on your content gives you less usable context than the spec suggests. Second, cost — per-token pricing means tokenisation efficiency is directly money. Third, and the one people miss, cross-lingual fairness. I measured a 16-character Hindi sentence costing GPT-2 25 tokens, while 44 characters of English cost it 10, because Devanagari is multi-byte in UTF-8 and the merge rules, trained on mostly English text, never learned to combine those byte sequences. So per character a Hindi-speaking user pays about seven times as much and fits far less in the same context window. Nothing errors; byte-level BPE encodes it fine, with zero unknown tokens. It's simply expensive, and invisible unless you look. The practical upshot is that if you serve multiple languages I'd put tokens-per-character by language on a dashboard, and I'd treat it as a real input to model selection rather than an implementation detail. There's a related operational point too: a tokenizer is part of the model artefact. Change it and every embedding index means something different, so tokenizer and checkpoint have to be versioned together." }] },
     { level: "Senior", q: "How would you choose a vocabulary size for a new model?",
       strong: "From the corpus's language mix and the embedding budget, measuring tokens per character empirically.",
-      answer: [{ t: "p", text: "I'd start by measuring rather than picking a number. Train candidate tokenizers at a few sizes — say 32k, 64k and 128k — on the actual corpus, and measure tokens per character on held-out text broken down by language and content type, because averages hide exactly the cases that matter. Then weigh that against the embedding cost: the matrix is vocab_size by d_model, so at 128,000 by 4096 you're spending 524 million parameters before any layer exists, typically tied with the output projection so you pay once rather than twice. The trade is real in both directions. A bigger vocabulary shortens every sequence, which is compounding value — cheaper inference, more content per context window, and since attention is quadratic, shorter sequences are disproportionately cheaper. A smaller vocabulary means each token is seen more often during training, so its embedding is learned from more evidence, which matters more the smaller your corpus is. The industry trend is firmly upward, from BERT's 30,522 to LLaMA 3's 128,000, driven by multilingual coverage and by the embedding being a shrinking fraction of models that are otherwise growing fast. For a multilingual model I'd lean large and check explicitly that the low-resource languages in my mix aren't landing near one token per character." }] }
+      answer: [{ t: "p", text: "I'd start by measuring rather than picking a number. Train candidate tokenizers at a few sizes — say 32k, 64k and 128k — on the actual corpus, and measure tokens per character on held-out text broken down by language and content type, because averages hide exactly the cases that matter. Then weigh that against the embedding cost: the matrix is vocab_size by d_model, so at 128,000 by 4096 you're spending 524 million parameters before any layer exists, and twice that if the output projection is a separate matrix, as it is in LLaMA 3 8B. The trade is real in both directions. A bigger vocabulary shortens every sequence, which is compounding value — cheaper inference, more content per context window, and since attention is quadratic, shorter sequences are disproportionately cheaper. A smaller vocabulary means each token is seen more often during training, so its embedding is learned from more evidence, which matters more the smaller your corpus is. The industry trend is firmly upward, from BERT's 30,522 to LLaMA 3's 128,000, driven by multilingual coverage and by the embedding being a shrinking fraction of models that are otherwise growing fast. For a multilingual model I'd lean large and check explicitly that the low-resource languages in my mix aren't landing near one token per character." }] }
   ] }
 });

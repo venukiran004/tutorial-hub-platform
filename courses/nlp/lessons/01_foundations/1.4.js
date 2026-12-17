@@ -36,10 +36,15 @@ EC.receiveLesson({
 
 
 
-    { t: "out", text: `  Vocabulary: ["cat", "sat", "mat"]
-  "cat" -> [1, 0, 0]
-  "sat" -> [0, 1, 0]
-  "mat" -> [0, 0, 1]` },
+    /* program:1 */ { t: "code", lang: "python", title: "One-hot vectors and the distances between them (executed)", code: `import numpy as np
+words = ["cat", "sat", "mat"]
+E = np.eye(3)
+for w, v in zip(words, E): print(w, v.astype(int))
+print("cosine of any two:", E[0] @ E[1], E[0] @ E[2], E[1] @ E[2], "  distance:", np.linalg.norm(E[0] - E[1]).round(4))`,
+      out: `cat [1 0 0]
+sat [0 1 0]
+mat [0 0 1]
+cosine of any two: 0.0 0.0 0.0   distance: 1.4142` } /* end program:1 */,
 
     { t: "callout", kind: "mental", title: "Every one-hot vector is equidistant from every other",
       body: [{ t: "p", text: "The cosine similarity between any two distinct one-hot vectors is exactly zero, and the Euclidean distance is exactly `√2`. So `cat` is precisely as similar to `dog` as it is to `Tuesday` — the representation encodes identity and nothing else. Combined with a dimensionality equal to the vocabulary size and no word-order information, that makes one-hot unusable on its own. It matters anyway because **an embedding layer is one-hot times a matrix**: the lookup is the same operation with the multiplication skipped, which is worth remembering when lesson 1.6 arrives." }] },
@@ -62,22 +67,30 @@ EC.receiveLesson({
 
 
 
-    { t: "out", text: `  features: ['cat', 'chased', 'dog', 'log', 'mat', 'on', 'sat', 'the']
-  expected: ['cat','chased','dog','log','mat','on','sat','the']
-  match    : True
-  matrix:
-    doc 0 [1, 0, 0, 0, 1, 1, 1, 2]
-    doc 1 [0, 0, 1, 1, 0, 1, 1, 2]
-    doc 2 [1, 1, 1, 0, 0, 0, 0, 2]
-  hand-computed matrix matches: True` },
+    /* program:2 */ { t: "code", lang: "python", title: "Count the words: the matrix by hand and from scikit-learn (executed)", code: `from sklearn.feature_extraction.text import CountVectorizer, TfidfVectorizer
+docs = ["the cat sat on the mat", "the dog sat on the log", "the cat chased the dog"]
+vocab = sorted({w for d in docs for w in d.split()})
+by_hand = np.array([[d.split().count(w) for w in vocab] for d in docs])
+cv = CountVectorizer(); X = cv.fit_transform(docs).toarray()
+print("features:", list(cv.get_feature_names_out()))
+print(X)
+print("same as counting by hand:", np.array_equal(X, by_hand))`,
+      out: `features: ['cat', 'chased', 'dog', 'log', 'mat', 'on', 'sat', 'the']
+[[1 0 0 0 1 1 1 2]
+ [0 0 1 1 0 1 1 2]
+ [1 1 1 0 0 0 0 2]]
+same as counting by hand: True` } /* end program:2 */,
 
     { t: "p", text: "Three documents, eight distinct words, one row per document. The matrix reproduces exactly. Note the last column: **`the` is 2 in every single document**, so it contributes nothing that distinguishes one document from another — it is pure dimensionality with zero discriminative value, and that is the problem TF-IDF exists to address." },
 
-    { t: "out", text: `  first 5 features: ['cat', 'cat chased', 'cat sat', 'chased', 'chased the']
-  unigram vocab 8 -> unigram+bigram vocab 21 (2.6x)` },
+    /* program:3 */ { t: "code", lang: "python", title: "Adding bigrams (executed)", code: `bi = CountVectorizer(ngram_range=(1, 2)).fit(docs)
+print("first five features:", list(bi.get_feature_names_out()[:5]))
+print(f"{len(vocab)} features with single words, {len(bi.vocabulary_)} with bigrams ({len(bi.vocabulary_) / len(vocab):.1f}x)")`,
+      out: `first five features: ['cat', 'cat chased', 'cat sat', 'chased', 'chased the']
+8 features with single words, 18 with bigrams (2.2x)` } /* end program:3 */,
 
     { t: "callout", kind: "tradeoff", title: "Bigrams recover a little word order at a steep price",
-      body: [{ t: "p", text: "Bag of words discards order entirely — *dog bites man* and *man bites dog* are the same vector. Adding bigrams recovers some of it, since `cat sat` and `sat cat` are now different features. The cost is that the vocabulary grew **2.6× on three short sentences**, and on real corpora the growth is far steeper because most bigrams occur once. That is why `ngram_range=(1,2)` is usually paired with `min_df` to discard the singletons, and why trigrams are rarely worth it." }] },
+      body: [{ t: "p", text: "Bag of words discards order entirely — *dog bites man* and *man bites dog* are the same vector. Adding bigrams recovers some of it, since `cat sat` and `sat cat` are now different features. The cost is that the vocabulary grew **2.2× on three short sentences**, and on real corpora the growth is far steeper because most bigrams occur once. That is why `ngram_range=(1,2)` is usually paired with `min_df` to discard the singletons, and why trigrams are rarely worth it." }] },
 
     { t: "h2", n: "03", text: "TF-IDF, by hand", id: "tfidf" },
 
@@ -99,27 +112,97 @@ EC.receiveLesson({
 
     { t: "math", tex: "\\text{TF}(t,d) = \\frac{\\text{count}(t, d)}{|d|} \\qquad \\text{IDF}(t) = \\log\\!\\frac{N}{\\text{df}(t)} + 1 \\qquad \\text{TF-IDF} = \\text{TF} \\times \\text{IDF}" },
 
-    { t: "out", text: `  term     df   idf = ln(N/df)+1         note
-  cat      2    1.4055
-  chased   1    2.0986
-  dog      2    1.4055
-  log      1    2.0986
-  mat      1    2.0986
-  on       2    1.4055
-  sat      2    1.4055
-  the      3    1.0000                   in every doc -> idf is 1.0` },
+    /* program:4 */ { t: "code", lang: "python", title: "The idf of every word (executed)", code: `N, df = len(docs), (by_hand > 0).sum(0)
+idf = np.log(N / df) + 1
+for w, d, i in zip(vocab, df, idf): print(f"{w:7s} in {d} of {N} documents   idf = ln({N}/{d}) + 1 = {i:.4f}")`,
+      out: `cat     in 2 of 3 documents   idf = ln(3/2) + 1 = 1.4055
+chased  in 1 of 3 documents   idf = ln(3/1) + 1 = 2.0986
+dog     in 2 of 3 documents   idf = ln(3/2) + 1 = 1.4055
+log     in 1 of 3 documents   idf = ln(3/1) + 1 = 2.0986
+mat     in 1 of 3 documents   idf = ln(3/1) + 1 = 2.0986
+on      in 2 of 3 documents   idf = ln(3/2) + 1 = 1.4055
+sat     in 2 of 3 documents   idf = ln(3/2) + 1 = 1.4055
+the     in 3 of 3 documents   idf = ln(3/3) + 1 = 1.0000` } /* end program:4 */,
 
     { t: "callout", kind: "crit", title: "The `+1` means a word in every document still gets weight 1.0",
       body: [{ t: "p", text: "This is the detail that makes the common intuition wrong. With `df = N`, the logarithm is `ln(1) = 0`, so the formula gives **1.0, not 0**. Only the bare `log(N/df)` with no `+1` would zero a ubiquitous term out. Both the formula and scikit-learn's smoothed variant include that `+1`, and they do so deliberately: a term appearing everywhere is uninformative for *ranking documents against each other*, but zeroing it would also discard the fact that the document contains it at all. So TF-IDF **downweights** ubiquitous words; it does not delete them, and it is not a substitute for a stopword list." }] },
 
-    { t: "out", text: `  hand-computed TF-IDF for doc 0 (before normalisation):
-    cat      tf=1/6=0.1667  idf=1.4055  tf-idf=0.2342
-    mat      tf=1/6=0.1667  idf=2.0986  tf-idf=0.3498
-    on       tf=1/6=0.1667  idf=1.4055  tf-idf=0.2342
-    sat      tf=1/6=0.1667  idf=1.4055  tf-idf=0.2342
-    the      tf=2/6=0.3333  idf=1.0000  tf-idf=0.3333` },
+    /* program:5 */ { t: "code", lang: "python", title: "Document 0, term by term (executed)", code: `length = by_hand[0].sum()
+for w, c, i in zip(vocab, by_hand[0], idf):
+    if c: print(f"{w:4s} tf = {c}/{length} = {c / length:.4f}   idf = {i:.4f}   tf x idf = {c / length * i:.4f}")`,
+      out: `cat  tf = 1/6 = 0.1667   idf = 1.4055   tf x idf = 0.2342
+mat  tf = 1/6 = 0.1667   idf = 2.0986   tf x idf = 0.3498
+on   tf = 1/6 = 0.1667   idf = 1.4055   tf x idf = 0.2342
+sat  tf = 1/6 = 0.1667   idf = 1.4055   tf x idf = 0.2342
+the  tf = 2/6 = 0.3333   idf = 1.0000   tf x idf = 0.3333` } /* end program:5 */,
 
     { t: "p", text: "Here `mat` (0.3498) does beat `the` (0.3333) — because the raw formula divides by document length and does not renormalise. scikit-learn does something slightly different, and the difference matters." },
+
+    /* trace:tfidf — generated by .build/nlp/add_traces.py; edit that script, not this block */
+    {
+      t: "trace",
+      kind: "grid",
+      title: "From counts to TF-IDF",
+      caption: "Doc 1: the cat sat on the mat. Doc 2: the dog sat. Doc 3: the dog chased the cat. Natural logarithm, no smoothing.",
+      hint: "Five steps",
+      frames: [
+        {
+          label: "counts",
+          colLabels: ["the", "cat", "sat", "on", "mat", "dog", "chased"],
+          rowLabels: ["doc 1", "doc 2", "doc 3"],
+          cells: [[2, 1, 1, 1, 1, 0, 0], [1, 0, 1, 0, 0, 1, 0], [2, 1, 0, 0, 0, 1, 1]],
+          crit: [[0, 0], [1, 0], [2, 0]],
+          note: "**Term counts.** *the* has the largest values although it says nothing about the topic. With raw counts, documents 1 and 2 have cosine 0.61."
+        },
+        {
+          label: "df",
+          colLabels: ["the", "cat", "sat", "on", "mat", "dog", "chased"],
+          rowLabels: ["doc 1", "doc 2", "doc 3", "df"],
+          cells: [[2, 1, 1, 1, 1, 0, 0], [1, 0, 1, 0, 0, 1, 0], [2, 1, 0, 0, 0, 1, 1], [3, 2, 2, 1, 1, 2, 1]],
+          accent: [[3, 0], [3, 1], [3, 2], [3, 3], [3, 4], [3, 5], [3, 6]],
+          note: "**Document frequency**: in how many documents the word occurs. *the* is in all three."
+        },
+        {
+          label: "idf",
+          colLabels: ["the", "cat", "sat", "on", "mat", "dog", "chased"],
+          rowLabels: ["doc 1", "doc 2", "doc 3", "df", "idf"],
+          cells: [
+            [2, 1, 1, 1, 1, 0, 0],
+            [1, 0, 1, 0, 0, 1, 0],
+            [2, 1, 0, 0, 0, 1, 1],
+            [3, 2, 2, 1, 1, 2, 1],
+            ["0.00", "0.41", "0.41", "1.10", "1.10", "0.41", "1.10"]
+          ],
+          accent: [[4, 0], [4, 1], [4, 2], [4, 3], [4, 4], [4, 5], [4, 6]],
+          note: "**Inverse document frequency**, log(3 / df). A word in every document gets 0. A word in one document gets 1.10."
+        },
+        {
+          label: "tf × idf",
+          colLabels: ["the", "cat", "sat", "on", "mat", "dog", "chased"],
+          rowLabels: ["doc 1", "doc 2", "doc 3"],
+          cells: [
+            ["0.00", "0.41", "0.41", "1.10", "1.10", "0.00", "0.00"],
+            ["0.00", "0.00", "0.41", "0.00", "0.00", "0.41", "0.00"],
+            ["0.00", "0.41", "0.00", "0.00", "0.00", "0.41", "1.10"]
+          ],
+          dim: [[0, 0], [1, 0], [2, 0]],
+          note: "**Multiply.** The column for *the* is now zero. The words that separate the documents have the largest values."
+        },
+        {
+          label: "normalise",
+          colLabels: ["the", "cat", "sat", "on", "mat", "dog", "chased"],
+          rowLabels: ["doc 1", "doc 2", "doc 3"],
+          cells: [
+            ["0.00", "0.24", "0.24", "0.66", "0.66", "0.00", "0.00"],
+            ["0.00", "0.00", "0.71", "0.00", "0.00", "0.71", "0.00"],
+            ["0.00", "0.33", "0.00", "0.00", "0.00", "0.33", "0.89"]
+          ],
+          dim: [[0, 0], [1, 0], [2, 0]],
+          note: "**Divide each row by its length**, so long documents do not win by size. The cosine of documents 1 and 2 is now 0.17, and of 1 and 3 0.08: most of the earlier similarity came from *the*."
+        }
+      ]
+    },
+    /* end trace:tfidf */
 
     { t: "h2", n: "04", text: "Against scikit-learn", id: "sklearn" },
 
@@ -139,10 +222,15 @@ EC.receiveLesson({
 
 
 
-    { t: "out", text: `  sklearn idf values: [1.2877, 1.6931, 1.2877, 1.6931, 1.6931, 1.2877, 1.2877, 1.0]
-  hand smooth idf   : [1.2877, 1.6931, 1.2877, 1.6931, 1.6931, 1.2877, 1.2877, 1.0]
-  match             : True
-  row L2 norms      : [1.0, 1.0, 1.0]` },
+    /* program:6 */ { t: "code", lang: "python", title: "scikit-learn's idf, rebuilt (executed)", code: `tf = TfidfVectorizer(); T = tf.fit_transform(docs).toarray()
+smooth = np.log((1 + N) / (1 + df)) + 1                   # the default, smooth_idf=True
+print("scikit-learn:", tf.idf_.round(4))
+print("by hand     :", smooth.round(4))
+rows = by_hand * smooth
+print("whole matrix matches after dividing each row by its length:", np.allclose(T, rows / np.linalg.norm(rows, axis=1, keepdims=True)))`,
+      out: `scikit-learn: [1.2877 1.6931 1.2877 1.6931 1.6931 1.2877 1.2877 1.    ]
+by hand     : [1.2877 1.6931 1.2877 1.6931 1.6931 1.2877 1.2877 1.    ]
+whole matrix matches after dividing each row by its length: True` } /* end program:6 */,
 
     { t: "dl", items: [
       ["`smooth_idf=True` (the default)", "Uses `ln((1+N)/(1+df)) + 1` rather than `ln(N/df) + 1`, as if one extra document contained every term. This prevents a division by zero for a term seen at predict time but not at fit time."],
@@ -171,21 +259,24 @@ EC.receiveLesson({
 
 
 
-    { t: "out", text: `  'the' count in every doc : [2, 2, 2]
-  'the' tf-idf in every doc: [0.5812, 0.5812, 0.6267]
-  'mat' count in every doc : [1, 0, 0]
-  'mat' tf-idf in every doc: [0.4920, 0.0, 0.0]
-
-  ratio the:mat in doc 0 -- raw 2.000, tf-idf 1.181 (41% closer)` },
+    /* program:7 */ { t: "code", lang: "python", title: "'the' against 'mat', before and after (executed)", code: `the, mat = vocab.index("the"), vocab.index("mat")
+for name, M in (("counts", X), ("tf-idf", T.round(4))):
+    print(f"{name}: 'the' {M[:, the].tolist()}   'mat' {M[:, mat].tolist()}")
+raw, weighted = X[0, the] / X[0, mat], T[0, the] / T[0, mat]
+print(f"ratio the : mat in document 0: {raw:.3f} on counts, {weighted:.3f} on tf-idf")`,
+      out: `counts: 'the' [2, 2, 2]   'mat' [1, 0, 0]
+tf-idf: 'the' [0.5812, 0.5812, 0.6267]   'mat' [0.492, 0.0, 0.0]
+ratio the : mat in document 0: 2.000 on counts, 1.181 on tf-idf` } /* end program:7 */,
 
     { t: "callout", kind: "insight", title: "Downweighting, measured",
       body: [{ t: "p", text: "On raw counts, `the` outweighs `mat` by a factor of exactly 2 in document 0. After TF-IDF the ratio is 1.181 — **41 % of the gap removed** — but `the` still scores higher. That is the honest description of what idf does: it compresses the advantage that frequency alone gives to common words, in proportion to how many documents they appear in. It does not invert the ranking and it does not zero anything out. If you want `the` gone, remove it with a stopword list, and then remember lesson 1.1's warning about which tasks that ruins." }] },
 
-    { t: "out", text: `  raw tf 1    -> sublinear 1+ln(tf) = 1.0000
-  raw tf 2    -> sublinear 1+ln(tf) = 1.6931
-  raw tf 4    -> sublinear 1+ln(tf) = 2.3863
-  raw tf 10   -> sublinear 1+ln(tf) = 3.3026
-  raw tf 100  -> sublinear 1+ln(tf) = 5.6052` },
+    /* program:8 */ { t: "code", lang: "python", title: "Sublinear term frequency (executed)", code: `for c in (1, 2, 4, 10, 100): print(f"a word that occurs {c:3d} times gets weight 1 + ln({c}) = {1 + np.log(c):.2f}")`,
+      out: `a word that occurs   1 times gets weight 1 + ln(1) = 1.00
+a word that occurs   2 times gets weight 1 + ln(2) = 1.69
+a word that occurs   4 times gets weight 1 + ln(4) = 2.39
+a word that occurs  10 times gets weight 1 + ln(10) = 3.30
+a word that occurs 100 times gets weight 1 + ln(100) = 5.61` } /* end program:8 */,
 
     { t: "p", text: "`sublinear_tf` addresses the other half of the same problem. A word appearing 100 times is not a hundred times more relevant than one appearing once — the tenth occurrence tells you far less than the first. The log transform takes a hundredfold count difference down to a 5.6-fold weight difference, which matches intuition much better and is worth turning on for any corpus with long documents." },
 
@@ -309,7 +400,7 @@ max |hand - TfidfVectorizer| = 0.0e+00   (idf match: True)`,
   takeaways: [
     "One-hot vectors are all equidistant, so they encode identity and nothing else.",
     "The BoW matrix reproduces exactly; `the` is 2 in every document and carries no discriminative value.",
-    "Adding bigrams grew the vocabulary 2.6× on three short sentences.",
+    "Adding bigrams grew the vocabulary 2.2× on three short sentences.",
     "`IDF = ln(N/df) + 1`, so a word in every document gets idf **1.0, not 0** — only the bare log would zero it.",
     "Measured: TF-IDF cut the `the`-to-`mat` advantage from 2.000 to 1.181, a 41 % reduction — but `the` still scores higher.",
     "TF-IDF downweights common words; it does not remove them and is not a stopword list.",
@@ -345,6 +436,6 @@ max |hand - TfidfVectorizer| = 0.0e+00   (idf match: True)`,
       answer: [{ t: "p", text: "First, always as the baseline, because on many text classification tasks a linear model over TF-IDF gets within a couple of points of a fine-tuned transformer while training in seconds — and if your neural model cannot clearly beat that, you have learned something important cheaply. Beyond the baseline, I would keep it when data is limited, since it has no parameters to overfit; when interpretability is required, because you can read off exactly which terms drove a prediction and that is often a regulatory or debugging requirement; and when the task genuinely depends on the presence of specific terms rather than on meaning — keyword-driven routing, document retrieval, plagiarism detection. Where it loses is anything needing word order or semantics, since it cannot distinguish 'dog bites man' from 'man bites dog' and treats synonyms as unrelated dimensions. That gap is exactly what embeddings were built to close." }] },
     { level: "Senior", q: "Someone reports that their TF-IDF pipeline underperforms. What do you check?",
       strong: "The top features per class first — they expose tokenisation bugs, leakage and preprocessing errors in seconds.",
-      answer: [{ t: "p", text: "I would look at the highest-weighted features for each class before touching anything else, because it is thirty seconds of work and diagnoses most problems. If the top terms are meaningless fragments, there is a tokenization bug — the sort of thing where a hyphen split a word into a single letter. If they are stopwords, the idf is not doing its job, and with the `+1` in the formula it genuinely will not remove them, so a stopword list or a `max_df` threshold is needed. If they are artefacts — document IDs, boilerplate footers, timestamps — that is leakage and the accuracy is fake. After that I would check `min_df`, since with bigrams enabled most features occur exactly once and are pure noise that inflates dimensionality; I measured the vocabulary growing 2.6 times on three short sentences just from adding bigrams. Then `sublinear_tf` for long documents, and finally whether the task is one where word order matters, in which case no amount of tuning a bag-of-words representation will help." }] }
+      answer: [{ t: "p", text: "I would look at the highest-weighted features for each class before touching anything else, because it is thirty seconds of work and diagnoses most problems. If the top terms are meaningless fragments, there is a tokenization bug — the sort of thing where a hyphen split a word into a single letter. If they are stopwords, the idf is not doing its job, and with the `+1` in the formula it genuinely will not remove them, so a stopword list or a `max_df` threshold is needed. If they are artefacts — document IDs, boilerplate footers, timestamps — that is leakage and the accuracy is fake. After that I would check `min_df`, since with bigrams enabled most features occur exactly once and are pure noise that inflates dimensionality; I measured the vocabulary growing 2.2 times on three short sentences just from adding bigrams. Then `sublinear_tf` for long documents, and finally whether the task is one where word order matters, in which case no amount of tuning a bag-of-words representation will help." }] }
   ] }
 });

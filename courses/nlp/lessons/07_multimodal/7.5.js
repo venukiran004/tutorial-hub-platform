@@ -26,8 +26,13 @@ EC.receiveLesson({
     {"kind": "trace", "title": "Thirty seconds of audio would be 2.3e+11 attention entries", "caption": "**16 kHz means 480,000 samples for thirty seconds, and as tokens that is 2.30e+11 attention entries per head per layer.** Which is **identical to the image problem in 5.7: the natural representation has far more elements than a quadratic-cost mechanism can accept** — and the solution is identical too. **Do not tokenise the raw signal. For images that meant patches; for audio it means a spectrogram.**", "left": "duration at 16 kHz", "codeW": 160, "vars": ["samples"], "steps": [{"code": "1 second", "state": ["16,000"], "tone": "good"}, {"code": "10 seconds", "state": ["160,000"], "changed": [0], "tone": "warn"}, {"code": "30 seconds", "state": ["480,000"], "changed": [0], "tone": "crit", "note": "2.30e+11 attention entries"}, {"code": "10 minutes", "state": ["9,600,000"], "changed": [0], "tone": "crit"}], "t": "diagram", "id": "dg-7_5-01-0"},
 
 
-    { t: "out", text:
-"16 kHz audio\n\n  1 second        16,000 samples\n  10 seconds     160,000\n  30 seconds     480,000\n  10 minutes   9,600,000\n\n30 seconds as tokens would be 2.30e+11 attention entries\nper head, per layer" },
+    /* program:1 */ { t: "code", lang: "python", title: "Raw samples, if each one were a token (executed)", code: `for name, seconds in (("1 second", 1), ("10 seconds", 10), ("30 seconds", 30), ("10 minutes", 600)):
+    n = 16_000 * seconds                           # speech models use 16,000 samples per second
+    print(f"{name:10}  {n:10,} samples   {n * n:8.2e} attention scores per head and layer")`,
+      out: `1 second        16,000 samples   2.56e+08 attention scores per head and layer
+10 seconds     160,000 samples   2.56e+10 attention scores per head and layer
+30 seconds     480,000 samples   2.30e+11 attention scores per head and layer
+10 minutes   9,600,000 samples   9.22e+13 attention scores per head and layer` } /* end program:1 */,
 
     { t: "p", text: "The problem is identical to images in lesson 5.7: the natural representation has far more elements than a quadratic-cost mechanism can accept. And the solution is identical too — do not tokenise the raw signal. For images that meant patches; for audio it means a **spectrogram**." },
 
@@ -36,14 +41,28 @@ EC.receiveLesson({
     {"kind": "trace", "title": "A 10 ms hop gives 5 to 15 frames per phoneme, which is the whole reason for the number", "caption": "**Phonemes last roughly 50–150 ms, so a 10 ms frame gives 5 to 15 frames per phoneme — enough to see the transitions that distinguish one from another. At 100 ms hops a whole phoneme might occupy a single frame and the distinguishing detail is gone.** So **the hop size is a resolution choice made against the physics of speech, not an arbitrary hyperparameter.** And the arithmetic lands somewhere convenient: **3000 frames halved by a stride-2 convolution, so Whisper's encoder always sees exactly 1500 tokens.**", "left": "hop", "codeW": 150, "vars": ["frames in 30s", "resolves", "verdict"], "steps": [{"code": "80 samples", "state": ["6000", "5 ms", "very fine, expensive"], "tone": "warn"}, {"code": "160 samples", "state": ["3000", "10 ms", "Whisper's choice"], "changed": [0, 1, 2], "tone": "violet"}, {"code": "320 samples", "state": ["1500", "20 ms", "coarser, cheaper"], "changed": [0, 1, 2], "tone": "good"}, {"code": "1600 samples", "state": ["300", "100 ms", "misses phoneme boundaries"], "changed": [0, 1, 2], "tone": "crit"}, {"code": "then stride-2 conv", "state": ["3000 -> 1500", "-", "always exactly 1500 tokens"], "changed": [0, 1, 2], "tone": "accent"}], "t": "diagram", "id": "dg-7_5-02-1"},
 
 
-    { t: "out", text:
-"Whisper: 16 kHz audio, 160-sample hop (10 ms), 80 mel bins\n\n  1 second    ->  100 frames x 80 mels =   8,000 values\n  10 seconds  -> 1000 frames x 80 mels =  80,000\n  30 seconds  -> 3000 frames x 80 mels = 240,000\n\n  a stride-2 convolution then halves 3000 frames to 1500\n  so Whisper's encoder always sees exactly 1500 tokens" },
+    /* program:2 */ { t: "code", lang: "python", title: "The same audio as a spectrogram (executed)", code: `import numpy as np
+from transformers import WhisperFeatureExtractor
+extract = WhisperFeatureExtractor.from_pretrained("openai/whisper-tiny")
+t = np.arange(16_000 * 10) / 16_000                # ten seconds of a tone that rises from 200 Hz to 2,000 Hz
+wave = np.sin(2 * np.pi * (200 * t + 90 * t ** 2)).astype("float32")
+mel = extract(wave, sampling_rate=16_000, return_tensors="np")["input_features"][0]
+print("10 seconds of audio:", wave.shape, "samples")
+print("spectrogram:", mel.shape, "= (mel bands, frames); Whisper pads every clip to 30 seconds")
+print("loudest band at 1, 3, 5, 7 and 9 seconds:", [int(mel[:, s * 100].argmax()) for s in (1, 3, 5, 7, 9)])`,
+      out: `10 seconds of audio: (160000,) samples
+spectrogram: (80, 3000) = (mel bands, frames); Whisper pads every clip to 30 seconds
+loudest band at 1, 3, 5, 7 and 9 seconds: [9, 19, 28, 36, 41]` } /* end program:2 */,
 
     { t: "callout", kind: "insight", title: "The compression is in the time axis, not the value count",
       body: [{ t: "p", text: "Note the spectrogram has only **half** as many values as the raw waveform — 240,000 against 480,000 — which looks like a poor return. The saving is not in total values, it is in **sequence length**. 480,000 timesteps become 3,000 frames, then 1,500 after the conv, and since attention is quadratic in sequence length that is a reduction of roughly 10⁵ in attention cost. The 80 mel bins become the *feature* dimension, where cost is linear. Moving information from the quadratic axis to the linear axis is the whole manoeuvre, and it is exactly what image patching does too." }] },
 
-    { t: "out", text:
-"why a 10 ms hop\n\n  hop            frames in 30s    resolves\n  80 samples         6000          5 ms - very fine, expensive\n  160 samples        3000          10 ms - Whisper's choice\n  320 samples        1500          20 ms - coarser, cheaper\n  1600 samples        300          100 ms - misses phoneme boundaries" },
+    /* program:3 */ { t: "code", lang: "python", title: "Choosing the step between frames (executed)", code: `for hop in (80, 160, 320, 1600):
+    print(f"step {hop:4} samples = {1000 * hop / 16_000:5.0f} ms: {30 * 16_000 // hop:5,} frames for 30 seconds")`,
+      out: `step   80 samples =     5 ms: 6,000 frames for 30 seconds
+step  160 samples =    10 ms: 3,000 frames for 30 seconds
+step  320 samples =    20 ms: 1,500 frames for 30 seconds
+step 1600 samples =   100 ms:   300 frames for 30 seconds` } /* end program:3 */,
 
     { t: "p", text: "Phonemes last roughly 50–150 ms, so a 10 ms frame gives 5 to 15 frames per phoneme — enough to see the transitions that distinguish one from another. At 100 ms hops a whole phoneme might occupy a single frame and the distinguishing detail is gone. The hop size is a resolution choice made against the physics of speech, not an arbitrary hyperparameter." },
 
@@ -52,8 +71,15 @@ EC.receiveLesson({
     {"kind": "trace", "title": "The decoder is 78% of Whisper, which is the reverse of a vision model", "caption": "**8,208,384 parameters in the encoder and 29,552,256 in the decoder — 22% against 78%.** The reason is in the last row: **the decoder has a 51,865-entry multilingual vocabulary with language tags, and 5.7 showed an embedding table is where a vocabulary's cost lands.** So Whisper is mostly a language model that happens to be conditioned on audio, **which is also why it hallucinates fluent text on silence: the decoder is strong enough to continue plausibly without the encoder.**", "left": "component", "codeW": 150, "vars": ["parameters", "share"], "steps": [{"code": "encoder (4 layers)", "state": ["8,208,384", "22%"], "tone": "good"}, {"code": "decoder (4 layers)", "state": ["29,552,256", "78%"], "changed": [0, 1], "tone": "violet"}, {"code": "the cause", "state": ["vocabulary 51,865", "multilingual, with tags"], "changed": [0, 1], "tone": "accent"}, {"code": "total", "state": ["37,760,640", "d_model 384, 6 heads"], "changed": [0, 1], "tone": "good"}], "t": "diagram", "id": "dg-7_5-03-2"},
 
 
-    { t: "out", text:
-"openai/whisper-tiny: 37,760,640 params\n\n  encoder layers 4, decoder layers 4, d_model 384, heads 6\n  mel bins 80, max source positions 1500\n  vocabulary 51,865 (multilingual, with language tags)\n\n  encoder    8,208,384   (22%)\n  decoder   29,552,256   (78%)" },
+    /* program:4 */ { t: "code", lang: "python", title: "Inside Whisper tiny (executed)", code: `from transformers import WhisperForConditionalGeneration
+whisper = WhisperForConditionalGeneration.from_pretrained("openai/whisper-tiny").eval(); c = whisper.config
+count = lambda m: sum(p.numel() for p in m.parameters())
+print(f"{count(whisper):,} parameters: encoder {count(whisper.model.encoder):,}, decoder {count(whisper.model.decoder):,}")
+print(f"{c.encoder_layers} encoder layers, {c.decoder_layers} decoder layers, width {c.d_model}, {c.encoder_attention_heads} heads")
+print(f"{c.num_mel_bins} mel bands, {c.max_source_positions} encoder positions (a convolution halves 3,000 frames), vocabulary {c.vocab_size:,}")`,
+      out: `37,760,640 parameters: encoder 8,208,384, decoder 29,552,256
+4 encoder layers, 4 decoder layers, width 384, 6 heads
+80 mel bands, 1500 encoder positions (a convolution halves 3,000 frames), vocabulary 51,865` } /* end program:4 */,
 
     { t: "callout", kind: "insight", title: "78% of the parameters are decoder, despite equal layer counts",
       body: [{ t: "p", text: "Four encoder layers and four decoder layers, yet the decoder holds more than three times the parameters. Two reasons, both from earlier lessons. A decoder block is **1.33x** an encoder block because of cross-attention, which lesson 4.7 measured exactly. And the decoder carries the **output embedding** over a 51,865-token multilingual vocabulary, which at `d_model = 384` is nearly 20M parameters on its own — the same vocabulary-dominates-at-small-scale effect lesson 4.10 found in GPT-2. The audio side of a speech model is far cheaper than the text side." }] },
@@ -66,8 +92,13 @@ EC.receiveLesson({
     {"kind": "trace", "title": "A sixty-second clip at 24 fps is 1.36e+11 attention entries", "caption": "**At 256 tokens per frame, one second at 8 fps is 2,048 tokens and sixty seconds at 24 fps is 368,640** — which is 1.36e+11 attention entries, the same order as thirty seconds of raw audio in §01. So **video is not a harder version of the image problem, it is the image problem multiplied by frame rate**, and every strategy in the table is a way of not paying it. Note what each costs: **sparse sampling misses fast motion, pooling loses spatial detail in every frame, and a bottleneck loses whatever its queries miss.**", "left": "clip", "codeW": 140, "vars": ["frames", "tokens", "attention entries"], "steps": [{"code": "1s at 8 fps", "state": ["8", "2,048", "4.19e+06"], "tone": "good"}, {"code": "5s at 8 fps", "state": ["40", "10,240", "1.05e+08"], "changed": [0, 1, 2], "tone": "warn"}, {"code": "10s at 24 fps", "state": ["240", "61,440", "3.77e+09"], "changed": [0, 1, 2], "tone": "crit"}, {"code": "60s at 24 fps", "state": ["1,440", "368,640", "1.36e+11"], "changed": [0, 1, 2], "tone": "crit"}], "t": "diagram", "id": "dg-7_5-04-3"},
 
 
-    { t: "out", text:
-"at 256 visual tokens per frame\n\n  clip     fps    frames     tokens      attention entries\n  1s        8         8      2,048           4.19e+06\n  5s        8        40     10,240           1.05e+08\n  10s      24       240     61,440           3.77e+09\n  60s      24     1,440    368,640           1.36e+11" },
+    /* program:5 */ { t: "code", lang: "python", title: "Video tokens grow quickly (executed)", code: `for seconds, fps in ((1, 8), (5, 8), (10, 24), (60, 24)):
+    n = seconds * fps * 256                        # 256 visual tokens per frame
+    print(f"{seconds:2} s at {fps:2} frames per second: {seconds * fps:5,} frames, {n:7,} tokens, {n * n:.2e} attention scores")`,
+      out: ` 1 s at  8 frames per second:     8 frames,   2,048 tokens, 4.19e+06 attention scores
+ 5 s at  8 frames per second:    40 frames,  10,240 tokens, 1.05e+08 attention scores
+10 s at 24 frames per second:   240 frames,  61,440 tokens, 3.77e+09 attention scores
+60 s at 24 frames per second: 1,440 frames, 368,640 tokens, 1.36e+11 attention scores` } /* end program:5 */,
 
     { t: "callout", kind: "crit", title: "Ten seconds exceeds most context windows",
       body: [{ t: "p", text: "**61,440 tokens** for ten seconds of ordinary video. Lesson 5.9 established that a single 1024-pixel image is already 5,329 tokens and 130% of a 4k window; video multiplies that by the frame count. A minute at 24 fps is 368,640 tokens and 1.36 × 10¹¹ attention entries. No amount of FlashAttention or ring attention makes that routine. Video is not a harder version of the image problem — it is a different problem, because the token count grows linearly with duration while attention grows quadratically with tokens." }] },
@@ -86,8 +117,11 @@ EC.receiveLesson({
     {"kind": "trace", "title": "Fourteen point eight times cheaper, and one thing becomes impossible", "caption": "**16 frames × 196 patches is 3,136 tokens: joint attention is 9,834,496 entries, and a spatial pass followed by a temporal pass is 664,832 — 14.8× cheaper.** The saving is real and so is the loss, and it is specific: **no single-hop cross-frame, cross-patch attention.** A patch in frame 1 can reach a patch in frame 16 **only via a shared position** — so a moving object that changes location between frames needs two hops, **which is exactly the dependency video is about.**", "left": "scheme", "codeW": 190, "vars": ["attention entries", "what it loses"], "steps": [{"code": "joint over all 3,136 tokens", "state": ["9,834,496", "nothing"], "tone": "crit"}, {"code": "spatial pass, then temporal", "state": ["664,832", "cross-frame cross-patch in one hop"], "changed": [0, 1], "tone": "good", "note": "14.8x cheaper"}, {"code": "so a moving object", "state": ["needs two hops", "and that is the dependency"], "changed": [0, 1], "tone": "warn"}], "t": "diagram", "id": "dg-7_5-05-4"},
 
 
-    { t: "out", text:
-"16 frames x 196 patches = 3,136 tokens\n\n  joint attention over all tokens      9,834,496 entries\n  spatial pass, then temporal pass       664,832 entries\n\n  14.8x cheaper" },
+    /* program:6 */ { t: "code", lang: "python", title: "Joint attention against space, then time (executed)", code: `frames, patches = 16, 196
+joint = (frames * patches) ** 2
+split = frames * patches ** 2 + patches * frames ** 2
+print(f"joint: {joint:,} scores   space then time: {split:,}   {joint / split:.1f}x fewer")`,
+      out: `joint: 9,834,496 scores   space then time: 664,832   14.8x fewer` } /* end program:6 */,
 
     { t: "callout", kind: "insight", title: "The saving is real and the restriction is specific",
       body: [{ t: "p", text: "Instead of one attention over all 3,136 tokens, do attention within each frame (16 separate 196-token problems) then attention across frames at each spatial position (196 separate 16-token problems). **14.8x fewer entries**, and it is what TimeSformer and ViViT do. The cost is precise: a patch can no longer attend to a *different* patch in a *different* frame in one hop — it needs two, one spatial and one temporal. For tracking an object that moves across the frame, that matters. It is the same trade as Swin's windows in lesson 5.7: restrict attention to a structured subset, recover the missing paths through depth." }] },
@@ -110,10 +144,11 @@ EC.receiveLesson({
     { t: "callout", kind: "tradeoff", title: "Generation inverts the tokenisation problem",
       body: [{ t: "p", text: "Recognition compresses audio into something a transformer can read. **Generation** must produce audio at full rate — 16,000 samples per second — from a model that emits one token at a time. Generating a second of speech token by token at sample rate is hopeless, so generative audio models use a neural codec: an encoder that compresses waveform into a few hundred discrete tokens per second, and a decoder that reconstructs it. The transformer then predicts *codec tokens*, and the codec expands them back to audio. It is the same manoeuvre as the VAE in latent diffusion from lesson 7.4 — put the expensive sequential model in a compressed space and decode once at the end." }] },
 
-    { t: "code", lang: "python", title: "Both directions, as installed libraries",
-      code: '# speech to text\nfrom transformers import pipeline\nasr = pipeline("automatic-speech-recognition", model="openai/whisper-small")\nasr("audio.wav", return_timestamps=True)["chunks"]\n\n# text to speech\nfrom TTS.api import TTS\ntts = TTS("tts_models/multilingual/multi-dataset/xtts_v2")\ntts.tts_to_file(text="Hello there.", speaker_wav="ref.wav",\n                language="en", file_path="output.wav")',
-      caption: "`return_timestamps=True` is what makes a transcript usable for anything but reading." },
-    { t: "p", text: "Two practical notes. **Whisper’s encoder is fixed at 30 seconds (§02’s 1500 tokens), so the pipeline chunks longer audio and stitches the results** — which is where most transcription errors at segment boundaries come from, not from the model. And `speaker_wav` is the voice-cloning argument: **a reference clip of a few seconds is the whole enrollment**, which is §06’s VALL-E row arriving as a keyword parameter in an installable package." },
+    { t: "code", lang: "python", title: "Both directions: text to speech, and back again",
+      code: "import torch\nfrom transformers import AutoTokenizer, VitsModel, pipeline\n\n# text to speech: a small English voice from Meta's MMS project (36M parameters)\nname = \"facebook/mms-tts-eng\"\ntokenizer, voice = AutoTokenizer.from_pretrained(name), VitsModel.from_pretrained(name)\ntorch.manual_seed(0)\ntext = \"The quick brown fox jumps over the lazy dog. It was a cold morning in March.\"\nwith torch.no_grad():\n    wave = voice(**tokenizer(text, return_tensors=\"pt\")).waveform[0].numpy()\nprint(f\"{len(wave):,} samples at {voice.config.sampling_rate:,} per second = {len(wave) / voice.config.sampling_rate:.1f} s\")\n\n# speech to text: give the sound straight to Whisper\nasr = pipeline(\"automatic-speech-recognition\", model=\"openai/whisper-tiny.en\")\nresult = asr({\"raw\": wave, \"sampling_rate\": voice.config.sampling_rate}, return_timestamps=True)\nfor chunk in result[\"chunks\"]: print(chunk[\"timestamp\"], chunk[\"text\"].strip())", out: `84,736 samples at 16,000 per second = 5.3 s
+(0.0, 4.92) The quick brown fox jumps over the lazy docket was a cold morning in March`,
+      caption: "Whisper's tiny model heard almost every word and merged two sentences at the point where they meet: *the lazy dog. It was* became *the lazy docket was*. A larger model makes fewer such errors. `return_timestamps=True` is what makes a transcript usable for anything but reading." },
+    { t: "p", text: "Two practical notes. **Whisper's encoder is fixed at 30 seconds (§02's 1500 positions), so the pipeline cuts longer audio into pieces and stitches the results**, and words at a cut are easily lost or repeated. And a round trip like this one is a cheap test: **synthesise a sentence, transcribe it, and compare**. It needs no recordings, though synthetic speech is cleaner than the calls and meetings you will meet. Several newer speech models also accept a short recording of a speaker and copy the voice; **use that only with the speaker's consent.**" },
     { t: "callout", kind: "trap", title: "Feeding raw audio or every video frame to a transformer",
       body: [
         { t: "p", text: "Raw audio samples and full-rate video produce token counts far beyond any context window." },
@@ -132,7 +167,6 @@ EC.receiveLesson({
       solution: {
         lang: "python", title: "audio_video_budgets.py",
         code: `import os
-os.environ["HF_HUB_OFFLINE"] = "1"
 from transformers import WhisperForConditionalGeneration
 
 # 1. Audio sequence length by hop size for 30 s at 16 kHz, against a 1,500-frame encoder limit.

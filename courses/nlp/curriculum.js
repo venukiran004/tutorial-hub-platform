@@ -9,18 +9,43 @@
     id: "nlp",
     title: "NLP and Transformers",
     short: "NLP",
-    blurb: "Classical NLP from the pipeline to the task catalogue, the transformer derived from the dot product and then traced twice on real numbers, the modern stack from GQA to Mamba, multimodal models and fuzzy matching — then the programs and the interview bank.",
+    blurb: "Language from code points to a monitored service: classical NLP and its tasks, recurrent networks, the Transformer derived from the dot product and traced on real numbers, the modern stack, pretraining, fine-tuning and LoRA run on a CPU, sentence embeddings, multimodal models and fuzzy matching — then eight projects, the programs, and 120 interview questions.",
 
     trackLabels: { learn: "NLP and Transformers", practice: "Practice", interview: "Interview" },
     trackBlurbs: {
       learn: "The usual treatment, section by section — every matrix worked on a number, every program run.",
       practice: "The NLP programs with their output, answers folded away.",
-      interview: "One hundred questions across NLP, transformers, applications and HuggingFace, answers hidden until you ask."
+      interview: "120 questions across NLP, Transformers, training, applications and operations, marked by level, with answers hidden until you ask."
     },
 
-    published: ["1.1", "1.2", "1.3", "1.4", "1.5", "1.6", "1.7", "1.8", "2.1", "2.2", "2.3", "2.4", "2.5", "2.6", "2.7", "2.8", "2.9", "3.1", "3.2", "3.3", "3.4", "3.5", "3.6", "3.7", "3.8", "4.1", "4.2", "4.3", "4.4", "4.5", "4.6", "4.7", "4.8", "4.9", "4.10", "5.1", "5.2", "5.3", "5.4", "5.5", "5.6", "5.7", "5.8", "5.9", "5.10", "5.11", "5.12", "6.1", "6.2", "6.3", "6.4", "6.5", "6.6", "6.7", "7.1", "7.2", "7.3", "7.4", "7.5", "7.6", "7.7", "7.8", "8.1", "8.2", "8.3", "8.4", "8.5", "8.6", "i1.1", "i1.2", "i1.3", "i1.4", "i1.5", "p1.1", "p1.2"],
+    published: ["0.1", "0.2", "0.3", "1.1", "1.2", "1.3", "1.4", "1.5", "1.6", "1.7", "1.8", "1.9", "1.10", "1.11", "2.1", "2.2", "2.3", "2.4", "2.5", "2.6", "2.7", "2.8", "2.9", "2.10", "3.1", "3.2", "3.3", "3.4", "3.5", "3.6", "3.7", "3.8", "3.9", "3.10", "4.1", "4.2", "4.3", "4.4", "4.5", "4.6", "4.7", "4.8", "4.9", "4.10", "5.1", "5.2", "5.3", "5.4", "5.5", "5.6", "5.7", "5.8", "5.9", "5.10", "5.11", "5.12", "6.1", "6.2", "6.3", "6.4", "6.5", "6.6", "6.7", "7.1", "7.2", "7.3", "7.4", "7.5", "7.6", "7.7", "7.8", "8.1", "8.2", "8.3", "8.4", "8.5", "8.6", "9.1", "9.2", "9.3", "9.4", "9.5", "10.1", "10.2", "10.3", "10.4", "10.5", "10.6", "10.7", "10.8", "i1.1", "i1.2", "i1.3", "i1.4", "i1.5", "i1.6", "p1.1", "p1.2"],
 
     modules: [
+
+      /* ================================================================
+  M0
+         ================================================================ */
+      {
+        id: "start",
+        short: "M0",
+        numFrom: 0,
+        dir: "00_start",
+        phase: "Phase 0 · Start here",
+        title: "Language as Data",
+        blurb: "What makes language hard for a computer, how text is stored and cleaned in Python, and how to look at a corpus before modelling it. Start here if you are new to NLP; skip it if you already clean and explore text every week.",
+        outcome: "You can load, clean and describe a text collection, and name the levels at which a sentence can be analysed.",
+        lessons: [
+          { id: "0.1", title: "What NLP Is, and Why Language Is Hard", difficulty: "foundation", minutes: 25, tier: "must",
+            summary: "Understanding against generation, the levels of language from sounds to intentions, five kinds of ambiguity run through real tools, and the four ways NLP systems have been built.",
+            keywords: ["nlp", "ambiguity", "syntax", "semantics", "pragmatics", "nlu", "nlg"] },
+          { id: "0.2", title: "Text in Python: Unicode, Strings and Regular Expressions", difficulty: "foundation", minutes: 30, tier: "must",
+            summary: "Code points, bytes and normal forms, the two strings that look equal and are not, regular expressions that hold up on real text, and a cleaning function with tests.",
+            keywords: ["unicode", "utf-8", "normalization", "nfkc", "regex", "cleaning", "emoji"] },
+          { id: "0.3", title: "Looking at a Corpus Before You Model It", difficulty: "foundation", minutes: 28, tier: "must",
+            summary: "Word counts and Zipf's law, lengths, duplicates and leakage, and measuring whether two people agree on the labels.",
+            keywords: ["corpus", "zipf", "exploratory analysis", "duplicates", "leakage", "annotation", "cohen kappa"] }
+        ]
+      },
 
       /* ================================================================
   M1 ·  §1–8
@@ -28,6 +53,7 @@
       {
         id: "foundations",
         short: "M1",
+        numFrom: 1,
         dir: "01_foundations",
         phase: "Phase 1 · Classical NLP",
         title: "Text, Tokens and Vectors",
@@ -57,7 +83,16 @@
             keywords: ["ner", "bio", "bioes", "entity", "crf", "span", "gazetteer"] },
           { id: "1.8", title: "POS Tagging and Dependency Parsing", difficulty: "core", minutes: 30, tier: "should",
             summary: "The universal tag set, why tagging is ambiguous, dependency relations and the parse tree, and what a parse buys you that a bag of words cannot.",
-            keywords: ["pos tagging", "dependency parsing", "universal tags", "head", "arc", "treebank", "constituency"] }
+            keywords: ["pos tagging", "dependency parsing", "universal tags", "head", "arc", "treebank", "constituency"] },
+          { id: "1.9", title: "Morphology, Chunking and Constituency Parsing", difficulty: "core", minutes: 32, tier: "should",
+            summary: "How words are built from parts, finding phrases with a chunk grammar and a trained chunker, and a probabilistic CKY parser written and checked by hand.",
+            keywords: ["morphology", "morpheme", "chunking", "constituency", "cky", "pcfg", "parse tree"] },
+          { id: "1.10", title: "Word Senses, Semantic Roles and Pragmatics", difficulty: "core", minutes: 30, tier: "should",
+            summary: "WordNet and the first-sense baseline, Lesk and contextual vectors for sense disambiguation, who did what to whom, and the meaning that is not in the words.",
+            keywords: ["word sense disambiguation", "wordnet", "lesk", "semantic role labeling", "propbank", "pragmatics"] },
+          { id: "1.11", title: "Training Word Vectors: CBOW, Skip-gram, Hierarchical Softmax and GloVe", difficulty: "advanced", minutes: 38, tier: "should",
+            summary: "A Huffman tree and its probabilities, skip-gram, GloVe and PPMI with SVD trained on the same 4.6 million words, and a fair comparison of the results.",
+            keywords: ["cbow", "skip-gram", "hierarchical softmax", "huffman", "glove", "ppmi", "fasttext", "analogy"] }
         ]
       },
 
@@ -67,10 +102,11 @@
       {
         id: "tasks",
         short: "M2",
+        numFrom: 2,
         dir: "02_tasks",
         phase: "Phase 1 · Classical NLP",
         title: "The Task Catalogue",
-        blurb: "The eight tasks the classical field is built around — classification and the sentiment special case, topic models and what they actually find, similarity and semantic search, sequence labelling, the two kinds of summarisation, machine translation before and after neural models, and question answering — each with the metric that judges it and the baseline it must beat.",
+        blurb: "The tasks the classical field is built around — classification and the sentiment special case, topic models and what they actually find, similarity and semantic search, sequence labelling, the two kinds of summarisation, machine translation before and after neural models, and question answering — each with the metric that judges it and the baseline it must beat.",
         outcome: "You can pick the right formulation for a language problem, and name the metric and baseline before you build anything.",
         lessons: [
           { id: "2.1", title: "Text Classification", difficulty: "core", minutes: 32, tier: "must",
@@ -99,7 +135,10 @@
             keywords: ["question answering", "squad", "span", "extractive", "open domain", "retriever", "reader", "exact match"] },
           { id: "2.9", title: "Distance and Similarity: The Whole Family", difficulty: "core", minutes: 34, tier: "should",
             summary: "The Lp family at three values of p and the shape of each unit ball; why cosine, dot product and Euclidean rank identically on normalised vectors and why no index offers cosine; Mahalanobis and whitening on correlated features; KL against Jensen-Shannon against Wasserstein for drift; Canberra, Bray-Curtis, Haversine and Gower for counts, compositions, coordinates and mixed records; and distance concentration measured from 2 to 1,000 dimensions.",
-            keywords: ["distance", "metric", "minkowski", "manhattan", "chebyshev", "cosine", "mips", "mahalanobis", "whitening", "kl divergence", "jensen-shannon", "wasserstein", "canberra", "bray-curtis", "haversine", "gower", "curse of dimensionality"] }
+            keywords: ["distance", "metric", "minkowski", "manhattan", "chebyshev", "cosine", "mips", "mahalanobis", "whitening", "kl divergence", "jensen-shannon", "wasserstein", "canberra", "bray-curtis", "haversine", "gower", "curse of dimensionality"] },
+          { id: "2.10", title: "Classical Text Classifiers Compared", difficulty: "core", minutes: 32, tier: "must",
+            summary: "Naive Bayes, logistic regression, a linear SVM, a tree and a random forest on the same news items: features, learning curves, cross-validation, and an honest significance check.",
+            keywords: ["naive bayes", "svm", "random forest", "cross-validation", "grid search", "n-grams", "bootstrap"] }
         ]
       },
 
@@ -109,10 +148,11 @@
       {
         id: "tooling",
         short: "M3",
+        numFrom: 3,
         dir: "03_tooling",
         phase: "Phase 1 · Classical NLP",
-        title: "Tooling, Evaluation and Production",
-        blurb: "The libraries the field actually uses — spaCy's pipeline model, NLTK's teaching toolkit, HuggingFace's abstractions — then the metrics that judge every task, the shape of a production pipeline, contextual embeddings as the bridge to transformers, and the four tasks this module closes on: coreference, relation extraction, inference and augmentation.",
+        title: "Tooling, Evaluation and Neural Sequence Models",
+        blurb: "The libraries the field actually uses — spaCy's pipeline model, NLTK's teaching toolkit, HuggingFace's abstractions — then the metrics that judge every task, the shape of a production pipeline, contextual embeddings as the bridge to transformers, and the four tasks this module closes on: coreference, relation extraction, inference and augmentation. Two lessons on recurrent networks and sequence-to-sequence models lead into the Transformer.",
         outcome: "You can build an NLP pipeline that ships, and defend every metric on its dashboard.",
         lessons: [
           { id: "3.1", title: "NLP with spaCy", difficulty: "core", minutes: 30, tier: "must",
@@ -138,7 +178,13 @@
             keywords: ["coreference", "mention", "cluster", "anaphora", "relation extraction", "distant supervision", "triple"] },
           { id: "3.8", title: "Natural Language Inference and Text Augmentation", difficulty: "advanced", minutes: 30, tier: "should",
             summary: "Entailment, contradiction and neutral as a task and as a tool; then the augmentation methods — synonym replacement, back-translation, EDA — and when each is safe.",
-            keywords: ["nli", "entailment", "contradiction", "snli", "augmentation", "back translation", "eda", "synonym"] }
+            keywords: ["nli", "entailment", "contradiction", "snli", "augmentation", "back translation", "eda", "synonym"] },
+          { id: "3.9", title: "Recurrent Networks for Text: RNN, LSTM, GRU and BiLSTM", difficulty: "core", minutes: 36, tier: "must",
+            summary: "One recurrent step by hand, padding and packing, vanishing gradients measured, sentence classification against a simple baseline, and tagging in both directions.",
+            keywords: ["rnn", "lstm", "gru", "bilstm", "vanishing gradient", "padding", "sequence labeling", "attention pooling"] },
+          { id: "3.10", title: "Sequence to Sequence: Teacher Forcing, Attention and Beam Search", difficulty: "core", minutes: 38, tier: "must",
+            summary: "An encoder-decoder that rewrites dates, with and without attention; what teacher forcing hides; and beam search on a toy table and a real translation model.",
+            keywords: ["seq2seq", "encoder-decoder", "teacher forcing", "exposure bias", "attention", "beam search", "length penalty"] }
         ]
       },
 
@@ -148,6 +194,7 @@
       {
         id: "transformer",
         short: "M4",
+        numFrom: 4,
         dir: "04_transformer",
         phase: "Phase 2 · The transformer",
         title: "The Transformer, Derived",
@@ -193,6 +240,7 @@
       {
         id: "modern",
         short: "M5",
+        numFrom: 5,
         dir: "05_modern",
         phase: "Phase 2 · The transformer",
         title: "The Modern Stack",
@@ -244,6 +292,7 @@
       {
         id: "worked",
         short: "M6",
+        numFrom: 6,
         dir: "06_worked",
         phase: "Phase 3 · Worked end to end",
         title: "Every Number, Twice",
@@ -280,6 +329,7 @@
       {
         id: "multimodal",
         short: "M7",
+        numFrom: 7,
         dir: "07_multimodal",
         phase: "Phase 4 · Beyond text",
         title: "Multimodal AI",
@@ -319,6 +369,7 @@
       {
         id: "fuzzy",
         short: "M8",
+        numFrom: 8,
         dir: "08_fuzzy",
         phase: "Phase 4 · Beyond text",
         title: "Fuzzy Matching and Entity Resolution",
@@ -346,6 +397,77 @@
         ]
       },
 
+      /* ================================================================
+  M9
+         ================================================================ */
+      {
+        id: "training",
+        short: "M9",
+        numFrom: 9,
+        dir: "09_training",
+        phase: "Phase 5 · Train, adapt and serve",
+        title: "Pretraining, Fine-Tuning and Serving",
+        blurb: "The life of a Transformer model, done on a laptop CPU: pretrain a small BERT from nothing, fine-tune with a loop you wrote and with the Trainer, adapt with LoRA and a 4-bit body, train a sentence encoder, and serve a classifier behind an API with quantisation, batching and drift checks.",
+        outcome: "You can take a model from raw text to a monitored service, and explain every choice on the way.",
+        lessons: [
+          { id: "9.1", title: "Pretraining: Objectives, Data and What It Buys", difficulty: "advanced", minutes: 40, tier: "must",
+            summary: "Masked, causal and span-corruption objectives, BERT's masking rule tested in code, the loss to expect at the first step, the filters that data needs, and a complete pretraining program to run yourself.",
+            keywords: ["pretraining", "masked language model", "causal language model", "span corruption", "mlm", "tokenizer training"] },
+          { id: "9.2", title: "Fine-Tuning an Encoder", difficulty: "core", minutes: 40, tier: "must",
+            summary: "A training loop you can read, feature extraction against full fine-tuning, the learning rate that breaks the model, how many labels are enough, the four task heads, and the same run with the Trainer.",
+            keywords: ["fine-tuning", "trainer", "training loop", "learning rate", "warmup", "feature extraction", "layer-wise decay"] },
+          { id: "9.3", title: "LoRA and QLoRA in Practice", difficulty: "advanced", minutes: 38, tier: "must",
+            summary: "A LoRA layer written by hand and checked against the PEFT library, the choice of rank, saving and merging adapters, 4-bit storage, and the memory arithmetic for a 7-billion-parameter model.",
+            keywords: ["lora", "qlora", "peft", "adapter", "rank", "nf4", "quantization", "memory"] },
+          { id: "9.4", title: "Sentence Embeddings: Bi-Encoders and Cross-Encoders", difficulty: "advanced", minutes: 38, tier: "must",
+            summary: "Why raw BERT is a poor sentence encoder, training one with in-batch negatives, the cost of cross-encoders, and retrieval followed by reranking on real questions.",
+            keywords: ["sentence embeddings", "bi-encoder", "cross-encoder", "contrastive", "infonce", "reranking", "bm25", "semantic search"] },
+          { id: "9.5", title: "Serving an NLP Model", difficulty: "advanced", minutes: 38, tier: "must",
+            summary: "A model folder that holds everything, a FastAPI service with validation, 8-bit weights, batching, a Dockerfile, and checks on the input when no labels arrive.",
+            keywords: ["fastapi", "docker", "onnx", "quantization", "batching", "latency", "drift", "monitoring"] }
+        ]
+      },
+
+      /* ================================================================
+  M10
+         ================================================================ */
+      {
+        id: "projects",
+        short: "M10",
+        numFrom: 10,
+        dir: "10_projects",
+        phase: "Phase 6 · Projects",
+        title: "Eight Projects",
+        blurb: "Eight complete projects. Each one starts from real data and a simple baseline, measures what the Transformer adds, reads the mistakes, and ends with the questions an interviewer would ask about it.",
+        outcome: "You have eight projects you can defend: the data, the baseline, the metric, the errors and the cost.",
+        lessons: [
+          { id: "10.1", title: "Project: Sentiment Analysis, from TF-IDF to BERT", difficulty: "core", minutes: 60, tier: "must",
+            summary: "A lexicon, a linear model and two sizes of BERT on the same reviews, what the extra cost fixes, and a cascade that pays for BERT only when it helps.",
+            keywords: ["sentiment", "bert", "tf-idf", "cascade", "error analysis"] },
+          { id: "10.2", title: "Project: Named Entity Recognition", difficulty: "advanced", minutes: 60, tier: "must",
+            summary: "CoNLL-2003 with whole-entity scoring, a memory baseline, hand-made features, label alignment for subword pieces, and a fine-tuned tagger with its errors sorted by kind.",
+            keywords: ["ner", "conll", "bio", "token classification", "entity f1"] },
+          { id: "10.3", title: "Project: Dialogue Summarisation with T5", difficulty: "advanced", minutes: 60, tier: "must",
+            summary: "ROUGE written and checked, T5 before and after fine-tuning on chats, a lead baseline, and a test for statements that are not in the source.",
+            keywords: ["summarization", "t5", "rouge", "faithfulness", "bart"] },
+          { id: "10.4", title: "Project: Finding Duplicate Questions", difficulty: "advanced", minutes: 60, tier: "must",
+            summary: "Question pairs split without leakage, a bi-encoder and a cross-encoder, a search over 50,000 questions, and a threshold chosen from the cost of a mistake.",
+            keywords: ["duplicate detection", "semantic similarity", "bi-encoder", "cross-encoder", "threshold"] },
+          { id: "10.5", title: "Project: Classifying Long Documents, and Explaining the Answer", difficulty: "advanced", minutes: 60, tier: "should",
+            summary: "Four ways to handle posts longer than the model, three ways to ask which words mattered, and a test of whether the explanation is true.",
+            keywords: ["long documents", "chunking", "interpretability", "occlusion", "integrated gradients", "shortcuts"] },
+          { id: "10.6", title: "Project: Question Answering over a Document Collection", difficulty: "advanced", minutes: 60, tier: "must",
+            summary: "SQuAD 2.0 with its unanswerable questions: find the paragraph, extract the answer or decline, and decide which part of the system is to blame for an error.",
+            keywords: ["question answering", "squad", "retrieval", "extractive qa", "abstention"] },
+          { id: "10.7", title: "Project: A Transformer from Scratch, with Tests", difficulty: "advanced", minutes: 60, tier: "must",
+            summary: "An encoder-decoder in plain PyTorch with tests that catch the usual mask and shape bugs before training, then ablations that remove one part at a time.",
+            keywords: ["transformer from scratch", "multi-head attention", "masks", "unit tests", "ablation"] },
+          { id: "10.8", title: "Project: A Production NLP Service", difficulty: "advanced", minutes: 60, tier: "must",
+            summary: "Intent routing for a bank: redact personal details, train against a baseline, refuse messages out of scope, test before a release, and watch a week in which a new product appears.",
+            keywords: ["production", "intent classification", "pii", "out of scope", "release tests", "monitoring"] }
+        ]
+      },
+
       {
         id: "nlp_programs", short: "P1", dir: "01_nlp_programs", track: "practice", numPrefix: "P",
         phase: "Practice \u00b7 Programs and scenarios",
@@ -365,24 +487,27 @@
         id: "iv_nlp", short: "I1", dir: "01_iv_nlp", track: "interview", numPrefix: "I",
         phase: "Interview \u00b7 Question banks",
         title: "NLP and Transformers Interview Bank",
-        blurb: "One hundred questions across NLP fundamentals, advanced NLP and transformers, the transformer internals, applications and production, and HuggingFace in practice.",
+        blurb: "120 questions, marked beginner to expert: NLP fundamentals, Transformer internals, applications and production, Hugging Face in practice, and training, evaluation and operations. Each has a likely follow-up and a common misconception.",
         outcome: "You can answer an NLP or transformer interview question with the formula, the shape and the reason.",
         lessons: [
           { id: "i1.1", title: "Section 1: NLP Fundamentals", difficulty: "advanced", minutes: 40, tier: "should",
-            summary: "20 questions with hidden answers, from nlp and transformers interview bank.",
+            summary: "20 questions, each with a level, a hidden answer, a follow-up and a common misconception.",
             keywords: ["transformers", "interview", "bank"] },
           { id: "i1.2", title: "Section 2: Advanced NLP & Transformers", difficulty: "advanced", minutes: 40, tier: "should",
-            summary: "20 questions with hidden answers, from nlp and transformers interview bank.",
+            summary: "20 questions, each with a level, a hidden answer, a follow-up and a common misconception.",
             keywords: ["transformers", "interview", "bank"] },
           { id: "i1.3", title: "Section 3: Transformers Deep Dive", difficulty: "advanced", minutes: 40, tier: "should",
-            summary: "20 questions with hidden answers, from nlp and transformers interview bank.",
+            summary: "20 questions, each with a level, a hidden answer, a follow-up and a common misconception.",
             keywords: ["transformers", "interview", "bank"] },
           { id: "i1.4", title: "Section 4: NLP Applications & Production", difficulty: "advanced", minutes: 40, tier: "should",
-            summary: "20 questions with hidden answers, from nlp and transformers interview bank.",
+            summary: "20 questions, each with a level, a hidden answer, a follow-up and a common misconception.",
             keywords: ["transformers", "interview", "bank"] },
           { id: "i1.5", title: "Section 5: HuggingFace & Practical", difficulty: "advanced", minutes: 40, tier: "should",
-            summary: "20 questions with hidden answers, from nlp and transformers interview bank.",
-            keywords: ["transformers", "interview", "bank"] }
+            summary: "20 questions, each with a level, a hidden answer, a follow-up and a common misconception.",
+            keywords: ["transformers", "interview", "bank"] },
+          { id: "i1.6", title: "Section 6: Linguistics, Training, Evaluation and Operations", difficulty: "advanced", minutes: 45, tier: "should",
+            summary: "20 questions with hidden answers on parsing, word-vector training, fine-tuning, evaluation and operations.",
+            keywords: ["parsing", "calibration", "qlora", "significance", "drift", "interview"] }
         ]
       }
     ]

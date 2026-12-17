@@ -27,9 +27,14 @@ EC.receiveLesson({
      "t": "out",
      "label": "Output when run",
      "text": "['check', 'nlp', 'is', 'awesome', 'ai']"
+    },
+    {
+     "t": "p",
+     "text": "The pattern `[^a-zA-Z\\s]` deletes every accented letter, digit and non-Latin script, so `café` becomes `caf`. Use `\\w` with Unicode, or keep the text and let a subword tokenizer handle it."
     }
    ],
-   "kind": "program"
+   "kind": "program",
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -45,9 +50,14 @@ EC.receiveLesson({
      "t": "out",
      "label": "Output when run",
      "text": "Vocab: ['deep', 'great', 'i', 'is', 'learning', 'love', 'nlp']\nDoc 0: [0, 0, 1, 0, 0, 1, 1]\nDoc 1: [0, 1, 0, 1, 0, 0, 1]\nDoc 2: [1, 0, 1, 0, 1, 1, 0]"
+    },
+    {
+     "t": "p",
+     "text": "The vector length equals the vocabulary size and word order is lost: \"dog bites man\" and \"man bites dog\" give identical vectors."
     }
    ],
-   "kind": "program"
+   "kind": "program",
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -63,9 +73,14 @@ EC.receiveLesson({
      "t": "out",
      "label": "Output when run",
      "text": "Vocab (10): ['and', 'cat', 'cats', 'dog', 'dogs', 'log', 'mat', 'on', 'sat', 'the']\nDoc 0 top words: [('the', 0.3333333333333333), ('cat', 0.23424418468469405), ('mat', 0.23424418468469405)]\nDoc 1 top words: [('the', 0.3333333333333333), ('dog', 0.23424418468469405), ('log', 0.23424418468469405)]\nDoc 2 top words: [('and', 0.4684883693693881), ('cats', 0.4684883693693881), ('dogs', 0.4684883693693881)]"
+    },
+    {
+     "t": "p",
+     "text": "Compare with scikit-learn before relying on it: `TfidfVectorizer` uses a smoothed IDF, `ln((1+N)/(1+df)) + 1`, and L2-normalises each row, so its numbers differ from the textbook formula."
     }
    ],
-   "kind": "program"
+   "kind": "program",
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -75,15 +90,20 @@ EC.receiveLesson({
     {
      "t": "code",
      "lang": "python",
-     "code": "import torch\nimport torch.nn as nn\n\nclass SkipGram(nn.Module):\n    def __init__(self, vocab_size, embed_dim):\n        super().__init__()\n        self.center_embed = nn.Embedding(vocab_size, embed_dim)\n        self.context_embed = nn.Embedding(vocab_size, embed_dim)\n    \n    def forward(self, center, context):\n        center_emb = self.center_embed(center)     # (batch, dim)\n        context_emb = self.context_embed(context)   # (batch, dim)\n        score = (center_emb * context_emb).sum(dim=1)\n        return torch.sigmoid(score)\n\nmodel = SkipGram(vocab_size=1000, embed_dim=64)\ncenter = torch.randint(0, 1000, (32,))\ncontext = torch.randint(0, 1000, (32,))\nscores = model(center, context)\nprint(f\"Skip-gram scores: {scores.shape}, range: [{scores.min():.4f}, {scores.max():.4f}]\")"
+     "code": "import torch\nimport torch.nn as nn\nimport torch.nn.functional as F\ntorch.manual_seed(0)\n\ncorpus = (\"the king rules the land . the queen rules the land . \"\n          \"the dog chases the cat . the cat chases the mouse .\").split()\nvocab = sorted(set(corpus))\nidx = {w: i for i, w in enumerate(vocab)}\npairs = [(idx[corpus[i]], idx[corpus[j]])\n         for i in range(len(corpus)) for j in range(max(0, i - 2), min(len(corpus), i + 3)) if i != j]\ncentre, context = (torch.tensor(x) for x in zip(*pairs))\n\nclass SkipGram(nn.Module):\n    def __init__(self, vocab_size, dim):\n        super().__init__()\n        self.centre = nn.Embedding(vocab_size, dim)\n        self.context = nn.Embedding(vocab_size, dim)\n\n    def forward(self, c, o):                       # one logit per (centre, context) pair\n        return (self.centre(c) * self.context(o)).sum(-1)\n\nmodel = SkipGram(len(vocab), 16)\nopt = torch.optim.Adam(model.parameters(), lr=0.02)\nfor step in range(301):\n    negatives = torch.randint(0, len(vocab), (len(centre), 5))          # 5 noise words per pair\n    pos = F.logsigmoid(model(centre, context))\n    neg = F.logsigmoid(-model(centre[:, None], negatives)).sum(1)\n    loss = -(pos + neg).mean()\n    opt.zero_grad(); loss.backward(); opt.step()\n    if step % 100 == 0:\n        print(f\"step {step:3d}  loss {loss.item():.3f}\")\n\nv = F.normalize(model.centre.weight.detach(), dim=1)\nfor a, b in [(\"king\", \"queen\"), (\"king\", \"mouse\"), (\"dog\", \"cat\")]:\n    print(f\"cos({a}, {b}) = {(v[idx[a]] @ v[idx[b]]).item():.2f}\")"
     },
     {
      "t": "out",
      "label": "Output when run",
-     "text": "Skip-gram scores: torch.Size([32]), range: [0.0000, 1.0000]"
+     "text": "step   0  loss 7.777\nstep 100  loss 2.152\nstep 200  loss 2.022\nstep 300  loss 2.023\ncos(king, queen) = 0.42\ncos(king, mouse) = 0.12\ncos(dog, cat) = 0.29"
+    },
+    {
+     "t": "p",
+     "text": "This trains with the negative-sampling loss. On a corpus of 24 tokens the cosines only show that the mechanism runs; Lesson 1.11 measures skip-gram on 4.6 million words."
     }
    ],
-   "kind": "program"
+   "kind": "program",
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -99,9 +119,14 @@ EC.receiveLesson({
      "t": "out",
      "label": "Output when run",
      "text": "('the',) → {'cat': 0.3333333333333333, 'mat': 0.16666666666666666, 'food': 0.16666666666666666, 'dog': 0.16666666666666666, 'log': 0.16666666666666666}\n('cat',) → {'sat': 0.5, 'ate': 0.5}\n('sat',) → {'on': 1.0}\n('on',) → {'the': 1.0}\n('mat',) → {'the': 1.0}"
+    },
+    {
+     "t": "p",
+     "text": "An unseen n-gram gets probability zero without smoothing, and one zero makes the probability of the whole sentence zero."
     }
    ],
-   "kind": "program"
+   "kind": "program",
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -119,7 +144,8 @@ EC.receiveLesson({
      "text": "pos\nneg"
     }
    ],
-   "kind": "program"
+   "kind": "program",
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -137,7 +163,8 @@ EC.receiveLesson({
      "text": "positive (+1.00): This movie is great and amazing!\nnegative (-1.00): Terrible acting and horrible plot\n neutral (+0.00): The weather is okay today\npositive (+1.00): Best restaurant, excellent food, love it"
     }
    ],
-   "kind": "program"
+   "kind": "program",
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -155,7 +182,8 @@ EC.receiveLesson({
      "text": "EMAIL: ['john@example.com']\nPHONE: ['555-123-4567']\nURL: ['https://example.com']\nDATE: ['12/25/2024']\nMONEY: ['$49.99']\nHASHTAG: ['#BlackFriday', '#Sale']"
     }
    ],
-   "kind": "program"
+   "kind": "program",
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -173,7 +201,8 @@ EC.receiveLesson({
      "text": "'kitten' → 'sitting': 3 edits\n'saturday' → 'sunday': 3 edits\n'python' → 'pytorch': 4 edits"
     }
    ],
-   "kind": "program"
+   "kind": "program",
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -191,7 +220,8 @@ EC.receiveLesson({
      "text": "Jaccard: 0.3333\nCosine:  0.5000"
     }
    ],
-   "kind": "program"
+   "kind": "program",
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -209,7 +239,8 @@ EC.receiveLesson({
      "text": "Merges:\n  w + e → we\n  l + o → lo\n  n + e → ne\n  w + </w> → w</w>\n  lo + we → lowe"
     }
    ],
-   "kind": "program"
+   "kind": "program",
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -219,15 +250,20 @@ EC.receiveLesson({
     {
      "t": "code",
      "lang": "python",
-     "code": "from collections import Counter\nimport math\n\ndef ngrams(tokens, n):\n    return [tuple(tokens[i:i+n]) for i in range(len(tokens)-n+1)]\n\ndef bleu_score(reference, candidate, max_n=4):\n    ref_tokens = reference.lower().split()\n    cand_tokens = candidate.lower().split()\n    \n    brevity_penalty = min(1.0, math.exp(1 - len(ref_tokens) / len(cand_tokens)))\n    \n    precisions = []\n    for n in range(1, max_n + 1):\n        ref_ngrams = Counter(ngrams(ref_tokens, n))\n        cand_ngrams = Counter(ngrams(cand_tokens, n))\n        clipped = sum(min(cand_ngrams[ng], ref_ngrams[ng]) for ng in cand_ngrams)\n        total = max(sum(cand_ngrams.values()), 1)\n        precisions.append(clipped / total)\n    \n    log_avg = sum(math.log(p + 1e-10) for p in precisions) / len(precisions)\n    return brevity_penalty * math.exp(log_avg)\n\nref = \"the cat is on the mat\"\ncand1 = \"the cat sits on the mat\"\ncand2 = \"a dog sits on a log\"\nprint(f\"BLEU (good): {bleu_score(ref, cand1):.4f}\")\nprint(f\"BLEU (bad):  {bleu_score(ref, cand2):.4f}\")"
+     "code": "from collections import Counter\nimport math\n\ndef ngrams(tokens, n):\n    return Counter(tuple(tokens[i:i+n]) for i in range(len(tokens) - n + 1))\n\ndef bleu(reference, candidate, max_n=4, smooth=False):\n    ref, cand = reference.lower().split(), candidate.lower().split()\n    bp = min(1.0, math.exp(1 - len(ref) / len(cand)))\n    logs = []\n    for n in range(1, max_n + 1):\n        r, c = ngrams(ref, n), ngrams(cand, n)\n        matched = sum((c & r).values())            # & takes the minimum count: clipping\n        total = sum(c.values())\n        if smooth and n > 1:                       # add-one smoothing for n > 1\n            matched, total = matched + 1, total + 1\n        print(f\"   {n}-gram precision {matched}/{total}\")\n        if matched == 0:\n            return 0.0\n        logs.append(math.log(matched / total))\n    return bp * math.exp(sum(logs) / max_n)\n\nref, cand = \"the cat is on the mat\", \"the cat sits on the mat\"\nprint(f\"unsmoothed BLEU-4: {bleu(ref, cand):.4f}\")\nprint(f\"smoothed BLEU-4:   {bleu(ref, cand, smooth=True):.4f}\")"
     },
     {
      "t": "out",
      "label": "Output when run",
-     "text": "BLEU (good): 0.0019\nBLEU (bad):  0.0000"
+     "text": "   1-gram precision 5/6\n   2-gram precision 3/5\n   3-gram precision 1/4\n   4-gram precision 0/3\nunsmoothed BLEU-4: 0.0000\n   1-gram precision 5/6\n   2-gram precision 4/6\n   3-gram precision 2/5\n   4-gram precision 1/4\nsmoothed BLEU-4:   0.4855"
+    },
+    {
+     "t": "p",
+     "text": "Five of the six words match and the sentence is close to the reference, yet unsmoothed BLEU-4 is **zero** because no 4-gram matches. This is why sentence-level BLEU needs smoothing and why BLEU is normally reported for a whole test set."
     }
    ],
-   "kind": "program"
+   "kind": "program",
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -237,15 +273,20 @@ EC.receiveLesson({
     {
      "t": "code",
      "lang": "python",
-     "code": "def rouge_n(reference, hypothesis, n=1):\n    def get_ngrams(text, n):\n        tokens = text.lower().split()\n        return [tuple(tokens[i:i+n]) for i in range(len(tokens)-n+1)]\n    \n    ref_ngrams = get_ngrams(reference, n)\n    hyp_ngrams = get_ngrams(hypothesis, n)\n    \n    overlap = len(set(ref_ngrams) & set(hyp_ngrams))\n    precision = overlap / len(hyp_ngrams) if hyp_ngrams else 0\n    recall = overlap / len(ref_ngrams) if ref_ngrams else 0\n    f1 = 2 * precision * recall / (precision + recall) if (precision + recall) else 0\n    \n    return {'precision': precision, 'recall': recall, 'f1': f1}\n\nref = \"the cat is sitting on the mat\"\nhyp = \"the cat sat on the mat quietly\"\nfor n in [1, 2]:\n    scores = rouge_n(ref, hyp, n=n)\n    print(f\"ROUGE-{n}: P={scores['precision']:.3f} R={scores['recall']:.3f} F1={scores['f1']:.3f}\")"
+     "code": "from collections import Counter\n\ndef rouge_n(reference, hypothesis, n=1):\n    def grams(text):\n        t = text.lower().split()\n        return Counter(tuple(t[i:i+n]) for i in range(len(t) - n + 1))\n    ref, hyp = grams(reference), grams(hypothesis)\n    overlap = sum((ref & hyp).values())            # clipped counts, not a set intersection\n    p = overlap / max(sum(hyp.values()), 1)\n    r = overlap / max(sum(ref.values()), 1)\n    f = 2 * p * r / (p + r) if overlap else 0.0\n    return p, r, f\n\nref = \"the cat is sitting on the mat\"\nhyp = \"the cat sat on the mat quietly\"\nfor n in (1, 2):\n    p, r, f = rouge_n(ref, hyp, n)\n    print(f\"ROUGE-{n}: P={p:.3f} R={r:.3f} F1={f:.3f}\")"
     },
     {
      "t": "out",
      "label": "Output when run",
-     "text": "ROUGE-1: P=0.571 R=0.571 F1=0.571\nROUGE-2: P=0.500 R=0.500 F1=0.500"
+     "text": "ROUGE-1: P=0.714 R=0.714 F1=0.714\nROUGE-2: P=0.500 R=0.500 F1=0.500"
+    },
+    {
+     "t": "p",
+     "text": "`Counter & Counter` takes the minimum count, so the repeated \"the\" counts twice. A set intersection would count it once and give 0.571 in place of 0.714."
     }
    ],
-   "kind": "program"
+   "kind": "program",
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -263,7 +304,8 @@ EC.receiveLesson({
      "text": "Transformers are the backbone of modern NLP. BERT and GPT are popular transformer models"
     }
    ],
-   "kind": "program"
+   "kind": "program",
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -281,7 +323,8 @@ EC.receiveLesson({
      "text": "'pythn' → 'python'\n'machne' → 'machine'\n'learing' → 'learning'"
     }
    ],
-   "kind": "program"
+   "kind": "program",
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -299,7 +342,8 @@ EC.receiveLesson({
      "text": "Doc 0: [('data', 0.2342), ('machine', 0.2342), ('analysis', 0.2342)]\nDoc 1: [('neural', 0.2008), ('deep', 0.2008), ('networks', 0.2008)]\nDoc 2: [('transformers', 0.2811), ('language', 0.2811), ('processing', 0.2811)]"
     }
    ],
-   "kind": "program"
+   "kind": "program",
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -315,9 +359,14 @@ EC.receiveLesson({
      "t": "out",
      "label": "Output when run",
      "text": "'the cat is on the mat' → english\n'el gato está en la mesa' → spanish\n'le chat est sur la table' → french"
+    },
+    {
+     "t": "p",
+     "text": "The profiles come from one sentence per language, so this only works on easy inputs. Real profiles use thousands of sentences and report a confidence."
     }
    ],
-   "kind": "program"
+   "kind": "program",
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -327,15 +376,20 @@ EC.receiveLesson({
     {
      "t": "code",
      "lang": "python",
-     "code": "import random\nrandom.seed(0)\n\ndef synonym_replace(text, synonyms, n=1):\n    words = text.split()\n    for _ in range(n):\n        idx = random.randint(0, len(words)-1)\n        if words[idx].lower() in synonyms:\n            words[idx] = random.choice(synonyms[words[idx].lower()])\n    return ' '.join(words)\n\ndef random_insertion(text, word_pool, n=1):\n    words = text.split()\n    for _ in range(n):\n        words.insert(random.randint(0, len(words)), random.choice(word_pool))\n    return ' '.join(words)\n\ndef random_deletion(text, p=0.1):\n    words = text.split()\n    return ' '.join(w for w in words if random.random() > p) or words[0]\n\nsynonyms = {\"good\": [\"great\", \"excellent\", \"nice\"], \"fast\": [\"quick\", \"rapid\", \"swift\"]}\ntext = \"this is a good and fast model\"\nprint(f\"Original:  {text}\")\nprint(f\"Synonym:   {synonym_replace(text, synonyms)}\")\nprint(f\"Inserted:  {random_insertion(text, ['very', 'really'], n=2)}\")\nprint(f\"Deleted:   {random_deletion(text, p=0.3)}\")"
+     "code": "import random\nrandom.seed(5)\n\ndef synonym_replace(text, synonyms, n=1):\n    words = text.split()\n    candidates = [i for i, w in enumerate(words) if w.lower() in synonyms]\n    for i in random.sample(candidates, min(n, len(candidates))):    # only replaceable positions\n        words[i] = random.choice(synonyms[words[i].lower()])\n    return \" \".join(words)\n\ndef random_swap(text):\n    words = text.split()\n    i, j = random.sample(range(len(words)), 2)\n    words[i], words[j] = words[j], words[i]\n    return \" \".join(words)\n\ndef random_deletion(text, p=0.1):\n    words = text.split()\n    return \" \".join(w for w in words if random.random() > p) or random.choice(words)\n\nsynonyms = {\"good\": [\"great\", \"excellent\", \"nice\"], \"fast\": [\"quick\", \"rapid\", \"swift\"]}\ntext = \"this is not a good and fast model\"\nprint(f\"original:  {text}\")\nprint(f\"synonym:   {synonym_replace(text, synonyms)}\")\nprint(f\"swap:      {random_swap(text)}\")\nfor _ in range(4):\n    out = random_deletion(text, p=0.3)\n    print(f\"deletion:  {out}\" + (\"\" if \"not\" in out.split() else \"     <- 'not' is gone: the label may have flipped\"))"
     },
     {
      "t": "out",
      "label": "Output when run",
-     "text": "Original:  this is a good and fast model\nSynonym:   this is a good and fast model\nInserted:  really this is a good and fast really model\nDeleted:   this is a good and fast model"
+     "text": "original:  this is not a good and fast model\nsynonym:   this is not a good and swift model\nswap:      this is not a good fast and model\ndeletion:  this is not a good and\ndeletion:  is not a fast model\ndeletion:  is not a and fast\ndeletion:  this not a fast"
+    },
+    {
+     "t": "p",
+     "text": "Augmentation is safe only if the label survives. Deleting \"not\" reverses a sentiment label, so inspect a sample before training on augmented text."
     }
    ],
-   "kind": "program"
+   "kind": "program",
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -345,15 +399,20 @@ EC.receiveLesson({
     {
      "t": "code",
      "lang": "python",
-     "code": "import torch\nimport torch.nn as nn\nimport torch.nn.functional as F\ntorch.manual_seed(0)\n\ndef sentence_embedding(text, embed_layer, vocab):\n    tokens = text.lower().split()\n    ids = [vocab.get(w, 0) for w in tokens]\n    embeddings = embed_layer(torch.tensor(ids))\n    return embeddings.mean(dim=0)\n\nvocab = {w: i+1 for i, w in enumerate(\"machine learning deep neural network nlp text\".split())}\nvocab['<unk>'] = 0\nembed = nn.Embedding(len(vocab)+1, 32)\n\ns1 = sentence_embedding(\"machine learning\", embed, vocab)\ns2 = sentence_embedding(\"deep learning\", embed, vocab)\ns3 = sentence_embedding(\"neural network\", embed, vocab)\n\ncos_sim = F.cosine_similarity\nprint(f\"'machine learning' vs 'deep learning': {cos_sim(s1.unsqueeze(0), s2.unsqueeze(0)).item():.4f}\")\nprint(f\"'machine learning' vs 'neural network': {cos_sim(s1.unsqueeze(0), s3.unsqueeze(0)).item():.4f}\")"
+     "code": "import numpy as np\nfrom sklearn.decomposition import TruncatedSVD\nfrom sklearn.feature_extraction.text import TfidfVectorizer\n\ndocs = [\"machine learning trains models on data\", \"deep learning trains neural models on data\",\n        \"a neural network is a deep learning model\", \"statistical learning fits models to data\",\n        \"the chef cooks pasta with tomato sauce\", \"bake the bread with flour and butter\",\n        \"tomato soup and fresh bread\", \"the recipe needs butter and flour\"]\ntfidf = TfidfVectorizer(stop_words=\"english\")\nX = tfidf.fit_transform(docs)\nsvd = TruncatedSVD(n_components=2, random_state=0).fit(X)\n\ndef embed(text):\n    return svd.transform(tfidf.transform([text]))[0]\n\ndef cos(a, b):\n    return float(a @ b / (np.linalg.norm(a) * np.linalg.norm(b) + 1e-12))\n\npairs = [(\"machine learning\", \"neural network\"), (\"machine learning\", \"bread and butter\"), (\"tomato pasta\", \"flour\")]\nfor a, b in pairs:\n    sparse = (tfidf.transform([a]) @ tfidf.transform([b]).T).toarray()[0, 0]\n    print(f\"{a!r:20} vs {b!r:20} TF-IDF {sparse:.2f}   LSA {cos(embed(a), embed(b)):.2f}\")"
     },
     {
      "t": "out",
      "label": "Output when run",
-     "text": "'machine learning' vs 'deep learning': 0.3205\n'machine learning' vs 'neural network': -0.1735"
+     "text": "'machine learning'   vs 'neural network'     TF-IDF 0.00   LSA 1.00\n'machine learning'   vs 'bread and butter'   TF-IDF 0.00   LSA 0.00\n'tomato pasta'       vs 'flour'              TF-IDF 0.00   LSA 1.00"
+    },
+    {
+     "t": "p",
+     "text": "\"machine learning\" and \"neural network\" share no words, so TF-IDF scores them 0. LSA places them together because they occur with the same words across the documents. With only two components the space has room for about two topics, which is why the LSA scores come out as 0 or 1."
     }
    ],
-   "kind": "program"
+   "kind": "program",
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -363,15 +422,20 @@ EC.receiveLesson({
     {
      "t": "code",
      "lang": "python",
-     "code": "import torch\nimport torch.nn.functional as F\ntorch.manual_seed(0)\n\ndef beam_search(logits_fn, start_token, max_len=10, beam_width=3, vocab_size=50):\n    beams = [(0.0, [start_token])]  # (score, sequence)\n    \n    for _ in range(max_len):\n        all_candidates = []\n        for score, seq in beams:\n            logits = logits_fn(seq)\n            log_probs = F.log_softmax(logits, dim=-1)\n            top_k = torch.topk(log_probs, beam_width)\n            for i in range(beam_width):\n                new_score = score + top_k.values[i].item()\n                new_seq = seq + [top_k.indices[i].item()]\n                all_candidates.append((new_score, new_seq))\n        beams = sorted(all_candidates, key=lambda x: -x[0])[:beam_width]\n    \n    return beams[0]  # Best beam\n\n# Simple logits function\ndef mock_logits(seq):\n    return torch.randn(50)\n\nbest_score, best_seq = beam_search(mock_logits, start_token=1, max_len=5, beam_width=3)\nprint(f\"Best score: {best_score:.4f}\")\nprint(f\"Best sequence: {best_seq}\")"
+     "code": "import math\n\n# P(next | current) for a tiny language model\nP = {\"<s>\": {\"the\": 0.6, \"a\": 0.4},\n     \"the\": {\"dog\": 0.4, \"cat\": 0.35, \"nice\": 0.25},\n     \"a\":   {\"nice\": 0.9, \"dog\": 0.1},\n     \"nice\": {\"house\": 0.9, \"dog\": 0.1},\n     \"dog\": {\"</s>\": 1.0}, \"cat\": {\"</s>\": 1.0}, \"house\": {\"</s>\": 1.0}}\n\ndef beam_search(width, max_len=6):\n    beams, finished = [(0.0, [\"<s>\"])], []\n    for _ in range(max_len):\n        grown = [(score + math.log(p), seq + [w]) for score, seq in beams for w, p in P[seq[-1]].items()]\n        grown.sort(key=lambda b: -b[0])\n        beams = []\n        for score, seq in grown[:width]:\n            (finished if seq[-1] == \"</s>\" else beams).append((score, seq))   # finished beams stop growing\n        if not beams:\n            break\n    return max(finished)\n\nfor width in (1, 2, 3):\n    score, seq = beam_search(width)\n    print(f\"width {width}: {' '.join(seq[1:-1]):15} probability {math.exp(score):.3f}\")"
     },
     {
      "t": "out",
      "label": "Output when run",
-     "text": "Best score: -8.4771\nBest sequence: [1, 43, 7, 7, 10, 2]"
+     "text": "width 1: the dog         probability 0.240\nwidth 2: a nice house    probability 0.324\nwidth 3: a nice house    probability 0.324"
+    },
+    {
+     "t": "p",
+     "text": "Greedy search (width 1) takes \"the\" because 0.6 beats 0.4, and ends with a less probable sentence than width 2 finds."
     }
    ],
-   "kind": "program"
+   "kind": "program",
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -389,7 +453,8 @@ EC.receiveLesson({
      "text": "Temperature sampling:\n  T=0.1: [59, 59, 59, 59, 59]\n  T=0.5: [69, 69, 59, 59, 59]\n  T=1.0: [59, 57, 77, 19, 57]\n  T=2.0: [43, 33, 79, 5, 38]"
     }
    ],
-   "kind": "program"
+   "kind": "program",
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -407,7 +472,8 @@ EC.receiveLesson({
      "text": "Attention matrix:\n         The   cat   sat    on   mat\n   The0.844 0.063 0.034 0.034 0.026\n   cat0.017 0.946 0.030 0.004 0.003\n   sat0.040 0.128 0.784 0.010 0.039\n    on0.002 0.001 0.001 0.995 0.001\n   mat0.006 0.002 0.008 0.006 0.978"
     }
    ],
-   "kind": "program"
+   "kind": "program",
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -425,7 +491,8 @@ EC.receiveLesson({
      "text": "Input: torch.Size([4, 20]), Logits: torch.Size([4, 20, 100])\nMasked positions: 7"
     }
    ],
-   "kind": "program"
+   "kind": "program",
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -443,7 +510,8 @@ EC.receiveLesson({
      "text": "Causal mask (True = can attend):\n  'I' can see: ['I']\n  'love' can see: ['I', 'love']\n  'deep' can see: ['I', 'love', 'deep']\n  'learn' can see: ['I', 'love', 'deep', 'learn']\n  'ing' can see: ['I', 'love', 'deep', 'learn', 'ing']"
     }
    ],
-   "kind": "program"
+   "kind": "program",
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -461,7 +529,8 @@ EC.receiveLesson({
      "text": "Good model perplexity: 1.31\nBad model perplexity:  7.40\nLower perplexity = better model"
     }
    ],
-   "kind": "program"
+   "kind": "program",
+   "level": "advanced"
   }
  ],
  "takeaways": [],

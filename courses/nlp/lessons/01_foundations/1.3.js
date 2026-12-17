@@ -36,13 +36,15 @@ EC.receiveLesson({
 
 
 
-    { t: "out", text: `  scheme                 vocab        OOV handling
-  word-level             large        poor - [UNK]
-  character-level        ~256         none needed
-  BPE                    30K-50K      good - subword
-  WordPiece              ~30K         good - subword
-  Unigram/SentencePiece  32K-64K      good - subword
-  byte-level BPE         50K-100K     perfect - never UNK` },
+    /* program:1 */ { t: "table", head: ["Scheme", "Typical vocabulary", "A word never seen in training"],
+      rows: [
+        ["Word-level", "Very large", "Lost: it becomes `[UNK]`"],
+        ["Character-level", "A few hundred symbols", "Fine, unless the character itself is new"],
+        ["BPE", "30,000 to 50,000", "Split into known pieces"],
+        ["WordPiece", "About 30,000", "Split into known pieces; a new character gives `[UNK]`"],
+        ["Unigram (SentencePiece)", "32,000 to 64,000", "Split into known pieces"],
+        ["Byte-level BPE", "50,000 to 200,000", "Always representable, since every text is bytes"]
+      ] } /* end program:1 */,
 
     { t: "callout", kind: "mental", title: "Vocabulary size and sequence length trade against each other",
       body: [{ t: "p", text: "Word-level tokenisation gives short sequences and an enormous vocabulary with an unavoidable `[UNK]` problem — any word you did not see in training is lost entirely. Character-level gives a tiny vocabulary and no OOV at all, but sequences become five to ten times longer, and since attention is quadratic in length that is expensive. Subword schemes sit in between deliberately: common words stay whole so sequences stay short, and rare words degrade into pieces rather than disappearing. The vocabulary size is the dial between those extremes, and 30,000 to 50,000 is where the field settled for English." }] },
@@ -67,26 +69,49 @@ EC.receiveLesson({
 
     { t: "p", text: "Start with every word as a sequence of characters, count adjacent pairs weighted by word frequency, merge the winner, repeat. The corpus is five words:" },
 
-    { t: "out", text: `  corpus: {'hug': 10, 'pug': 5, 'pun': 12, 'bun': 4, 'hugs': 5}
-  base vocab = ['b', 'g', 'h', 'n', 'p', 's', 'u']
+    /* program:2 */ { t: "code", lang: "python", title: "Three merges, with every pair count (executed)", code: `from collections import Counter
+corpus = {"hug": 10, "pug": 5, "pun": 12, "bun": 4, "hugs": 5}
+words = {w: list(w) for w in corpus}
+merges = []
+print("base vocabulary:", sorted({c for w in corpus for c in w}))
 
-  ROUND 1  pair counts: (u,g)=20  (p,u)=17  (u,n)=16  (h,u)=15
-           MERGE 1: u + g -> 'ug'
-           splits: h·ug(10)  p·ug(5)  p·u·n(12)  b·u·n(4)  h·ug·s(5)
-  ROUND 2  pair counts: (u,n)=16  (h,ug)=15  (p,u)=12  (p,ug)=5
-           MERGE 2: u + n -> 'un'
-           splits: h·ug(10)  p·ug(5)  p·un(12)  b·un(4)  h·ug·s(5)
-  ROUND 3  pair counts: (h,ug)=15  (p,un)=12  (p,ug)=5  (ug,s)=5
-           MERGE 3: h + ug -> 'hug'
-           splits: hug(10)  p·ug(5)  p·un(12)  b·un(4)  hug·s(5)` },
+def pair_counts():
+    counts = Counter()
+    for w, freq in corpus.items():
+        for pair in zip(words[w], words[w][1:]):
+            counts[pair] += freq                          # weighted by how often the word occurs
+    return counts
+
+for step in range(1, 4):
+    counts = pair_counts()
+    (a, b), n = counts.most_common(1)[0]
+    print(f"\\nround {step}:", "  ".join(f"({x},{y})={c}" for (x, y), c in counts.most_common(4)))
+    for w, s in words.items():
+        i = 0
+        while i < len(s) - 1:
+            if (s[i], s[i + 1]) == (a, b): s[i:i + 2] = [a + b]
+            i += 1
+    merges.append((a, b))
+    print(f"  merge {a} + {b} -> {a + b}:", "  ".join(f"{'·'.join(s)}({corpus[w]})" for w, s in words.items()))`,
+      out: `base vocabulary: ['b', 'g', 'h', 'n', 'p', 's', 'u']
+
+round 1: (u,g)=20  (p,u)=17  (u,n)=16  (h,u)=15
+  merge u + g -> ug: h·ug(10)  p·ug(5)  p·u·n(12)  b·u·n(4)  h·ug·s(5)
+
+round 2: (u,n)=16  (h,ug)=15  (p,u)=12  (p,ug)=5
+  merge u + n -> un: h·ug(10)  p·ug(5)  p·un(12)  b·un(4)  h·ug·s(5)
+
+round 3: (h,ug)=15  (p,un)=12  (p,ug)=5  (ug,s)=5
+  merge h + ug -> hug: hug(10)  p·ug(5)  p·un(12)  b·un(4)  hug·s(5)` } /* end program:2 */,
 
     { t: "callout", kind: "insight", title: "Every count reproduces exactly",
       body: [{ t: "p", text: "`(u,g)` scores 20 because it appears in `hug` (10), `pug` (5) and `hugs` (5) — the counts are weighted by how often each word occurs, not by how many distinct words contain the pair. After merging, the counts are recomputed from scratch, which is why `(h,u)` at 15 in round 1 becomes `(h,ug)` at 15 in round 2: the pair is still there, it is just spelled differently now. Watching `pun` and `bun` stay split as `p·un` and `b·un` while `hug` becomes a single token is the whole algorithm in one picture — **frequency decides what gets to be a word**." }] },
 
-    { t: "out", text: `  learned merges: [('u', 'g'), ('u', 'n'), ('h', 'ug')]
-  expected: [('u','g'), ('u','n'), ('h','ug')]
-  match: True
-  vocab = ['b', 'g', 'h', 'hug', 'n', 'p', 's', 'u', 'ug', 'un']` },
+    /* program:3 */ { t: "code", lang: "python", title: "What the tokeniser has learned (executed)", code: `vocab = sorted({c for w in corpus for c in w} | {a + b for a, b in merges})
+print("merges, in order:", merges)
+print("vocabulary:", vocab)`,
+      out: `merges, in order: [('u', 'g'), ('u', 'n'), ('h', 'ug')]
+vocabulary: ['b', 'g', 'h', 'hug', 'n', 'p', 's', 'u', 'ug', 'un']` } /* end program:3 */,
 
     { t: "code", lang: "python", title: "Train and encode",
       code: `def bpe_train(corpus, num_merges):
@@ -115,6 +140,108 @@ def bpe_encode(word, merges):
     return symbols`,
       caption: "The order of the merge list is the model. Apply the rules in a different order and you get different tokens for the same word." },
 
+    /* trace:bpe — generated by .build/nlp/add_traces.py; edit that script, not this block */
+    {
+      t: "trace",
+      kind: "grid",
+      title: "Byte-pair encoding, merge by merge",
+      caption: "Four words with their counts. Green marks the symbol that was just created. After six merges *low* is nearly whole, and the ending *est* has become one piece.",
+      hint: "Seven steps",
+      frames: [
+        {
+          label: "start",
+          rowLabels: ["low ×5", "lower ×2", "newest ×6", "widest ×3"],
+          cells: [
+            ["l", "o", "w", "_", "", "", ""],
+            ["l", "o", "w", "e", "r", "_", ""],
+            ["n", "e", "w", "e", "s", "t", "_"],
+            ["w", "i", "d", "e", "s", "t", "_"]
+          ],
+          vars: "vocabulary: 11 symbols",
+          note: "**Start with characters.** The underscore marks the end of a word. Each word counts as often as it occurs in the corpus."
+        },
+        {
+          label: "merge 1",
+          rowLabels: ["low ×5", "lower ×2", "newest ×6", "widest ×3"],
+          cells: [
+            ["l", "o", "w", "_", "", "", ""],
+            ["l", "o", "w", "e", "r", "_", ""],
+            ["n", "e", "w", "es", "t", "_", ""],
+            ["w", "i", "d", "es", "t", "_", ""]
+          ],
+          good: [[2, 3], [3, 3]],
+          vars: "vocabulary: 12 symbols",
+          note: "**e + s → es**, the most frequent pair, seen 9 times. 3 pairs tie at this count; the first one seen wins."
+        },
+        {
+          label: "merge 2",
+          rowLabels: ["low ×5", "lower ×2", "newest ×6", "widest ×3"],
+          cells: [
+            ["l", "o", "w", "_", "", "", ""],
+            ["l", "o", "w", "e", "r", "_", ""],
+            ["n", "e", "w", "est", "_", "", ""],
+            ["w", "i", "d", "est", "_", "", ""]
+          ],
+          good: [[2, 3], [3, 3]],
+          vars: "vocabulary: 13 symbols",
+          note: "**es + t → est**, the most frequent pair, seen 9 times. 2 pairs tie at this count; the first one seen wins."
+        },
+        {
+          label: "merge 3",
+          rowLabels: ["low ×5", "lower ×2", "newest ×6", "widest ×3"],
+          cells: [
+            ["l", "o", "w", "_", "", "", ""],
+            ["l", "o", "w", "e", "r", "_", ""],
+            ["n", "e", "w", "est_", "", "", ""],
+            ["w", "i", "d", "est_", "", "", ""]
+          ],
+          good: [[2, 3], [3, 3]],
+          vars: "vocabulary: 14 symbols",
+          note: "**est + _ → est_**, the most frequent pair, seen 9 times."
+        },
+        {
+          label: "merge 4",
+          rowLabels: ["low ×5", "lower ×2", "newest ×6", "widest ×3"],
+          cells: [
+            ["lo", "w", "_", "", "", "", ""],
+            ["lo", "w", "e", "r", "_", "", ""],
+            ["n", "e", "w", "est_", "", "", ""],
+            ["w", "i", "d", "est_", "", "", ""]
+          ],
+          good: [[0, 0], [1, 0]],
+          vars: "vocabulary: 15 symbols",
+          note: "**l + o → lo**, the most frequent pair, seen 7 times. 2 pairs tie at this count; the first one seen wins."
+        },
+        {
+          label: "merge 5",
+          rowLabels: ["low ×5", "lower ×2", "newest ×6", "widest ×3"],
+          cells: [
+            ["low", "_", "", "", "", "", ""],
+            ["low", "e", "r", "_", "", "", ""],
+            ["n", "e", "w", "est_", "", "", ""],
+            ["w", "i", "d", "est_", "", "", ""]
+          ],
+          good: [[0, 0], [1, 0]],
+          vars: "vocabulary: 16 symbols",
+          note: "**lo + w → low**, the most frequent pair, seen 7 times."
+        },
+        {
+          label: "merge 6",
+          rowLabels: ["low ×5", "lower ×2", "newest ×6", "widest ×3"],
+          cells: [
+            ["low", "_", "", "", "", "", ""],
+            ["low", "e", "r", "_", "", "", ""],
+            ["ne", "w", "est_", "", "", "", ""],
+            ["w", "i", "d", "est_", "", "", ""]
+          ],
+          good: [[2, 0]],
+          vars: "vocabulary: 17 symbols",
+          note: "**n + e → ne**, the most frequent pair, seen 6 times. 3 pairs tie at this count; the first one seen wins."
+        }
+      ]
+    },
+    /* end trace:bpe */
+
     { t: "h2", n: "03", text: "Encoding an unseen word", id: "encoding" },
 
     {"kind": "trace", "title": "A word never seen, encoded from pieces that were", "caption": "**`bug` never appeared in training and still encodes cleanly as `b` + `ug`, because both pieces are in the vocabulary** — that is the property that makes subword tokenisation work at all. And `mug` is the limit stated exactly: **`m` was never in the corpus, so there is no symbol for it**, which is what byte-level BPE fixes by making the base alphabet the 256 byte values instead of whatever characters happened to appear.", "left": "word", "codeW": 130, "vars": ["encoding", "seen in training?"], "steps": [{"code": "hugs", "state": ["['hug', 's']", "yes, as a word"], "tone": "good"}, {"code": "pun", "state": ["['p', 'un']", "yes, as a word"], "changed": [0], "tone": "good"}, {"code": "bug", "state": ["['b', 'ug']", "NO - both pieces were"], "changed": [0, 1], "tone": "good", "note": "the whole point"}, {"code": "mug", "state": ["['m', 'ug']", "'m' never appeared"], "changed": [0, 1], "tone": "crit", "note": "the limit"}], "t": "diagram", "id": "dg-1_3-03-2"},
@@ -133,16 +260,27 @@ def bpe_encode(word, merges):
 
 
 
-    { t: "out", text: `  hugs   -> ['hug', 's']   expected: ['hug', 's']   match=True
-  bug    -> ['b', 'ug']   expected: ['b', 'ug']   match=True
-  pun    -> ['p', 'un']   expected: ['p', 'un']   match=True
-  mug    -> ['m', 'ug']   <- 'm' was never in the corpus: an OOV character` },
+    /* program:4 */ { t: "code", lang: "python", title: "Encode words, seen and unseen (executed)", code: `def encode(word):
+    s = list(word)
+    for a, b in merges:                                   # the rules, in the order they were learned
+        i = 0
+        while i < len(s) - 1:
+            if (s[i], s[i + 1]) == (a, b): s[i:i + 2] = [a + b]
+            else: i += 1
+    return s
+for w in ("hugs", "bug", "pun", "mug"):
+    pieces = encode(w)
+    print(f"{w:5s} -> {pieces}   not in the vocabulary: {[p for p in pieces if p not in vocab]}")`,
+      out: `hugs  -> ['hug', 's']   not in the vocabulary: []
+bug   -> ['b', 'ug']   not in the vocabulary: []
+pun   -> ['p', 'un']   not in the vocabulary: []
+mug   -> ['m', 'ug']   not in the vocabulary: ['m']` } /* end program:4 */,
 
     { t: "p", text: "`bug` never appeared in training, and it still encodes cleanly as `b` + `ug` because both pieces are in the vocabulary. That is the property that makes subword tokenisation work: **a word you have never seen is represented by pieces you have.** But `mug` exposes the limit — `m` was never in the corpus, so there is no symbol for it at all." },
 
     { t: "h2", n: "04", text: "Byte-level BPE", id: "byte-level" },
 
-    {"kind": "flow", "title": "Make the alphabet the byte values and the problem stops existing", "caption": "A character-level base vocabulary **cannot represent text outside its training alphabet** — and `müller 😀` is exactly that text. As raw bytes it is `[109, 195, 188, 108, 108, 101, 114, 32, 240, 159, 152, 128]`, **and every one of those values is in 0..255**, so the base vocabulary covers all possible input by construction. **The cost is in the sequence: one character can take four bytes, so unusual text tokenises longer** — 10 tokens for 9 characters, measured below.", "cols": 3, "nodes": [{"id": "c", "label": "A character alphabet is whatever you saw", "sub": "so new characters have no symbol", "tone": "crit"}, {"id": "b", "label": "Bytes: every input is 0..255", "sub": "müller 😀 -> [109, 195, 188, ...]", "tone": "good"}, {"id": "a", "label": "So the base vocab covers everything", "sub": "by construction, not by luck", "tone": "good"}, {"id": "l", "label": "One character can be four bytes", "sub": "10 tokens for 9 characters", "tone": "warn"}, {"id": "p", "label": "UNK traded for sequence length", "sub": "which is the real trade", "tone": "violet"}], "edges": [["c", "b"], ["b", "a"], ["a", "l"], ["l", "p"]], "t": "diagram", "id": "dg-1_3-04-3"},
+    {"kind": "flow", "title": "Make the alphabet the byte values and the problem stops existing", "caption": "A character-level base vocabulary **cannot represent text outside its training alphabet** — and `Müller 😀` is exactly that text. As raw bytes it is `[77, 195, 188, 108, 108, 101, 114, 32, 240, 159, 152, 128]`, **and every one of those values is in 0..255**, so the base vocabulary covers all possible input by construction. **The cost is in the sequence: one character can take four bytes, so unusual text tokenises longer** — 10 tokens for 11 characters of mixed script, against 2 tokens for 11 characters of plain English, measured below.", "cols": 3, "nodes": [{"id": "c", "label": "A character alphabet is whatever you saw", "sub": "so new characters have no symbol", "tone": "crit"}, {"id": "b", "label": "Bytes: every input is 0..255", "sub": "Müller 😀 -> [77, 195, 188, ...]", "tone": "good"}, {"id": "a", "label": "So the base vocab covers everything", "sub": "by construction, not by luck", "tone": "good"}, {"id": "l", "label": "One character can be four bytes", "sub": "10 tokens for 9 characters", "tone": "warn"}, {"id": "p", "label": "UNK traded for sequence length", "sub": "which is the real trade", "tone": "violet"}], "edges": [["c", "b"], ["b", "a"], ["a", "l"], ["l", "p"]], "t": "diagram", "id": "dg-1_3-04-3"},
 
 
 
@@ -158,12 +296,12 @@ def bpe_encode(word, merges):
 
 
 
-    { t: "out", text: `  a character-level base vocab cannot represent text outside its training alphabet
-  as raw bytes that same text is a sequence of values, every one of them in 0..255:
-    [109, 195, 188, 108, 108, 101, 114, 32, 240, 159, 152, 128] ...` },
+    /* program:5 */ { t: "code", lang: "python", title: "The same idea, starting from bytes (executed)", code: `text = "Müller 😀"
+print(len(text), "characters,", len(text.encode("utf-8")), "bytes:", list(text.encode("utf-8")))`,
+      out: `8 characters, 12 bytes: [77, 195, 188, 108, 108, 101, 114, 32, 240, 159, 152, 128]` } /* end program:5 */,
 
     { t: "callout", kind: "insight", title: "Start from the 256 bytes and `[UNK]` becomes impossible",
-      body: [{ t: "p", text: "Any text, in any script, is a sequence of bytes, and there are only 256 possible bytes. Start BPE from those instead of from characters and every conceivable input — an emoji, an alphabet you never trained on, a corrupted file — is already representable. That is why GPT-2 onwards, LLaMA and Claude all use byte-level BPE: there is **no unknown token in the vocabulary because there is no way to produce one**. The cost appears in the next section." }] },
+      body: [{ t: "p", text: "Any text, in any script, is a sequence of bytes, and there are only 256 possible bytes. Start BPE from those instead of from characters and every conceivable input — an emoji, an alphabet you never trained on, a corrupted file — is already representable. That is why GPT-2 and the open models that followed it, such as RoBERTa and Llama 3, use byte-level BPE: there is **no unknown token in the vocabulary because there is no way to produce one**. The cost appears in the next section." }] },
 
     { t: "h2", n: "05", text: "WordPiece and Unigram", id: "variants" },
 
@@ -185,14 +323,21 @@ def bpe_encode(word, merges):
 
     { t: "math", tex: "\\text{BPE: } \\arg\\max_{(a,b)} \\; \\text{freq}(a,b) \\qquad\\qquad \\text{WordPiece: } \\arg\\max_{(a,b)} \\; \\frac{\\text{freq}(a,b)}{\\text{freq}(a)\\cdot\\text{freq}(b)}" },
 
-    { t: "out", text: `  pair     freq   freq(a)*freq(b)        wordpiece score
-  (u,g)    20     720                    0.027778
-  (p,u)    17     612                    0.027778
-  (u,n)    16     576                    0.027778
-  (h,u)    15     540                    0.027778
-  (g,s)    5      100                    0.050000
-  BPE would merge (u,g) (highest count)
-  WordPiece would merge (g,s) (highest score)` },
+    /* program:6 */ { t: "code", lang: "python", title: "The first merge, by BPE's rule and by WordPiece's (executed)", code: `words = {w: list(w) for w in corpus}
+counts, single = pair_counts(), Counter()
+for w, freq in corpus.items():
+    for c in w: single[c] += freq
+score = {p: n / (single[p[0]] * single[p[1]]) for p, n in counts.items()}
+for p, n in counts.most_common():
+    print(f"({p[0]},{p[1]})  count {n:2d}   count / (count({p[0]}) x count({p[1]})) = {n}/{single[p[0]] * single[p[1]]} = {score[p]:.4f}")
+print("BPE merges", max(counts, key=counts.get), "  WordPiece merges", max(score, key=score.get))`,
+      out: `(u,g)  count 20   count / (count(u) x count(g)) = 20/720 = 0.0278
+(p,u)  count 17   count / (count(p) x count(u)) = 17/612 = 0.0278
+(u,n)  count 16   count / (count(u) x count(n)) = 16/576 = 0.0278
+(h,u)  count 15   count / (count(h) x count(u)) = 15/540 = 0.0278
+(g,s)  count  5   count / (count(g) x count(s)) = 5/100 = 0.0500
+(b,u)  count  4   count / (count(b) x count(u)) = 4/144 = 0.0278
+BPE merges ('u', 'g')   WordPiece merges ('g', 's')` } /* end program:6 */,
 
     { t: "callout", kind: "insight", title: "Same corpus, different first merge",
       body: [{ t: "p", text: "BPE asks which pair is **most frequent**; WordPiece asks which pair is **most surprisingly frequent relative to its parts**. On this corpus that produces genuinely different answers: BPE merges `(u,g)` at a count of 20, while WordPiece merges `(g,s)` at a count of only 5, because `g` and `s` are individually rare and their co-occurrence is therefore informative. The tie at 0.027778 among the top four is an artefact of this tiny corpus, where several pairs happen to share a ratio — on real text the scores separate cleanly. The memory hook: BPE is *merge the most common pair*, WordPiece is *merge the pair that is common relative to its parts*, and Unigram runs in the opposite direction entirely — start with a huge vocabulary and prune the tokens that cost the least likelihood." }] },
@@ -222,23 +367,30 @@ def bpe_encode(word, merges):
 
 
 
-    { t: "out", text: `  BERT (WordPiece)         ['un', '##bel', '##ie', '##va', '##bly', 'transform', '##ative']
-                           vocab 30522
-  GPT-2 (byte-level BPE)   ['un', 'bel', 'iev', 'ably', 'Ġtransformative']
-                           vocab 50257
+    /* program:7 */ { t: "code", lang: "python", title: "Two real tokenisers on the same words (executed)", code: `from transformers import AutoTokenizer
+bert, gpt2 = AutoTokenizer.from_pretrained("bert-base-uncased"), AutoTokenizer.from_pretrained("gpt2")
+for name, tok in (("BERT, WordPiece", bert), ("GPT-2, byte-level BPE", gpt2)):
+    print(f"{name:22s} vocabulary {tok.vocab_size:,}   {tok.tokenize('unbelievably transformative')}")
+ids = bert("Hello, world!")["input_ids"]
+print("\\nBERT ids:", ids, "=", bert.convert_ids_to_tokens(ids))
+print("decoded :", bert.decode(ids))`,
+      out: `BERT, WordPiece        vocabulary 30,522   ['un', '##bel', '##ie', '##va', '##bly', 'transform', '##ative']
+GPT-2, byte-level BPE  vocabulary 50,257   ['un', 'bel', 'iev', 'ably', 'Ġtransformative']
 
-  BERT encode = [101, 7592, 1010, 2088, 999, 102]
-  tokens      = ['[CLS]', 'hello', ',', 'world', '!', '[SEP]']
-  decode      = '[CLS] hello, world! [SEP]'` },
+BERT ids: [101, 7592, 1010, 2088, 999, 102] = ['[CLS]', 'hello', ',', 'world', '!', '[SEP]']
+decoded : [CLS] hello, world! [SEP]` } /* end program:7 */,
 
     { t: "p", text: "BERT's split matches exactly, with `##` marking each continuation, and so does the encode to `[101, 7592, 1010, 2088, 999, 102]`. GPT-2 differs from the commonly published output: the real tokeniser produces **`Ġtransformative` as a single token**, not ` transform` plus `ative`. The `Ġ` is how byte-level BPE renders a leading space — the space is part of the token." },
 
-    { t: "out", text: `  gpt2 'Hello world'    -> ['Hello', 'Ġworld']
-  gpt2 ' Hello world'   -> ['ĠHello', 'Ġworld']
-  gpt2 'muller <emoji> <2 CJK chars>' -> 10 tokens for 9 characters` },
+    /* program:8 */ { t: "code", lang: "python", title: "Spaces, emoji and Chinese in GPT-2 (executed)", code: `for t in ("Hello world", " Hello world", "Müller 😀 你好"):
+    ids = gpt2(t)["input_ids"]
+    print(f"{t!r:18} {len(t):2d} characters -> {len(ids):2d} tokens  {gpt2.convert_ids_to_tokens(ids)}")`,
+      out: `'Hello world'      11 characters ->  2 tokens  ['Hello', 'Ġworld']
+' Hello world'     12 characters ->  2 tokens  ['ĠHello', 'Ġworld']
+'Müller 😀 你好'      11 characters -> 10 tokens  ['M', 'Ã¼', 'ller', 'ĠðŁĺ', 'Ģ', 'Ġ', 'ä½', 'ł', 'å¥', '½']` } /* end program:8 */,
 
     { t: "callout", kind: "trap", title: "A leading space changes the token, and non-Latin text costs several times more",
-      body: [{ t: "p", text: "`Hello` and `ĠHello` are **different token IDs** in GPT-2. That is why prompts are sensitive to whitespace in ways that look superstitious until you see the tokenisation, and why a trailing space before a completion can measurably change the output. The second line is the byte-level cost: a nine-character string containing one emoji and two CJK characters became **ten tokens**, because each of those characters is several bytes and none of those byte sequences was frequent enough in training to merge. English averages well under one token per word; text in an underrepresented script can cost three or four times more, which is a direct and often-unnoticed cost in both context window and API billing." }] },
+      body: [{ t: "p", text: "`Hello` and `ĠHello` are **different token IDs** in GPT-2. That is why prompts are sensitive to whitespace in ways that look superstitious until you see the tokenisation, and why a trailing space before a completion can measurably change the output. The second line is the byte-level cost: an 11-character string containing one emoji and two CJK characters became **ten tokens**, where 11 characters of English became two, because each of those characters is several bytes and none of those byte sequences was frequent enough in training to merge. English averages well under one token per word; text in an underrepresented script can cost three or four times more, which is a direct and often-unnoticed cost in both context window and API billing." }] },
 
     { t: "h2", n: "07", text: "Special tokens", id: "special" },
 
@@ -370,7 +522,7 @@ gpt2: English 11 tokens, German 31 tokens (2.82x)
         notes: [
           { t: "p", text: "The tokens-per-word curve has a clear knee, and that is how vocabulary size is actually chosen: below it you pay a lot of sequence length for a small vocabulary, above it you pay a lot of embedding parameters for diminishing reductions in length. The knee's position depends on the language — morphologically rich languages like Finnish or Turkish need a larger vocabulary to reach the same tokens-per-word as English, which is one concrete way multilingual models are harder." },
           { t: "p", text: "Comparing real tokenisers, the thing to notice is that GPT-2 attaches the leading space to the token, so `Hello` and `ĠHello` are different IDs, while BERT lowercases and uses `##` to mark continuation. Both are reasonable and they are not interchangeable, which is why a model and its tokeniser must always travel together. Loading the wrong tokeniser produces valid-looking token IDs that mean something else, and nothing errors." },
-          { t: "p", text: "The cross-language comparison is the one with practical consequences. I measured a nine-character string with an emoji and two CJK characters costing ten tokens. The same content in English would be two or three. That ratio is a direct consequence of what the training corpus contained, and it shows up as a smaller effective context window and a higher bill for exactly the users whose languages were underrepresented." }
+          { t: "p", text: "The cross-language comparison is the one with practical consequences. I measured an 11-character string with an emoji and two CJK characters costing ten tokens, where the 11 characters of `Hello world` cost two. That ratio is a direct consequence of what the training corpus contained, and it shows up as a smaller effective context window and a higher bill for exactly the users whose languages were underrepresented." }
         ]
       } },
 
@@ -401,7 +553,7 @@ gpt2: English 11 tokens, German 31 tokens (2.82x)
     { stem: "Why can byte-level BPE never produce an `[UNK]` token?",
       options: ["It has a very large vocabulary", "Its base symbols are all 256 bytes", "It falls back to single characters", "It uses a special unknown handler"],
       answer: 1,
-      why: "Any text in any script is a sequence of bytes and there are only 256 of them, so every possible input is representable from the base vocabulary up. The cost is that text in scripts underrepresented in training tokenises into many more pieces — measured at ten tokens for a nine-character string." },
+      why: "Any text in any script is a sequence of bytes and there are only 256 of them, so every possible input is representable from the base vocabulary up. The cost is that text in scripts underrepresented in training tokenises into many more pieces — measured at ten tokens for 11 characters of mixed script, against two for 11 characters of English." },
     { stem: "How does WordPiece's merge criterion differ from BPE's?",
       options: ["It merges the least frequent pair first", "Pair count over the parts' count product", "It merges pairs in alphabetical order", "It scores candidate pairs with a network"],
       answer: 1,

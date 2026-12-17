@@ -7,7 +7,7 @@
 EC.receiveLesson({
   id: "2.7",
 
-  lede: "**The worst translation in my test set scored a perfect round-trip BLEU of 1.0000, and the best one scored 0.3328.** *He kicked the bucket* came back word for word — because Marian had translated it literally into French, destroying the idiom, and then literally back. *The river bank was muddy* became *La rive était boueuse*, which is correct French, and scored lowest because *rive* already implies a river so the word could not survive the return trip. This lesson runs both directions and shows exactly where the metric and the meaning part company.",
+  lede: "**The worst translation in this test scored a perfect round-trip BLEU of 1.0000, and a correct one scored 0.5789.** *He kicked the bucket* came back word for word, because the model had translated it literally into French, destroying the idiom, and then literally back. *The river bank was muddy* became *La rive était boueuse*, which is correct French, and lost points because *rive* already implies a river, so the word could not survive the return trip. This lesson runs both directions and shows where the metric and the meaning part company.",
 
   objectives: [
     "Run Marian and M2M100 and read the parameter counts honestly",
@@ -127,8 +127,18 @@ EC.receiveLesson({
 
 
 
-    { t: "out", text:
-"reference: the quick brown fox jumps over the lazy dog   (9 words)\n\ncandidate length  BP       BLEU\n  1/9             0.0003   0.0001\n  3/9             0.1353   0.0761\n  5/9             0.4493   0.4493\n  9/9             1.0000   1.0000" },
+    /* program:1 */ { t: "code", lang: "python", title: "Short candidates and the brevity penalty (executed)", code: `import math
+from nltk.translate.bleu_score import SmoothingFunction, sentence_bleu
+ref = "the quick brown fox jumps over the lazy dog".split()
+smooth = SmoothingFunction().method1
+for n in (1, 3, 5, 9):
+    cand = ref[:n]
+    bp = math.exp(1 - len(ref) / n) if n < len(ref) else 1
+    print(f"{n} of 9 words: penalty {bp:.4f}   BLEU {sentence_bleu([ref], cand, smoothing_function=smooth):.4f}")`,
+      out: `1 of 9 words: penalty 0.0003   BLEU 0.0001
+3 of 9 words: penalty 0.1353   BLEU 0.0761
+5 of 9 words: penalty 0.4493   BLEU 0.4493
+9 of 9 words: penalty 1.0000   BLEU 1.0000` } /* end program:1 */,
 
     { t: "p", text: "At 5 words of 9 every n-gram the candidate emitted was correct, so all four precisions are 1.0 and BLEU equals the brevity penalty exactly — 0.4493. That is the penalty doing the entire job. Without it, the translator's optimal strategy would be to emit the three words it was most confident about and stop." },
 
@@ -136,22 +146,51 @@ EC.receiveLesson({
 
     { t: "p", text: "Round-tripping a sentence through French and back is a tempting way to check a translator without a reference. I ran it on six sentences, and the ranking it produced is the opposite of the truth." },
 
-    { t: "out", text:
-"EN   He kicked the bucket.\nFR   Il a donné un coup de pied au seau.\nEN'  He kicked the bucket.\nround-trip BLEU 1.0000\n\nEN   The river bank was muddy.\nFR   La rive était boueuse.\nEN'  The bank was muddy.\nround-trip BLEU 0.3328\n\nEN   The spirit is willing but the flesh is weak.\nFR   L'esprit est disposé, mais la chair est faible.\nEN'  The spirit is ready, but the flesh is weak.\nround-trip BLEU 0.5969" },
+    /* program:2 */ { t: "code", lang: "python", title: "Into French and back (executed)", code: `import torch
+from transformers import MarianMTModel, MarianTokenizer
+def translator(name):
+    tok, model = MarianTokenizer.from_pretrained(name), MarianMTModel.from_pretrained(name).eval()
+    def run(text):
+        with torch.no_grad(): out = model.generate(**tok(text, return_tensors="pt"), num_beams=4, max_length=100)
+        return tok.decode(out[0], skip_special_tokens=True)
+    return run
+to_fr, to_en = translator("Helsinki-NLP/opus-mt-en-fr"), translator("Helsinki-NLP/opus-mt-fr-en")
+split = lambda s: s.lower().replace(".", " .").replace(",", " ,").split()
+for text in ("He kicked the bucket.", "The river bank was muddy.", "The spirit is willing but the flesh is weak."):
+    fr = to_fr(text); back = to_en(fr)
+    print(f"EN   {text}\\nFR   {fr}\\nback {back}\\nround-trip BLEU {sentence_bleu([split(text)], split(back), smoothing_function=smooth):.4f}\\n")`,
+      out: `EN   He kicked the bucket.
+FR   Il a donné un coup de pied au seau.
+back He kicked the bucket.
+round-trip BLEU 1.0000
+
+EN   The river bank was muddy.
+FR   La rive était boueuse.
+back The bank was muddy.
+round-trip BLEU 0.5789
+
+EN   The spirit is willing but the flesh is weak.
+FR   L'esprit est disposé, mais la chair est faible.
+back The spirit is ready, but the flesh is weak.
+round-trip BLEU 0.5877` } /* end program:2 */,
 
     { t: "callout", kind: "crit", title: "The perfect score marks the total failure",
-      body: [{ t: "p", text: "*Il a donné un coup de pied au seau* means a man physically kicked a pail. The English idiom means he died. Marian translated it literally, destroying the meaning completely — and because the literal translation round-trips literally, BLEU returned **1.0000**. Meanwhile *La rive était boueuse* is a correct translation, and it scored **0.3328** only because French *rive* already means a river bank, so the word *river* had nowhere to come from on the way back. The metric ranked a catastrophic failure first and a correct translation last." }] },
+      body: [{ t: "p", text: "*Il a donné un coup de pied au seau* means a man physically kicked a pail. The English idiom means he died. The model translated it literally, destroying the meaning, and because the literal translation survives the return trip, BLEU returned **1.0000**. *La rive était boueuse* is a correct translation, and it scored **0.5789** only because French *rive* already means a river bank, so the word *river* had nowhere to come from on the way back. The metric ranked the failure first and the correct translation last." }] },
 
     { t: "p", text: "The same disagreement shows up without the round trip. Scoring candidates directly against a reference gives a paraphrase 0.0955 and a sentence with the meaning reversed 0.2857 — BLEU preferred the sentence that says the opposite of the truth, because it reuses more of the reference's phrasing." },
 
-    { t: "out", text:
-"reference: the cat sat on the mat\n\nbleu 0.0955   perfect paraphrase   'the feline rested on the rug'\nbleu 0.2857   reversed meaning     'the mat sat on the cat'\nbleu 1.0000   exact match          'the cat sat on the mat'" },
+    /* program:3 */ { t: "code", lang: "python", title: "BLEU prefers the wrong meaning (executed)", code: `ref = "the cat sat on the mat".split()
+for note, cand in (("same meaning, other words", "the feline rested on the rug"), ("opposite meaning", "the mat sat on the cat"), ("exact copy", "the cat sat on the mat")):
+    print(f"{sentence_bleu([ref], cand.split(), smoothing_function=smooth):.4f}  {cand:30s} {note}")`,
+      out: `0.0955  the feline rested on the rug   same meaning, other words
+0.2857  the mat sat on the cat         opposite meaning
+1.0000  the cat sat on the mat         exact copy` } /* end program:3 */,
 
     { t: "diagram", kind: "steps", title: "Three ways BLEU misreads a translation",
       items: [
         { title: "Synonyms are invisible", text: "feline for cat, rug for mat: a correct paraphrase scores 0.0955 because BLEU matches surface strings, not meaning." },
         { title: "Word order barely registers", text: "Reversing subject and object scores 0.2857 — higher than the paraphrase. Unigrams all match; only some bigrams break." },
-        { title: "Implicit information is punished", text: "French rive already means river bank, so a correct translation loses a word on the return trip and scores 0.3328." }
+        { title: "Implicit information is punished", text: "French rive already means river bank, so a correct translation loses a word on the return trip and scores 0.5789." }
       ] },
 
     { t: "h2", n: "06", text: "Reading a BLEU number", id: "bands" },
@@ -196,7 +235,6 @@ EC.receiveLesson({
       solution: {
         lang: "python", title: "break_bleu.py",
         code: `import os
-os.environ["HF_HUB_OFFLINE"] = "1"
 import torch
 from transformers import MarianMTModel, MarianTokenizer
 from nltk.translate.bleu_score import sentence_bleu, corpus_bleu, SmoothingFunction
@@ -264,7 +302,7 @@ corpus BLEU = 0.6658   mean sentence BLEU = 0.6481`,
     "M2M100 is 418M parameters but covers 9,900 directions without pivoting through English; forget `forced_bos_token_id` and it picks its own output language.",
     "BLEU is a geometric mean over four n-gram orders, so a single zero order annihilates the score — five of six words correct scored 0.0000.",
     "The brevity penalty is what stops a precision metric rewarding truncation; at 5 words of 9, BLEU equalled the penalty exactly at 0.4493.",
-    "Round-trip BLEU gave a destroyed idiom 1.0000 and a correct translation 0.3328 — it measures invertibility, not correctness.",
+    "Round-trip BLEU gave a destroyed idiom 1.0000 and a correct translation 0.5789: it measures whether a translation can be reversed, not whether it is right.",
     "Scoring directly, BLEU preferred a reversed meaning (0.2857) over a correct paraphrase (0.0955).",
     "BLEU is comparable only within one test set and tokenisation; use sacrebleu for the number and COMET or BLEURT to catch what it cannot see."
   ],
@@ -278,7 +316,7 @@ corpus BLEU = 0.6658   mean sentence BLEU = 0.6481`,
       options: ["Marian translated the idiom correctly", "A literal round trip matches literally", "Because the sentence is very short", "Because of the brevity penalty"],
       answer: 1,
       why: "It became 'Il a donné un coup de pied au seau' — a man physically kicking a pail, not a death. The failure is symmetric, so the return trip reproduces the original exactly. Round-trip BLEU measures whether a transformation is invertible, which is not the same as whether it is correct." },
-    { stem: "Why did a correct translation of 'the river bank was muddy' score only 0.3328?",
+    { stem: "Why did a correct translation of 'the river bank was muddy' score only 0.5789?",
       options: ["The translation itself was wrong", "'rive' already meant river bank", "The model dropped a word by mistake", "The brevity penalty misfired"],
       answer: 1,
       why: "'La rive était boueuse' is correct — 'rive' specifically denotes the bank of a river, making 'river' redundant in French. Coming back it surfaced as 'The bank was muddy'. Information legitimately becoming implicit in the target language is invisible to a surface-overlap metric, which reads it as loss." },
@@ -294,7 +332,7 @@ corpus BLEU = 0.6658   mean sentence BLEU = 0.6481`,
       answer: [{ t: "p", text: "It computes modified n-gram precision for n from 1 to 4 — clipping each n-gram count at how often it appears in the reference so repeating a correct word cannot inflate the score — takes the geometric mean, and multiplies by a brevity penalty that punishes output shorter than the reference. The geometric mean is the first thing to understand about its behaviour: one zero order zeroes the whole score, so a six-word sentence with one word changed in the middle scores 0.0000 despite five of six words matching. That makes sentence-level BLEU nearly useless without smoothing, and it is why BLEU is properly a corpus metric. The deeper limitation is that it matches surface strings. I have measured a correct paraphrase scoring 0.0955 while a sentence with subject and object swapped — meaning the opposite of the reference — scored 0.2857. BLEU preferred the wrong sentence because it reused more reference words. It is a useful regression signal on a fixed test set and a bad proxy for quality." }] },
     { level: "Senior", q: "Is round-trip translation a valid way to check quality without references?",
       strong: "No — it measures invertibility, and the failure I measured scored a perfect 1.0000.",
-      answer: [{ t: "p", text: "No, and I can give the counterexample. I round-tripped 'He kicked the bucket' through French: Marian produced 'Il a donné un coup de pied au seau', which describes a man physically kicking a pail, and the idiom's meaning was completely destroyed. But because the literal translation round-trips literally, the recovered English was word-for-word identical and round-trip BLEU was 1.0000. In the same run, 'The river bank was muddy' translated correctly to 'La rive était boueuse' and scored 0.3328, because French 'rive' already implies a river so that word could not survive the return. So the metric ranked a catastrophic failure first and a correct translation last. The reason is structural: a round trip scores whether the transformation is invertible, and systematic errors are invertible while correct translations that let information become implicit in the target language are not. If I have no references I would use a reference-free learned metric like COMET-QE, or back-translation as a data augmentation technique — which is what it is genuinely good for — rather than as evaluation." }] },
+      answer: [{ t: "p", text: "No, and I can give the counterexample. I round-tripped 'He kicked the bucket' through French: Marian produced 'Il a donné un coup de pied au seau', which describes a man physically kicking a pail, and the idiom's meaning was completely destroyed. But because the literal translation round-trips literally, the recovered English was word-for-word identical and round-trip BLEU was 1.0000. In the same run, 'The river bank was muddy' translated correctly to 'La rive était boueuse' and scored 0.5789, because French 'rive' already implies a river so that word could not survive the return. So the metric ranked a catastrophic failure first and a correct translation last. The reason is structural: a round trip scores whether the transformation is invertible, and systematic errors are invertible while correct translations that let information become implicit in the target language are not. If I have no references I would use a reference-free learned metric like COMET-QE, or back-translation as a data augmentation technique — which is what it is genuinely good for — rather than as evaluation." }] },
     { level: "Senior", q: "You are choosing between per-pair Marian models and one multilingual model. How do you decide?",
       strong: "Count the directions you actually serve; Marian wins on one or two, M2M100 wins past a handful.",
       answer: [{ t: "p", text: "The deciding number is how many directions you serve in production, not how many you might. Marian is 75.1M parameters per direction and runs comfortably on CPU, so for one or two language pairs it is roughly five times cheaper than M2M100's 418M and usually slightly better on its own pair, because the whole capacity is spent there. The moment you need many directions the arithmetic inverts: per-pair models scale as N by N-1, so ten languages is ninety models to serve, version and monitor, which is an operational problem long before it is a compute one. M2M100 also translates directly between non-English pairs, where a Marian deployment has to pivot through English and compounds the errors of two hops. So: one or two fixed directions, Marian; a long tail of pairs or any significant non-English-to-non-English traffic, the multilingual model. A common middle path is Marian for the two or three high-volume directions and a multilingual model behind them for the tail, which keeps the cheap path cheap." }] }

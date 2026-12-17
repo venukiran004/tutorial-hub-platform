@@ -44,19 +44,31 @@ EC.receiveLesson({
 
 
 
-    { t: "out", text:
-"openai/clip-vit-base-patch32\n\n  vision tower   87,456,000 params (ViT-B/32)\n  text tower     63,165,952 params\n  shared projection dimension: 512\n\n  vision hidden 768 -> 512\n  text   hidden 512 -> 512" },
+    /* program:1 */ { t: "code", lang: "python", title: "CLIP's two towers (executed)", code: `clip = CLIPModel.from_pretrained("openai/clip-vit-base-patch32").eval()
+tok = AutoTokenizer.from_pretrained("openai/clip-vit-base-patch32")
+count = lambda m: sum(p.numel() for p in m.parameters())
+print(f"image tower {count(clip.vision_model):,} parameters, output {clip.config.vision_config.hidden_size} -> {clip.config.projection_dim}")
+print(f"text tower  {count(clip.text_model):,} parameters, output {clip.config.text_config.hidden_size} -> {clip.config.projection_dim}")`,
+      out: `image tower 87,456,000 parameters, output 768 -> 512
+text tower  63,165,952 parameters, output 512 -> 512` } /* end program:1 */,
 
     { t: "callout", kind: "insight", title: "The two towers never see each other",
       body: [{ t: "p", text: "There is no cross-attention anywhere in CLIP. The image encoder never reads the text and the text encoder never reads the image — each produces one vector independently, and the *only* thing connecting them is a contrastive loss that pulls matching pairs together and pushes mismatched pairs apart in a shared 512-dimensional space. That independence is what makes CLIP useful for retrieval: you can embed a million images once, offline, and later match any query text against them with a dot product. A model where the modalities attend to each other cannot do that, because the representation depends on the pair." }] },
 
-    { t: "out", text:
-"cosine similarity between CLIP text embeddings in the shared space\n\n                             dog    puppy  cat    car    city\n  a photo of a dog          1.000  0.959  0.931  0.878  0.735\n  a photo of a puppy        0.959  1.000  0.902  0.846  0.727\n  a photo of a cat          0.931  0.902  1.000  0.869  0.737\n  a photo of a car          0.878  0.846  0.869  1.000  0.742\n  an aerial view of a city  0.735  0.727  0.737  0.742  1.000" },
+    /* program:2 */ { t: "code", lang: "python", title: "Five captions in the shared space (executed)", code: `texts = ["a photo of a dog", "a photo of a puppy", "a photo of a cat", "a photo of a car", "an aerial view of a city"]
+batch = tok(texts, padding=True, return_tensors="pt")
+with torch.no_grad(): v = F.normalize(clip.text_projection(clip.text_model(**batch).pooler_output), dim=-1)
+for t, row in zip(texts, v @ v.T): print(f"{t:26s}" + "".join(f"{c:7.3f}" for c in row))`,
+      out: `a photo of a dog            1.000  0.959  0.931  0.878  0.735
+a photo of a puppy          0.959  1.000  0.902  0.846  0.727
+a photo of a cat            0.931  0.902  1.000  0.869  0.737
+a photo of a car            0.878  0.846  0.869  1.000  0.742
+an aerial view of a city    0.735  0.727  0.737  0.742  1.000` } /* end program:2 */,
 
     { t: "p", text: "The ordering is exactly right: dog/puppy 0.959 > dog/cat 0.931 > dog/car 0.878 > dog/city 0.735. Note the absolute values are all high and compressed into a narrow band — the same anisotropy lesson 3.6 found in BERT's final layer, and another reminder to read the *gap* rather than the raw cosine." },
 
-    { t: "out", text:
-"the learned temperature\n\n  logit_scale (a learned parameter) = 4.6052\n  exp(4.6052) = 100.00" },
+    /* program:3 */ { t: "code", lang: "python", title: "The temperature CLIP learned (executed)", code: `s = clip.logit_scale.item(); print(f"logit_scale {s:.4f}   exp(logit_scale) = {torch.tensor(s).exp():.2f}")`,
+      out: `logit_scale 4.6052   exp(logit_scale) = 100.00` } /* end program:3 */,
 
     { t: "callout", kind: "insight", title: "The temperature is learned, and it saturated",
       body: [{ t: "p", text: "CLIP multiplies its cosine similarities by `exp(logit_scale)` before the contrastive softmax, and `logit_scale` is a **trained parameter** rather than a hyperparameter — the model decides how sharply to discriminate. It landed at exactly **100.00**, which is the value CLIP's training clamps it to. So the model pushed the temperature all the way to its ceiling and stayed there, meaning it wanted an even sharper contrastive objective than it was permitted. A similarity gap of 0.05 becomes a logit gap of 5 after scaling, which is what makes the softmax over a large batch discriminative at all." }] },
@@ -84,8 +96,13 @@ EC.receiveLesson({
 
 
 
-    { t: "out", text:
-"resolution     patch    visual tokens    fraction of a 4k context\n224x224          14           256                6.2%\n336x336          14           576               14.1%\n384x384          16           576               14.1%\n672x672          14          2304               56.2%\n1024x1024        14          5329              130.1%" },
+    /* program:4 */ { t: "code", lang: "python", title: "What one image costs in tokens (executed)", code: `for side, p in ((224, 14), (336, 14), (384, 16), (672, 14), (1024, 14)):
+    n = (side // p) ** 2; print(f"{side} x {side}, patch {p}: {n:5,} tokens = {n / 4096:6.1%} of a 4,096-token context")`,
+      out: `224 x 224, patch 14:   256 tokens =   6.2% of a 4,096-token context
+336 x 336, patch 14:   576 tokens =  14.1% of a 4,096-token context
+384 x 384, patch 16:   576 tokens =  14.1% of a 4,096-token context
+672 x 672, patch 14: 2,304 tokens =  56.2% of a 4,096-token context
+1024 x 1024, patch 14: 5,329 tokens = 130.1% of a 4,096-token context` } /* end program:4 */,
 
     { t: "callout", kind: "crit", title: "One image can exceed the whole context window",
       body: [{ t: "p", text: "At 672 pixels a single image consumes **56.2%** of a 4k context — leaving less than half for the question, the conversation history and the answer. At 1024 pixels it is **130.1%** and does not fit at all. Since patches scale with area, this gets worse quadratically, exactly as lesson 5.7 measured for ViT. Everything odd about VLM interfaces follows from this: the aggressive downscaling to 336 or 384 pixels, the tiling schemes that process crops separately, the token-pooling and resampler modules (Flamingo's Perceiver Resampler compresses to a fixed 64 tokens regardless of resolution), and the reason multi-image conversations are so much harder than single-image ones." }] },
@@ -144,7 +161,6 @@ EC.receiveLesson({
       solution: {
         lang: "python", title: "multimodal_budget.py",
         code: `import os
-os.environ["HF_HUB_OFFLINE"] = "1"
 import torch
 from transformers import CLIPModel, CLIPTokenizerFast
 clip = CLIPModel.from_pretrained("openai/clip-vit-base-patch32").eval()

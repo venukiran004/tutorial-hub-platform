@@ -11,6 +11,7 @@ in order in one process, so a later cell may use names from an earlier one.
 A cell titled "hidden" runs but is not shown.
 A cell "use" lists titles of code blocks already in the lesson, one per line:
 they run (unseen) first, so a program can call what the lesson defined.
+A cell titled "table" holds JSON [head, row, ...] for an output that was only a list.
 A cell "after:TITLE" replaces the output printed under the code block TITLE,
 for blocks that are only a fragment of the program that printed it.
 The tool replaces the output with the code and what it printed, between
@@ -33,7 +34,9 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-PROG = Path(__file__).with_name("programs")
+COURSE = os.environ.get("COURSE", "dl")          # the same tool serves the other courses
+LESSONS = ROOT / "courses" / COURSE / "lessons"
+PROG = ROOT / ".build" / COURSE / "programs"
 PY = os.environ.get("DL_PY", sys.executable)
 CACHE = Path(tempfile.gettempdir()) / "dl-programs"
 SEP = "\x1e<<cell>>"
@@ -49,13 +52,19 @@ def cells(path: Path):
             lesson = lesson or lesson_code(path.stem)
             body = "\n\n".join(lesson[t.strip()] for t in body.strip().splitlines() if t.strip())
             title = "hidden"
+        if title.strip() == "table":           # text laid out as a table: the body is JSON [head, row, row, ...]
+            out.append((n.strip(), "table", "print(" + repr(json.dumps(json.loads(body), ensure_ascii=False)) + ")"))
+            continue
+        if n.strip().startswith("out:"):
+            lesson = lesson or lesson_code(path.stem)
+            body = lesson[n.strip()[4:]]
         out.append((n.strip(), title.strip(), body.strip("\n")))
     return out
 
 
 def lesson_code(lid: str) -> dict:
     """title -> code for every code block of a lesson, as the browser would parse it."""
-    path = next((ROOT / "courses/dl/lessons").glob(f"0*/{lid}.js"))
+    path = next(LESSONS.glob(f"0*/{lid}.js"))
     js = ("const L={};global.EC={receiveLesson:l=>{for(const b of l.blocks)if(b.t==='code')L[b.title]=b.code;"
           "process.stdout.write(JSON.stringify(L))}};require(process.argv[1])")
     return json.loads(subprocess.run(["node", "-e", js, str(path)], capture_output=True, text=True, encoding="utf8", check=True).stdout)
@@ -124,7 +133,7 @@ def main():
     dry = "-n" in sys.argv
     ids = [a for a in sys.argv[1:] if a != "-n"] or [p.stem for p in sorted(PROG.glob("*.py"))]
     for lid in ids:
-        path = next((ROOT / "courses/dl/lessons").glob(f"0*/{lid}.js"))
+        path = next(LESSONS.glob(f"0*/{lid}.js"))
         src = path.read_text(encoding="utf8")
         cs = cells(PROG / f"{lid}.py")
         outs = execute(cs)
@@ -136,12 +145,28 @@ def main():
         print(f"== {lid}: {len(tg)} outputs, {len(shown)} programs" + (f", still bare: {sorted(missing)}" if missing else ""))
         for n, title, body, out in sorted(shown, reverse=True):
             a, b, old = tg[n - 1]
-            if old is not None and [l.split() for l in old.strip("\n").splitlines()] != [l.split() for l in out.splitlines()]:
+            if title != "table" and old is not None and [l.split() for l in old.strip("\n").splitlines()] != [l.split() for l in out.splitlines()]:
                 print(f"-- [{n}] {title}")
                 print("\n".join(l for l in difflib.unified_diff(old.strip("\n").splitlines(), out.splitlines(), lineterm="", n=0) if not l.startswith(("---", "+++", "@@"))))
+            if title == "table":
+                head, *rows = json.loads(out)
+                js = lambda x: json.dumps(x, ensure_ascii=False)
+                blk = f'/* program:{n} */ {{ t: "table", head: {js(head)},\n      rows: [\n        ' + ",\n        ".join(map(js, rows)) + f'\n      ] }} /* end program:{n} */'
+                src = src[:a] + blk + src[b:]
+                continue
             blk = (f'/* program:{n} */ {{ t: "code", lang: "python", title: {json.dumps(title, ensure_ascii=False)}, code: {tpl(body)},\n'
                    f'      out: {tpl(out)} }} /* end program:{n} */')
             src = src[:a] + blk + src[b:]
+        for n, out in [(n, o) for (n, *_), o in zip(cs, outs) if n.startswith("out:")]:
+            at = src.index(f"title: {json.dumps(n[4:], ensure_ascii=False)}")
+            m = re.compile(r'\{\s*"?t"?: "out"\s*,\s*"?text"?\s*:\s*|\bout:\s*').search(src, at)
+            e = literal_end(src, m.end())
+            lit = src[m.end():e]
+            old = json.loads(lit) if lit[0] == '"' else lit[1:-1]
+            if [l.split() for l in old.strip("\n").splitlines()] != [l.split() for l in out.splitlines()]:
+                print(f"-- [{n}] output refreshed")
+                print("\n".join(l for l in difflib.unified_diff(old.strip("\n").splitlines(), out.splitlines(), lineterm="", n=0) if not l.startswith(("---", "+++", "@@"))))
+            src = src[:m.end()] + tpl(out) + src[e:]
         for n, title, body, out in loose:
             mark = f"/* program:{n} */", f"/* end program:{n} */"
             if mark[0] in src:

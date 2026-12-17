@@ -29,22 +29,45 @@ EC.receiveLesson({
 
     { t: "p", text: "Start with `Q = K = V = X`, so a token's query, key and value are all just the token's own vector. This keeps the arithmetic minimal while every other step stays real." },
 
-    { t: "out", text:
-"step 4a — raw scores Q K^T\n\n              the     cat     sat\n  the   [   4.0000  4.3917  3.5129 ]\n  cat   [   4.3917  5.1006  3.5259 ]\n  sat   [   3.5129  3.5259  4.9863 ]\n\nby hand:   4.00 4.39 3.51 / 4.39 5.10 3.52 / 3.51 3.52 4.98" },
+    /* program:1 */ { t: "code", lang: "python", title: "Scores when Q = K = V = X (executed)", code: `PE = np.array([[np.sin(p), np.cos(p), np.sin(p / 100), np.cos(p / 100)] for p in range(3)])
+X = E[[0, 1, 2]] + PE                                # the cat sat, from lesson 6.1
+scores = X @ X.T
+print(scores)`,
+      out: `[[4.     4.3917 3.5129]
+ [4.3917 5.1006 3.5259]
+ [3.5129 3.5259 4.9863]]` } /* end program:1 */,
 
     { t: "p", text: "Entry `[i][j]` is how relevant token `j` is to token `i` — rows are the token doing the looking, columns the token being looked at. The matrix is symmetric here precisely *because* `Q = K`; that symmetry is an artefact of the simplification and disappears in section 04." },
 
-    { t: "out", text:
-"step 4b — scale by sqrt(d_k) = sqrt(4) = 2\n\n  the   [ 2.0000  2.1959  1.7565 ]\n  cat   [ 2.1959  2.5503  1.7629 ]\n  sat   [ 1.7565  1.7629  2.4932 ]\n\nstep 4c — causal mask: future cells to -inf\n\n  the   [ 2.0000    -inf    -inf  ]\n  cat   [ 2.1959  2.5503    -inf  ]\n  sat   [ 1.7565  1.7629  2.4932 ]" },
+    /* program:2 */ { t: "code", lang: "python", title: "Scale, then hide the future (executed)", code: `scaled = scores / np.sqrt(4)
+masked = np.where(np.tril(np.ones((3, 3))) == 1, scaled, -np.inf)
+print(scaled); print(masked)`,
+      out: `[[2.     2.1959 1.7565]
+ [2.1959 2.5503 1.7629]
+ [1.7565 1.7629 2.4932]]
+[[2.       -inf   -inf]
+ [2.1959 2.5503   -inf]
+ [1.7565 1.7629 2.4932]]` } /* end program:2 */,
 
-    { t: "out", text:
-"step 4d — softmax each row\n\n  the   [ 1.0000  0.0000  0.0000 ]\n  cat   [ 0.4123  0.5877  0.0000 ]\n  sat   [ 0.2442  0.2458  0.5101 ]\n\nby hand:   1.000/0/0 · 0.412/0.588/0 · 0.244/0.246/0.510  — reproduces exactly" },
+    /* program:3 */ { t: "code", lang: "python", title: "Softmax, row by row (executed)", code: `def softmax(s):
+    e = np.exp(s - s.max(-1, keepdims=True))
+    return e / e.sum(-1, keepdims=True)
+A = softmax(masked)
+for w, row in zip(("the", "cat", "sat"), A): print(w, row)`,
+      out: `the [1. 0. 0.]
+cat [0.4123 0.5877 0.    ]
+sat [0.2442 0.2458 0.5101]` } /* end program:3 */,
 
     { t: "callout", kind: "insight", title: "The first row is forced, and that is informative",
       body: [{ t: "p", text: "*the* is the first token, so after masking it has exactly one option and its weight is **1.0000** by necessity — not because the model decided anything. This is worth noticing whenever you inspect attention maps: early positions have few choices, so their distributions look confident for structural reasons rather than semantic ones. It is the same caution as the attention sinks in lesson 4.4, where apparent confidence turned out to be mass with nowhere else to go." }] },
 
-    { t: "out", text:
-"step 4e — blend the values\n\n  attn_sat = 0.2442 * z_the + 0.2458 * z_cat + 0.5101 * z_sat\n\n    dim0: 0.2442*1.0000 + 0.2458*0.8415 + 0.5101*1.9093 = 1.4248\n    dim1: 0.2442*1.0000 + 0.2458*1.5403 + 0.5101*0.5839 = 0.9205\n    dim2: 0.2442*1.0000 + 0.2458*1.0100 + 0.5101*0.0200 = 0.5026\n    dim3: 0.2442*1.0000 + 0.2458*1.0000 + 0.5101*0.9998 = 0.9999\n\n  attn_sat = [1.4248, 0.9205, 0.5026, 0.9999]\n  by hand:   [1.42, 0.92, 0.50, 1.00]" },
+    /* program:4 */ { t: "code", lang: "python", title: "The new vector for 'sat' (executed)", code: `for d in range(4): print(f"dimension {d}: " + " + ".join(f"{a:.4f} x {v:.4f}" for a, v in zip(A[2], X[:, d])) + f" = {A[2] @ X[:, d]:.4f}")
+print("same as the matrix product:", np.allclose((A @ X)[2], [A[2] @ X[:, d] for d in range(4)]))`,
+      out: `dimension 0: 0.2442 x 1.0000 + 0.2458 x 0.8415 + 0.5101 x 1.9093 = 1.4248
+dimension 1: 0.2442 x 1.0000 + 0.2458 x 1.5403 + 0.5101 x 0.5839 = 0.9205
+dimension 2: 0.2442 x 1.0000 + 0.2458 x 1.0100 + 0.5101 x 0.0200 = 0.5026
+dimension 3: 0.2442 x 1.0000 + 0.2458 x 1.0000 + 0.5101 x 0.9998 = 0.9999
+same as the matrix product: True` } /* end program:4 */,
 
     { t: "callout", kind: "trap", title: "With Q = K, a token mostly attends to itself",
       body: [{ t: "p", text: "*sat* gave **0.5101** to itself and roughly a quarter each to the others. That is not a discovered relationship — it is arithmetic. When `Q = K`, the score of token `i` against token `j` is `z_i · z_j`, and a vector's dot product with itself is its squared norm, which is the largest entry in its row unless some other vector is both longer and well aligned. **Self-attention with identity projections is mostly self-similarity.** That is precisely the limitation the next section removes." }] },
@@ -63,42 +86,54 @@ EC.receiveLesson({
         ["Value `v`", "What do I hand over if attended to?", "The page content you actually read"]
       ] },
 
-    { t: "out", text:
-"three genuinely different matrices\n\n         W_Q            W_K            W_V\n       | 1  0 |       | 0  1 |       | 0  0 |\n       | 0  1 |       | 1  0 |       | 0  0 |\n       | 0  0 |       | 0  0 |       | 1  0 |\n       | 0  0 |       | 0  0 |       | 0  1 |\n\n  reads dims 0,1   reads dims 0,1   reads dims 2,3\n  in order         SWAPPED          (the 'content')" },
+    /* program:5 */ { t: "code", lang: "python", title: "Three different matrices (executed)", code: `W_Q = np.array([[1, 0], [0, 1], [0, 0], [0, 0]], float)      # reads dimensions 0 and 1
+W_K = np.array([[0, 1], [1, 0], [0, 0], [0, 0]], float)      # the same two, swapped
+W_V = np.array([[0, 0], [0, 0], [1, 0], [0, 1]], float)      # reads dimensions 2 and 3
+print("each is", W_Q.shape, "= (d_model, d_k)")`,
+      out: `each is (4, 2) = (d_model, d_k)` } /* end program:5 */,
 
     { t: "h2", n: "03", text: "Version two: real projections", id: "real" },
 
-    {"kind": "trace", "title": "Now 'sat' attends to 'cat' instead of to itself", "caption": "The same token now has three different vectors — **`q_sat ≠ k_sat ≠ v_sat`** — and `d_k` is **2, not 4**, because the head projects down. The scores change the outcome: **`score(sat→cat) = 3.4322` is now the highest, against `sat→sat` at 2.2297**, so the degenerate self-attention of §01 is gone. Scaling by `sqrt(2)` and softmaxing gives **[0.2651, 0.5149, 0.2200]**, matching the hand calculation's [0.266, 0.516, 0.219].", "left": "step", "codeW": 150, "vars": ["-> the", "-> cat", "-> sat"], "steps": [{"code": "raw score", "state": ["2.4932", "3.4322", "2.2297"], "tone": "good", "note": "cat is highest now"}, {"code": "scaled by sqrt(2)", "state": ["1.7630", "2.4270", "1.5766"], "changed": [0, 1, 2], "tone": "good"}, {"code": "exp", "state": ["5.8297", "11.3245", "4.8386"], "changed": [0, 1, 2], "tone": "good"}, {"code": "weights (sum 21.9927)", "state": ["0.2651", "0.5149", "0.2200"], "changed": [0, 1, 2], "tone": "violet"}], "t": "diagram", "id": "dg-6_2-03-2"},
+    {"kind": "trace", "title": "Now 'sat' attends to 'cat' instead of to itself", "caption": "The same token now has three different vectors, **`q_sat ≠ k_sat ≠ v_sat`**, and `d_k` is **2, not 4**, because the head projects down. The scores change the outcome: **`score(sat→cat) = 3.4322` is now the highest, against `sat→sat` at 2.2295**, so the degenerate self-attention of §01 is gone. Scaling by `sqrt(2)` and applying softmax gives **[0.2651, 0.5149, 0.2200]**.", "left": "step", "codeW": 150, "vars": ["-> the", "-> cat", "-> sat"], "steps": [{"code": "raw score", "state": ["2.4932", "3.4322", "2.2295"], "tone": "good", "note": "cat is highest now"}, {"code": "scaled by sqrt(2)", "state": ["1.7629", "2.4269", "1.5765"], "changed": [0, 1, 2], "tone": "good"}, {"code": "exp", "state": ["5.8295", "11.3241", "4.8380"], "changed": [0, 1, 2], "tone": "good"}, {"code": "weights (sum 21.9915)", "state": ["0.2651", "0.5149", "0.2200"], "changed": [0, 1, 2], "tone": "violet"}], "t": "diagram", "id": "dg-6_2-03-2"},
 
 
 
-    { t: "out", text:
-"        Q (queries)          K (keys)             V (values)\n  the [ 1.0000  1.0000 ]  [ 1.0000  1.0000 ]  [ 1.0000  1.0000 ]\n  cat [ 0.8415  1.5403 ]  [ 1.5403  0.8415 ]  [ 1.0100  1.0000 ]\n  sat [ 1.9093  0.5839 ]  [ 0.5839  1.9093 ]  [ 0.0200  0.9998 ]" },
+    /* program:6 */ { t: "code", lang: "python", title: "Queries, keys and values (executed)", code: `Q, K, V = X @ W_Q, X @ W_K, X @ W_V
+for i, w in enumerate(("the", "cat", "sat")): print(w, " q", Q[i], " k", K[i], " v", V[i])`,
+      out: `the  q [1. 1.]  k [1. 1.]  v [1. 1.]
+cat  q [0.8415 1.5403]  k [1.5403 0.8415]  v [1.01 1.  ]
+sat  q [1.9093 0.5839]  k [0.5839 1.9093]  v [0.02   0.9998]` } /* end program:6 */,
 
     { t: "p", text: "Same token, three different vectors — `q_sat ≠ k_sat ≠ v_sat`. Note `d_k` is now **2**, not 4, because the head projects down." },
 
-    { t: "out", text:
-"scores for the 'sat' query\n\n  score(sat -> the) = [1.9093, 0.5839] . [1.0000, 1.0000] = 2.4932\n  score(sat -> cat) = [1.9093, 0.5839] . [1.5403, 0.8415] = 3.4322   highest\n  score(sat -> sat) = [1.9093, 0.5839] . [0.5839, 1.9093] = 2.2297\n\n  scaled by sqrt(2) = 1.4142:  [1.7630, 2.4270, 1.5766]\n  exp:                         [5.8297, 11.3245, 4.8386]   sum 21.9927\n  weights:                     [0.2651, 0.5149, 0.2200]\n\nby hand:   2.49 / 3.43 / 2.22, weights [0.266, 0.516, 0.219]" },
+    /* program:7 */ { t: "code", lang: "python", title: "What 'sat' is looking for (executed)", code: `s = Q[2] @ K.T
+w = softmax(s / np.sqrt(2))
+for name, score, weight in zip(("the", "cat", "sat"), s, w): print(f"sat -> {name}: score {score:.4f}   weight {weight:.4f}")`,
+      out: `sat -> the: score 2.4932   weight 0.2651
+sat -> cat: score 3.4322   weight 0.5149
+sat -> sat: score 2.2295   weight 0.2200` } /* end program:7 */,
 
     { t: "callout", kind: "crit", title: "The verb found its subject, and only because the matrices differ",
       body: [{ t: "p", text: "*sat* now puts **51.49%** of its attention on *cat* — the noun it is the verb of — 26.5% on *the* and only 22.0% on itself. Compare the identity version, where the same token gave 51.0% to itself and the two others a quarter each. The entire difference is that `W_K` **swaps dimensions 0 and 1** while `W_Q` leaves them in order, so a query's dimension 0 meets a key's dimension 1. That asymmetry is what lets a token look for something *other than a copy of itself*. In a real model these matrices are learned, and this subject-verb link is exactly the kind of structure training discovers — lesson 4.4 found a clean previous-token head in BERT the same way." }] },
 
     { t: "h2", n: "04", text: "Blending values, not keys", id: "values" },
 
-    {"kind": "trace", "title": "The output is a weighted average of values, and dimension 1 comes out at exactly 1.0000", "caption": "**The weights multiply `v`, not `k`** — which is the step people skip, and it is why three matrices rather than two: **what is compared and what is handed over are different quantities.** The arithmetic is two lines, and dimension 1 lands on **exactly 1.0000** because all three values are ~1.0 there and the weights sum to 1. **So a dimension on which every token agrees passes through attention unchanged, however the weights fall.**", "left": "dimension", "codeW": 150, "vars": ["0.2651*v_the + 0.5149*v_cat + 0.2200*v_sat", "result"], "steps": [{"code": "dim 0", "state": ["1.0000, 1.0100, 0.0200", "0.7895"], "tone": "good"}, {"code": "dim 1", "state": ["1.0000, 1.0000, 0.9998", "1.0000"], "changed": [0, 1], "tone": "violet", "note": "unchanged - all agree"}, {"code": "out_sat", "state": ["-", "[0.7895, 1.0000]"], "changed": [0, 1], "tone": "good", "note": "reference [0.79, 1.00]"}], "t": "diagram", "id": "dg-6_2-04-3"},
+    {"kind": "trace", "title": "The output is a weighted average of values, and dimension 1 hardly changes", "caption": "**The weights multiply `v`, not `k`**, which is the step people skip, and it is why there are three matrices rather than two: **what is compared and what is handed over are different quantities.** The arithmetic is two lines, and dimension 1 lands on **0.9999** because all three values are about 1 there and the weights sum to 1. **So a dimension on which every token agrees passes through attention unchanged, however the weights fall.**", "left": "dimension", "codeW": 150, "vars": ["0.2651*v_the + 0.5149*v_cat + 0.2200*v_sat", "result"], "steps": [{"code": "dim 0", "state": ["1.0000, 1.0100, 0.0200", "0.7896"], "tone": "good"}, {"code": "dim 1", "state": ["1.0000, 1.0000, 0.9998", "0.9999"], "changed": [0, 1], "tone": "violet", "note": "unchanged - all agree"}, {"code": "out_sat", "state": ["-", "[0.7896, 0.9999]"], "changed": [0, 1], "tone": "good"}], "t": "diagram", "id": "dg-6_2-04-3"},
 
 
 
-    { t: "out", text:
-"out_sat = 0.2651 * v_the + 0.5149 * v_cat + 0.2200 * v_sat\n\n  dim0: 0.2651*1.0000 + 0.5149*1.0100 + 0.2200*0.0200 = 0.7895\n  dim1: 0.2651*1.0000 + 0.5149*1.0000 + 0.2200*0.9998 = 1.0000\n\n  out_sat = [0.7895, 1.0000]\n  by hand:   [0.79, 1.00]" },
+    /* program:8 */ { t: "code", lang: "python", title: "Blend the values (executed)", code: `out = w @ V
+print("output of the head for 'sat':", out)`,
+      out: `output of the head for 'sat': [0.7896 0.9999]` } /* end program:8 */,
 
     { t: "callout", kind: "insight", title: "The separation of keys from values is the point",
       body: [{ t: "p", text: "The blend uses `V` — not `X` and not `K`. That separation is what makes attention more than similarity search: a token advertises one thing in its key and delivers a different thing in its value. Here `W_V` reads dimensions **2 and 3** while `W_K` reads **0 and 1**, so the features used to *find* a token are disjoint from the features it *contributes*. In a real model that means a word can be findable by its grammatical role while contributing its semantic content, which a single shared representation could not do." }] },
 
     { t: "h2", n: "05", text: "The output projection", id: "wo" },
 
-    { t: "out", text:
-"the head produced a d_k = 2 vector, but the residual stream is d_model = 4\n\n              | 1  0  1  0 |\n  [0.7895, 1.0000]  x  | 0  1  0  1 |  = [0.7895, 1.0000, 0.7895, 1.0000]\n\n  by hand:   [0.79, 1.00, 0.79, 1.00]" },
+    /* program:9 */ { t: "code", lang: "python", title: "Back to four dimensions (executed)", code: `W_O = np.array([[1, 0, 1, 0], [0, 1, 0, 1]], float)
+print(out, "x W_O =", out @ W_O)`,
+      out: `[0.7896 0.9999] x W_O = [0.7896 0.9999 0.7896 0.9999]` } /* end program:9 */,
 
     { t: "p", text: "`W_O` maps the head's output back to `d_model` so it can be added to the residual stream. With one head that looks like bookkeeping; with many heads it is where their separate conclusions are mixed — as lesson 4.4 showed, each head produces an independent view and `W_O` learns how to combine them." },
 
@@ -230,12 +265,12 @@ head output for 'sat', W_V on dims 2,3: [0.7896 0.9999]  on dims 0,1: [1.1184 1.
     "With identity projections the score matrix is symmetric, because Q = K makes score[i][j] = z_i · z_j.",
     "That makes a token attend mostly to itself: 'sat' gave 0.5101 to itself, since a vector's dot product with itself is its squared norm.",
     "The causal mask makes future weights exactly 0, and the first token's weight of 1.0000 is forced rather than chosen.",
-    "Every number in the identity walkthrough reproduces: weights [0.244, 0.246, 0.510] and attn_sat [1.42, 0.92, 0.50, 1.00].",
+    "With identity projections 'sat' gets the weights [0.244, 0.246, 0.510] and the output [1.42, 0.92, 0.50, 1.00].",
     "With genuine W_Q and W_K — differing only by swapping two dimensions — 'sat' puts 51.49% on 'cat', its subject, and only 22.0% on itself.",
     "That asymmetry is the whole mechanism: it lets a token look for something other than a copy of itself.",
     "The blend uses V, not K or X, so a token can advertise one thing and deliver another — here W_K reads dims 0,1 and W_V reads dims 2,3.",
     "W_O maps the head's d_k output back to d_model; with many heads it is where their separate views are combined.",
-    "The real version reproduces exactly too: weights [0.266, 0.516, 0.219] and out_sat [0.79, 1.00]."
+    "With different query and key matrices it gets [0.265, 0.515, 0.220] and the output [0.79, 1.00]."
   ],
 
   quiz: { title: "Check yourself", questions: [
@@ -266,6 +301,6 @@ head output for 'sat', W_V on dims 2,3: [0.7896 0.9999]  on dims 0,1: [1.1184 1.
       answer: [{ t: "p", text: "I'd check whether the confidence is forced before reading anything into it, because several mechanisms produce high weights for structural reasons. The first is position: under a causal mask, the first token has exactly one option, so its weight is 1.0 by necessity, and early positions generally look confident because they have few choices. In the toy example I worked, the first row was [1.000, 0, 0] and that says nothing about the model. The second is attention sinks. I measured BERT heads sending up to 86.4% of their mass to [SEP], a token with no content — softmax forces the weights to sum to one, so a head with nothing it wants to attend to has to dump the mass somewhere, and models learn to use a semantically empty position. A head that looks like it has found something important may just have found somewhere to park. The third is what the projections are doing: if queries and keys are similar, apparent self-attention is really self-similarity rather than a learned relationship. So before claiming a head does coreference or syntax, I'd check the distribution against a baseline of what masking and sinks alone would produce, and look at whether the pattern holds across many inputs rather than one striking example." }] },
     { level: "Senior", q: "How would you verify an attention implementation is correct?",
       strong: "Assert the invariants — rows sum to 1, masked entries are exactly 0 — then check against a hand-computed example.",
-      answer: [{ t: "p", text: "I'd start with invariants that must hold regardless of the weights, because they catch structural bugs cheaply. Every attention row must sum to exactly 1 after softmax — I check that to floating-point tolerance. Under causal masking the upper triangle must be exactly 0.0, not merely small; I've measured that a fill value of minus 10 rather than minus infinity leaks about 4.5e-06 of the weight, which is small but is precisely the information the mask exists to hide. And the output shape must match the input shape, since the block has to be stackable. Then a hand-computed example, which is what catches the subtle errors. A three-token, four-dimensional case can be worked on paper end to end, and comparing against it pins down off-by-one errors in the mask, transposition mistakes in Q K transpose, and whether you're blending V or accidentally K. I'd also check against PyTorch's scaled_dot_product_attention as a reference implementation — when I did that on a worked example from a reference document, agreement was to 1.67e-16, which told me my arithmetic was right and the document's published output was wrong in two of three rows. Finally, a shuffle test: with positional encoding removed, permuting the input rows should permute the output rows identically, which verifies you haven't accidentally introduced position-dependence." }] }
+      answer: [{ t: "p", text: "I'd start with invariants that must hold regardless of the weights, because they catch structural bugs cheaply. Every attention row must sum to exactly 1 after softmax — I check that to floating-point tolerance. Under causal masking the upper triangle must be exactly 0.0, not merely small; I've measured that a fill value of minus 10 rather than minus infinity leaks about 4.5e-06 of the weight, which is small but is precisely the information the mask exists to hide. And the output shape must match the input shape, since the block has to be stackable. Then a hand-computed example, which is what catches the subtle errors. A three-token, four-dimensional case can be worked on paper end to end, and comparing against it pins down off-by-one errors in the mask, transposition mistakes in Q K transpose, and whether you're blending V or accidentally K. I'd also check against PyTorch's scaled_dot_product_attention as a reference implementation — for a small example the two should agree to about 1e-16, and if they don't, one of them has a bug. Finally, a shuffle test: with positional encoding removed, permuting the input rows should permute the output rows identically, which verifies you haven't accidentally introduced position-dependence." }] }
   ] }
 });

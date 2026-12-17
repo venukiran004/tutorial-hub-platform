@@ -29,8 +29,16 @@ EC.receiveLesson({
 
     { t: "p", text: "Tokenise both strings into **sets** and divide the intersection by the union. Order disappears at the tokenisation step — a set has no order, so the metric cannot be sensitive to it." },
 
-    { t: "out", text:
-"word-level Jaccard\n\n  'John Smith' / 'Smith John'                       1.0000\n  'John Smith' / 'Smith, John'                      0.3333\n  'John Smith' / 'Jon Smyth'                        0.0000\n  'Acme Corp Ltd' / 'Ltd Acme Corp'                 1.0000\n  'red hot chili peppers' / 'chili peppers red hot' 1.0000" },
+    /* program:1 */ { t: "code", lang: "python", title: "Jaccard over words (executed)", code: `def jaccard(a, b): return len(a & b) / len(a | b)
+def words(s): return set(s.lower().split())
+pairs = [("John Smith", "Smith John"), ("John Smith", "Smith, John"), ("John Smith", "Jon Smyth"),
+         ("Acme Corp Ltd", "Ltd Acme Corp"), ("red hot chili peppers", "chili peppers red hot")]
+for a, b in pairs: print(f"{jaccard(words(a), words(b)):.4f}  {a} / {b}")`,
+      out: `1.0000  John Smith / Smith John
+0.3333  John Smith / Smith, John
+0.0000  John Smith / Jon Smyth
+1.0000  Acme Corp Ltd / Ltd Acme Corp
+1.0000  red hot chili peppers / chili peppers red hot` } /* end program:1 */,
 
     { t: "callout", kind: "insight", title: "Reordering is now free — and typos are fatal",
       body: [{ t: "p", text: "Three reordered pairs score a perfect **1.0000**, which is exactly what edit distance could not do. But `\"John Smith\"` against `\"Jon Smyth\"` collapses to **0.0000** — not low, *zero*, because no token is shared. A single character changed inside each word makes the tokens entirely different objects, and a set method has no notion of partial token similarity. Note also `\"Smith, John\"` at only 0.3333: the comma attaches to the token, so `\"smith,\"` and `\"smith\"` are different members. Set methods are exquisitely sensitive to tokenisation, which is why punctuation stripping is not optional." }] },
@@ -39,8 +47,11 @@ EC.receiveLesson({
 
     {"kind": "trace", "title": "The two metrics are each near-zero on exactly the pair the other handles", "caption": "This is the clearest table in the module. **Edit similarity scores the typo pair 0.8000 and the reordered pair 0.0909. Word Jaccard scores the typo pair 0.0000 and the reordered pair 0.3333.** Neither is a weak version of the other — **they fail on disjoint inputs**, which is why §03's character n-grams exist and why 8.5's `token_sort_ratio` exists: **both are attempts to be good at both columns at once.**", "left": "pair", "codeW": 190, "vars": ["edit similarity", "word Jaccard"], "steps": [{"code": "'John Smith' / 'Jon Smyth'", "state": ["0.8000", "0.0000"], "tone": "crit"}, {"code": "'John Smith' / 'Smith, John'", "state": ["0.0909", "0.3333"], "changed": [0, 1], "tone": "crit", "note": "reversed"}], "t": "diagram", "id": "dg-8_3-02-1"},
 
-    { t: "out", text:
-"pair                            edit sim    word Jaccard\n'John Smith' / 'Jon Smyth'       0.8000       0.0000\n'John Smith' / 'Smith, John'     0.0909       0.3333" },
+    /* program:2 */ { t: "code", lang: "python", title: "The two families on the same two pairs (executed)", code: `from rapidfuzz.distance import Levenshtein
+for a, b in (("John Smith", "Jon Smyth"), ("John Smith", "Smith, John")):
+    print(f"{a + ' / ' + b:26} edit similarity {Levenshtein.normalized_similarity(a, b):.4f}   word Jaccard {jaccard(words(a), words(b)):.4f}")`,
+      out: `John Smith / Jon Smyth     edit similarity 0.8000   word Jaccard 0.0000
+John Smith / Smith, John   edit similarity 0.0909   word Jaccard 0.3333` } /* end program:2 */,
 
     { t: "callout", kind: "crit", title: "Each family's best case is the other's worst",
       body: [{ t: "p", text: "The typo pair: edit distance **0.8000**, Jaccard **0.0000**. The reordered pair: edit distance **0.0909**, Jaccard **0.3333**. There is no threshold on either metric that classifies both correctly, and no amount of tuning changes that, because the failures are structural. This is why production entity resolution computes **several scores per pair** and combines them — either with a weighted rule or with a trained classifier taking all the scores as features. Choosing one metric means choosing which kind of true match you will systematically miss." }] },
@@ -51,11 +62,20 @@ EC.receiveLesson({
 
     { t: "p", text: "The problem with word-level sets is that a token is atomic — change one character and it is a different token. Tokenise into overlapping **character n-grams** instead, and a single typo destroys only the few n-grams that span it." },
 
-    { t: "out", text:
-"'John Smith' as 3-grams:\n  {'joh', 'ohn', 'hn ', 'n s', ' sm', 'smi', 'mit', 'ith'}\n\nchanging 'John' to 'Jon' breaks only the n-grams containing the missing 'h'" },
+    /* program:3 */ { t: "code", lang: "python", title: "Three-letter pieces (executed)", code: `def grams(s, n=3): s = s.lower(); return {s[i:i + n] for i in range(len(s) - n + 1)}
+print("John Smith:", sorted(grams("John Smith")))
+print("Jon Smith :", sorted(grams("Jon Smith")))
+print("shared    :", sorted(grams("John Smith") & grams("Jon Smith")))`,
+      out: `John Smith: [' sm', 'hn ', 'ith', 'joh', 'mit', 'n s', 'ohn', 'smi']
+Jon Smith : [' sm', 'ith', 'jon', 'mit', 'n s', 'on ', 'smi']
+shared    : [' sm', 'ith', 'mit', 'n s', 'smi']` } /* end program:3 */,
 
-    { t: "out", text:
-"pair                                              word Jaccard   3-gram Jaccard\n'John Smith' / 'Smith John'                          1.0000          0.4545\n'John Smith' / 'Smith, John'                         0.3333          0.4167\n'John Smith' / 'Jon Smyth'                           0.0000          0.1538\n'Acme Corp Ltd' / 'Ltd Acme Corp'                    1.0000          0.5714\n'red hot chili peppers' / 'chili peppers red hot'    1.0000          0.7273" },
+    /* program:4 */ { t: "code", lang: "python", title: "Words against three-letter pieces (executed)", code: `for a, b in pairs: print(f"words {jaccard(words(a), words(b)):.4f}   3-grams {jaccard(grams(a), grams(b)):.4f}   {a} / {b}")`,
+      out: `words 1.0000   3-grams 0.4545   John Smith / Smith John
+words 0.3333   3-grams 0.4167   John Smith / Smith, John
+words 0.0000   3-grams 0.1538   John Smith / Jon Smyth
+words 1.0000   3-grams 0.5714   Acme Corp Ltd / Ltd Acme Corp
+words 1.0000   3-grams 0.7273   red hot chili peppers / chili peppers red hot` } /* end program:4 */,
 
     { t: "callout", kind: "insight", title: "Both problems handled, neither perfectly",
       body: [{ t: "p", text: "The typo pair rises from **0.0000 to 0.1538** — no longer a total failure — while reordered pairs stay high at 0.4545 to 0.7273. That is why character n-grams are the workhorse of entity resolution: one representation that degrades gracefully under both kinds of error. Note the honest cost: reordered pairs fell from a perfect 1.0000 to around 0.5, because n-grams spanning word boundaries are destroyed by reordering. You have traded a perfect score on one failure mode for a usable score on both, and the absolute numbers are now lower across the board, so thresholds must be recalibrated." }] },
@@ -107,32 +127,9 @@ EC.receiveLesson({
       body: [{ t: "p", text: "Before choosing between metrics, normalise: lowercase, strip punctuation, collapse whitespace, expand or remove known suffixes such as *Ltd*, *Inc*, *Corporation*. `\"Smith, John\"` scoring 0.3333 rather than 1.0000 against `\"John Smith\"` is **entirely** a punctuation artefact — stripping the comma fixes it completely and costs nothing. Teams routinely reach for a more sophisticated metric when the actual problem is that their tokens carry trailing commas. Do the cheap normalisation first and re-measure before concluding a metric is inadequate." }] },
 
     { t: "code", lang: "python", title: "MinHash and LSH: Jaccard without the pairwise comparison",
-      code: `from datasketch import MinHash, MinHashLSH
-
-# THE PROBLEM: exact Jaccard over a million documents is 500 billion pairs.
-# MinHash replaces each set with a fixed-length signature whose agreement rate
-# ESTIMATES Jaccard, and LSH finds the candidate pairs without comparing all of them.
-
-def signature(text, num_perm=128):
-    m = MinHash(num_perm=num_perm)
-    for shingle in {text[i:i + 5] for i in range(len(text) - 4)}:   # 5-char shingles
-        m.update(shingle.encode("utf8"))
-    return m
-
-m1, m2 = signature(doc1), signature(doc2)
-m1.jaccard(m2)                 # the ESTIMATE; error is about 1/sqrt(num_perm)
-# 128 permutations -> roughly +/- 0.09. For a 0.8 threshold that is fine; for
-# distinguishing 0.78 from 0.82 it is not, and num_perm has to go up.
-
-lsh = MinHashLSH(threshold=0.8, num_perm=128)
-for doc_id, text in corpus.items():
-    lsh.insert(doc_id, signature(text))
-
-lsh.query(signature(new_doc))  # candidates above ~0.8, in sub-linear time
-
-# THE THRESHOLD IS NOT A FILTER, it is where the band/row split is tuned to put
-# the S-curve. Pairs slightly below it are sometimes returned and pairs slightly
-# above are sometimes missed -- so re-score the candidates exactly if it matters.`,
+      code: "from datasketch import MinHash, MinHashLSH\n\n# THE PROBLEM: exact Jaccard over a million documents is 500 billion pairs.\n# MinHash replaces each set with a fixed-length signature whose agreement rate\n# ESTIMATES Jaccard, and LSH finds the candidate pairs without comparing all of them.\ndef shingles(text): return {text[i:i + 5] for i in range(len(text) - 4)}      # 5 characters each\n\ndef signature(text, num_perm=128):\n    m = MinHash(num_perm=num_perm)\n    for s in shingles(text): m.update(s.encode(\"utf8\"))\n    return m\n\ncorpus = {\n    \"a\": \"The committee approved the new budget after a long debate on Tuesday evening.\",\n    \"b\": \"The committee approved the new budget after a long debate on Tuesday night.\",\n    \"c\": \"The goalkeeper saved two penalties and the visitors won the match in extra time.\",\n}\nfor x, y in ((\"a\", \"b\"), (\"a\", \"c\")):\n    s, t = shingles(corpus[x]), shingles(corpus[y])\n    print(f\"{x} and {y}: exact {len(s & t) / len(s | t):.3f}   estimated {signature(corpus[x]).jaccard(signature(corpus[y])):.3f}\")\n\nlsh = MinHashLSH(threshold=0.6, num_perm=128)\nfor key, text in corpus.items(): lsh.insert(key, signature(text))\nprint(\"candidates for a:\", sorted(lsh.query(signature(corpus[\"a\"]))))\n\n# The error of an estimate is about 1 / sqrt(num_perm): 0.09 for 128 values.\n# The threshold is not an exact filter: pairs a little below it are sometimes\n# returned and pairs a little above it are sometimes missed, so compute the exact\n# Jaccard for the candidates if it matters.", out: `a and b: exact 0.823   estimated 0.836
+a and c: exact 0.021   estimated 0.023
+candidates for a: ['a', 'b']`,
       caption: "**The signature agreement estimates Jaccard, with an error of roughly one over the square root of the permutation count** — so 128 permutations give about plus or minus 0.09, which is fine for a 0.8 cut-off and useless for telling 0.78 from 0.82. The threshold passed to LSH tunes where the probability curve rises, not a hard filter: pairs just under it sometimes come back and pairs just over it are sometimes missed." },
     { t: "p", text: "**The shingle size is the other decision, and it is the one that decides what \u201csimilar\u201d means.** Character shingles of four or five catch near-duplicate text through typos and reformatting; word shingles catch reuse of phrasing and ignore spelling. For near-duplicate detection at corpus scale this pair — MinHash for the signature, LSH for the lookup — is the standard answer, and the exact re-score on the shortlist is what makes it precise." },
 

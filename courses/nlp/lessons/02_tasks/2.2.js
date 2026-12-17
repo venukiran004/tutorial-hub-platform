@@ -20,7 +20,7 @@ EC.receiveLesson({
 
     { t: "h2", n: "01", text: "The approaches", id: "approaches" },
 
-    {"kind": "trace", "title": "Faint praise lands slightly negative, which a word-counter would get wrong", "caption": "VADER's `compound` runs from −1 to +1, and **the third row is the one worth reading: *okay, nothing special* at −0.092 — very slightly negative, which is a reasonable reading of faint praise and something a naive positive-word counter gets wrong** (it would see *okay* and *special* and call it positive). The four approaches split on one axis: **VADER and TextBlob need no training data at all; the other two need labels or a pretrained model.**", "left": "input", "codeW": 230, "vars": ["compound", "a word-counter would say"], "steps": [{"code": "'This product is absolutely amazing!'", "state": ["+0.624", "positive - agrees"], "tone": "good"}, {"code": "'Terrible experience. Would not recommend'", "state": ["-0.638", "negative - agrees"], "changed": [0, 1], "tone": "good"}, {"code": "'The food was okay, nothing special.'", "state": ["-0.092", "POSITIVE - wrong"], "changed": [0, 1], "tone": "violet", "note": "faint praise"}], "t": "diagram", "id": "dg-2_2-01-0"},
+    {"kind": "trace", "title": "Faint praise lands slightly negative, which a word-counter would get wrong", "caption": "VADER's `compound` runs from −1 to +1, and **the third row is the one worth reading: *okay, nothing special* at −0.092 — very slightly negative, which is a reasonable reading of faint praise and something a naive positive-word counter gets wrong** (it would see *okay* and *special* and call it positive). The four approaches split on one axis: **VADER and TextBlob need no training data at all; the other two need labels or a pretrained model.**", "left": "input", "codeW": 230, "vars": ["compound", "a word-counter would say"], "steps": [{"code": "'This product is absolutely amazing!'", "state": ["+0.658", "positive - agrees"], "tone": "good"}, {"code": "'Terrible experience. Would not recommend'", "state": ["-0.638", "negative - agrees"], "changed": [0, 1], "tone": "good"}, {"code": "'The food was okay, nothing special.'", "state": ["-0.092", "POSITIVE - wrong"], "changed": [0, 1], "tone": "violet", "note": "faint praise"}], "t": "diagram", "id": "dg-2_2-01-0"},
 
 
 
@@ -41,9 +41,15 @@ EC.receiveLesson({
         ["**Transformer**", "Labelled, or pretrained", "Best accuracy, handles context", "Slower, needs a GPU to fine-tune"]
       ] },
 
-    { t: "out", text: `  This product is absolutely amazing!      compound +0.624
-  Terrible experience. Would not recommend compound -0.638
-  The food was okay, nothing special.      compound -0.092` },
+    /* program:1 */ { t: "code", lang: "python", title: "Three reviews through VADER (executed)", code: `import nltk
+nltk.download("vader_lexicon", quiet=True)
+from nltk.sentiment.vader import SentimentIntensityAnalyzer
+score = lambda text: SentimentIntensityAnalyzer().polarity_scores(text)["compound"]
+for text in ("This product is absolutely amazing!", "Terrible experience. Would not recommend", "The food was okay, nothing special."):
+    print(f"{score(text):+.3f}  {text}")`,
+      out: `+0.658  This product is absolutely amazing!
+-0.638  Terrible experience. Would not recommend
+-0.092  The food was okay, nothing special.` } /* end program:1 */,
 
     { t: "p", text: "VADER's `compound` score runs from −1 to +1. Note the third example: *okay, nothing special* lands at −0.092, very slightly negative, which is a reasonable reading of faint praise and something a naive positive-word counter would get wrong." },
 
@@ -62,11 +68,14 @@ EC.receiveLesson({
 
 
 
-    { t: "out", text: `  'good'       +0.440   vs  'GOOD'       +0.440
-  'good'       +0.440   vs  'good!!!'    +0.583
-  'good'       +0.440   vs  'not good'   -0.341
-  'good'       +0.440   vs  'very good'  +0.493
-  'bad'        -0.542   vs  'not bad'    +0.431` },
+    /* program:2 */ { t: "code", lang: "python", title: "One word, changed a little (executed)", code: `for a, b in (("good", "GOOD"), ("good", "good!!!"), ("good", "not good"), ("good", "very good"), ("bad", "not bad"), ("it was good today", "it was GOOD today")):
+    print(f"{a!r:20} {score(a):+.3f}   {b!r:20} {score(b):+.3f}")`,
+      out: `'good'               +0.440   'GOOD'               +0.440
+'good'               +0.440   'good!!!'            +0.583
+'good'               +0.440   'not good'           -0.341
+'good'               +0.440   'very good'          +0.493
+'bad'                -0.542   'not bad'            +0.431
+'it was good today'  +0.440   'it was GOOD today'  +0.562` } /* end program:2 */,
 
     { t: "callout", kind: "insight", title: "Negation flips the sign, and a booster shifts the magnitude",
       body: [{ t: "p", text: "`not good` goes from +0.440 to **−0.341** — VADER looks back a few tokens for a negator and inverts. `not bad` goes from −0.542 to **+0.431**, correctly handling litotes. `very` raises the magnitude, and `!!!` raises it further. This is exactly what lesson 1.1 showed a bag of words cannot do: to TF-IDF, `not good` is the multiset `{not, good}` and the negation is a separate, unconnected feature. VADER's rules are hand-written and shallow, and they still capture something a purely count-based model structurally cannot." }] },
@@ -89,11 +98,13 @@ EC.receiveLesson({
 
 
 
-    { t: "out", text: `  +0.625   Oh great, another meeting.
-  +0.431   The movie was not bad at all.
-  -0.026   This is better than their last album, which was awful.
-  +0.637   I wanted to love it.
-  +0.202   Unbelievable quality.` },
+    /* program:3 */ { t: "code", lang: "python", title: "Five sentences a lexicon cannot read (executed)", code: `for text in ("Oh great, another meeting.", "The movie was not bad at all.", "This is better than their last album, which was awful.", "I wanted to love it.", "Unbelievable quality."):
+    print(f"{score(text):+.3f}  {text}")`,
+      out: `+0.625  Oh great, another meeting.
++0.431  The movie was not bad at all.
+-0.026  This is better than their last album, which was awful.
++0.637  I wanted to love it.
++0.202  Unbelievable quality.` } /* end program:3 */,
 
     { t: "callout", kind: "crit", title: "Four different ways to be wrong",
       body: [{ t: "p", text: "**Sarcasm**: *Oh great, another meeting* scores +0.625 — the only sentiment-bearing word is `great` and it means the opposite. **Comparatives**: *better than their last album, which was awful* is positive about this album, but `awful` drags it to −0.026. **Implicature**: *I wanted to love it* is a polite negative review and scores +0.637, because `love` is there and the past-tense framing that carries the disappointment is not lexical. **Ambiguity**: *unbelievable quality* can be praise or complaint and the words cannot decide. All four require reasoning about the sentence, not the words in it, which is precisely what a transformer's contextual representation provides and a lexicon by construction cannot." }] },

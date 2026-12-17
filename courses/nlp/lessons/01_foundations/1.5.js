@@ -34,15 +34,17 @@ EC.receiveLesson({
 
 
 
-    { t: "out", text: `  1-grams (6): [('the',), ('cat',), ('sat',)]
-  2-grams (5): [('the', 'cat'), ('cat', 'sat'), ('sat', 'on')]
-  3-grams (4): [('the', 'cat', 'sat'), ('cat', 'sat', 'on'), ('sat', 'on', 'the')]
-  a sentence of 6 tokens yields 5 bigrams and 4 trigrams
-
-  bigram counts: {('the','cat'): 1, ('cat','sat'): 1, ('sat','on'): 1,
-                  ('on','the'): 1, ('the','mat'): 1}
-  P('mat' | 'the') = count('the mat')/count('the') = 1/2 = 0.5
-  P('cat' | 'the') = 1/2 = 0.5` },
+    /* program:1 */ { t: "code", lang: "python", title: "N-grams and the probabilities they give (executed)", code: `from collections import Counter
+tokens = "the cat sat on the mat".split()
+ngrams = lambda t, n: list(zip(*(t[i:] for i in range(n))))
+for n in (1, 2, 3): print(f"{n}-grams ({len(ngrams(tokens, n))}): {ngrams(tokens, n)[:3]} ...")
+bi = Counter(ngrams(tokens, 2)); contexts = Counter(a for a, _ in bi.elements())
+for w in ("cat", "mat"): print(f"P({w} | the) = {bi['the', w]}/{contexts['the']} = {bi['the', w] / contexts['the']}")`,
+      out: `1-grams (6): [('the',), ('cat',), ('sat',)] ...
+2-grams (5): [('the', 'cat'), ('cat', 'sat'), ('sat', 'on')] ...
+3-grams (4): [('the', 'cat', 'sat'), ('cat', 'sat', 'on'), ('sat', 'on', 'the')] ...
+P(cat | the) = 1/2 = 0.5
+P(mat | the) = 1/2 = 0.5` } /* end program:1 */,
 
     { t: "p", text: "A sequence of `T` tokens yields `T − n + 1` n-grams. The conditional probability is a ratio of counts, and the worked value reproduces: `the` is followed by `cat` once and `mat` once, so each has probability 0.5 and the two sum to 1." },
 
@@ -67,9 +69,14 @@ EC.receiveLesson({
 
 
 
-    { t: "out", text: `  MLE  P(sat     | cat ) = 0.6667
-  MLE  P(chased  | cat ) = 0.3333
-  MLE  P(flew    | cat ) = 0.0000` },
+    /* program:2 */ { t: "code", lang: "python", title: "A bigram model on four sentences (executed)", code: `train = ["the cat sat on the mat", "the dog sat on the rug", "the cat chased the mouse", "the cat sat on the sofa"]
+unigram, bigram = Counter(), Counter()
+for s in train:
+    t = s.split(); unigram.update(t); bigram.update(zip(t, t[1:]))
+for w in ("sat", "chased", "flew"): print(f"P({w:6s} | cat) = {bigram['cat', w]}/{unigram['cat']} = {bigram['cat', w] / unigram['cat']:.4f}")`,
+      out: `P(sat    | cat) = 2/3 = 0.6667
+P(chased | cat) = 1/3 = 0.3333
+P(flew   | cat) = 0/3 = 0.0000` } /* end program:2 */,
 
     { t: "callout", kind: "crit", title: "One zero destroys the entire sentence",
       body: [{ t: "p", text: "Sentence probability is a **product** of conditional probabilities, so a single unseen bigram makes the whole thing exactly zero — and the log-probability, which is what you actually compute with, becomes negative infinity. It is not that the model thinks the sentence is unlikely; it thinks the sentence is impossible. And since a held-out set essentially always contains bigrams the training set did not, an unsmoothed n-gram model assigns probability zero to almost every real sentence it is tested on. Perplexity is then infinite and the model cannot be evaluated at all." }] },
@@ -101,19 +108,24 @@ EC.receiveLesson({
     return numerator / denominator`,
       caption: "Adding 1 to every count — including counts that are zero — means nothing is impossible. The `+|V|` in the denominator keeps it a valid distribution." },
 
-    { t: "out", text: `  add-1 P(sat     | cat ) = (2+1)/(3+10) = 0.2308
-  add-1 P(chased  | cat ) = (1+1)/(3+10) = 0.1538
-  add-1 P(flew    | cat ) = (0+1)/(3+10) = 0.0769
-
-    MLE gives the seen continuations 1.000 of the mass
-    add-1 gives them only 0.385 - the rest went to events never observed` },
+    /* program:after:The implementation */ { t: "code", lang: "python", title: "Add-one smoothing on the same counts (executed)", code: `V = len(unigram)
+def prob(word, context):
+    """P(word | context) with add-1 smoothing."""
+    return (bigram[context, word] + 1) / (unigram[context] + V)
+for w in ("sat", "chased", "flew"): print(f"P({w:6s} | cat) = ({bigram['cat', w]}+1)/({unigram['cat']}+{V}) = {prob(w, 'cat'):.4f}")
+seen = prob("sat", "cat") + prob("chased", "cat")
+print(f"the two continuations that were seen keep {seen:.3f} of the probability, down from 1.000")`,
+      out: `P(sat    | cat) = (2+1)/(3+10) = 0.2308
+P(chased | cat) = (1+1)/(3+10) = 0.1538
+P(flew   | cat) = (0+1)/(3+10) = 0.0769
+the two continuations that were seen keep 0.385 of the probability, down from 1.000` } /* end program:after:The implementation */,
 
     { t: "callout", kind: "warn", title: "61.5 % of the probability went to things that never happened",
       body: [{ t: "p", text: "This is the measured cost of Laplace smoothing and the reason nobody uses it in production. Before smoothing, the two continuations actually observed after `cat` held all the probability. After, they hold **0.385** — the remaining 61.5 % is spread across every word in the vocabulary that has never followed `cat`, including `flew`, `the` and `cat` itself. The model has gone from overconfident to badly underconfident, and the effect worsens as the vocabulary grows, because `|V|` in the denominator grows with it. Real systems use add-`k` with `k` well below 1, or Kneser-Ney, which estimates how likely a word is to appear in a *novel* context rather than treating all unseen events alike." }] },
 
     { t: "h2", n: "04", text: "Perplexity", id: "perplexity" },
 
-    {"kind": "trace", "title": "Perplexity is a branching factor, and it is only comparable within a tokenisation", "caption": "**4.93 on training against 6.58 held out, where uniform guessing over this 10-word vocabulary would be 10** — so the model is doing real work and doing less of it on unseen text, which is the gap you watch. The published figures tell the field's story: **a trigram narrows the next word to about 80 candidates and GPT-4 to under 10.** But they are only comparable across models sharing a vocabulary and tokenisation — **a larger vocabulary faces a harder prediction, so its number is not a worse model.**", "left": "model or split", "codeW": 170, "vars": ["perplexity", "reading"], "steps": [{"code": "this model, training", "state": ["4.93", "of 10 if uniform"], "tone": "good"}, {"code": "this model, held out", "state": ["6.58", "the honest number"], "changed": [0, 1], "tone": "warn"}, {"code": "unigram / bigram", "state": ["~1000 / ~200", "barely narrowing"], "changed": [0, 1], "tone": "crit"}, {"code": "trigram", "state": ["~80", "80 candidates left"], "changed": [0, 1], "tone": "warn"}, {"code": "BERT / GPT-4", "state": ["5-30 / 3-10", "under 10 candidates"], "changed": [0, 1], "tone": "good", "note": "same vocab, or not comparable"}], "t": "diagram", "id": "dg-1_5-04-3"},
+    {"kind": "trace", "title": "Perplexity is a branching factor, and it is only comparable within a tokenisation", "caption": "**5.05 on training against 6.58 held out, where uniform guessing over this 10-word vocabulary would be 10** — so the model is doing real work and doing less of it on unseen text, which is the gap you watch. The published figures in the table below show the same thing at scale: **on Wall Street Journal text, one more word of context takes perplexity from 962 to 170, and a second takes it to 109.** They are only comparable across models sharing a vocabulary and tokenisation — **a larger vocabulary faces a harder prediction, so its number is not a worse model.**", "left": "model or split", "codeW": 170, "vars": ["perplexity", "reading"], "steps": [{"code": "this model, training", "state": ["5.05", "of 10 if uniform"], "tone": "good"}, {"code": "this model, held out", "state": ["6.58", "the honest number"], "changed": [0, 1], "tone": "warn"}, {"code": "unigram, WSJ text", "state": ["962", "barely narrowing"], "changed": [0, 1], "tone": "crit"}, {"code": "bigram, WSJ text", "state": ["170", "170 candidates left"], "changed": [0, 1], "tone": "warn"}, {"code": "trigram, WSJ text", "state": ["109", "109 candidates left"], "changed": [0, 1], "tone": "good", "note": "same test set, same vocab"}], "t": "diagram", "id": "dg-1_5-04-3"},
 
 
 
@@ -129,27 +141,33 @@ EC.receiveLesson({
 
     { t: "math", tex: "\\text{PP} = 2^{H} \\quad \\text{where} \\quad H = -\\frac{1}{N}\\sum_{i} \\log_2 P(w_i \\mid w_{i-1})" },
 
-    { t: "out", text: `  on the TRAINING sentences : 4.93
-  on held-out sentences     : 6.58
-  the vocabulary here is 10, so uniform guessing would be 10` },
+    /* program:3 */ { t: "code", lang: "python", title: "Perplexity on seen and unseen sentences (executed)", code: `import math
+def perplexity(sentences, p):
+    logs = [math.log2(p(b, a)) for s in sentences for a, b in zip(s.split(), s.split()[1:])]
+    return 2 ** (-sum(logs) / len(logs))
+held_out = ["the dog chased the cat", "the mouse sat on the rug"]
+print(f"training sentences: {perplexity(train, prob):.2f}")
+print(f"held-out sentences: {perplexity(held_out, prob):.2f}")
+print(f"uniform guessing over {V} words: {V}")`,
+      out: `training sentences: 5.05
+held-out sentences: 6.58
+uniform guessing over 10 words: 10` } /* end program:3 */,
 
     { t: "callout", kind: "insight", title: "Perplexity is an effective branching factor",
-      body: [{ t: "p", text: "A perplexity of 4.93 means the model is as uncertain, on average, as if it were choosing uniformly among about five words at each step. Uniform guessing over this ten-word vocabulary would give exactly 10, so the model has roughly halved the uncertainty. Read that way, perplexity becomes interpretable rather than an arbitrary score: **it is the size of the set the model has effectively narrowed the next word down to.** The gap between 4.93 on training and 6.58 held out is the generalisation gap, and it is the number to watch — a model whose training perplexity keeps falling while held-out perplexity rises is memorising." }] },
+      body: [{ t: "p", text: "A perplexity of 5.05 means the model is as uncertain, on average, as if it were choosing uniformly among about five words at each step. Uniform guessing over this ten-word vocabulary would give exactly 10, so the model has roughly halved the uncertainty. Read that way, perplexity becomes interpretable rather than an arbitrary score: **it is the size of the set the model has effectively narrowed the next word down to.** The gap between 5.05 on training and 6.58 held out is the generalisation gap, and it is the number to watch — a model whose training perplexity keeps falling while held-out perplexity rises is memorising." }] },
 
-    { t: "table", head: ["Model", "Typical perplexity"],
+    { t: "table", head: ["Model", "Perplexity on Wall Street Journal text"],
       rows: [
-        ["Unigram", "~1000"],
-        ["Bigram", "~200"],
-        ["Trigram", "~80"],
-        ["BERT", "5–30"],
-        ["GPT-4", "3–10"]
+        ["Unigram", "962"],
+        ["Bigram", "170"],
+        ["Trigram", "109"]
       ] },
 
-    { t: "p", text: "Those figures are for English on comparable corpora, and the trend is the point: a trigram model narrows the next word to about 80 candidates, while a modern model narrows it to under 10. Perplexities are only comparable across models that share a vocabulary and tokenisation — a model with a larger vocabulary faces a harder prediction problem, so its perplexity is not directly comparable to one with a smaller one." },
+    { t: "p", text: "These are the figures published in Jurafsky and Martin's *Speech and Language Processing*: 38 million words of training text, a vocabulary of about 20,000 words and a test set of 1.5 million words. Every extra word of context helps, and each helps less than the one before. Neural language models go far lower, but be careful about putting their numbers in the same table: perplexities are only comparable across models that share a vocabulary and tokenisation — a model with a larger vocabulary faces a harder prediction problem, so its perplexity is not directly comparable to one with a smaller one." },
 
     { t: "h2", n: "05", text: "The sparsity wall", id: "sparsity" },
 
-    {"kind": "trace", "title": "Each extra word of context multiplies the table by 50,000", "caption": "**A 3-gram table over a 50,000-word vocabulary has 1.25×10¹⁴ cells and a 4-gram table 6.25×10¹⁸** — more cells than there are words in any corpus, so **the overwhelming majority of entries are zero and the model is mostly smoothing.** And three other limits are structural rather than about size: **a fixed context window cannot see a verb agreeing with a subject six words back, and `good` and `great` stay unrelated symbols, so seeing one teaches nothing about the other.**", "left": "n", "codeW": 130, "vars": ["possible n-grams at |V|=50,000", "what is in the table"], "steps": [{"code": "1", "state": ["5.00e+04", "mostly observed"], "tone": "good"}, {"code": "2", "state": ["2.50e+09", "mostly zero"], "changed": [0, 1], "tone": "warn"}, {"code": "3", "state": ["1.25e+14", "almost all zero"], "changed": [0, 1], "tone": "crit"}, {"code": "4", "state": ["6.25e+18", "the model IS the smoothing"], "changed": [0, 1], "tone": "crit"}, {"code": "and separately", "state": ["no semantic sharing", "good / great unrelated"], "changed": [0, 1], "tone": "crit"}], "t": "diagram", "id": "dg-1_5-05-4"},
+    {"kind": "trace", "title": "Each extra word of context multiplies the table by 50,000", "caption": "**A 3-gram table over a 50,000-word vocabulary has 1.25×10¹⁴ cells and a 4-gram table 6.25×10¹⁸** — far more cells than any n-gram corpus has words, so **the overwhelming majority of entries are zero and the model is mostly smoothing.** And three other limits are structural rather than about size: **a fixed context window cannot see a verb agreeing with a subject six words back, and `good` and `great` stay unrelated symbols, so seeing one teaches nothing about the other.**", "left": "n", "codeW": 130, "vars": ["possible n-grams at |V|=50,000", "what is in the table"], "steps": [{"code": "1", "state": ["5.00e+04", "mostly observed"], "tone": "good"}, {"code": "2", "state": ["2.50e+09", "mostly zero"], "changed": [0, 1], "tone": "warn"}, {"code": "3", "state": ["1.25e+14", "almost all zero"], "changed": [0, 1], "tone": "crit"}, {"code": "4", "state": ["6.25e+18", "the model IS the smoothing"], "changed": [0, 1], "tone": "crit"}, {"code": "and separately", "state": ["no semantic sharing", "good / great unrelated"], "changed": [0, 1], "tone": "crit"}], "t": "diagram", "id": "dg-1_5-05-4"},
 
 
 
@@ -163,10 +181,20 @@ EC.receiveLesson({
 
 
 
-    { t: "out", text: `  vocabulary 50,000 -> 1-gram space = 5.00e+04 possible n-grams
-  vocabulary 50,000 -> 2-gram space = 2.50e+09 possible n-grams
-  vocabulary 50,000 -> 3-gram space = 1.25e+14 possible n-grams
-  vocabulary 50,000 -> 4-gram space = 6.25e+18 possible n-grams` },
+    /* program:4 */ { t: "code", lang: "python", title: "How many n-grams are possible, and how many does a real corpus contain? (executed)", code: `import nltk
+nltk.download("brown", quiet=True)
+words = [w.lower() for w in nltk.corpus.brown.words()]
+vocabulary = len(set(words))
+print(f"Brown corpus: {len(words):,} words, {vocabulary:,} distinct")
+for n in (1, 2, 3, 4):
+    found = Counter(ngrams(words, n))
+    once = sum(c == 1 for c in found.values())
+    print(f"{n}-grams: {vocabulary ** n:.1e} possible, {len(found):,} found, {once / len(found):.0%} of those only once")`,
+      out: `Brown corpus: 1,161,192 words, 49,815 distinct
+1-grams: 5.0e+04 possible, 49,815 found, 44% of those only once
+2-grams: 2.5e+09 possible, 436,003 found, 74% of those only once
+3-grams: 1.2e+14 possible, 895,057 found, 90% of those only once
+4-grams: 6.2e+18 possible, 1,093,147 found, 97% of those only once` } /* end program:4 */,
 
     { t: "callout", kind: "crit", title: "Storage grows exponentially and data does not",
       body: [{ t: "p", text: "With a 50,000-word vocabulary there are **1.25 × 10¹⁴ possible trigrams** — more than a hundred trillion. The largest text corpora contain on the order of 10¹² tokens, so even in the best case you observe a vanishingly small fraction of the space, and almost every trigram you meet at test time is one you have never seen. That is why increasing `n` stops helping: the model gets more expressive and the counts get sparser at exactly the same rate. Every classical language model is therefore mostly a smoothing scheme, and the reason neural models won is that they **share statistical strength across similar contexts** — `the cat sat` informs `the dog sat` — which a count-based model structurally cannot do." }] },
@@ -282,8 +310,8 @@ unseen in training: 53.5% of test bigrams, 87.1% of test trigrams`,
     "One unseen bigram makes the sentence probability zero and the log-probability negative infinity.",
     "Add-one smoothing removes the zeros and gave the observed continuations only 0.385 of the mass — 61.5 % went to events never seen.",
     "Use add-`k` with `k` well below 1, or Kneser-Ney, which models how likely a word is in a *novel* context.",
-    "Perplexity is an effective branching factor: 4.93 means as uncertain as choosing among five words.",
-    "Measured 4.93 on training against 6.58 held out — that gap is the generalisation signal.",
+    "Perplexity is an effective branching factor: 5.05 means as uncertain as choosing among five words.",
+    "Measured 5.05 on training against 6.58 held out — that gap is the generalisation signal.",
     "A 50,000-word vocabulary has 1.25e+14 possible trigrams, so counts are irreducibly sparse."
   ],
 
@@ -309,7 +337,7 @@ unseen in training: 53.5% of test bigrams, 87.1% of test trigrams`,
   interview: { title: "Interview", sub: "Language models", questions: [
     { level: "Core", q: "Explain perplexity.",
       strong: "Two to the power of the cross-entropy — an effective branching factor over the next word.",
-      answer: [{ t: "p", text: "It is two to the power of the average negative log-probability the model assigns to the actual next words, which makes it interpretable as an effective branching factor: a perplexity of 80 means the model is as uncertain as if it were choosing uniformly among 80 candidates at each step. Lower is better, and the reference point is the vocabulary size, since uniform guessing gives exactly that — on a model I ran with a ten-word vocabulary, perplexity was 4.93, so it had roughly halved the uncertainty. Two caveats matter in practice. Perplexities are only comparable between models sharing a vocabulary and tokenization, because a larger vocabulary is a harder prediction problem. And an unsmoothed n-gram model has infinite perplexity on any realistic held-out set, since one unseen n-gram zeroes the probability, which is why smoothing is not optional." }] },
+      answer: [{ t: "p", text: "It is two to the power of the average negative log-probability the model assigns to the actual next words, which makes it interpretable as an effective branching factor: a perplexity of 80 means the model is as uncertain as if it were choosing uniformly among 80 candidates at each step. Lower is better, and the reference point is the vocabulary size, since uniform guessing gives exactly that — on a model I ran with a ten-word vocabulary, perplexity was 5.05, so it had roughly halved the uncertainty. Two caveats matter in practice. Perplexities are only comparable between models sharing a vocabulary and tokenization, because a larger vocabulary is a harder prediction problem. And an unsmoothed n-gram model has infinite perplexity on any realistic held-out set, since one unseen n-gram zeroes the probability, which is why smoothing is not optional." }] },
     { level: "Core", q: "Why do n-gram language models need smoothing, and what does it cost?",
       strong: "Unseen n-grams give zero probability; smoothing removes the zeros but over-distributes mass to unseen events.",
       answer: [{ t: "p", text: "Sentence probability is a product of conditionals, so any n-gram not seen in training makes the entire sentence impossible rather than merely unlikely, and the log-probability goes to negative infinity. Since language has a very long tail, held-out text always contains such n-grams, so without smoothing the model cannot be evaluated at all. Add-one smoothing fixes that by pretending every possible continuation was seen once. The cost is severe and measurable: on a small model I ran, the continuations actually observed after a given word went from holding all the probability mass to holding only 0.385 — sixty-one per cent went to events never observed. And it gets worse as the vocabulary grows, because the vocabulary size sits in the denominator. So in practice you use add-`k` with `k` well below one, or Kneser-Ney, which asks how likely a word is to appear in a novel context rather than treating all unseen events as equally plausible." }] },

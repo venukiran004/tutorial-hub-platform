@@ -29,8 +29,14 @@ EC.receiveLesson({
 
 
 
-    { t: "out", text:
-"'The capital of France is'   (24 characters)\n\n  input_ids   [464, 3139, 286, 4881, 318]\n  tokens      ['The', 'Ġcapital', 'Ġof', 'ĠFrance', 'Ġis']\n  shape       (1, 5)\n  vocabulary  50,257" },
+    /* program:1 */ { t: "code", lang: "python", title: "Text to ids (executed)", code: `prompt = "The capital of France is"
+ids = tok(prompt, return_tensors="pt")["input_ids"]
+print(f"{prompt!r}: {len(prompt)} characters -> {tuple(ids.shape)} ids")
+print(ids[0].tolist()); print(tok.convert_ids_to_tokens(ids[0])); print(f"vocabulary {len(tok):,}")`,
+      out: `'The capital of France is': 24 characters -> (1, 5) ids
+[464, 3139, 286, 4881, 318]
+['The', 'Ġcapital', 'Ġof', 'ĠFrance', 'Ġis']
+vocabulary 50,257` } /* end program:1 */,
 
     { t: "p", text: "Five words, five tokens, no special tokens added — GPT-2 is a causal LM with no `[CLS]` or `[SEP]` to mark. The `Ġ` is byte-level BPE's printable stand-in for a leading space, from lesson 4.8." },
 
@@ -42,28 +48,48 @@ EC.receiveLesson({
 
 
 
-    { t: "out", text:
-"token embedding table      (50257, 768)\nposition embedding table    (1024, 768)\n\n  token embeddings   (5, 768)   RMS 0.1077\n  position embeds    (5, 768)   RMS 0.2176\n  summed             (5, 768)   RMS 0.2418" },
+    /* program:2 */ { t: "code", lang: "python", title: "Ids to vectors (executed)", code: `wte, wpe = model.transformer.wte, model.transformer.wpe
+token, position = wte(ids)[0], wpe(torch.arange(5))
+print("tables:", tuple(wte.weight.shape), tuple(wpe.weight.shape))
+for name, t in (("token vectors", token), ("position vectors", position), ("their sum", token + position)): print(f"{name:17s} {tuple(t.shape)}   RMS {rms(t):.4f}")`,
+      out: `tables: (50257, 768) (1024, 768)
+token vectors     (5, 768)   RMS 0.1077
+position vectors  (5, 768)   RMS 0.2176
+their sum         (5, 768)   RMS 0.2418` } /* end program:2 */,
 
     { t: "callout", kind: "insight", title: "Here the positional signal is twice the token signal",
       body: [{ t: "p", text: "For these five tokens at these five positions, the positional embedding's RMS is **0.2176** against the token embedding's **0.1077** — position is the *louder* input. That is the situation lesson 4.2's `sqrt(d_model)` scaling was supposedly invented to prevent, and GPT-2 applies no scaling at all. Two caveats keep this honest: this is five specific tokens at the first five positions, not a whole-table average, and early positions carry unusually large learned embeddings. But it makes the point that the tidy story about embedding magnitudes does not describe real models — GPT-2 leans on the LayerNorm at the start of block 1 to fix the scale, and clearly does not need position to be quiet." }] },
 
     { t: "h2", n: "03", text: "Through the stack", id: "stack" },
 
-    {"kind": "trace", "title": "The residual stream grows 200-fold and then the final norm pulls it back", "caption": "**RMS goes 0.2418 at the embedding output to 50.9625 at layer 11 — a 211× growth — and then the final LayerNorm brings it to 6.8346.** 4.7 measured 1.29× on an *untrained* stack; this is what training does to the same mechanism. And the attention check confirms the architecture across the whole model: **upper-triangle maximum 0.00e+00 over all 144 head-layer combinations.** The sink is here too: **the final token puts 61% of its layer-0 attention on the first token.**", "left": "layer", "codeW": 130, "vars": ["shape", "RMS"], "steps": [{"code": "0 (embedding output)", "state": ["(1, 5, 768)", "0.2418"], "tone": "good"}, {"code": "1", "state": ["(1, 5, 768)", "2.8246"], "changed": [1], "tone": "good"}, {"code": "4", "state": ["(1, 5, 768)", "44.4031"], "changed": [1], "tone": "warn"}, {"code": "11", "state": ["(1, 5, 768)", "50.9625"], "changed": [1], "tone": "crit", "note": "211x the input"}, {"code": "12 (final LayerNorm)", "state": ["(1, 5, 768)", "6.8346"], "changed": [1], "tone": "violet"}], "t": "diagram", "id": "dg-5_8-03-2"},
+    {"kind": "trace", "title": "One token accounts for most of the growth", "caption": "**Averaged over all five tokens, the RMS goes from 0.24 at the embedding output to 50.96 at state 11. Without the first token it goes from 0.20 to 9.65.** The first position carries a huge vector from about layer 2 onwards, a known habit of GPT-2 that goes with the attention sink: **the last token puts 61% of its first head's layer-0 attention on the first token.** The others still grow about fifty times. Over all 144 heads the largest weight on a later token is exactly 0.", "left": "layer", "codeW": 130, "vars": ["RMS, all tokens", "RMS, without the first"], "steps": [{"code": "0 (embedding output)", "state": ["0.2418", "0.1992"], "tone": "good"}, {"code": "1", "state": ["2.8246", "2.0568"], "changed": [0, 1], "tone": "good"}, {"code": "4", "state": ["44.4031", "2.4562"], "changed": [0, 1], "tone": "crit", "note": "the first token explodes"}, {"code": "11", "state": ["50.9625", "9.6494"], "changed": [0, 1], "tone": "warn"}, {"code": "12 (final LayerNorm)", "state": ["6.8346", "7.5101"], "changed": [0, 1], "tone": "violet", "note": "back to one scale"}], "t": "diagram", "id": "dg-5_8-03-2"},
 
 
 
 
 
-    { t: "out", text:
-"12 layers, 12 heads, d_model 768, d_ff 3072\nhidden_states: 13 tensors (embedding output plus 12 layers)\n\n  layer    shape            RMS\n  0        (1, 5, 768)       0.2418\n  1        (1, 5, 768)       2.8246\n  4        (1, 5, 768)      44.4031\n  8        (1, 5, 768)      49.8286\n  11       (1, 5, 768)      50.9625\n  12       (1, 5, 768)       6.8346" },
+    /* program:3 */ { t: "code", lang: "python", title: "The size of the stream, layer by layer (executed)", code: `with torch.no_grad(): out = model(ids, output_hidden_states=True, output_attentions=True)
+h = out.hidden_states
+print(len(h), "states: the embedding output and one after each of 12 layers, each", tuple(h[0].shape))
+for i in (0, 1, 4, 8, 11, 12): print(f"state {i:2d}   RMS {rms(h[i]):8.4f}   without the first token {rms(h[i][:, 1:]):8.4f}")`,
+      out: `13 states: the embedding output and one after each of 12 layers, each (1, 5, 768)
+state  0   RMS   0.2418   without the first token   0.1992
+state  1   RMS   2.8246   without the first token   2.0568
+state  4   RMS  44.4031   without the first token   2.4562
+state  8   RMS  49.8286   without the first token   3.9130
+state 11   RMS  50.9625   without the first token   9.6494
+state 12   RMS   6.8346   without the first token   7.5101` } /* end program:3 */,
 
-    { t: "callout", kind: "crit", title: "The stream grows 211x, then the final LayerNorm cuts it to a seventh",
-      body: [{ t: "p", text: "RMS goes from 0.2418 at the embedding to **50.9625** by layer 11 — a 211x growth, because the Pre-LN residual path is never rescaled, exactly as lesson 4.7 predicted but far more dramatically than 12 untrained blocks showed. Most of it happens early: layer 1 alone multiplies it by 11.7. Then entry 12, which is the output *after* `ln_f`, drops to **6.8346**. That final normalisation is not a formality — it is taking a stream that has accumulated across twelve layers and putting it back on a scale the output projection can use. Omitting it, as lesson 4.7 warned, feeds a vector 7x too large into the vocabulary projection." }] },
+    { t: "callout", kind: "crit", title: "An average over tokens hid one enormous vector",
+      body: [{ t: "p", text: "The mean RMS jumps to 44 by state 4 and stays near 50, which looks like a stream growing two-hundredfold. The second column shows what happened: without the first token it is 2.46 at state 4 and reaches 9.65 by state 11. So there are two effects. Every token's vector grows, about fifty times over the stack, because the Pre-LN residual path is never rescaled. And the first position is special: GPT-2 turns it into a very large vector that many heads use as a place to park attention. Entry 12 is the output *after* `ln_f`, which puts every position back on one scale for the output projection. **When you inspect activations, look at them per position before you quote a mean.**" }] },
 
-    { t: "out", text:
-"attention: 12 tensors, each (1, 12, 5, 5)\n           (batch, heads, query positions, key positions)\n\nlayer 0 head 0, last row — what the final token attends to:\n  [0.6099, 0.1519, 0.0626, 0.0945, 0.0812]\n\nupper-triangle maximum across all layers and heads: 0.00e+00" },
+    /* program:4 */ { t: "code", lang: "python", title: "The attention maps (executed)", code: `A = torch.stack(out.attentions)[:, 0]
+print("layers, heads, queries, keys:", tuple(A.shape))
+print("layer 0, head 0, what the last token looks at:", dict(zip(tok.convert_ids_to_tokens(ids[0]), [round(v, 3) for v in A[0, 0, -1].tolist()])))
+print("largest weight on a later token, anywhere:", A.triu(1).max().item())`,
+      out: `layers, heads, queries, keys: (12, 12, 5, 5)
+layer 0, head 0, what the last token looks at: {'The': 0.61, 'Ġcapital': 0.152, 'Ġof': 0.063, 'ĠFrance': 0.094, 'Ġis': 0.081}
+largest weight on a later token, anywhere: 0.0` } /* end program:4 */,
 
     { t: "p", text: "The attention matrix is square in sequence length, and every future weight across all 144 head-layer combinations is **exactly zero** — the causal mask from lesson 4.5 doing its job. The final token puts 61% of its layer-0 attention on the first token, which is the attention-sink behaviour lesson 4.4 found in BERT appearing here too." },
 
@@ -75,8 +101,11 @@ EC.receiveLesson({
 
 
 
-    { t: "out", text:
-"logits (1, 5, 50257)   — one distribution per position\nfor generation we use only the last: (50257,)\n\nraw logit range [-129.868, -100.250]" },
+    /* program:5 */ { t: "code", lang: "python", title: "Vectors to scores (executed)", code: `logits = out.logits; last = logits[0, -1]
+print("logits", tuple(logits.shape), "  last position", tuple(last.shape), f"  range {last.min():.1f} to {last.max():.1f}")
+print("same as the last state times the token table:", torch.allclose(h[-1] @ wte.weight.T, logits, atol=1e-3))`,
+      out: `logits (1, 5, 50257)   last position (50257,)   range -129.9 to -100.2
+same as the last state times the token table: True` } /* end program:5 */,
 
     { t: "p", text: "One distribution per position, all from a single forward pass — during training every one is scored, and during generation only the last is used, because it is the only position that has attended to the whole prompt. Note the logits are all large and negative; softmax is shift-invariant, so only their differences matter." },
 
@@ -88,14 +117,35 @@ EC.receiveLesson({
 
 
 
-    { t: "out", text:
-"top 10 next-token candidates after 'The capital of France is'\n\n  ' the'       0.0846\n  ' now'       0.0479\n  ' a'         0.0462\n  ' France'    0.0324\n  ' Paris'     0.0322\n  ' in'        0.0266\n  ' also'      0.0264\n  ' not'       0.0238\n  ' home'      0.0233\n  ' still'     0.0155\n\nentropy 5.9985 nats (maximum ln(50257) = 10.8249)" },
+    /* program:6 */ { t: "code", lang: "python", title: "Scores to probabilities (executed)", code: `p = last.softmax(-1); top = p.topk(10)
+for v, i in zip(top.values, top.indices): print(f"{tok.decode([i])!r:10s} {v:.4f}")
+print(f"entropy {-(p * p.log()).sum():.4f} of at most {math.log(len(p)):.4f};  the ten together {top.values.sum():.1%}")`,
+      out: `' the'     0.0846
+' now'     0.0479
+' a'       0.0462
+' France'  0.0324
+' Paris'   0.0322
+' in'      0.0266
+' also'    0.0264
+' not'     0.0238
+' home'    0.0233
+' still'   0.0155
+entropy 5.9985 of at most 10.8249;  the ten together 35.9%` } /* end program:6 */,
 
     { t: "callout", kind: "crit", title: "The right answer is fifth, at 3.2%",
       body: [{ t: "p", text: "GPT-2 is not confident and does not prefer *Paris*. Entropy is **5.9985** of a possible 10.8249 — better than uniform, but genuinely uncertain, and the top ten candidates span only 36% of the mass. Compare lesson 5.1, where BERT filled `The capital of France is [MASK].` with *paris* at **0.417**. The difference is not knowledge, it is the **constraint**. BERT sees a full stop after the mask, so exactly one token must complete a sentence — and only a city fits. GPT-2 sees an open continuation and every grammatical continuation competes: *is the capital of…*, *is now…*, *is a…* are all fluent English. The model is not failing to know the answer; it is being asked a different question." }] },
 
-    { t: "out", text:
-"greedy decoding, step by step\n\nstep   context                          chosen        p\n0      'The capital of France is'       ' the'        0.0846\n1      'The capital of France is the'   ' capital'    0.1697\n2      '...of France is the capital'    ' of'         0.9271\n3      '...France is the capital of'    ' the'        0.2828\n4      '...is the capital of the'       ' French'     0.1367\n5      '...the capital of the French'   ' Republic'   0.3006\n\nresult: 'The capital of France is the capital of the French Republic'" },
+    /* program:7 */ { t: "code", lang: "python", title: "Greedy decoding, one step at a time (executed)", code: `seq = ids
+for step in range(6):
+    with torch.no_grad(): q = model(seq).logits[0, -1].softmax(-1)
+    best = q.argmax(); print(f"{tok.decode(seq[0])!r} + {tok.decode([best])!r}   p = {q[best]:.4f}")
+    seq = torch.cat([seq, best.view(1, 1)], 1)`,
+      out: `'The capital of France is' + ' the'   p = 0.0846
+'The capital of France is the' + ' capital'   p = 0.1697
+'The capital of France is the capital' + ' of'   p = 0.9271
+'The capital of France is the capital of' + ' the'   p = 0.2828
+'The capital of France is the capital of the' + ' French'   p = 0.1367
+'The capital of France is the capital of the French' + ' Republic'   p = 0.3006` } /* end program:7 */,
 
     { t: "callout", kind: "insight", title: "One weak first choice determines everything after it",
       body: [{ t: "p", text: "The first token was chosen at 0.0846 — barely preferred over four alternatives within a percentage point. Everything downstream conditions on it, and by step 2 the model is at 0.9271 confidence, locked into a phrasing that cannot reach *Paris*. This is **exposure bias** from lesson 4.5 in its purest form: a near-arbitrary early decision becomes unquestionable context. It is also the argument for beam search, which keeps several first tokens alive — though here even beam 4 produced *'the capital of France, and the capital of France is the'*, because the whole region of the distribution is weak." }] },
@@ -108,19 +158,43 @@ EC.receiveLesson({
 
 
 
-    { t: "out", text:
-"--- temperature ---\nT=0.1   entropy 0.0409   ' the' 0.994, ' now' 0.003, ' a' 0.002\nT=0.5   entropy 2.2773   ' the' 0.397, ' now' 0.128, ' a' 0.118\nT=1.0   entropy 5.9985   ' the' 0.085, ' now' 0.048, ' a' 0.046\nT=1.5   entropy 8.4797   ' the' 0.016, ' now' 0.011, ' a' 0.011\nT=2.0   entropy 9.4254   ' the' 0.005, ' now' 0.004, ' a' 0.004" },
+    /* program:8 */ { t: "code", lang: "python", title: "Temperature on the first step (executed)", code: `for T in (0.1, 0.5, 1.0, 1.5, 2.0):
+    q = (last / T).softmax(-1); t = q.topk(3)
+    print(f"T = {T}: entropy {-(q * q.clamp_min(1e-30).log()).sum():7.4f}   " + ", ".join(f"{tok.decode([i])!r} {v:.3f}" for v, i in zip(t.values, t.indices)))`,
+      out: `T = 0.1: entropy  0.0409   ' the' 0.994, ' now' 0.003, ' a' 0.002
+T = 0.5: entropy  2.2773   ' the' 0.397, ' now' 0.128, ' a' 0.118
+T = 1.0: entropy  5.9985   ' the' 0.085, ' now' 0.048, ' a' 0.046
+T = 1.5: entropy  8.4797   ' the' 0.016, ' now' 0.011, ' a' 0.011
+T = 2.0: entropy  9.4254   ' the' 0.005, ' now' 0.004, ' a' 0.004` } /* end program:8 */,
 
     { t: "p", text: "Temperature divides the logits before the softmax. At `T = 0.1` the distribution is effectively one-hot at 0.994 — sampling becomes greedy. At `T = 2.0` entropy is 9.4254, approaching the uniform maximum of 10.8249, and the top token holds half a percent. Temperature does not change the *ranking*, only how sharply the ranking is expressed." },
 
-    { t: "out", text:
-"--- top-k ---\nk=1      keeps    1 token,  covering 0.0846 of the mass\nk=5      keeps    5 tokens, covering 0.2433\nk=10     keeps   10 tokens, covering 0.3590\nk=50     keeps   50 tokens, covering 0.5495\nk=500    keeps  500 tokens, covering 0.7997\n\n--- top-p (nucleus) ---\np=0.50   keeps   32 tokens\np=0.80   keeps  502 tokens\np=0.90   keeps 1503 tokens\np=0.95   keeps 3119 tokens\np=0.99   keeps 9144 tokens" },
+    /* program:9 */ { t: "code", lang: "python", title: "Top-k and top-p on the first step (executed)", code: `s = p.sort(descending=True).values.cumsum(0)
+for k in (1, 5, 10, 50, 500): print(f"top-k {k:4d} keeps {k:5,} tokens holding {s[k - 1]:.1%} of the probability")
+for q in (0.5, 0.8, 0.9, 0.95, 0.99): print(f"top-p {q:.2f} keeps {(s < q).sum().item() + 1:5,} tokens")`,
+      out: `top-k    1 keeps     1 tokens holding 8.5% of the probability
+top-k    5 keeps     5 tokens holding 24.3% of the probability
+top-k   10 keeps    10 tokens holding 35.9% of the probability
+top-k   50 keeps    50 tokens holding 54.9% of the probability
+top-k  500 keeps   500 tokens holding 80.0% of the probability
+top-p 0.50 keeps    32 tokens
+top-p 0.80 keeps   502 tokens
+top-p 0.90 keeps 1,503 tokens
+top-p 0.95 keeps 3,119 tokens
+top-p 0.99 keeps 9,144 tokens` } /* end program:9 */,
 
     { t: "callout", kind: "insight", title: "On this flat distribution, top-k 50 is far more aggressive than top-p 0.9",
       body: [{ t: "p", text: "`k=50` keeps 50 tokens covering **55%** of the probability mass. `p=0.9` needs **1503** tokens to reach 90% — thirty times as many. That gap is the whole argument for nucleus sampling: `k` is a fixed count applied regardless of shape, so on a peaked distribution 50 tokens is absurdly permissive and on a flat one like this it is severely restrictive. Top-p asks for a fixed amount of *probability* and lets the count follow, so it truncates hard when the model is confident and stays open when it is not. On a distribution where the model genuinely does not know the answer, that is the behaviour you want." }] },
 
-    { t: "out", text:
-"the same prompt, four strategies, 12 new tokens\n\n  greedy            ' the capital of the French Republic, and the capital of the'\n  T=0.7 top-p 0.9   ' a place that has never had much of a French culture,'\n  T=1.5 top-k 50    \" a place that's pretty close...<|endoftext|>\"\n  beam 4            ' the capital of France, and the capital of France is the'" },
+    /* program:10 */ { t: "code", lang: "python", title: "Four strategies on one prompt (executed)", code: `for name, kw in (("greedy", dict(do_sample=False)), ("T=0.7, top-p 0.9", dict(do_sample=True, temperature=0.7, top_p=0.9, top_k=0)),
+                 ("T=1.5, top-k 50", dict(do_sample=True, temperature=1.5, top_k=50)), ("beam search, 4", dict(num_beams=4, do_sample=False))):
+    torch.manual_seed(0)
+    g = model.generate(ids, attention_mask=torch.ones_like(ids), max_new_tokens=14, pad_token_id=50256, **kw)
+    print(f"{name:17s} {tok.decode(g[0, 5:])!r}")`,
+      out: `greedy            ' the capital of the French Republic, and the capital of the French Republic'
+T=0.7, top-p 0.9  ' a place that has never had much of a progressive left, but it'
+T=1.5, top-k 50   " a place that's pretty close...<|endoftext|>"
+beam search, 4    ' the capital of France, and the capital of France is the capital of'` } /* end program:10 */,
 
     { t: "callout", kind: "trap", title: "Greedy and beam both loop",
       body: [{ t: "p", text: "Greedy produces *the capital of… the capital of*, and beam 4 produces *the capital of France, and the capital of France is*. Both repeat, and beam repeats *more* — because beam search optimises total sequence log-probability, and as lesson 3.4 measured with perplexity, **repetition is high-probability**. The sampled outputs do not loop. This is the standard finding that likelihood-maximising decoding is a poor objective for open-ended generation, and it is why chat models sample rather than beam-search despite beam being \"better\" by log-probability." }] },
@@ -133,8 +207,9 @@ EC.receiveLesson({
 
 
 
-    { t: "out", text:
-"final ids  [464, 3139, 286, 4881, 318, 262, 3139, 286, 262, 4141, 2066]\ndecoded    'The capital of France is the capital of the French Republic'" },
+    /* program:11 */ { t: "code", lang: "python", title: "Ids back to text (executed)", code: `print(seq[0].tolist()); print(repr(tok.decode(seq[0])))`,
+      out: `[464, 3139, 286, 4881, 318, 262, 3139, 286, 262, 4141, 2066]
+'The capital of France is the capital of the French Republic'` } /* end program:11 */,
 
     { t: "table",
       head: ["Stage", "Shape", "Why"],
@@ -147,7 +222,7 @@ EC.receiveLesson({
         ["attention scores", "(1, 12, 5, 5)", "Square in sequence length, causally masked"],
         ["attention output", "(1, 5, 768)", "Heads concatenated and projected"],
         ["after 12 blocks", "(1, 5, 768)", "Shape preserved — that is what lets it stack"],
-        ["final LayerNorm", "(1, 5, 768)", "RMS 50.96 → 6.83"],
+        ["final LayerNorm", "(1, 5, 768)", "RMS 50.96 → 6.83 (9.65 → 7.51 without the first token)"],
         ["logits", "(1, 5, 50257)", "Tied to the embedding matrix"],
         ["last position only", "(50257,)", "The only position that saw the whole prompt"],
         ["sampled token", "(1,)", "Appended, and the loop repeats"]
@@ -169,7 +244,6 @@ EC.receiveLesson({
       solution: {
         lang: "python", title: "trace_prompt.py",
         code: `import os, collections
-os.environ["HF_HUB_OFFLINE"] = "1"
 import torch
 from transformers import GPT2LMHeadModel, GPT2TokenizerFast
 tok = GPT2TokenizerFast.from_pretrained("gpt2"); lm = GPT2LMHeadModel.from_pretrained("gpt2").eval()
@@ -249,8 +323,8 @@ nucleus p=0.9  repeated 4-grams:   0   ' a new pilot project that would use park
   takeaways: [
     "'The capital of France is' tokenises to 5 tokens with no special tokens added.",
     "For these tokens the positional embedding RMS (0.2176) was twice the token embedding RMS (0.1077) — GPT-2 applies no sqrt(d_model) scaling and does not need position to be quiet.",
-    "The residual stream grew from RMS 0.2418 to 50.9625 across 12 layers — 211x — because Pre-LN never rescales it.",
-    "The final LayerNorm cut it from 50.9625 to 6.8346; omitting it would feed a 7x oversized vector to the output projection.",
+    "The residual stream grows from layer to layer because Pre-LN never rescales it, but most of the average comes from one place: the first token's vector is enormous.",
+    "Leave out the first token and the stream grows from RMS 0.20 to 9.65 before the final LayerNorm brings it to 7.51: always look per position, not only at the mean.",
     "Future attention weights were exactly 0.00e+00 across all 144 head-layer combinations.",
     "GPT-2's top token is ' the' at 0.0846 and ' Paris' is fifth at 0.0322, with entropy 5.9985 of a possible 10.8249.",
     "BERT answered the same question at 0.417 because a following full stop constrains the answer to one token; GPT-2's open continuation lets every fluent phrasing compete.",
@@ -264,10 +338,10 @@ nucleus p=0.9  repeated 4-grams:   0   ' a new pilot project that would use park
       options: ["BERT is the larger of the two models", "BERT's mask is pinned to one token", "GPT-2 lacks the knowledge entirely", "The two use different tokenisers"],
       answer: 1,
       why: "It is a difference in the question, not in knowledge. 'The capital of France is [MASK].' admits only a city. 'The capital of France is' admits 'the capital of...', 'now...', 'a...' — all fluent English, all competing. GPT-2's entropy was 5.9985 of a possible 10.8249: genuinely uncertain about how to continue, not about the fact." },
-    { stem: "The residual stream reached RMS 50.9625 by layer 11 and the model output was 6.8346. What happened?",
-      options: ["The last layer shrinks activations", "The final LayerNorm rescaled it", "A numerical overflow occurred", "Dropout was applied at the end"],
+    { stem: "The average RMS of GPT-2's residual stream was 50.96 at state 11, but only 9.65 without the first token. What does that tell you?",
+      options: ["The final layer shrinks every activation", "One token's vector dwarfs all the others", "A numerical overflow occurred in layer 11", "Dropout was still active at evaluation"],
       answer: 1,
-      why: "Pre-LN never normalises the residual path, so magnitude accumulates across all twelve layers — 211x growth from the embedding. `ln_f` after the stack brings it back to a usable scale. Omitting that final norm, which lesson 4.7 flagged as an easy mistake, feeds a vector seven times too large into the vocabulary projection." },
+      why: "A mean over five tokens is dominated by a single enormous one. The other tokens grow too, about fifty times over the stack, because Pre-LN never normalises the residual path, but the size of the average comes from the first position, which many heads use as a place to park attention. Look at activations per position before quoting a mean." },
     { stem: "On this distribution, top-k 50 kept 55% of the mass while top-p 0.9 kept 1503 tokens. What does that show?",
       options: ["Top-p is always more permissive", "k is a fixed count; p a fixed mass", "The model was miscalibrated", "Top-k breaks on large vocabularies"],
       answer: 1,
@@ -281,7 +355,7 @@ nucleus p=0.9  repeated 4-grams:   0   ' a new pilot project that would use park
   interview: { title: "Interview", sub: "End to end", questions: [
     { level: "Core", q: "Walk me through what happens when you send a prompt to an LLM.",
       strong: "Tokenise, embed with position, N blocks, final norm, logits, sample the last position, append, repeat.",
-      answer: [{ t: "p", text: "The text is tokenised into subword ids — 'The capital of France is' becomes five tokens for GPT-2, with no special tokens since it's a causal model. Each id looks up a vector in the embedding table, positional embeddings are added, and that's the input to the stack. Then twelve identical blocks, each doing masked multi-head self-attention followed by a feed-forward network, with residual connections and pre-norm LayerNorms. The shape never changes — batch by sequence by d_model throughout — which is what lets the block repeat. After the last block a final LayerNorm, then a projection to vocabulary size giving logits at every position. For generation you take only the last position, because it's the only one that has attended to the whole prompt. Softmax it, apply your decoding strategy, sample a token, append it, and run the whole thing again. One number I find clarifying: I traced the residual stream's RMS through GPT-2 and it went from 0.2418 at the embedding to 50.96 by layer 11 — a 211x growth, since Pre-LN never rescales the residual path — and then the final LayerNorm brought it to 6.83. That final norm is doing real work, not bookkeeping." }] },
+      answer: [{ t: "p", text: "The text is tokenised into subword ids — 'The capital of France is' becomes five tokens for GPT-2, with no special tokens since it's a causal model. Each id looks up a vector in the embedding table, positional embeddings are added, and that's the input to the stack. Then twelve identical blocks, each doing masked multi-head self-attention followed by a feed-forward network, with residual connections and pre-norm LayerNorms. The shape never changes — batch by sequence by d_model throughout — which is what lets the block repeat. After the last block a final LayerNorm, then a projection to vocabulary size giving logits at every position. For generation you take only the last position, because it's the only one that has attended to the whole prompt. Softmax it, apply your decoding strategy, sample a token, append it, and run the whole thing again. One number I find clarifying: I traced the residual stream's size through GPT-2. Leaving out the first token, its RMS grew from 0.20 at the embedding to 9.65 before the final LayerNorm, since Pre-LN never rescales the residual path. The first token is a special case: its vector is many times larger than the others, so a plain average over positions is misleading." }] },
     { level: "Core", q: "Explain temperature, top-k and top-p.",
       strong: "Temperature reshapes the distribution; top-k and top-p truncate it, by count and by mass respectively.",
       answer: [{ t: "p", text: "Temperature divides the logits before the softmax, so below 1 sharpens toward the argmax and above 1 flattens toward uniform. On a real distribution I traced, temperature 0.1 put 0.994 on the top token — effectively greedy — and temperature 2.0 dropped it to 0.005 with entropy near the uniform maximum. It changes how sharply the ranking is expressed, never the ranking itself. Top-k and top-p both truncate, and the difference between them is the whole point. Top-k keeps a fixed number of tokens regardless of shape. Top-p keeps the smallest set whose cumulative probability reaches p, so the count adapts. On the distribution I measured — a genuinely uncertain one — k equals 50 kept just 55% of the mass while p equals 0.9 needed 1503 tokens to reach 90%. Thirty times as many. On a peaked distribution the comparison inverts and k equals 50 would be absurdly permissive. That's why top-p is the better default: it truncates hard when the model is confident and stays open when it isn't. In practice you compose them — a temperature around 0.7 with top-p 0.9 is a common setting — and they're applied in that order, reshape then truncate." }] },

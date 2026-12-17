@@ -29,8 +29,24 @@ EC.receiveLesson({
 
     { t: "math", tex: "\\text{tfidf}(t, d) = \\text{tf}(t, d) \\cdot \\log\\!\\frac{N}{\\text{df}(t)}" },
 
-    { t: "out", text:
-"idf over a 7-name corpus of company names\n\n  token          idf\n  limited       1.1335      appears in almost every name\n  corporation   1.4700\n  acme          1.6931\n  beta          2.3863      appears in one name only\n  delta         2.3863\n  gamma         2.3863\n  holdings      2.3863\n  industries    2.3863\n  ltd           2.3863" },
+    /* program:1 */ { t: "code", lang: "python", title: "Inverse document frequency on seven company names (executed)", code: `from sklearn.feature_extraction.text import TfidfVectorizer
+from sklearn.metrics.pairwise import cosine_similarity
+corpus = ["Acme Corporation Limited", "Acme Corp Ltd", "Acme Holdings Limited", "Beta Corporation Limited",
+          "Gamma Industries Limited", "Delta Corporation Limited", "Epsilon Corporation Limited"]
+v = TfidfVectorizer().fit(corpus)
+for word, weight in sorted(zip(v.get_feature_names_out(), v.idf_), key=lambda x: x[1]):
+    print(f"{word:12} in {sum(word in n.lower().split() for n in corpus)} of {len(corpus)} names   idf {weight:.4f}")`,
+      out: `limited      in 6 of 7 names   idf 1.1335
+corporation  in 4 of 7 names   idf 1.4700
+acme         in 3 of 7 names   idf 1.6931
+beta         in 1 of 7 names   idf 2.3863
+corp         in 1 of 7 names   idf 2.3863
+delta        in 1 of 7 names   idf 2.3863
+epsilon      in 1 of 7 names   idf 2.3863
+gamma        in 1 of 7 names   idf 2.3863
+holdings     in 1 of 7 names   idf 2.3863
+industries   in 1 of 7 names   idf 2.3863
+ltd          in 1 of 7 names   idf 2.3863` } /* end program:1 */,
 
     { t: "callout", kind: "insight", title: "idf encodes exactly the right prior for matching",
       body: [{ t: "p", text: "*limited* gets **1.1335** and *beta* gets **2.3863** — more than twice the weight. That is precisely the intuition you want: two records sharing *Limited* is almost no evidence, and two records sharing *Beta* is strong evidence. It is the same mechanism lesson 1.4 measured on TF-IDF for retrieval, and lesson 3.2 saw in PMI collocations — a contrastive statistic separates what a text is *about* from how much ordinary language it contains. For record matching it is the difference between matching on the company and matching on the legal suffix." }] },
@@ -43,8 +59,14 @@ EC.receiveLesson({
 "from sklearn.feature_extraction.text import TfidfVectorizer\nfrom sklearn.metrics.pairwise import cosine_similarity\n\nv = TfidfVectorizer(analyzer=\"char_wb\", ngram_range=(3, 3))\nX = v.fit_transform(corpus)\nS = cosine_similarity(X)",
       caption: "`char_wb` builds character n-grams **within word boundaries**, so n-grams never span two words — it combines n-gram typo tolerance with word structure." },
 
-    { t: "out", text:
-"similarity of 'Acme Corporation Limited' to each name\n\n  Acme Corporation Limited        1.0000\n  Beta Corporation Limited        0.6615\n  Delta Corporation Limited       0.6281\n  Epsilon Corporation Limited     0.6029\n  Acme Corp Ltd                   0.4017\n  Acme Holdings Limited           0.3853\n  Gamma Industries Limited        0.1416" },
+    /* program:after:TF-IDF over character n-grams */ { t: "code", lang: "python", title: "Which names look like Acme Corporation Limited? (executed)", code: `for i in S[0].argsort()[::-1]: print(f"{S[0][i]:.4f}  {corpus[i]}")`,
+      out: `1.0000  Acme Corporation Limited
+0.6615  Beta Corporation Limited
+0.6281  Delta Corporation Limited
+0.6029  Epsilon Corporation Limited
+0.4017  Acme Corp Ltd
+0.3853  Acme Holdings Limited
+0.1416  Gamma Industries Limited` } /* end program:after:TF-IDF over character n-grams */,
 
     { t: "callout", kind: "crit", title: "Three different companies rank above the same company abbreviated",
       body: [{ t: "p", text: "*Beta*, *Delta* and *Epsilon Corporation Limited* all score above **0.60**, while *Acme Corp Ltd* — almost certainly the same business — scores **0.4017**. The ranking is exactly backwards for entity resolution. The cause is that *Corporation Limited* is 20 of the 24 characters, so the n-grams it contributes dominate the vector even after idf weighting, while *Acme Corp Ltd* shares only the *Acme* n-grams and abbreviates everything else. **idf down-weights common tokens; it does not down-weight them to zero**, and when the boilerplate is most of the string, what remains is still enough to swamp the signal." }] },

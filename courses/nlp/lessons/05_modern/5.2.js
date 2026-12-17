@@ -20,7 +20,7 @@ EC.receiveLesson({
 
     { t: "h2", n: "01", text: "The KV cache", id: "kvcache" },
 
-    {"kind": "trace", "title": "1.87x at twenty tokens and 3.46x at sixty — the gain grows with length", "caption": "**Without a cache you recompute K and V for the whole prefix at every step; with one you compute them for the new token only and append.** So the saving is quadratic in the number of generated tokens, which the two measurements show directly: **0.52s against 0.98s at 20 tokens, and 1.31s against 4.52s at 60.** Which means **the cache is not an optimisation you benchmark once — its value depends on how much you generate**, and at a thousand tokens it is the difference between usable and not.", "left": "tokens generated", "codeW": 170, "vars": ["with cache", "without", "speedup"], "steps": [{"code": "20", "state": ["0.52 s", "0.98 s", "1.87x"], "tone": "good"}, {"code": "60", "state": ["1.31 s", "4.52 s", "3.46x"], "changed": [0, 1, 2], "tone": "violet", "note": "the gain grows"}], "t": "diagram", "id": "dg-5_2-01-0"},
+    {"kind": "trace", "title": "Faster by 1.2 times at 20 tokens and 5.4 times at 200", "caption": "**Without a cache you recompute K and V for the whole prefix at every step; with one you compute them for the new token only and append.** So the work without a cache grows with the square of the number of tokens: **0.72 s against 0.86 s at 20 tokens, and 5.0 s against 26.9 s at 200.** The text is identical. **The value of the cache depends on how much you generate**, and at a thousand tokens it is the difference between usable and not.", "left": "tokens generated", "codeW": 170, "vars": ["with cache", "without", "speedup"], "steps": [{"code": "20", "state": ["0.72 s", "0.86 s", "1.2x"], "tone": "good"}, {"code": "60", "state": ["1.51 s", "3.75 s", "2.5x"], "changed": [0, 1, 2], "tone": "good"}, {"code": "200", "state": ["5.00 s", "26.90 s", "5.4x"], "changed": [0, 1, 2], "tone": "violet", "note": "the gain grows"}], "t": "diagram", "id": "dg-5_2-01-0"},
 
 
 
@@ -29,11 +29,24 @@ EC.receiveLesson({
 
     { t: "p", text: "During generation, step `t` attends over every previous token. Without a cache you recompute K and V for the whole prefix at every step. With one, you compute K and V for the *new* token only and append them." },
 
-    { t: "out", text:
-"gpt2, greedy decoding from the same prompt\n\n   20 new tokens: cache 0.52 s   no cache 0.98 s   1.87x\n   60 new tokens: cache 1.31 s   no cache 4.52 s   3.46x" },
+    /* program:1 */ { t: "code", lang: "python", title: "Generation with and without the cache (executed)", code: `import math, time, torch, torch.nn.functional as F
+from transformers import AutoModelForCausalLM, AutoTokenizer
+tok, gpt2 = AutoTokenizer.from_pretrained("gpt2"), AutoModelForCausalLM.from_pretrained("gpt2").eval()
+ids = tok("The history of natural language processing began", return_tensors="pt")
+gpt2.generate(**ids, max_new_tokens=5, do_sample=False, pad_token_id=50256)               # warm up
+for n in (20, 60, 200):
+    seconds, texts = [], []
+    for cache in (True, False):
+        start = time.perf_counter()
+        texts.append(gpt2.generate(**ids, max_new_tokens=n, min_new_tokens=n, do_sample=False, use_cache=cache, pad_token_id=50256).tolist())
+        seconds.append(time.perf_counter() - start)
+    print(f"{n:3d} new tokens: with cache {seconds[0]:5.2f} s   without {seconds[1]:5.2f} s   {seconds[1] / seconds[0]:.1f}x   same text: {texts[0] == texts[1]}")`,
+      out: ` 20 new tokens: with cache  0.72 s   without  0.86 s   1.2x   same text: True
+ 60 new tokens: with cache  1.51 s   without  3.75 s   2.5x   same text: True
+200 new tokens: with cache  5.00 s   without 26.90 s   5.4x   same text: True` } /* end program:1 */,
 
     { t: "callout", kind: "insight", title: "The saving grows with length, because the waste does",
-      body: [{ t: "p", text: "1.87x at 20 tokens and 3.46x at 60 — the gap widens because the un-cached version redoes attention over the *entire* prefix at every step, so its total work is quadratic in the number of generated tokens while the cached version's is linear. At realistic generation lengths of hundreds or thousands of tokens the factor is far larger still. This is why `use_cache=True` is the default everywhere and why turning it off is almost always a bug rather than a choice." }] },
+      body: [{ t: "p", text: "The gap widens because the un-cached version redoes attention over the *entire* prefix at every step, so its total work is quadratic in the number of generated tokens while the cached version's is linear. At thousands of tokens the factor is far larger still. This is why `use_cache=True` is the default and why turning it off is almost always a bug rather than a choice." }] },
 
     { t: "h2", n: "02", text: "What the cache costs", id: "cost" },
 
@@ -46,11 +59,24 @@ EC.receiveLesson({
 
     { t: "math", tex: "\\text{bytes} = 2 \\cdot n_{\\text{layers}} \\cdot \\text{seq} \\cdot n_{\\text{kv heads}} \\cdot d_{\\text{head}} \\cdot \\text{bytes per element}" },
 
-    { t: "out", text:
-"LLaMA-2-70B: 80 layers, 64 heads, d_head 128, seq 4096, fp16\n\n  MHA   n_kv = 64    10,737,418,240 bytes   10.74 GB\n  GQA8  n_kv = 8      1,342,177,280 bytes    1.34 GB\n  MQA   n_kv = 1        167,772,160 bytes    0.17 GB\n\nby hand: 10.7 / 1.34 / 0.17 GB — reproduces exactly" },
+    /* program:2 */ { t: "code", lang: "python", title: "The formula for a 70B model (executed)", code: `def cache_bytes(layers, seq, kv_heads, d_head=128, bytes_per=2, batch=1):
+    return 2 * layers * seq * kv_heads * d_head * bytes_per * batch
+print("80 layers, 64 heads of 128, 4,096 tokens, 2 bytes per number")
+for name, kv in (("every head its own (MHA)", 64), ("8 groups (GQA, what Llama 2 70B uses)", 8), ("one shared (MQA)", 1)):
+    print(f"{name:38s} {cache_bytes(80, 4096, kv):>14,} bytes = {cache_bytes(80, 4096, kv) / 1e9:5.2f} GB")`,
+      out: `80 layers, 64 heads of 128, 4,096 tokens, 2 bytes per number
+every head its own (MHA)               10,737,418,240 bytes = 10.74 GB
+8 groups (GQA, what Llama 2 70B uses)   1,342,177,280 bytes =  1.34 GB
+one shared (MQA)                          167,772,160 bytes =  0.17 GB` } /* end program:2 */,
 
-    { t: "out", text:
-"the same model with GQA8, scaled by batch and context\n\nseq len    batch 1     batch 8     batch 32     batch 128\n2048        0.7 GB      5.4 GB      21.5 GB       85.9 GB\n8192        2.7 GB     21.5 GB      85.9 GB      343.6 GB\n32768      10.7 GB     85.9 GB     343.6 GB     1374.4 GB\n131072     42.9 GB    343.6 GB    1374.4 GB     5497.6 GB" },
+    /* program:3 */ { t: "code", lang: "python", title: "The same model with 8 groups, by context and batch (executed)", code: `print("tokens   " + "".join(f"batch {b:<6d}" for b in (1, 8, 32, 128)))
+for seq in (2048, 8192, 32768, 131072):
+    print(f"{seq:6d}" + "".join(f"{cache_bytes(80, seq, 8, batch=b) / 1e9:9.1f} GB" for b in (1, 8, 32, 128)))`,
+      out: `tokens   batch 1     batch 8     batch 32    batch 128   
+  2048      0.7 GB      5.4 GB     21.5 GB     85.9 GB
+  8192      2.7 GB     21.5 GB     85.9 GB    343.6 GB
+ 32768     10.7 GB     85.9 GB    343.6 GB   1374.4 GB
+131072     42.9 GB    343.6 GB   1374.4 GB   5497.6 GB` } /* end program:3 */,
 
     { t: "callout", kind: "crit", title: "The cache is a serving constraint, not a model constraint",
       body: [{ t: "p", text: "Model weights are a fixed cost you pay once per replica. The cache is **per request, per token**, so it scales with exactly the two things you want to increase: how many users you serve concurrently and how much context you give them. At 32K context and batch 32 the cache alone is 343.6 GB — more than four 80GB cards, on top of the 140GB of weights. That is why batch size on a long-context deployment is usually set by cache memory rather than by compute, and why PagedAttention, which manages the cache in non-contiguous blocks the way an OS manages virtual memory, mattered enough to build vLLM around." }] },
@@ -77,15 +103,20 @@ EC.receiveLesson({
         ] }
       ] },
 
-    { t: "out", text:
-"d_model 4096, 32 heads, d_head 128\n\nscheme   n_kv   K,V projection params   cache per token per layer\nMHA      32          33,554,432          16,384 bytes\nGQA8      8           8,388,608           4,096 bytes\nGQA4      4           4,194,304           2,048 bytes\nMQA       1           1,048,576             512 bytes" },
+    /* program:4 */ { t: "code", lang: "python", title: "Fewer key and value heads (executed)", code: `d, heads, d_head = 4096, 32, 128
+for name, kv in (("MHA", 32), ("GQA, 8 groups", 8), ("GQA, 4 groups", 4), ("MQA", 1)):
+    print(f"{name:14s} W_K and W_V: {2 * d * kv * d_head:>11,} parameters   cache per token and layer: {2 * kv * d_head * 2:>6,} bytes")`,
+      out: `MHA            W_K and W_V:  33,554,432 parameters   cache per token and layer: 16,384 bytes
+GQA, 8 groups  W_K and W_V:   8,388,608 parameters   cache per token and layer:  4,096 bytes
+GQA, 4 groups  W_K and W_V:   4,194,304 parameters   cache per token and layer:  2,048 bytes
+MQA            W_K and W_V:   1,048,576 parameters   cache per token and layer:    512 bytes` } /* end program:4 */,
 
     { t: "callout", kind: "insight", title: "The projections shrink too, not just the cache",
       body: [{ t: "p", text: "This is usually left out of the explanation. MQA does not merely store fewer keys and values — it **computes** fewer, so `W_K` and `W_V` go from 33.5M parameters to 1.05M. The queries are unchanged at full width, so the model keeps 32 distinct notions of what to look for while sharing one notion of what is on offer. That asymmetry is why the quality cost is small: the diversity that matters most, established in lesson 4.4, lives in the queries." }] },
 
     { t: "h2", n: "04", text: "FlashAttention and online softmax", id: "flash" },
 
-    {"kind": "trace", "title": "The partial result is wrong, and the rescaling makes it exact", "caption": "**After the first block the running output is −0.7038, which is *wrong* — a partial result normalised by a partial denominator.** The second block raises the running max from −0.1746 to 0.1312, **rescales what was already accumulated by `exp(m − m_new)`, adds its own contribution, and lands on 0.330191 — exactly what standard attention gives.** Nothing is discarded or approximated, which is why **block size does not affect accuracy: max absolute difference stays at ~1.5e-07 from block size 1 to 100.**", "left": "block", "codeW": 140, "vars": ["running m", "running l", "running O[0]"], "steps": [{"code": "0", "state": ["-0.1746", "1.7131", "-0.7038"], "tone": "crit", "note": "wrong, and that is fine"}, {"code": "1", "state": ["0.1312", "2.7810", "0.3302"], "changed": [0, 1, 2], "tone": "good", "note": "rescaled by exp(m - m_new)"}, {"code": "final O/l[0]", "state": ["-", "-", "0.330191"], "changed": [2], "tone": "violet"}, {"code": "standard attention", "state": ["-", "-", "0.330191"], "tone": "violet", "note": "identical"}], "t": "diagram", "id": "dg-5_2-04-2"},
+    {"kind": "trace", "title": "The partial result is wrong, and the rescaling makes it exact", "caption": "**After the first block the running output is −0.7565, which is *wrong*: a partial result divided by a partial denominator.** The second block checks whether the running maximum has changed, **rescales what was accumulated by `exp(m − m_new)`, adds its own contribution, and lands on −0.2578, which is what ordinary attention gives.** Nothing is discarded or approximated, which is why **block size does not affect the answer: the largest difference stays near 1e-07 for every block size from 1 to 100.**", "left": "block", "codeW": 140, "vars": ["running m", "running l", "running O[0]"], "steps": [{"code": "after keys 0 and 1", "state": ["0.2762", "1.1817", "-0.7565"], "tone": "warn", "note": "a partial answer"}, {"code": "after keys 2 and 3", "state": ["0.2762", "2.0954", "-0.2578"], "changed": [1, 2], "tone": "good"}, {"code": "ordinary attention", "state": ["-", "-", "-0.2578"], "changed": [2], "tone": "good", "note": "identical"}], "t": "diagram", "id": "dg-5_2-04-2"},
 
 
 
@@ -98,16 +129,33 @@ EC.receiveLesson({
 "def online_softmax_attention(q, K, V, block=8):\n    \"\"\"Flash-style: the full score row is never materialised.\"\"\"\n    m = torch.tensor(float(\"-inf\"))   # running max\n    l = torch.tensor(0.0)             # running denominator\n    O = torch.zeros(V.shape[1])       # running weighted sum\n\n    for i in range(0, K.shape[0], block):\n        Kb, Vb = K[i:i+block], V[i:i+block]\n        s = (q @ Kb.T) / math.sqrt(q.shape[0])\n\n        m_new = torch.maximum(m, s.max())\n        corr  = torch.exp(m - m_new)            # retroactive correction\n        p     = torch.exp(s - m_new)\n\n        l = corr * l + p.sum()\n        O = corr * O + p @ Vb\n        m = m_new\n\n    return O / l",
       caption: "Subtracting the running max keeps every exponent at most 0, so nothing overflows. The `corr` factor is what makes earlier blocks retroactively correct." },
 
-    { t: "out", text:
-"N = 100 keys, d = 64, compared against standard attention\n\n  block size 1     max abs diff 1.788e-07\n  block size 8     max abs diff 1.490e-07\n  block size 16    max abs diff 1.490e-07\n  block size 64    max abs diff 1.043e-07\n  block size 100   max abs diff 1.341e-07" },
+    /* program:after:online softmax attention */ { t: "code", lang: "python", title: "Compared with ordinary attention (executed)", code: `torch.manual_seed(0)
+q, K, V = torch.randn(64), torch.randn(100, 64), torch.randn(100, 64)
+standard = (q @ K.T / math.sqrt(64)).softmax(-1) @ V
+for block in (1, 8, 16, 64, 100):
+    print(f"block of {block:3d}: largest difference {(online_softmax_attention(q, K, V, block) - standard).abs().max():.1e}")`,
+      out: `block of   1: largest difference 1.5e-07
+block of   8: largest difference 8.9e-08
+block of  16: largest difference 8.9e-08
+block of  64: largest difference 8.9e-08
+block of 100: largest difference 8.9e-08` } /* end program:after:online softmax attention */,
 
     { t: "callout", kind: "crit", title: "Exact, not approximate — at every block size",
       body: [{ t: "p", text: "Around **1.5e-07** regardless of how the row is split, which is float32 rounding and nothing else. This is the single most important fact about FlashAttention and the one most often got wrong: it is **not** an approximation and it does not trade quality for speed. It computes the identical function with a different memory access pattern, fusing the operations into one kernel so the `N × N` matrix never leaves SRAM. The gain is an IO gain — 2–4x faster and `O(N)` memory instead of `O(N²)` — with bit-comparable output. You can adopt it with no evaluation risk, which is why PyTorch made it the default path in `scaled_dot_product_attention`." }] },
 
-    { t: "out", text:
-"the running state, two blocks of two keys\n\n  block   running m    running l    running O[0]\n  0       -0.1746      1.7131       -0.7038\n  1        0.1312      2.7810        0.3302\n\n  final O/l[0] = 0.330191\n  standard     = 0.330191" },
+    /* program:5 */ { t: "code", lang: "python", title: "The running state, two keys at a time (executed)", code: `K, V = K[:4], V[:4]
+m, l, O = torch.tensor(-torch.inf), torch.tensor(0.0), torch.zeros(64)
+for i in (0, 2):
+    s = q @ K[i:i + 2].T / 8
+    m_new = torch.maximum(m, s.max()); fix = torch.exp(m - m_new); p = torch.exp(s - m_new)
+    l, O, m = fix * l + p.sum(), fix * O + p @ V[i:i + 2], m_new
+    print(f"after keys {i} and {i + 1}: maximum {m:.4f}   denominator {l:.4f}   output so far {(O / l)[0]:.4f}")
+print(f"ordinary attention over all four: {((q @ K.T / 8).softmax(-1) @ V)[0]:.4f}")`,
+      out: `after keys 0 and 1: maximum 0.2762   denominator 1.1817   output so far -0.7565
+after keys 2 and 3: maximum 0.2762   denominator 2.0954   output so far -0.2578
+ordinary attention over all four: -0.2578` } /* end program:5 */,
 
-    { t: "p", text: "After the first block the running output is `−0.7038`, which is *wrong* — it is a partial result normalised by a partial denominator. The second block raises the running max from `−0.1746` to `0.1312`, rescales the accumulated output by `exp(m − m_new)`, adds its own contribution, and lands on the exact answer. Nothing is discarded and nothing is approximated; the intermediate state is simply not meaningful on its own." },
+    { t: "p", text: "After the first block the running output is `−0.7565`, which is *wrong*: it is a partial result divided by a partial denominator. The second block compares its own maximum with the running one, rescales the accumulated output by `exp(m − m_new)` if the maximum rose, adds its own contribution, and lands on the exact answer, `−0.2578`. Nothing is discarded and nothing is approximated; the intermediate state is simply not meaningful on its own." },
 
     { t: "h2", n: "05", text: "Sparse attention", id: "sparse" },
 
@@ -153,7 +201,6 @@ EC.receiveLesson({
       solution: {
         lang: "python", title: "cache_and_kernel.py",
         code: `import os, time, math
-os.environ["HF_HUB_OFFLINE"] = "1"
 import torch
 import torch.nn.functional as F
 from transformers import GPT2LMHeadModel, GPT2TokenizerFast
@@ -240,8 +287,8 @@ online softmax max error, block 1/16/128/1000: ['2.2e-16', '1.4e-16', '1.7e-16',
   ],
 
   takeaways: [
-    "The KV cache turns generation from quadratic to linear total work: measured 1.87x faster at 20 new tokens and 3.46x at 60, widening with length.",
-    "Cache bytes = 2 · layers · seq · n_kv_heads · d_head · bytes; the LLaMA-2-70B figures reproduce exactly at 10.74 / 1.34 / 0.17 GB.",
+    "The KV cache turns generation from quadratic to linear total work: 2.5 times faster at 60 new tokens and 5.4 times at 200 here, and the gain keeps growing with length.",
+    "Cache bytes = 2 · layers · seq · n_kv_heads · d_head · bytes. For Llama 2 70B at 4,096 tokens: 10.74 GB with full heads, 1.34 GB with its 8 groups, 0.17 GB with one shared head.",
     "Cache scales with batch and context, so at 32K context and batch 32 it is 343.6 GB — on top of ~140 GB of weights.",
     "Serving batch size on long context is usually set by cache memory, not by compute.",
     "GQA groups heads to share K and V — LLaMA-2 70B uses 64 query heads and 8 KV groups for an 8x reduction at essentially MHA quality.",
@@ -255,7 +302,7 @@ online softmax max error, block 1/16/128/1000: ['2.2e-16', '1.4e-16', '1.7e-16',
     { stem: "Why does the KV cache speedup grow with the number of generated tokens?",
       options: ["The cache warms up over time", "Without it, work is quadratic", "Memory allocation improves", "The model grows more confident"],
       answer: 1,
-      why: "Measured 1.87x at 20 new tokens and 3.46x at 60. Each un-cached step redoes K and V for the entire prefix, so the cost of step t grows with t. The cached version computes K and V once per token ever. At realistic lengths of hundreds or thousands of tokens the factor is much larger." },
+      why: "Measured 1.2 times faster at 20 new tokens, 2.5 at 60 and 5.4 at 200. Each un-cached step redoes K and V for the entire prefix, so the cost of step t grows with t. The cached version computes K and V once per token. At thousands of tokens the factor is much larger." },
     { stem: "Is FlashAttention an approximation?",
       options: ["Yes, it drops low-probability weights", "No: exact, only memory access changes", "Yes, it computes in lower precision", "Only for very long sequences"],
       answer: 1,
@@ -273,7 +320,7 @@ online softmax max error, block 1/16/128/1000: ['2.2e-16', '1.4e-16', '1.7e-16',
   interview: { title: "Interview", sub: "Attention at scale", questions: [
     { level: "Core", q: "What is the KV cache and why does it matter?",
       strong: "It stores past keys and values so each decode step only computes the new token — and it is usually the binding memory constraint.",
-      answer: [{ t: "p", text: "During autoregressive generation every step attends over the whole prefix, and the keys and values for that prefix don't change. So you cache them and compute K and V only for the new token. Without it, each step recomputes the entire prefix, making total work quadratic in generated tokens; with it, linear. I measured 1.87x faster at 20 new tokens and 3.46x at 60, and the gap keeps widening with length. What makes it interesting beyond the speedup is the memory. The cache is 2 times layers times sequence times n_kv_heads times d_head times bytes per element, and unlike the weights it scales with both batch size and context length. For LLaMA-2-70B with GQA at 4096 tokens that's 1.34 GB per sequence — but at 32K context and batch 32 it's 343.6 GB, on top of about 140 GB of weights. So on a long-context deployment your batch size is usually set by cache memory rather than compute, which is exactly the problem PagedAttention and vLLM exist to manage." }] },
+      answer: [{ t: "p", text: "During autoregressive generation every step attends over the whole prefix, and the keys and values for that prefix don't change. So you cache them and compute K and V only for the new token. Without it, each step recomputes the entire prefix, making total work quadratic in generated tokens; with it, linear. I measured 2.5 times faster at 60 new tokens and 5.4 times at 200, and the gap keeps widening with length. What makes it interesting beyond the speedup is the memory. The cache is 2 times layers times sequence times n_kv_heads times d_head times bytes per element, and unlike the weights it scales with both batch size and context length. For LLaMA-2-70B with GQA at 4096 tokens that's 1.34 GB per sequence — but at 32K context and batch 32 it's 343.6 GB, on top of about 140 GB of weights. So on a long-context deployment your batch size is usually set by cache memory rather than compute, which is exactly the problem PagedAttention and vLLM exist to manage." }] },
     { level: "Senior", q: "Is FlashAttention an approximation? Explain how it works.",
       strong: "No — it is exact. Online softmax with a running max and retroactive rescaling, fused into one kernel.",
       answer: [{ t: "p", text: "No, and that's the most important thing about it. It computes bit-comparable output to standard attention — I implemented the online softmax and compared it, getting agreement to about 1.5e-07 at every block size, which is float32 rounding. The trick is that softmax normally needs the whole row at once to find the max and the sum. Flash processes the row in blocks, carrying a running max m, a running denominator l, and a running weighted output O. When a new block contains a larger value, it updates the max and multiplies the accumulated l and O by e to the m minus m_new — a retroactive correction that makes everything accumulated so far consistent with the new max. Subtracting the running max also keeps every exponent at or below zero, so nothing overflows. Because the full N by N matrix is never materialised, memory goes from O of N squared to O of N, and because the operations are fused into a single CUDA kernel the data stays in SRAM instead of round-tripping to HBM. The 2 to 4x speedup is an IO win, not a FLOP win. The practical consequence is that you can adopt it with zero evaluation risk, which is emphatically not true of any sparse or linear attention method — those compute genuinely different functions." }] },

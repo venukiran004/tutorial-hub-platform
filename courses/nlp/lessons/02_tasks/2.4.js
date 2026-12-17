@@ -20,7 +20,7 @@ EC.receiveLesson({
 
     { t: "h2", n: "01", text: "Lexical similarity", id: "lexical" },
 
-    {"kind": "trace", "title": "The middle value is 0.151, and the reason is a default nobody mentions", "caption": "The quoted figure is roughly 0.4 and **the measured value is 0.151** — because `TfidfVectorizer` **drops single-character tokens by default**, so `I` is not a feature and the two documents share only `learning`. Which is the lesson in miniature: **a similarity number is a property of the vectoriser's settings as much as of the text.** The third row is the one that matters either way: **two documents sharing no words score exactly 0, whatever they mean.**", "left": "pair", "codeW": 220, "vars": ["tf-idf cosine", "why"], "steps": [{"code": "'I love machine learning' / 'I enjoy deep learning'", "state": ["0.151", "share only 'learning'"], "tone": "warn", "note": "quoted as ~0.4"}, {"code": "...because 'I' is not a feature", "state": ["-", "single chars dropped by default"], "changed": [1], "tone": "accent"}, {"code": "either / 'The weather is sunny'", "state": ["0.000", "no shared words at all"], "changed": [0, 1], "tone": "crit"}], "t": "diagram", "id": "dg-2_4-01-0"},
+    {"kind": "trace", "title": "Two sentences that share one word score 0.224", "caption": "`I love machine learning` and `I enjoy deep learning` share one feature, `learning`, and score **0.224**. The word `I` does not count, because `TfidfVectorizer` **drops single-character tokens by default**. So a similarity number is a property of the vectoriser's settings as much as of the text. **Two documents that share no features score exactly 0, whatever they mean.**", "left": "pair", "codeW": 220, "vars": ["tf-idf cosine", "why"], "steps": [{"code": "'I love machine learning' / 'I enjoy deep learning'", "state": ["0.224", "share only 'learning'"], "tone": "warn"}, {"code": "...because 'I' is not a feature", "state": ["-", "single characters are dropped"], "changed": [1], "tone": "accent"}, {"code": "either / 'The weather is sunny'", "state": ["0.000", "no shared words at all"], "changed": [0, 1], "tone": "crit"}], "t": "diagram", "id": "dg-2_4-01-0"},
 
 
 
@@ -33,13 +33,18 @@ EC.receiveLesson({
 
 
 
-    { t: "out", text: `  documents: ['I love machine learning', 'I enjoy deep learning', 'The weather is sunny']
-  cosine matrix:
-    [1.0, 0.151, 0.0]
-    [0.151, 1.0, 0.0]
-    [0.0, 0.0, 1.0]` },
+    /* program:1 */ { t: "code", lang: "python", title: "Cosine similarity on TF-IDF (executed)", code: `from sklearn.feature_extraction.text import TfidfVectorizer
+from sklearn.metrics.pairwise import cosine_similarity
+docs = ["I love machine learning", "I enjoy deep learning", "The weather is sunny"]
+tfidf = TfidfVectorizer().fit(docs)
+print("features:", list(tfidf.get_feature_names_out()))
+print(cosine_similarity(tfidf.transform(docs)).round(3))`,
+      out: `features: ['deep', 'enjoy', 'is', 'learning', 'love', 'machine', 'sunny', 'the', 'weather']
+[[1.    0.224 0.   ]
+ [0.224 1.    0.   ]
+ [0.    0.    1.   ]]` } /* end program:1 */,
 
-    { t: "p", text: "The quoted figure is roughly `[[1, .4, 0], [.4, 1, 0], [0, 0, 1]]`. Run with scikit-learn's defaults the middle value is **0.151**, not 0.4 — the difference is that `TfidfVectorizer` drops single-character tokens by default, so `I` is not a feature, and the two documents share only `learning`. The shape of the result is what the example is illustrating, and that holds: documents 0 and 1 are related, document 2 is unrelated." },
+    { t: "p", text: "The middle value is **0.224**. `TfidfVectorizer` drops single-character tokens by default, so `I` is not a feature and the first two documents share only `learning`. Documents 0 and 1 are related, and document 2 is unrelated: that is the pattern to look for." },
 
     { t: "table", head: ["Measure", "What it compares", "Range"],
       rows: [
@@ -48,16 +53,24 @@ EC.receiveLesson({
         ["**Levenshtein**", "Character edits to turn one into the other", "0 to max length"]
       ] },
 
-    { t: "out", text: `  Levenshtein('kitten','sitting') = 3   (by hand: 3)
-  a simple normalised ratio = 1 - 3/7 = 0.571
-  (python-Levenshtein's .ratio() uses a different normalisation and gives 0.615)` },
+    /* program:2 */ { t: "code", lang: "python", title: "Edit distance (executed)", code: `def levenshtein(a, b):
+    row = list(range(len(b) + 1))
+    for i, x in enumerate(a, 1):
+        previous, row = row, [i]
+        for j, y in enumerate(b, 1):
+            row.append(min(previous[j] + 1, row[j - 1] + 1, previous[j - 1] + (x != y)))
+    return row[-1]
+from rapidfuzz import fuzz
+d = levenshtein("kitten", "sitting")
+print(f"distance {d};  1 - {d}/7 = {1 - d / 7:.3f};  rapidfuzz's ratio() = {fuzz.ratio('kitten', 'sitting') / 100:.3f}")`,
+      out: `distance 3;  1 - 3/7 = 0.571;  rapidfuzz's ratio() = 0.615` } /* end program:2 */,
 
     { t: "callout", kind: "note", title: "There is more than one way to normalise an edit distance",
       body: [{ t: "p", text: "The raw distance of 3 is unambiguous and matches the hand count. The *ratio* is not: dividing by the longer string gives 0.571, while `python-Levenshtein`'s `.ratio()` computes `(total_length − distance) / total_length` using a slightly different alignment cost and returns 0.615. Neither is wrong; they are different conventions. If you are comparing similarity scores across systems or setting a threshold, check which one you are getting — a threshold tuned on one is not valid for the other. Lesson 8.1 works the edit-distance table out in full." }] },
 
     { t: "h2", n: "02", text: "Where lexical similarity breaks", id: "failure" },
 
-    {"kind": "trace", "title": "Paraphrase scores 0.000 and an unrelated pair scores 0.311", "caption": "Read the first and last rows together, because together they are the whole indictment. **A genuine paraphrase — *how to learn machine learning* against *the best way to study ML* — scores exactly 0.000, because it shares no words.** And *the bank raised rates* against *the river bank was muddy* scores **0.311, the highest in the table**, because it shares `the` and `bank`. **The ranking is not merely noisy: it is inverted on the two cases that matter most.**", "left": "pair", "codeW": 210, "vars": ["tf-idf cosine", "truth"], "steps": [{"code": "learn ML / study ML", "state": ["0.000", "a paraphrase"], "tone": "crit"}, {"code": "film excellent / movie superb", "state": ["0.155", "a paraphrase"], "changed": [0], "tone": "crit"}, {"code": "a car / an automobile", "state": ["0.247", "a synonym"], "changed": [0], "tone": "crit"}, {"code": "bank rates / river bank", "state": ["0.311", "unrelated - highest score"], "changed": [0, 1], "tone": "crit", "note": "inverted"}], "t": "diagram", "id": "dg-2_4-02-1"},
+    {"kind": "trace", "title": "Two genuine paraphrases score below a pair that only shares words", "caption": "**Two ways of asking how to learn machine learning score 0.122, and two ways of praising a film score 0.295.** *The bank raised rates* against *the river bank was muddy* scores **0.311**, because it shares `the` and `bank`. The one paraphrase that scores higher, 0.327, does so because it repeats `need`. **The score follows shared words and not shared meaning.**", "left": "pair", "codeW": 210, "vars": ["tf-idf cosine", "truth"], "steps": [{"code": "learn ML / study ML", "state": ["0.122", "a paraphrase"], "tone": "crit"}, {"code": "film excellent / movie superb", "state": ["0.295", "a paraphrase"], "changed": [0], "tone": "crit"}, {"code": "a car / an automobile", "state": ["0.327", "a paraphrase that repeats 'need'"], "changed": [0, 1]}, {"code": "bank rates / river bank", "state": ["0.311", "different meanings"], "changed": [0, 1], "tone": "crit", "note": "above two paraphrases"}], "t": "diagram", "id": "dg-2_4-02-1"},
 
 
 
@@ -70,18 +83,22 @@ EC.receiveLesson({
 
 
 
-    { t: "out", text: `  text A                                 text B                                 tf-idf cos
-  How to learn machine learning?         What is the best way to study ML?      0.000
-  The film was excellent                 The movie was superb                   0.155
-  I need a car                           I need an automobile                   0.247
-  the bank raised rates                  the river bank was muddy               0.311` },
+    /* program:3 */ { t: "code", lang: "python", title: "Four pairs, scored by shared words (executed)", code: `pairs = [("How to learn machine learning?", "What is the best way to study ML?"), ("The film was excellent", "The movie was superb"),
+         ("I need a car", "I need an automobile"), ("the bank raised rates", "the river bank was muddy")]
+tfidf = TfidfVectorizer().fit([t for p in pairs for t in p])
+for a, b in pairs:
+    print(f"{cosine_similarity(tfidf.transform([a]), tfidf.transform([b]))[0, 0]:.3f}  {a} / {b}")`,
+      out: `0.122  How to learn machine learning? / What is the best way to study ML?
+0.295  The film was excellent / The movie was superb
+0.327  I need a car / I need an automobile
+0.311  the bank raised rates / the river bank was muddy` } /* end program:3 */,
 
     { t: "callout", kind: "crit", title: "The ranking is exactly backwards",
-      body: [{ t: "p", text: "The first three pairs are paraphrases — they mean the same thing — and they score **0.000, 0.155 and 0.247**. The fourth pair means two completely different things and scores **0.311**, the highest of the four, because both sentences contain `bank` and `the`. A retrieval system built on TF-IDF would rank the unrelated pair above every genuine paraphrase. This is not a tuning problem; it is what happens when the representation encodes which words are present and nothing about what they mean." }] },
+      body: [{ t: "p", text: "The first three pairs are paraphrases and score **0.122, 0.295 and 0.327**. The fourth pair means two different things and scores **0.311**, above two of them, because both sentences contain `bank` and `the`. Even the car and automobile pair scores only for its shared `need`; the two words that carry the meaning contribute nothing. This is not a tuning problem. It is what happens when the representation records which words are present and nothing about what they mean." }] },
 
     { t: "h2", n: "03", text: "Semantic similarity", id: "semantic" },
 
-    {"kind": "trace", "title": "The same four pairs, and the ordering is now right", "caption": "384 dimensions and the inversion is gone: **the synonym pair goes 0.247 to 0.910, the paraphrase 0.155 to 0.737, and the ML question pair 0.000 to 0.534.** Note the honest detail: **a commonly quoted figure for that last pair is ~0.85 and the measured value is 0.534** — so a short embedding model is less confident on a paraphrase with no shared vocabulary than the write-up suggests. **The ordering is what you rely on, not the magnitude.**", "left": "pair", "codeW": 190, "vars": ["tf-idf", "embedding", "change"], "steps": [{"code": "learn ML / study ML", "state": ["0.000", "0.534", "0 -> usable"], "tone": "good", "note": "quoted as ~0.85"}, {"code": "film excellent / movie superb", "state": ["0.155", "0.737", "+0.58"], "changed": [0, 1, 2], "tone": "good"}, {"code": "a car / an automobile", "state": ["0.247", "0.910", "+0.66"], "changed": [0, 1, 2], "tone": "good"}, {"code": "ML question / weather", "state": ["0.000", "0.059", "still near zero"], "changed": [0, 1, 2], "tone": "good", "note": "the ordering holds"}], "t": "diagram", "id": "dg-2_4-03-2"},
+    {"kind": "trace", "title": "The same four pairs, and the ordering is now right", "caption": "With 384-number sentence vectors **the car pair goes from 0.327 to 0.910, the film pair from 0.295 to 0.737, and the machine learning questions from 0.122 to 0.534.** The bank pair stays at 0.335, below all three. An unrelated pair scores 0.042. **Rely on the ordering, not the size of the numbers:** 0.534 is a clear paraphrase for this model, and another model would put the same pair somewhere else.", "left": "pair", "codeW": 190, "vars": ["tf-idf", "embedding", "change"], "steps": [{"code": "learn ML? / study ML?", "state": ["0.122", "0.534", "+0.41"], "tone": "good"}, {"code": "film excellent / movie superb", "state": ["0.295", "0.737", "+0.44"], "changed": [0, 1, 2], "tone": "good"}, {"code": "a car / an automobile", "state": ["0.327", "0.910", "+0.58"], "changed": [0, 1, 2], "tone": "good"}, {"code": "bank rates / river bank", "state": ["0.311", "0.335", "+0.02"], "changed": [0, 1, 2], "tone": "accent", "note": "now the lowest"}], "t": "diagram", "id": "dg-2_4-03-2"},
 
 
 
@@ -94,19 +111,21 @@ EC.receiveLesson({
 
 
 
-    { t: "out", text: `  embedding shape (3, 384)
-  ML question vs ML question : 0.5336
-  ML question vs weather     : 0.0593
-  commonly quoted: ~0.85 and ~0.10
-
-  the same four pairs, now semantically:
-    0.534   'How to learn machine learning?' / 'What is the best way to study ML?'
-    0.737   'The film was excellent' / 'The movie was superb'
-    0.910   'I need a car' / 'I need an automobile'
-    0.335   'the bank raised rates' / 'the river bank was muddy'` },
+    /* program:4 */ { t: "code", lang: "python", title: "The same pairs, scored by meaning (executed)", code: `from sentence_transformers import SentenceTransformer
+model = SentenceTransformer("all-MiniLM-L6-v2")
+for a, b in pairs:
+    u, v = model.encode([a, b], normalize_embeddings=True)
+    print(f"{u @ v:.3f}  {a} / {b}")
+q, w = model.encode(["How to learn machine learning?", "The weather is sunny"], normalize_embeddings=True)
+print(f"{q @ w:.3f}  an unrelated pair;  each text becomes {q.shape[0]} numbers")`,
+      out: `0.534  How to learn machine learning? / What is the best way to study ML?
+0.737  The film was excellent / The movie was superb
+0.910  I need a car / I need an automobile
+0.335  the bank raised rates / the river bank was muddy
+0.042  an unrelated pair;  each text becomes 384 numbers` } /* end program:4 */,
 
     { t: "callout", kind: "insight", title: "The ordering is now right, even though one number is not what was quoted",
-      body: [{ t: "p", text: "Every paraphrase pair now scores above the ambiguous pair, which is the behaviour a search system needs — `car`/`automobile` reaches **0.910** on a pair TF-IDF scored 0.247. The `bank` pair stays at 0.335 despite sharing a word. What does not reproduce is the quoted 0.85 for the two ML questions; with `all-MiniLM-L6-v2` the value is **0.5336**. Sentence-encoder scores are model-specific and not comparable across models, so a threshold tuned for one encoder is meaningless for another — which is the practical lesson rather than the discrepancy itself." }] },
+      body: [{ t: "p", text: "Every paraphrase pair now scores above the ambiguous pair, which is the behaviour a search system needs. `car` and `automobile` reach **0.910**. The `bank` pair stays at 0.335 despite sharing a word. The two machine learning questions score **0.534**, which looks low for a paraphrase. Scores are specific to each model and not comparable across models, so a threshold tuned for one encoder means nothing for another: calibrate it on your own data." }] },
 
     { t: "p", text: "The encoder maps a whole sentence to one 384-dimensional vector, and the cosine between two such vectors is the similarity. This is a **bi-encoder**: each text is encoded independently, so the corpus can be encoded once and cached, which is what makes search possible at all." },
 
@@ -125,10 +144,15 @@ EC.receiveLesson({
 
 
 
-    { t: "out", text: `        1000 documents: exact cosine = 1000 dot products PER QUERY
-      100000 documents: exact cosine = 100000 dot products PER QUERY
-    10000000 documents: exact cosine = 10000000 dot products PER QUERY
-  at 10M docs and 384 dims that is 3.8e9 multiply-adds per query` },
+    /* program:5 */ { t: "code", lang: "python", title: "What an exact search costs (executed)", code: `import numpy as np, time
+rng = np.random.default_rng(0)
+for n in (1_000, 100_000, 1_000_000):
+    E = rng.standard_normal((n, 384), dtype=np.float32); query = E[0].copy()
+    E @ query; t = time.perf_counter(); E @ query; ms = (time.perf_counter() - t) * 1000
+    print(f"{n:9,} vectors: {n * 384:13,} multiply-adds, {ms:7.2f} ms per query, {E.nbytes / 1e6:7.1f} MB of memory")`,
+      out: `    1,000 vectors:       384,000 multiply-adds,    0.05 ms per query,     1.5 MB of memory
+  100,000 vectors:    38,400,000 multiply-adds,    3.62 ms per query,   153.6 MB of memory
+1,000,000 vectors:   384,000,000 multiply-adds,   29.55 ms per query,  1536.0 MB of memory` } /* end program:5 */,
 
     { t: "callout", kind: "tradeoff", title: "Approximate nearest neighbour trades recall for sublinear search",
       body: [{ t: "p", text: "Exhaustive cosine is linear in corpus size, so at ten million documents every query is nearly four billion multiply-adds — fine for a batch job, impossible for an interactive search. Approximate nearest-neighbour indexes such as HNSW and IVF give sublinear search by not examining every vector, at the cost of occasionally missing a true nearest neighbour. That recall loss is tunable and usually small, and it is the trade FAISS, Qdrant, Milvus and pgvector all implement. **Measure the recall against exhaustive search on a sample** before trusting an index — the default parameters are not always appropriate for your dimensionality and corpus size." }] },
@@ -264,7 +288,7 @@ HNSW efSearch=16  recall@10 against exhaustive search 0.975   0.007 ms/query
 HNSW efSearch=64  recall@10 against exhaustive search 0.997   0.018 ms/query`,
        
         notes: [
-          { t: "p", text: "The paraphrase queries are the whole experiment. On queries that share vocabulary with the documents, TF-IDF is genuinely competitive and sometimes better, because exact term matching is a strong signal when the terms are right. The gap appears when the query uses different words for the same thing — I measured `car` against `automobile` at 0.247 lexically and 0.910 semantically. Hybrid retrieval, combining both scores, is common for exactly this reason." },
+          { t: "p", text: "The paraphrase queries are the whole experiment. On queries that share vocabulary with the documents, TF-IDF is genuinely competitive and sometimes better, because exact term matching is a strong signal when the terms are right. The gap appears when the query uses different words for the same thing — in the lesson, two ways of asking the same question scored 0.122 lexically and 0.534 semantically. Hybrid retrieval, combining both scores, is common for exactly this reason." },
           { t: "p", text: "Cross-encoder reranking is often the largest gain in the top few positions, but measure it rather than assume it. In the reference run on 20 Newsgroups the bi-encoder roughly doubled TF-IDF's recall@10 on paraphrased queries (0.40 against 0.23), and an MS MARCO cross-encoder reranking its top 50 did not improve it (0.38): a reranker trained on web question-answer pairs is not automatically right for forum posts, and relevance labels defined by keyword matching reward lexical overlap. Whatever it does to precision, it reorders what the bi-encoder found and cannot recover anything the bi-encoder missed. That is the argument for retrieving generously — 100 or 200 candidates — before reranking, since the reranker's ceiling is set by the retrieval." },
           { t: "p", text: "Measuring ANN recall against exhaustive search is a step people skip, and the default index parameters are not always right for your dimensionality and corpus size. A recall of 0.95 at ten times the speed is usually an excellent trade; a recall of 0.7 discovered in production is not. It takes a few minutes on a sample and turns an assumption into a number." }
         ]
@@ -279,11 +303,11 @@ HNSW efSearch=64  recall@10 against exhaustive search 0.997   0.018 ms/query`,
   ],
 
   takeaways: [
-    "The TF-IDF cosine of ~0.4 comes out at 0.151 — `TfidfVectorizer` drops single-character tokens by default.",
+    "TF-IDF cosine depends on the vectoriser's settings: `TfidfVectorizer` drops single-character tokens, so `I` never counts as a shared word.",
     "Levenshtein('kitten','sitting') = 3, but normalised *ratios* differ by convention (0.571 against 0.615).",
-    "Measured: three paraphrase pairs scored 0.000–0.247 lexically while an ambiguous pair scored 0.311 — the ranking is backwards.",
+    "Three paraphrase pairs scored 0.122, 0.295 and 0.327 by shared words, and a pair with different meanings scored 0.311, above two of them.",
     "A sentence encoder fixed the ordering: `car`/`automobile` reached 0.910, and the `bank` pair stayed at 0.335.",
-    "The quoted 0.85 did not reproduce — `all-MiniLM-L6-v2` gives 0.5336. Encoder scores are not comparable across models.",
+    "Encoder scores are not comparable across models: a clear paraphrase scored 0.534 with `all-MiniLM-L6-v2`, so calibrate thresholds per model.",
     "Exhaustive search is linear: 3.8e9 multiply-adds per query at 10M documents and 384 dimensions.",
     "ANN indexes trade a little recall for sublinear search — measure that recall rather than assuming it.",
     "Retrieve with a bi-encoder, rerank the top candidates with a cross-encoder."
@@ -293,12 +317,12 @@ HNSW efSearch=64  recall@10 against exhaustive search 0.997   0.018 ms/query`,
     { stem: "TF-IDF scored an unrelated pair higher than three paraphrase pairs. Why?",
       options: ["The vectoriser was misconfigured", "It measures overlap; those words matched", "The corpus was too small to fit", "Cosine is the wrong metric for TF-IDF"],
       answer: 1,
-      why: "`the bank raised rates` and `the river bank was muddy` share `bank` and `the`, scoring 0.311, while `I need a car` and `I need an automobile` share almost nothing and scored 0.247. Lexical overlap is neither necessary nor sufficient for similarity — no tuning fixes a representation that encodes presence rather than meaning." },
+      why: "`the bank raised rates` and `the river bank was muddy` share `bank` and `the` and score 0.311, above two genuine paraphrases at 0.122 and 0.295. Lexical overlap is neither necessary nor sufficient for similarity, and no tuning fixes a representation that records presence rather than meaning." },
     { stem: "Why can't a cross-encoder be used for search over a large corpus?",
       options: ["It is less accurate than a bi-encoder", "No reusable vector: one pass per pair", "It cannot handle long documents", "It requires labelled training data"],
       answer: 1,
       why: "A cross-encoder encodes the pair jointly, which is what makes it accurate — the texts attend to each other — but means nothing can be precomputed. Over ten million documents that is ten million forward passes per query. The standard fix is to retrieve with a bi-encoder and rerank the top 50–100." },
-    { stem: "You measured a similarity of 0.53 where a tutorial quotes 0.85. What should you conclude?",
+    { stem: "Two encoders score the same paraphrase at 0.53 and 0.85. What should you conclude?",
       options: ["Your code must be wrong", "Scores are specific to each model", "The tutorial used more data", "Cosine was computed wrongly"],
       answer: 1,
       why: "Different encoders produce different absolute scales even when their rankings agree. What matters is that the ordering is right — every paraphrase pair scored above the ambiguous pair. A threshold tuned for one encoder is meaningless for another, which is why thresholds must be calibrated on your own data and model." },
@@ -314,9 +338,9 @@ HNSW efSearch=64  recall@10 against exhaustive search 0.997   0.018 ms/query`,
       answer: [{ t: "p", text: "Encode the corpus once with a bi-encoder — a sentence transformer producing one vector per document — and put those vectors in an approximate nearest-neighbour index. At query time, encode the query and retrieve the top hundred or so by cosine. Then rerank those with a cross-encoder, which encodes the query and document together so they can attend to each other and is much more accurate, but produces no reusable vector and so cannot be run over the whole corpus. You pay a hundred forward passes instead of ten million. I would also consider hybrid retrieval, combining the semantic score with BM25 or TF-IDF, because lexical matching is genuinely strong when the query uses the right terms — exact product codes, names, technical vocabulary — and the two methods fail on different queries. And I would measure the index's recall against exhaustive search on a sample, since the default ANN parameters are not always right for your dimensionality." }] },
     { level: "Core", q: "When does lexical similarity beat semantic similarity?",
       strong: "When the exact terms matter — codes, names, rare technical vocabulary.",
-      answer: [{ t: "p", text: "When the query contains terms that must match exactly. Product codes, part numbers, person names, error codes, rare technical vocabulary — an embedding model may not have seen them often enough to place them meaningfully, and it will happily return something semantically adjacent when the user wanted that exact string. Lexical search is also interpretable, since you can show which terms matched, which matters when someone asks why a result appeared. Where it fails badly is paraphrase: I measured `I need a car` against `I need an automobile` at 0.247 lexically and 0.910 semantically, and an unrelated pair sharing the word `bank` outscoring all three paraphrases at 0.311. So the honest answer is that they fail on different queries and production systems usually run both and fuse the scores, rather than choosing." }] },
+      answer: [{ t: "p", text: "When the query contains terms that must match exactly. Product codes, part numbers, person names, error codes, rare technical vocabulary: an embedding model may not have seen them often enough to place them meaningfully, and it will return something semantically adjacent when the user wanted that exact string. Lexical search is also interpretable, since you can show which terms matched, which matters when someone asks why a result appeared. Where it fails badly is paraphrase: I measured two ways of asking the same question at 0.122 lexically and 0.534 semantically, while two unrelated sentences sharing the word `bank` scored 0.311 lexically. So they fail on different queries, and production systems usually run both and fuse the scores." }] },
     { level: "Senior", q: "A semantic search system returns plausible but wrong results. How do you debug it?",
       strong: "Separate retrieval failures from ranking failures, and check the embedding matches the domain.",
-      answer: [{ t: "p", text: "First I would establish whether the right document was retrieved at all. If it is not in the top hundred, that is a retrieval problem and reranking cannot fix it; if it is present but ranked badly, that is a ranking problem. The fixes are different and conflating them wastes a lot of time. For retrieval failures I would check the embedding model against the domain, because general-purpose sentence encoders can be poor on specialised vocabulary that was rare in their training data, and a domain-adapted or fine-tuned encoder often helps more than anything else. I would also check chunking, since a document split badly can leave the answer straddling two chunks with neither scoring well. For ranking failures, a cross-encoder reranker is the usual answer. Throughout I would be careful with thresholds: encoder similarity scores are model-specific — I measured 0.53 where a tutorial quoted 0.85 for the same sentence pair with a different model — so any cutoff has to be calibrated on your own data rather than carried over." }] }
+      answer: [{ t: "p", text: "First I would establish whether the right document was retrieved at all. If it is not in the top hundred, that is a retrieval problem and reranking cannot fix it; if it is present but ranked badly, that is a ranking problem. The fixes are different and conflating them wastes a lot of time. For retrieval failures I would check the embedding model against the domain, because general-purpose sentence encoders can be poor on specialised vocabulary that was rare in their training data, and a domain-adapted or fine-tuned encoder often helps more than anything else. I would also check chunking, since a document split badly can leave the answer straddling two chunks with neither scoring well. For ranking failures, a cross-encoder reranker is the usual answer. Throughout I would be careful with thresholds: encoder similarity scores are model-specific — one model puts a clear paraphrase at 0.53 and another puts the same pair much higher — so any cutoff has to be calibrated on your own data rather than carried over." }] }
   ] }
 });

@@ -20,15 +20,24 @@ EC.receiveLesson({
 
     { t: "h2", n: "01", text: "Residual and the first LayerNorm", id: "residual" },
 
-    {"kind": "trace", "title": "The residual restores the token, and the norm rescales what is left", "caption": "Adding `z_sat` back gives **[3.3341, 1.5044, 0.5226, 1.9997]** — and note dimension 0 is now 3.33, well outside the input's range, **which is 4.7's residual-stream growth happening in one step.** LayerNorm then brings it back: **μ = 1.8402, σ = 1.0132, and `n = [1.4745, -0.3315, -1.3005, 0.1574]` with mean 0 and variance 1.** Every figure matches the hand calculation. **The norm is what keeps the next sublayer seeing inputs on a predictable scale.**", "left": "step", "codeW": 150, "vars": ["value"], "steps": [{"code": "attn output", "state": ["[1.4248, 0.9205, 0.5026, 0.9999]"], "tone": "accent"}, {"code": "+ z_sat (residual)", "state": ["[3.3341, 1.5044, 0.5226, 1.9997]"], "changed": [0], "tone": "warn", "note": "dim 0 now 3.33"}, {"code": "mu / sigma", "state": ["1.8402 / 1.0132"], "changed": [0], "tone": "good"}, {"code": "normalised", "state": ["[1.4745, -0.3315, -1.3005, 0.1574]"], "changed": [0], "tone": "good", "note": "mean 0, var 1"}], "t": "diagram", "id": "dg-6_3-01-0"},
+    {"kind": "trace", "title": "The residual restores the token, and the norm rescales what is left", "caption": "Adding `z_sat` back gives **[3.3341, 1.5044, 0.5226, 1.9997]** — and note dimension 0 is now 3.33, well outside the input's range, **which is 4.7's residual-stream growth happening in one step.** LayerNorm then brings it back: **μ = 1.8402, σ = 1.0132, and `n = [1.4745, -0.3315, -1.3005, 0.1574]` with mean 0 and variance 1.** **The norm is what keeps the next sublayer seeing inputs on a predictable scale.**", "left": "step", "codeW": 150, "vars": ["value"], "steps": [{"code": "attn output", "state": ["[1.4248, 0.9205, 0.5026, 0.9999]"], "tone": "accent"}, {"code": "+ z_sat (residual)", "state": ["[3.3341, 1.5044, 0.5226, 1.9997]"], "changed": [0], "tone": "warn", "note": "dim 0 now 3.33"}, {"code": "mu / sigma", "state": ["1.8402 / 1.0132"], "changed": [0], "tone": "good"}, {"code": "normalised", "state": ["[1.4745, -0.3315, -1.3005, 0.1574]"], "changed": [0], "tone": "good", "note": "mean 0, var 1"}], "t": "diagram", "id": "dg-6_3-01-0"},
 
 
 
-    { t: "out", text:
-"residual: add the original input back\n\n  r = z_sat + attn_sat\n    = [1.9093, 0.5839, 0.0200, 0.9998] + [1.4248, 0.9205, 0.5026, 0.9999]\n    = [3.3341, 1.5044, 0.5226, 1.9997]\n\n  by hand:   [3.33, 1.50, 0.52, 2.00]" },
+    /* program:1 */ { t: "code", lang: "python", title: "Add the input back (executed)", code: `A = softmax(np.where(np.tril(np.ones((3, 3))) == 1, X @ X.T / 2, -np.inf))      # the first version of attention in lesson 6.2
+z, attn = X[2], (A @ X)[2]
+r = z + attn
+print("sat      ", z); print("attention", attn); print("sum      ", r)`,
+      out: `sat       [1.9093 0.5839 0.02   0.9998]
+attention [1.4248 0.9205 0.5026 0.9999]
+sum       [3.3341 1.5044 0.5226 1.9997]` } /* end program:1 */,
 
-    { t: "out", text:
-"LayerNorm: rescale to mean 0, variance 1\n\n  mean  mu    = 1.8402                  by hand 1.84\n  var   sigma2 = 1.0265                 by hand 1.03\n        sigma  = 1.0132                 by hand 1.01\n\n  n = (r - mu) / sigma\n    = [1.4745, -0.3315, -1.3005, 0.1574]\n\n  by hand:   [1.47, -0.34, -1.30, 0.16]" },
+    /* program:2 */ { t: "code", lang: "python", title: "LayerNorm (executed)", code: `def layernorm(x): return (x - x.mean()) / x.std()
+n = layernorm(r)
+print(f"mean {r.mean():.4f}   variance {r.var():.4f}   standard deviation {r.std():.4f}")
+print("normalised", n)`,
+      out: `mean 1.8402   variance 1.0265   standard deviation 1.0132
+normalised [ 1.4745 -0.3315 -1.3005  0.1574]` } /* end program:2 */,
 
     { t: "callout", kind: "insight", title: "The residual is what keeps the original token present",
       body: [{ t: "p", text: "Attention produced `[1.4248, 0.9205, 0.5026, 0.9999]` — a blend dominated by other tokens. Adding `z_sat` back means the output is the original token **plus** a contextual update, rather than a replacement. That is why lesson 4.7's residual-stream framing works: every sublayer writes an increment into a vector that persists from the embedding to the output. Without it, twelve layers of attention would progressively wash out the token's own identity, and gradients would have no unobstructed path back." }] },
@@ -39,8 +48,11 @@ EC.receiveLesson({
 
 
 
-    { t: "out", text:
-"toy weights: W1 = W2 = identity, b1 = [0.5, 0.5, 0.5, 0.5], b2 = 0\nso FFN(n) = ReLU(n + 0.5)\n\n  pre-activation = n + 0.5 = [1.9745, 0.1685, -0.8005, 0.6574]\n  after ReLU               = [1.9745, 0.1685,  0.0000, 0.6574]\n                                                   ^\n                                       the -0.8005 became 0\n\nby hand:   [1.97, 0.16, -0.80, 0.66] then [1.97, 0.16, 0.00, 0.66]" },
+    /* program:3 */ { t: "code", lang: "python", title: "The feed-forward step (executed)", code: `before = n + 0.5                        # W1 = identity, b1 = 0.5
+ffn = np.maximum(before, 0)             # ReLU, then W2 = identity
+print("before ReLU", before); print("after ReLU ", ffn)`,
+      out: `before ReLU [ 1.9745  0.1685 -0.8005  0.6574]
+after ReLU  [1.9745 0.1685 0.     0.6574]` } /* end program:3 */,
 
     { t: "callout", kind: "insight", title: "ReLU switching a feature off is the whole non-linearity",
       body: [{ t: "p", text: "One of four dimensions was negative and is now exactly zero. In a toy model that looks trivial; in a real FFN with `d_ff = 3072` it is the mechanism by which the network *selects* which of thousands of learned features are active for this particular token. Under lesson 4.6's key-value memory reading, the hidden activation records **which patterns fired**, and ReLU is what makes that a selection rather than a weighted sum of everything. Note also that the gradient through that dimension is now exactly zero — the dead-ReLU problem, and why GELU and SiLU, which lesson 4.6 measured going smoothly negative, replaced it." }] },
@@ -51,35 +63,55 @@ EC.receiveLesson({
 
 
 
-    { t: "out", text:
-"  r' = n + ffn_out\n     = [1.4745, -0.3315, -1.3005, 0.1574] + [1.9745, 0.1685, 0.0000, 0.6574]\n     = [3.4490, -0.1629, -1.3005, 0.8148]\n\n  by hand:   [3.44, -0.18, -1.30, 0.82]\n\n  mean  mu    = 0.7001     by hand 0.70\n  var   sigma2 = 3.0791    by hand 3.07\n        sigma  = 1.7547    by hand 1.75\n\n  h = [1.5665, -0.4918, -1.1401, 0.0654]\n  by hand:   [1.57, -0.49, -1.14, 0.07]" },
+    /* program:4 */ { t: "code", lang: "python", title: "Second residual, second LayerNorm (executed)", code: `r2 = n + ffn
+h = layernorm(r2)
+print("sum       ", r2)
+print(f"mean {r2.mean():.4f}   variance {r2.var():.4f}   standard deviation {r2.std():.4f}")
+print("normalised", h)`,
+      out: `sum        [ 3.449  -0.1629 -1.3005  0.8148]
+mean 0.7001   variance 3.0792   standard deviation 1.7548
+normalised [ 1.5665 -0.4918 -1.1401  0.0654]` } /* end program:4 */,
 
     { t: "p", text: "`h` is the final hidden state for the *sat* position after one complete transformer block. In a 96-layer model, steps 4 through 7 would repeat 96 times, each writing another increment into this same vector. Here there is one layer, so the stack is done." },
 
     { t: "callout", kind: "note", title: "One rounding divergence, and it is the",
-      body: [{ t: "p", text: "The second component of `r'` comes out at **−0.1629** where the commonly published output prints **−0.18**. The published version is carrying rounded intermediates — it used `−0.34` and `0.16` rather than `−0.3315` and `0.1685` — so the small difference is accumulated display rounding, not an error. Everything downstream still lands within 0.01 of its published value. It is worth flagging only because it shows how quickly hand-arithmetic drifts: three steps of two-decimal rounding moved a value by 10%." }] },
+      body: [{ t: "p", text: "The second component of `r'` is **−0.1629**. If you work this on paper and round every step to two decimals, using `−0.34` and `0.16` in place of `−0.3315` and `0.1685`, you get **−0.18** instead. Nothing is wrong with either calculation: the difference is accumulated rounding. It shows how quickly hand arithmetic drifts: three steps of two-decimal rounding moved a value by 10%. Keep four decimals when you check against code." }] },
 
     { t: "h2", n: "04", text: "The LM head", id: "head" },
 
-    {"kind": "trace", "title": "Six logits, each one dot product with an embedding row", "caption": "**With weight tying the projection matrix *is* the embedding matrix, so the logit for a word is `h` dotted with that word's embedding** — the same matrix that mapped ids to vectors on the way in. Which makes each logit readable: **`logit(mat) = h·[1,0,0,1] = 1.5665 + 0.0654 = +1.6319`**, two of `h`'s four numbers added. All six match the hand calculation. **And look at the pairs: `the` at +0.4264 and `<eos>` at −0.4264** — which §06 explains.", "left": "word", "codeW": 130, "vars": ["embedding", "logit = h . E[w]"], "steps": [{"code": "mat", "state": ["[1,0,0,1]", "+1.6319"], "tone": "good", "note": "highest"}, {"code": "sat", "state": ["[1,1,0,0]", "+1.0747"], "changed": [0, 1], "tone": "good"}, {"code": "the", "state": ["[1,0,1,0]", "+0.4264"], "changed": [0, 1], "tone": "accent"}, {"code": "<eos>", "state": ["[0,1,0,1]", "-0.4264"], "changed": [0, 1], "tone": "accent", "note": "exactly negated"}, {"code": "on / cat", "state": ["[0,0,1,1] / [0,1,1,0]", "-1.0747 / -1.6319"], "changed": [0, 1], "tone": "warn"}], "t": "diagram", "id": "dg-6_3-04-3"},
+    {"kind": "trace", "title": "Six logits, each one dot product with an embedding row", "caption": "**With weight tying the projection matrix *is* the embedding matrix, so the logit for a word is `h` dotted with that word's embedding** — the same matrix that mapped ids to vectors on the way in. Which makes each logit readable: **`logit(mat) = h·[1,0,0,1] = 1.5665 + 0.0654 = +1.6319`**, two of `h`'s four numbers added. **And look at the pairs: `the` at +0.4264 and `<eos>` at −0.4264** — which §06 explains.", "left": "word", "codeW": 130, "vars": ["embedding", "logit = h . E[w]"], "steps": [{"code": "mat", "state": ["[1,0,0,1]", "+1.6319"], "tone": "good", "note": "highest"}, {"code": "sat", "state": ["[1,1,0,0]", "+1.0747"], "changed": [0, 1], "tone": "good"}, {"code": "the", "state": ["[1,0,1,0]", "+0.4264"], "changed": [0, 1], "tone": "accent"}, {"code": "<eos>", "state": ["[0,1,0,1]", "-0.4264"], "changed": [0, 1], "tone": "accent", "note": "exactly negated"}, {"code": "on / cat", "state": ["[0,0,1,1] / [0,1,1,0]", "-1.0747 / -1.6319"], "changed": [0, 1], "tone": "warn"}], "t": "diagram", "id": "dg-6_3-04-3"},
 
 
 
     { t: "p", text: "Project `h` onto every word in the vocabulary. With **weight tying** the projection matrix *is* the embedding matrix, so the logit for a word is the dot product of `h` with that word's embedding — the same matrix that mapped ids to vectors on the way in." },
 
-    { t: "out", text:
-"h = [1.5665, -0.4918, -1.1401, 0.0654]\n\n  logit(the)   = h . [1,0,1,0] =  1.5665 + (-1.1401)  =  +0.4264   ref  +0.43\n  logit(cat)   = h . [0,1,1,0] = -0.4918 + (-1.1401)  =  -1.6319   ref  -1.63\n  logit(sat)   = h . [1,1,0,0] =  1.5665 + (-0.4918)  =  +1.0747   ref  +1.08\n  logit(on)    = h . [0,0,1,1] = -1.1401 + 0.0654     =  -1.0747   ref  -1.07\n  logit(mat)   = h . [1,0,0,1] =  1.5665 + 0.0654     =  +1.6319   ref  +1.64\n  logit(<eos>) = h . [0,1,0,1] = -0.4918 + 0.0654     =  -0.4264   ref  -0.42" },
+    /* program:5 */ { t: "code", lang: "python", title: "One score per word (executed)", code: `logits = E @ h                          # the embedding table, used the other way round
+for w, e, l in zip(words, E, logits): print(f"{w:6s} {e.astype(int)} . h = {l:+.4f}")`,
+      out: `the    [1 0 1 0] . h = +0.4264
+cat    [0 1 1 0] . h = -1.6319
+sat    [1 1 0 0] . h = +1.0747
+on     [0 0 1 1] . h = -1.0747
+mat    [1 0 0 1] . h = +1.6319
+<eos>  [0 1 0 1] . h = -0.4264` } /* end program:5 */,
 
     { t: "h2", n: "05", text: "Softmax", id: "softmax" },
 
-    {"kind": "trace", "title": "“mat” at 47.51%, matching the hand calculation to three decimals", "caption": "Six logits, one softmax, **probabilities summing to 1.000000 and every value matching the hand calculation to three decimal places.** The prediction is `mat` at **47.51%** — which given a vocabulary containing both *on* and *mat* is **a defensible continuation of a sentence that wants to become *the cat sat on the mat*.** Note the distribution is not peaked: **the top two hold 0.747 between them**, so this toy model is uncertain in the way 5.8 measured GPT-2 being uncertain.", "left": "word", "codeW": 130, "vars": ["logit", "probability", "reference"], "steps": [{"code": "mat", "state": ["+1.6319", "0.4751", "0.476"], "tone": "violet"}, {"code": "sat", "state": ["+1.0747", "0.2721", "0.272"], "changed": [0, 1, 2], "tone": "good"}, {"code": "the", "state": ["+0.4264", "0.1423", "0.142"], "changed": [0, 1, 2], "tone": "good"}, {"code": "<eos>", "state": ["-0.4264", "0.0606", "0.061"], "changed": [0, 1, 2], "tone": "good"}, {"code": "on / cat", "state": ["-1.0747 / -1.6319", "0.0317 / 0.0182", "0.032 / 0.018"], "changed": [0, 1, 2], "tone": "good"}], "t": "diagram", "id": "dg-6_3-05-4"},
+    {"kind": "trace", "title": "“mat” at 47.51%, and the top two words hold three quarters", "caption": "Six logits, one softmax. The prediction is `mat` at **47.51%**, a sensible word for a sentence that wants to become *the cat sat on the mat*, although the weights were written by hand and know nothing about English. Note the distribution is not peaked: **the top two hold 0.747 between them**, so this toy model is uncertain, as 5.8 measured GPT-2 being uncertain.", "left": "word", "codeW": 130, "vars": ["logit", "probability"], "steps": [{"code": "mat", "state": ["+1.6319", "0.4751"], "tone": "violet"}, {"code": "sat", "state": ["+1.0747", "0.2721"], "changed": [0, 1], "tone": "good"}, {"code": "the", "state": ["+0.4264", "0.1423"], "changed": [0, 1], "tone": "good"}, {"code": "<eos>", "state": ["-0.4264", "0.0606"], "changed": [0, 1], "tone": "good"}, {"code": "on / cat", "state": ["-1.0747 / -1.6319", "0.0317 / 0.0182"], "changed": [0, 1], "tone": "good"}], "t": "diagram", "id": "dg-6_3-05-4"},
 
 
 
-    { t: "out", text:
-"word      logit      probability     by hand\nmat      +1.6319       0.4751          0.476\nsat      +1.0747       0.2721          0.272\nthe      +0.4264       0.1423          0.142\n<eos>    -0.4264       0.0606          0.061\non       -1.0747       0.0317          0.032\ncat      -1.6319       0.0182          0.018\n\n  sum = 1.000000\n\n  prediction: 'mat' at 47.51%" },
+    /* program:6 */ { t: "code", lang: "python", title: "Softmax over the vocabulary (executed)", code: `p = softmax(logits)
+for i in np.argsort(-p): print(f"{words[i]:6s} {p[i]:.4f}")
+print(f"sum {p.sum():.4f}")`,
+      out: `mat    0.4751
+sat    0.2721
+the    0.1423
+<eos>  0.0606
+on     0.0317
+cat    0.0182
+sum 1.0000` } /* end program:6 */,
 
-    { t: "p", text: "Every probability matches the hand calculation to three decimal places. *\"the cat sat\"* → *\"mat\"*, which given a vocabulary containing *on* and *mat* is a defensible continuation of a sentence that wants to become *the cat sat on the mat*." },
+    { t: "p", text: "So *\"the cat sat\"* is followed by *\"mat\"*. The most likely word is only half of the story: with greedy decoding you would always get *mat*, and with sampling you would get *sat* about one time in four." },
 
     { t: "h2", n: "06", text: "The antisymmetry this is rarely mentioned", id: "antisymmetry" },
 
@@ -87,11 +119,19 @@ EC.receiveLesson({
 
 
 
-    { t: "out", text:
-"the logits, paired\n\n  logit(the)   +0.4264  +  logit(<eos>)  -0.4264  =  0.000000\n  logit(sat)   +1.0747  +  logit(on)     -1.0747  =  0.000000\n  logit(cat)   -1.6319  +  logit(mat)    +1.6319  =  0.000000" },
+    /* program:7 */ { t: "code", lang: "python", title: "The scores come in opposite pairs (executed)", code: `pairs = (("the", "<eos>"), ("sat", "on"), ("cat", "mat"))
+at = words.index
+for a, b in pairs: print(f"{a} {logits[at(a)]:+.4f}   {b} {logits[at(b)]:+.4f}   sum {abs(logits[at(a)] + logits[at(b)]):.6f}")`,
+      out: `the +0.4264   <eos> -0.4264   sum 0.000000
+sat +1.0747   on -1.0747   sum 0.000000
+cat -1.6319   mat +1.6319   sum 0.000000` } /* end program:7 */,
 
-    { t: "out", text:
-"why — the vocabulary comes in complementary pairs\n\n  the   [1,0,1,0]  +  <eos> [0,1,0,1]  =  [1,1,1,1]\n  sat   [1,1,0,0]  +  on    [0,0,1,1]  =  [1,1,1,1]\n  cat   [0,1,1,0]  +  mat   [1,0,0,1]  =  [1,1,1,1]\n\nand LayerNorm forces sum(h) = 0.000000" },
+    /* program:8 */ { t: "code", lang: "python", title: "Why: every pair of embeddings adds up to ones (executed)", code: `for a, b in pairs: print(a, "+", b, "=", (E[at(a)] + E[at(b)]).astype(int))
+print(f"sum of h after LayerNorm: {abs(h.sum()):.6f}")`,
+      out: `the + <eos> = [1 1 1 1]
+sat + on = [1 1 1 1]
+cat + mat = [1 1 1 1]
+sum of h after LayerNorm: 0.000000` } /* end program:8 */,
 
     { t: "callout", kind: "crit", title: "Two facts force it exactly",
       body: [{ t: "p", text: "For any complementary pair, `logit(a) + logit(b) = h · (E[a] + E[b]) = h · [1,1,1,1] = sum(h)`. And **LayerNorm subtracts the mean**, so `sum(h)` is exactly zero by construction. Therefore every pair of complementary words receives equal and opposite logits, and the probability distribution is symmetric about its centre — necessarily, for any input, regardless of what the model computed. This is an artefact of a toy vocabulary chosen for tidiness, not a property of real transformers. But it is a good illustration of why recomputing beats reading: the structure is invisible in the prose and unmissable in the numbers." }] },
@@ -225,10 +265,10 @@ cat embedding changed: paired logit sums [0.0, 0.0, 0.032686]
     "ReLU zeroed one of four dimensions — in a real FFN this is how the network selects which learned features are active for a token.",
     "That zeroed dimension now has exactly zero gradient, which is the dead-ReLU problem GELU and SiLU were adopted to avoid.",
     "Second LayerNorm gives h = [1.5665, -0.4918, -1.1401, 0.0654], the final hidden state after one full block.",
-    "The r' second component reads -0.18 against a computed -0.1629 — accumulated display rounding, which moved a value by 10% in three steps.",
+    "Rounding every step to two decimals turns -0.1629 into -0.18 within three steps: keep four decimals when you check by hand.",
     "Weight tying means the LM head IS the embedding matrix, so a logit is h dotted with a word's embedding.",
     "Final prediction: 'mat' at 0.4751, matching the 47.6%, with all six probabilities correct to three decimals.",
-    "The logits are exactly antisymmetric, because LayerNorm forces sum(h) = 0 and the toy embeddings pair up to [1,1,1,1] — structure this is rarely mentioned.",
+    "The logits are exactly antisymmetric, because LayerNorm forces sum(h) = 0 and the toy embeddings pair up to [1,1,1,1].",
     "Under a causal mask, appending a token leaves earlier positions' computations unchanged, which is what makes the KV cache provably correct."
   ],
 
@@ -244,11 +284,11 @@ cat embedding changed: paired logit sums [0.0, 0.0, 0.032686]
     { stem: "Why does the residual connection matter here?",
       options: ["It speeds up the computation", "It keeps the token plus an update", "It normalises the output scale", "It is what enables weight tying"],
       answer: 1,
-      why: "Without it, stacked layers would progressively wash out a token's own identity, and gradients would have no unobstructed path back — lesson 4.6 measured a 780,000x difference in gradient reaching the first block between Pre-LN and Post-LN. The residual is what makes the residual-stream framing of lesson 4.7 apply." },
-    { stem: "A commonly published output prints -0.18 where the computation gives -0.1629. What happened?",
-      options: ["The published value is simply wrong", "Rounded intermediates drifted by 10%", "A different LayerNorm epsilon", "A transcription mistake in copying"],
+      why: "Without it, stacked layers would progressively wash out a token's own identity, and gradients would have no unobstructed path back to the early layers. The residual is what makes the residual-stream framing of lesson 4.7 apply." },
+    { stem: "A hand calculation gives -0.18 where the code gives -0.1629. What happened?",
+      options: ["The code has an error in its residual", "Rounded intermediates drifted by 10%", "A different LayerNorm epsilon", "A transcription mistake in copying"],
       answer: 1,
-      why: "It used -0.34 and 0.16 rather than -0.3315 and 0.1685. Everything downstream still lands within 0.01 of its published value, so the walkthrough is sound. It is worth flagging only as a demonstration of how quickly hand-arithmetic drifts when intermediates are rounded." }
+      why: "It used -0.34 and 0.16 rather than -0.3315 and 0.1685. Three steps of rounding to two decimals are enough to move a small value by 10%, so keep more decimals when you check a calculation against code." }
   ] },
 
   interview: { title: "Interview", sub: "Completing the forward pass", questions: [
@@ -256,8 +296,8 @@ cat embedding changed: paired logit sums [0.0, 0.0, 0.032686]
       strong: "Residual, norm, position-wise FFN, residual, norm — then the head projects to vocabulary.",
       answer: [{ t: "p", text: "The attention output is added back to the block's input — the residual — so the result is the original token plus a contextual update rather than a replacement. Then LayerNorm rescales that to mean zero and unit variance across the feature dimension. Then the feed-forward network transforms each position independently: expand to d_ff, apply a non-linearity, project back. Then a second residual and a second norm. That's one block, and it repeats N times. After the last block a final LayerNorm, then the LM head projects to vocabulary size, usually with weight tying so the head literally is the embedding matrix — a logit is the hidden state dotted with a word's embedding. Working this by hand on a toy model is clarifying. I traced 'the cat sat' through and watched ReLU zero one of four dimensions, which in a real FFN with 3072 hidden units is the mechanism that selects which learned features fire for this token — and it's also where the dead-ReLU problem comes from, since that dimension's gradient is now exactly zero, which is why GELU replaced it. The final prediction was 'mat' at 47.51%." }] },
     { level: "Senior", q: "What did you learn from hand-computing a transformer that you would not get from code?",
-      strong: "Structure invisible in prose — and whether the published explanation is actually right.",
-      answer: [{ t: "p", text: "Two things. The first is verification. I checked two worked examples from the same reference document: one had two of three output rows wrong, where the arithmetic through softmax was correct and the final weighted sums weren't, and the other was correct in every value through to the final probability distribution. You only learn either by recomputing. That matters because these documents are what people learn from, and a confident-looking table of numbers is very hard to doubt by reading. The second is structure that the prose doesn't mention. Working the toy model's logits, I noticed they came out in exactly cancelling pairs — plus 0.4264 and minus 0.4264, and so on for all three. That's provable: LayerNorm subtracts the mean so the hidden state sums to zero, and that toy vocabulary's embeddings pair up to all-ones, so any complementary pair's logits must sum to h dotted with all-ones, which is zero. The distribution is symmetric about its centre for any input, necessarily. It's an artefact of a tidy toy vocabulary rather than a real property, but I'd never have seen it from reading, and noticing it is what confirms you've actually understood what LayerNorm does rather than just knowing its formula." }] },
+      strong: "Structure invisible in prose, and a check on whether the explanation is right.",
+      answer: [{ t: "p", text: "Two things. The first is verification. A confident-looking table of numbers is very hard to doubt by reading, and worked examples do contain slips, so recomputing is the only way to know. It also shows how rounding accumulates: in the toy model, rounding every step to two decimals turned -0.1629 into -0.18. The second is structure that the prose doesn't mention. Working the toy model's logits, I noticed they came out in exactly cancelling pairs, plus 0.4264 and minus 0.4264, and so on for all three. That's provable: LayerNorm subtracts the mean so the hidden state sums to zero, and that toy vocabulary's embeddings pair up to all-ones, so any complementary pair's logits must sum to h dotted with all-ones, which is zero. The distribution is symmetric about its centre for any input, necessarily. It's an artefact of a tidy toy vocabulary rather than a property of language models, but noticing it is what confirms you've understood what LayerNorm does rather than just knowing its formula." }] },
     { level: "Senior", q: "Why is the KV cache provably correct rather than just a useful approximation?",
       strong: "Because under a causal mask, appending a token cannot change any earlier position's computation.",
       answer: [{ t: "p", text: "Because of the causal mask. When you append a token and run the block again, position i can still only attend to positions up to i — the new token is in the future for every earlier position, so it's masked out of all of their attention rows. That means each earlier position's query, key, value and output are bit-identical to what they were on the previous step. Nothing about them depends on what came after. So caching their keys and values isn't an approximation that happens to work well, it's storing values that are provably unchanged, and recomputing them is pure waste. That's worth being precise about because it tells you exactly when caching is valid and when it isn't. It holds for decoder self-attention under a causal mask. It does not hold if you modify the prefix — editing a system prompt invalidates everything after the edit point, which is why prefix caching keys on the exact token sequence. And it's why encoder-decoder cross-attention caches so well too: the encoder output doesn't change at all during generation, so its keys and values are computed once for the whole decode. I measured the practical effect at 3.46x faster on just 60 generated tokens, growing with length, since the uncached version's total work is quadratic where the cached version's is linear." }] }

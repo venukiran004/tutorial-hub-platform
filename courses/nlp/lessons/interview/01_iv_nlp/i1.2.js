@@ -4,7 +4,7 @@
    ========================================================================= */
 EC.receiveLesson({
  "id": "i1.2",
- "lede": "**20 questions** from NLP and Transformers Interview Bank. Each answer is folded away until you ask for it — attempt it first, because reading an answer feels like learning and is not.",
+ "lede": "**20 questions** from NLP and Transformers Interview Bank. Each has a level, a likely follow-up and a common misconception, and its answer is folded away until you ask for it — attempt it first, because reading an answer feels like learning and is not.",
  "objectives": [
   "Answer each question as you would in the interview, then compare against the worked answer",
   "Lead with the definition and the formula, then the trade-off",
@@ -31,14 +31,23 @@ EC.receiveLesson({
     {
      "t": "ul",
      "items": [
-      "**Without cache:** \\(O(t^2)\\) per token → \\(O(n^3)\\) total for \\(n\\) tokens",
+      "**Without cache:** each step recomputes attention for all \\(t\\) tokens, \\(O(t^2)\\) → \\(O(n^3)\\) total for \\(n\\) tokens",
       "**With cache:** \\(O(t)\\) per token → \\(O(n^2)\\) total",
-      "**Memory cost:** 2 × num_layers × \\(d_{model}\\) × seq_len × batch_size × sizeof(dtype)",
-      "For LLaMA-70B, KV-cache for 4K context ≈ 2.5 GB per request"
+      "**Memory cost:** 2 × layers × KV heads × head size × seq_len × batch × bytes per number. With full multi-head attention, KV heads × head size = \\(d_{model}\\)",
+      "LLaMA 2 70B (80 layers, 8 KV heads of size 128, 16-bit) at 4,096 tokens: 2 × 80 × 8 × 128 × 4,096 × 2 bytes ≈ **1.3 GB** per request. Without grouped KV heads it would be 8 times that"
      ]
+    },
+    {
+     "t": "p",
+     "text": "**Likely follow-up:** *What limits batch size at inference?* Often the cache rather than the weights: it grows with batch size, layers, key/value heads and length. Grouped-query attention and quantised caches reduce it."
+    },
+    {
+     "t": "p",
+     "text": "**Misconception:** *The cache makes generation constant time per token.* Each new token still attends to all earlier ones, so the cost per token grows with length."
     }
    ],
-   "kind": ""
+   "kind": "",
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -52,14 +61,23 @@ EC.receiveLesson({
     {
      "t": "ul",
      "items": [
-      "**IO complexity:** \\(O(N^2 d^2 / M)\\) vs \\(O(N^2)\\) HBM accesses (where \\(M\\) = SRAM size)",
-      "**Result:** 2-4× faster, exact (not approximate), enables longer sequences",
+      "**IO complexity:** \\(O(N^2 d^2 / M)\\) HBM accesses vs \\(O(Nd + N^2)\\) (where \\(M\\) = SRAM size)",
+      "**Result:** 2-4× faster in the paper's GPU tests, exact (not approximate), enables longer sequences",
       "**Flash Attention 2:** Better parallelism across sequence length dimension",
       "**Flash Attention 3:** FP8 support, async prefetching"
      ]
+    },
+    {
+     "t": "p",
+     "text": "**Likely follow-up:** *Does Flash Attention change the results?* Only by floating-point rounding. It computes the same function, so a trained model can use it without retraining. In PyTorch, `scaled_dot_product_attention` selects it when the hardware allows."
+    },
+    {
+     "t": "p",
+     "text": "**Misconception:** *It makes attention linear.* The arithmetic is still quadratic in length; it reduces memory traffic and no longer stores the N×N matrix."
     }
    ],
-   "kind": ""
+   "kind": "",
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -98,9 +116,18 @@ EC.receiveLesson({
     {
      "t": "p",
      "text": "GQA with \\(g\\) groups: \\(g=1\\) is MQA, \\(g=h\\) is MHA. LLaMA 2 70B uses \\(g=8\\) for 64 heads."
+    },
+    {
+     "t": "p",
+     "text": "**Likely follow-up:** *Why share keys and values rather than queries?* Only keys and values are stored in the cache. Sharing them reduces memory and the bandwidth needed at every decoding step."
+    },
+    {
+     "t": "p",
+     "text": "**Misconception:** *GQA makes training much cheaper.* Its main benefit is at inference."
     }
    ],
-   "kind": ""
+   "kind": "",
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -109,18 +136,27 @@ EC.receiveLesson({
    "body": [
     {
      "t": "p",
-     "text": "Use a small \"draft\" model to generate \\(k\\) tokens quickly, then verify all \\(k\\) in parallel with the large model. If the large model agrees, accept all \\(k\\) tokens in one step:"
+     "text": "Use a small \"draft\" model to generate \\(k\\) tokens quickly, then verify all \\(k\\) in parallel with the large model. Draft tokens are accepted from left to right until the first rejection:"
     },
     {
      "t": "ul",
      "items": [
-      "**Speedup:** 2-3× with no quality loss (mathematically equivalent to sampling from large model)",
+      "**Speedup:** the papers report about 2-3×; the output has the same distribution as sampling from the large model",
       "**Rejection:** If draft token \\(i\\) is rejected, resample from adjusted distribution and discard tokens \\(i+1\\) to \\(k\\)",
       "**Requirement:** Draft model must be much faster (e.g., 7B draft for 70B target)"
      ]
+    },
+    {
+     "t": "p",
+     "text": "**Likely follow-up:** *When does it make generation slower?* When the draft model is rarely right, when the draft is not much faster, or when the server already fills the hardware with a large batch."
+    },
+    {
+     "t": "p",
+     "text": "**Misconception:** *It trades quality for speed.* With the correct acceptance rule the output distribution is exactly that of the large model."
     }
    ],
-   "kind": ""
+   "kind": "",
+   "level": "expert"
   },
   {
    "t": "drill",
@@ -137,11 +173,20 @@ EC.receiveLesson({
       "Divide KV-cache into fixed-size \"pages\" (blocks)",
       "Allocate pages on demand as sequence grows",
       "Non-contiguous physical memory mapped via page table",
-      "**Result:** Near-zero waste, 2-4× higher throughput, enables continuous batching"
+      "**Result:** Near-zero waste, 2-4× higher throughput in the paper's tests, enables continuous batching"
      ]
+    },
+    {
+     "t": "p",
+     "text": "**Likely follow-up:** *What is the cost of paging the cache?* An extra lookup from logical to physical blocks, and attention kernels that handle non-contiguous memory."
+    },
+    {
+     "t": "p",
+     "text": "**Misconception:** *It makes one request faster.* It mainly raises throughput by fitting more requests in memory at once."
     }
    ],
-   "kind": ""
+   "kind": "",
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -161,12 +206,21 @@ EC.receiveLesson({
      "items": [
       "Position \\(m\\) rotates each pair of dimensions by angle \\(m\\theta_i\\)",
       "The dot product \\(q \\cdot k\\) naturally depends on relative position \\(m - n\\)",
-      "**Advantages:** Relative position awareness, extrapolates to longer sequences (with NTK-aware scaling), no separate positional embedding to add",
+      "**Advantages:** Relative position awareness, can be extended to longer sequences by rescaling the frequencies (NTK-aware scaling, YaRN), no separate positional embedding to add",
       "**Used by:** LLaMA, Mistral, Qwen, Gemma"
      ]
+    },
+    {
+     "t": "p",
+     "text": "**Likely follow-up:** *Prove in one line that the score depends only on relative position.* In each 2D pair the dot product of a vector rotated by mθ and one rotated by nθ equals the dot product of the first rotated by (m − n)θ with the unrotated second, because rotations preserve inner products."
+    },
+    {
+     "t": "p",
+     "text": "**Misconception:** *RoPE works at any length.* Quality falls beyond the training length unless the frequencies are rescaled and the model is adapted."
     }
    ],
-   "kind": ""
+   "kind": "",
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -176,10 +230,19 @@ EC.receiveLesson({
     {
      "t": "code",
      "lang": "text",
-     "code": "Step 1: Start with character-level vocabulary + end-of-word token\n        \"low\" → ['l', 'o', 'w', '</w>']\n        \nStep 2: Count all adjacent character pairs in corpus\n        ('l', 'o'): 5, ('o', 'w'): 7, ('w', '</w>'): 9, ...\n\nStep 3: Merge the most frequent pair into a new token\n        ('w', '</w>') → 'w</w>'\n\nStep 4: Repeat steps 2-3 for desired vocabulary size (e.g., 32K, 50K)\n\nResult: Common words are single tokens, rare words are subword pieces\n        \"unhappiness\" → [\"un\", \"happiness\"] (2 tokens)\n        \"electroencephalogram\" → [\"electro\", \"ence\", \"phal\", \"ogram\"] (4 tokens)"
+     "code": "Corpus counts: low ×5, lower ×2, newest ×6, widest ×3\n\nStep 1: Start from characters plus an end-of-word symbol\n        \"low\" → l o w </w>\n\nStep 2: Count all adjacent pairs, weighted by word count\n        (e, s): 9   (s, t): 9   (t, </w>): 9   (l, o): 7 ...\n\nStep 3: Merge the most frequent pair everywhere (ties: first seen)\n        (e, s) → \"es\"\n\nStep 4: Repeat until the vocabulary has the size you want\n        next merges:  es+t → \"est\",  est+</w> → \"est</w>\",  l+o → \"lo\",  lo+w → \"low\"\n\nAfter 6 merges:  low → low </w>     lower  → low e r </w>\n                 newest → ne w est</w>     widest → w i d est</w>"
+    },
+    {
+     "t": "p",
+     "text": "**Likely follow-up:** *Why does GPT-2 use byte-level BPE?* The base alphabet is the 256 bytes, so any text can be encoded and no unknown token is needed."
+    },
+    {
+     "t": "p",
+     "text": "**Misconception:** *BPE re-counts pairs when it encodes new text.* At encoding time it only replays the learned merges, in the order they were learned."
     }
    ],
-   "kind": ""
+   "kind": "",
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -214,9 +277,18 @@ EC.receiveLesson({
        "Synonym replacement, random insertion/swap/deletion, LLM-generated examples"
       ]
      ]
+    },
+    {
+     "t": "p",
+     "text": "**Likely follow-up:** *Which metric do you report?* Macro-F1 or the precision–recall curve of the rare class. Accuracy can be 99% for a model that never predicts it."
+    },
+    {
+     "t": "p",
+     "text": "**Misconception:** *Resample first, then split.* Duplicates then land in both training and test sets and inflate the score. Split first."
     }
    ],
-   "kind": ""
+   "kind": "",
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -257,9 +329,18 @@ EC.receiveLesson({
        "Full forward pass"
       ]
      ]
+    },
+    {
+     "t": "p",
+     "text": "**Likely follow-up:** *Can you get a static vector from BERT?* Yes: average a word's contextual vectors over many sentences. It works for similarity lists but discards the benefit of context."
+    },
+    {
+     "t": "p",
+     "text": "**Misconception:** *Contextual embeddings are always better.* For sentence similarity, raw BERT averages can be worse than averaged GloVe vectors unless the model is fine-tuned for that task."
     }
    ],
-   "kind": ""
+   "kind": "",
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -274,9 +355,18 @@ EC.receiveLesson({
     {
      "t": "p",
      "text": "Tasks using sentence pairs: NLI, paraphrase detection, question answering, semantic similarity"
+    },
+    {
+     "t": "p",
+     "text": "**Likely follow-up:** *Do all BERT-like models use segment ids?* No. RoBERTa ignores them, and DistilBERT has no segment embedding at all. The separator tokens carry the boundary."
+    },
+    {
+     "t": "p",
+     "text": "**Misconception:** *Order does not matter for pairs.* NLI is directional: swapping premise and hypothesis changes the correct answer."
     }
    ],
-   "kind": ""
+   "kind": "",
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -295,13 +385,22 @@ EC.receiveLesson({
      "t": "ul",
      "items": [
       "\\(T\\) = temperature (typically 2-10, softens probabilities)",
-      "**DistilBERT:** 6 layers (vs BERT's 12), 97% performance, 60% faster, 40% smaller",
+      "**DistilBERT:** 6 layers (vs BERT's 12), 97% of BERT's GLUE performance, 60% faster, 40% smaller (the authors' figures)",
       "**TinyBERT:** Also distills attention matrices and hidden states",
       "**Use case:** Production deployment where latency matters"
      ]
+    },
+    {
+     "t": "p",
+     "text": "**Likely follow-up:** *Why multiply the soft loss by T²?* The gradients of the softened loss scale as 1/T², so the factor keeps the balance between the two losses when T changes."
+    },
+    {
+     "t": "p",
+     "text": "**Misconception:** *The student only learns labels.* The teacher's probabilities also say which wrong classes are nearly right, which is more information per example."
     }
    ],
-   "kind": ""
+   "kind": "",
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -321,12 +420,21 @@ EC.receiveLesson({
      "items": [
       "\\(W_1 \\in \\mathbb{R}^{d_{model} \\times d_{ff}}\\), \\(W_2 \\in \\mathbb{R}^{d_{ff} \\times d_{model}}\\)",
       "Typically \\(d_{ff} = 4 \\times d_{model}\\) (BERT: 768→3072→768)",
-      "Acts as a \"memory\" — stores factual associations (recent research shows FFN layers store knowledge)",
-      "**SwiGLU** (used in LLaMA): \\(\\text{SwiGLU}(x) = (\\text{Swish}(xW_1) \\odot xV)W_2\\) — better than GELU"
+      "Acts as a \"memory\" — stores factual associations (editing FFN weights can change a stored fact, though this is not the whole picture)",
+      "**SwiGLU** (used in LLaMA): \\(\\text{SwiGLU}(x) = (\\text{Swish}(xW_1) \\odot xV)W_2\\) — often slightly better than GELU at equal parameters"
      ]
+    },
+    {
+     "t": "p",
+     "text": "**Likely follow-up:** *What share of BERT-base's parameters is in the FFN?* About 57 million of 110 million: 12 layers × (2 × 768 × 3072). It is the largest part."
+    },
+    {
+     "t": "p",
+     "text": "**Misconception:** *The FFN mixes information between tokens.* It acts on each position separately; only attention mixes positions."
     }
    ],
-   "kind": ""
+   "kind": "",
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -371,11 +479,20 @@ EC.receiveLesson({
      "t": "ul",
      "items": [
       "Post-Norm (original): \\(\\text{LN}(x + \\text{Sublayer}(x))\\) — harder to train deep models",
-      "Pre-Norm (GPT-2+): \\(x + \\text{Sublayer}(\\text{LN}(x))\\) — more stable, used in all modern LLMs"
+      "Pre-Norm (GPT-2+): \\(x + \\text{Sublayer}(\\text{LN}(x))\\) — more stable, used in most modern LLMs"
      ]
+    },
+    {
+     "t": "p",
+     "text": "**Likely follow-up:** *Why is learning-rate warmup more important with post-norm?* The residual path passes through a normalisation at every layer, so gradients near the input and output differ strongly at the start of training and large early steps can diverge."
+    },
+    {
+     "t": "p",
+     "text": "**Misconception:** *Layer norm averages over the batch.* It normalises the features of each token on its own."
     }
    ],
-   "kind": ""
+   "kind": "",
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -413,11 +530,11 @@ EC.receiveLesson({
       [
        "**Perplexity**",
        "Language model quality",
-       "\\(2^{H(p)}\\)"
+       "\\(2^{H}\\), with \\(H\\) in bits per token"
       ],
       [
-       "**F1 (token-level)**",
-       "NER, QA",
+       "**F1 (token overlap)**",
+       "Extractive QA (for NER use entity-level F1)",
        "Token-overlap F1 between pred and gold"
       ],
       [
@@ -431,9 +548,18 @@ EC.receiveLesson({
        "Standardised BLEU with fixed tokenisation"
       ]
      ]
+    },
+    {
+     "t": "p",
+     "text": "**Likely follow-up:** *Which metrics need a human or model judge?* Faithfulness, helpfulness and coherence. Overlap metrics cannot see a fluent sentence with a wrong number in it."
+    },
+    {
+     "t": "p",
+     "text": "**Misconception:** *A single metric is enough.* Report one main metric fixed in advance, plus checks for the failures you care about."
     }
    ],
-   "kind": ""
+   "kind": "",
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -452,9 +578,18 @@ EC.receiveLesson({
     {
      "t": "p",
      "text": "**Pre-training:** Span corruption (mask random spans, predict them). Encoder-decoder architecture."
+    },
+    {
+     "t": "p",
+     "text": "**Likely follow-up:** *What is the drawback of text-to-text for classification?* The model can generate a string that is not a label, and you must map or constrain the output. You also pay for a decoder."
+    },
+    {
+     "t": "p",
+     "text": "**Misconception:** *The prefix is an instruction the model understands.* In the original T5 it is a fixed marker learned in training, not free-form instruction following."
     }
    ],
-   "kind": ""
+   "kind": "",
+   "level": "beginner"
   },
   {
    "t": "drill",
@@ -472,7 +607,7 @@ EC.receiveLesson({
       [
        "NSP objective",
        "Yes",
-       "Removed (no improvement)"
+       "Removed (no loss in quality)"
       ],
       [
        "Training data",
@@ -491,18 +626,27 @@ EC.receiveLesson({
       ],
       [
        "Masking",
-       "Static (same mask each epoch)",
+       "Mostly static (masks fixed when the data was prepared, with 10 copies)",
        "Dynamic (new mask each epoch)"
       ],
       [
        "Result",
        "—",
-       "+2-4% on most benchmarks"
+       "Higher on GLUE, RACE and SQuAD"
       ]
      ]
+    },
+    {
+     "t": "p",
+     "text": "**Likely follow-up:** *What does RoBERTa teach about comparing models?* Training budget and data can matter more than the new objective. A fair comparison gives the baseline the same budget."
+    },
+    {
+     "t": "p",
+     "text": "**Misconception:** *RoBERTa is a new architecture.* It is BERT's architecture with another tokenizer and training recipe."
     }
    ],
-   "kind": ""
+   "kind": "",
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -513,9 +657,18 @@ EC.receiveLesson({
      "t": "code",
      "lang": "text",
      "code": "DATA PIPELINE:\n  Raw Text → Language Detection → Encoding Normalization (UTF-8)\n  → PII Redaction → Deduplication → Quality Filtering\n\nMODEL PIPELINE:\n  Text → Tokenizer → Model → Post-processing → Response\n  \nSERVING:\n  HuggingFace Pipeline → ONNX export → TensorRT optimization\n  → Triton Inference Server → Load Balancer → API\n\nMONITORING:\n  - Token distribution shift (embedding drift)\n  - Latency p50/p95/p99\n  - Error rate by input language\n  - Output quality sampling"
+    },
+    {
+     "t": "p",
+     "text": "**Likely follow-up:** *What do you version together?* Tokenizer, model weights, label map, preprocessing code and decision thresholds. Changing one without the others breaks predictions silently."
+    },
+    {
+     "t": "p",
+     "text": "**Misconception:** *ONNX or TensorRT is always the first step.* First check whether the model meets the latency target; batching or a smaller model may be enough."
     }
    ],
-   "kind": ""
+   "kind": "",
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -529,13 +682,22 @@ EC.receiveLesson({
     {
      "t": "ul",
      "items": [
-      "**Zero-shot transfer:** Fine-tune on English NER, evaluate on German — works surprisingly well",
+      "**Zero-shot transfer:** Fine-tune on English NER, evaluate on German — works well for related languages",
       "**Why it works:** Shared subwords, similar sentence structures, and attention patterns that generalise",
-      "**XLM-R:** 100 languages, 270M params, trained with MLM only (no parallel data needed)"
+      "**XLM-R:** 100 languages, 270M (base) or 550M (large) parameters, trained with MLM only (no parallel data needed)"
      ]
+    },
+    {
+     "t": "p",
+     "text": "**Likely follow-up:** *When does zero-shot transfer fail?* For languages that are distant from the training language, use another script or have little pretraining data, and when the tokenizer splits them into many pieces."
+    },
+    {
+     "t": "p",
+     "text": "**Misconception:** *\"Supports 100 languages\" means equal quality.* Evaluate each language separately."
     }
    ],
-   "kind": ""
+   "kind": "",
+   "level": "intermediate"
   },
   {
    "t": "drill",
@@ -556,11 +718,20 @@ EC.receiveLesson({
      "items": [
       "**Approaches:** Mention-pair models, mention-ranking models, span-based (Lee et al.), LLM-based",
       "**Metrics:** MUC, B³, CEAF, CoNLL average",
-      "**Modern:** SpanBERT + higher-order inference achieves near-human performance"
+      "**Modern:** SpanBERT with span ranking reports 79.6 CoNLL F1 on OntoNotes, and later sequence-to-sequence models pass 80. Long documents and cases that need world knowledge remain hard"
      ]
+    },
+    {
+     "t": "p",
+     "text": "**Likely follow-up:** *Why is it hard to evaluate?* The output is a set of clusters. MUC, B³ and CEAF count partial clusters differently, so the CoNLL score averages the three."
+    },
+    {
+     "t": "p",
+     "text": "**Misconception:** *It is only pronoun resolution.* It also links names and noun phrases, as in \"Alice … the engineer\"."
     }
    ],
-   "kind": ""
+   "kind": "",
+   "level": "advanced"
   },
   {
    "t": "drill",
@@ -587,7 +758,7 @@ EC.receiveLesson({
       ],
       [
        "Faithfulness",
-       "Always faithful (copies source)",
+       "Copies the source, but can mislead by dropping context",
        "May hallucinate"
       ],
       [
@@ -601,9 +772,18 @@ EC.receiveLesson({
        "ROUGE + BERTScore + faithfulness"
       ]
      ]
+    },
+    {
+     "t": "p",
+     "text": "**Likely follow-up:** *How do you check an abstractive summary for invented facts?* Split it into claims and test whether the source **entails** each one with an NLI model, then have people read a sample."
+    },
+    {
+     "t": "p",
+     "text": "**Misconception:** *High ROUGE means a correct summary.* One changed digit barely moves ROUGE."
     }
    ],
-   "kind": ""
+   "kind": "",
+   "level": "beginner"
   }
  ],
  "takeaways": [],

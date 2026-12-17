@@ -332,10 +332,100 @@ for dim in (2, 10, 100, 1000):
         "For (c) you need a coordinate that is 0 in one record and small-but-nonzero in the other.",
         "The FAISS check should hold exactly; if it does not, you normalised one side only."
       ],
-      solution: {
+      solution: { lang: "python", title: "solution.py", code: `import math
+import numpy as np
+euc = lambda a, b: float(np.linalg.norm(np.subtract(a, b)))
+cos = lambda a, b: 1 - float(np.dot(a, b) / np.linalg.norm(a) / np.linalg.norm(b))
+
+q, doubled, other = [2, 1, 0], [4, 2, 0], [2, 0, 1]
+print(f"(a) same text twice / other text   Euclidean {euc(q, doubled):.2f} / {euc(q, other):.2f}   cosine {cos(q, doubled):.2f} / {cos(q, other):.2f}")
+
+S = np.array([[1.0, 0.9], [0.9, 1.0]]); maha = lambda p: math.sqrt(p @ np.linalg.inv(S) @ p)
+along, across = np.array([2.0, 2.0]), np.array([2.0, -2.0])
+print(f"(b) along the cloud / across it    Euclidean {euc(along, [0, 0]):.2f} / {euc(across, [0, 0]):.2f}   Mahalanobis {maha(along):.2f} / {maha(across):.2f}")
+
+canb = lambda a, b: sum(abs(x - y) / (abs(x) + abs(y)) for x, y in zip(a, b) if x or y)
+base, rare, common = [1000, 0], [1000, 3], [1010, 0]
+print(f"(c) rare word appears / +1% common Euclidean {euc(base, rare):.2f} / {euc(base, common):.2f}  Canberra {canb(base, rare):.3f} / {canb(base, common):.3f}")
+
+def hav(p, r):
+    (la, lo), (lb, mo) = np.radians(p), np.radians(r)
+    return 2 * 6371 * math.asin(math.sqrt(math.sin((lb - la) / 2) ** 2 + math.cos(la) * math.cos(lb) * math.sin((mo - lo) / 2) ** 2))
+fiji, across_line, far = (-17, 179), (-17, -179), (-17, 150)
+print(f"(d) over the date line / far west  Euclidean {euc(fiji, across_line):.0f} / {euc(fiji, far):.0f}     Haversine {hav(fiji, across_line):.0f} / {hav(fiji, far):.0f} km")
+
+def gower(a, b, ranges):                           # numbers: gap / range; categories: 0 or 1
+    return sum(abs(x - y) / r if r else float(x != y) for x, y, r in zip(a, b, ranges)) / len(a)
+ann, bob, cat = (30, 50_000, 0), (31, 50_900, 0), (70, 50_100, 1)                          # age, income, city code
+print(f"(e) similar person / different one Euclidean {euc(ann, bob):.0f} / {euc(ann, cat):.0f}    Gower {gower(ann, bob, (50, 90_000, 0)):.3f} / {gower(ann, cat, (50, 90_000, 0)):.3f}")
+
+rng = np.random.default_rng(0)
+V = rng.normal(size=(5000, 64)); V /= np.linalg.norm(V, axis=1, keepdims=True); Q = V[:100] + 0.1 * rng.normal(size=(100, 64)); Q /= np.linalg.norm(Q, axis=1, keepdims=True)
+by_ip = np.argsort(-(Q @ V.T), axis=1)[:, :10]                                             # what IndexFlatIP computes
+by_l2 = np.argsort(((Q[:, None] - V[None]) ** 2).sum(-1), axis=1)[:, :10]                  # what IndexFlatL2 computes
+print("same top-10 for all 100 queries:", bool((by_ip == by_l2).all()))
+for d in (2, 10, 100, 1000):
+    P, q = rng.random((2000, d)), rng.random((20, d))
+    D = np.linalg.norm(P[None] - q[:, None], axis=2)
+    print(f"dim {d:4d}: (farthest - nearest) / nearest = {np.mean((D.max(1) - D.min(1)) / D.min(1)):.2f}")`,
+ out: `(a) same text twice / other text   Euclidean 2.24 / 1.41   cosine 0.00 / 0.20
+(b) along the cloud / across it    Euclidean 2.83 / 2.83   Mahalanobis 2.05 / 8.94
+(c) rare word appears / +1% common Euclidean 3.00 / 10.00  Canberra 1.000 / 0.005
+(d) over the date line / far west  Euclidean 358 / 29     Haversine 213 / 3081 km
+(e) similar person / different one Euclidean 900 / 108    Gower 0.010 / 0.600
+same top-10 for all 100 queries: True
+dim    2: (farthest - nearest) / nearest = 102.47
+dim   10: (farthest - nearest) / nearest = 3.28
+dim  100: (farthest - nearest) / nearest = 0.47
+dim 1000: (farthest - nearest) / nearest = 0.13`, lang: "python", title: "solution.py", code: `import math
+import numpy as np
+euc = lambda a, b: float(np.linalg.norm(np.subtract(a, b)))
+cos = lambda a, b: 1 - float(np.dot(a, b) / np.linalg.norm(a) / np.linalg.norm(b))
+
+q, doubled, other = [2, 1, 0], [4, 2, 0], [2, 0, 1]
+print(f"(a) same text twice / other text   Euclidean {euc(q, doubled):.2f} / {euc(q, other):.2f}   cosine {cos(q, doubled):.2f} / {cos(q, other):.2f}")
+
+S = np.array([[1.0, 0.9], [0.9, 1.0]]); maha = lambda p: math.sqrt(p @ np.linalg.inv(S) @ p)
+along, across = np.array([2.0, 2.0]), np.array([2.0, -2.0])
+print(f"(b) along the cloud / across it    Euclidean {euc(along, [0, 0]):.2f} / {euc(across, [0, 0]):.2f}   Mahalanobis {maha(along):.2f} / {maha(across):.2f}")
+
+canb = lambda a, b: sum(abs(x - y) / (abs(x) + abs(y)) for x, y in zip(a, b) if x or y)
+base, rare, common = [1000, 0], [1000, 3], [1010, 0]
+print(f"(c) rare word appears / +1% common Euclidean {euc(base, rare):.2f} / {euc(base, common):.2f}  Canberra {canb(base, rare):.3f} / {canb(base, common):.3f}")
+
+def hav(p, r):
+    (la, lo), (lb, mo) = np.radians(p), np.radians(r)
+    return 2 * 6371 * math.asin(math.sqrt(math.sin((lb - la) / 2) ** 2 + math.cos(la) * math.cos(lb) * math.sin((mo - lo) / 2) ** 2))
+fiji, across_line, far = (-17, 179), (-17, -179), (-17, 150)
+print(f"(d) over the date line / far west  Euclidean {euc(fiji, across_line):.0f} / {euc(fiji, far):.0f}     Haversine {hav(fiji, across_line):.0f} / {hav(fiji, far):.0f} km")
+
+def gower(a, b, ranges):                           # numbers: gap / range; categories: 0 or 1
+    return sum(abs(x - y) / r if r else float(x != y) for x, y, r in zip(a, b, ranges)) / len(a)
+ann, bob, cat = (30, 50_000, 0), (31, 50_900, 0), (70, 50_100, 1)                          # age, income, city code
+print(f"(e) similar person / different one Euclidean {euc(ann, bob):.0f} / {euc(ann, cat):.0f}    Gower {gower(ann, bob, (50, 90_000, 0)):.3f} / {gower(ann, cat, (50, 90_000, 0)):.3f}")
+
+rng = np.random.default_rng(0)
+V = rng.normal(size=(5000, 64)); V /= np.linalg.norm(V, axis=1, keepdims=True); Q = V[:100] + 0.1 * rng.normal(size=(100, 64)); Q /= np.linalg.norm(Q, axis=1, keepdims=True)
+by_ip = np.argsort(-(Q @ V.T), axis=1)[:, :10]                                             # what IndexFlatIP computes
+by_l2 = np.argsort(((Q[:, None] - V[None]) ** 2).sum(-1), axis=1)[:, :10]                  # what IndexFlatL2 computes
+print("same top-10 for all 100 queries:", bool((by_ip == by_l2).all()))
+for d in (2, 10, 100, 1000):
+    P, q = rng.random((2000, d)), rng.random((20, d))
+    D = np.linalg.norm(P[None] - q[:, None], axis=2)
+    print(f"dim {d:4d}: (farthest - nearest) / nearest = {np.mean((D.max(1) - D.min(1)) / D.min(1)):.2f}")`,
+ out: `(a) same text twice / other text   Euclidean 2.24 / 1.41   cosine 0.00 / 0.20
+(b) along the cloud / across it    Euclidean 2.83 / 2.83   Mahalanobis 2.05 / 8.94
+(c) rare word appears / +1% common Euclidean 3.00 / 10.00  Canberra 1.000 / 0.005
+(d) over the date line / far west  Euclidean 358 / 29     Haversine 213 / 3081 km
+(e) similar person / different one Euclidean 900 / 108    Gower 0.010 / 0.600
+same top-10 for all 100 queries: True
+dim    2: (farthest - nearest) / nearest = 102.47
+dim   10: (farthest - nearest) / nearest = 3.28
+dim  100: (farthest - nearest) / nearest = 0.47
+dim 1000: (farthest - nearest) / nearest = 0.13`,
         notes: [
-          { t: "p", text: "The two indexes agreeing is the practical payoff of the identity in section 03, and the reason the exercise asks you to confirm it rather than take it: once you have seen that `IndexFlatL2` and `IndexFlatIP` return the same top-10 on normalised vectors, the question *“which metric does my vector database support”* stops being a modelling worry and becomes a normalisation checklist item." },
-          { t: "p", text: "Between 10 and 100 dimensions the contrast falls below 1.0 — the farthest point stops being even twice as far as the nearest. That is a long way below the dimension of any real embedding, which is the honest framing of why approximate search is not a shortcut but the only available option." }
+          { t: "p", text: "In each of the five pairs, Euclidean picks the wrong neighbour and the named metric picks the sensible one, because it divides out something Euclidean cannot ignore: length (cosine), spread and correlation (Mahalanobis), the size of each coordinate (Canberra), the wrap of the globe (Haversine) and the unit of each column (Gower). The two rankings on unit vectors are computed in NumPy with the formulas that `IndexFlatIP` and `IndexFlatL2` implement, so the check does not need FAISS installed. They agree because the squared distance between unit vectors is 2 − 2·cosine." },
+          { t: "p", text: "The contrast falls from 3.28 at 10 dimensions to 0.47 at 100: somewhere in between, the farthest point stops being even twice as far as the nearest. These are uniform random points. Real embeddings have structure, so their neighbours stay more meaningful than this, but the effect is why a fixed distance threshold is fragile in high dimensions." }
         ]
       } },
 

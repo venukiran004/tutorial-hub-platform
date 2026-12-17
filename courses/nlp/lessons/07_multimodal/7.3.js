@@ -7,7 +7,7 @@
 EC.receiveLesson({
   id: "7.3",
 
-  lede: "**Asked to caption two blue squares, BLIP produced \"a blue square icon with the word ' s logo\". Given the prefix \"there are\", the same model on the same image produced \"there are two squares\".** Identical weights, identical pixels — one framing hallucinated a logo and got the count wrong, the other counted correctly. Prompting a vision-language model matters exactly as much as prompting a language one, and unconditional captioning is the hardest setting you can ask for. This lesson covers the three VLM architectures and what training them actually costs.",
+  lede: "**BLIP describes a photograph of a pagoda as \"a pagoda tower\" and a photograph of two orange flowers as \"two orange flowers\". Shown a plain red circle, it says \"a white circle with a black dot on it\".** The last sentence is as fluent as the first two, and nothing in the output warns you that it is wrong. A vision-language model writes the kind of sentence it saw in training, whether or not the image supports it. This lesson covers the three VLM architectures, what training them costs, and how to find out where a model stops being reliable.",
 
   objectives: [
     "Distinguish dual-encoder, bridge and native-multimodal architectures",
@@ -37,8 +37,8 @@ EC.receiveLesson({
     { t: "table",
       head: ["Model", "Architecture", "Notable for"],
       rows: [
-        ["GPT-4o, then the GPT-5 and GPT-6 families", "Proprietary native multimodal", "Vision, text and audio in one model"],
-        ["Gemini 2.0 onwards", "Native multimodal", "All modalities plus actions"],
+        ["GPT-4o and OpenAI's later models", "Proprietary native multimodal", "Vision, text and audio in one model"],
+        ["Gemini 2.0 onwards", "Native multimodal", "Text, images, audio and video in one model"],
         ["LLaVA 1.6", "ViT + MLP + Vicuna", "The open-source reference design"],
         ["BLIP-2", "ViT + Q-Former + LLM", "Bottleneck bridging — 32 learned queries"],
         ["Qwen-VL", "ViT + Qwen", "Multilingual and document understanding"],
@@ -58,10 +58,19 @@ EC.receiveLesson({
       ],
       edges: [["i","v"],["v","p"],["p","s"],["t","s"],["s","l"]] },
 
-    { t: "out", text:
-"vision encoder (CLIP ViT-L)    300,000,000 params   FROZEN in both stages\nLLM (Vicuna 7B)              7,000,000,000 params\n2-layer MLP projector           20,971,520 params\n\nstage 1 — feature alignment: train ONLY the projector\n  trainable    20,971,520  =  0.2865% of the system\n\nstage 2 — visual instruction tuning: projector + LLM\n  trainable 7,020,971,520  =  95.9%" },
+    /* program:1 */ { t: "code", lang: "python", title: "What each LLaVA training stage updates (executed)", code: `import torch
+from torch import nn
+projector = nn.Sequential(nn.Linear(1024, 4096), nn.GELU(), nn.Linear(4096, 4096))   # CLIP width -> Vicuna width
+p = sum(w.numel() for w in projector.parameters())
+vision, llm = 303e6, 6.74e9                        # CLIP ViT-L/14 and Vicuna 7B, rounded
+print(f"projector: {p:,} parameters")
+print(f"stage 1 trains the projector only:        {p / (p + vision + llm):6.2%} of the system")
+print(f"stage 2 trains projector + language model: {(p + llm) / (p + vision + llm):5.1%} of the system")`,
+      out: `projector: 20,979,712 parameters
+stage 1 trains the projector only:         0.30% of the system
+stage 2 trains projector + language model: 95.7% of the system` } /* end program:1 */,
 
-    { t: "callout", kind: "crit", title: "Stage 1 trains 0.2865% of the parameters",
+    { t: "callout", kind: "crit", title: "Stage 1 trains 0.3% of the parameters",
       body: [{ t: "p", text: "That number is why this design spread so fast. You take a vision encoder someone else trained contrastively on 400M pairs, an LLM someone else trained on trillions of tokens, and you learn the **21 million parameter map between them** on a few hundred thousand image-caption pairs. No enormous batches, no contrastive infrastructure, no architectural change to the LLM. It is the same economics as LoRA in lesson 5.6: freeze the expensive parts, train the connector. And because the LLM is untouched, a better base model can be swapped in later by retraining only the projector." }] },
 
     { t: "h2", n: "03", text: "What the projector has to achieve", id: "projector" },
@@ -69,8 +78,13 @@ EC.receiveLesson({
     {"kind": "flow", "title": "The LLM will process anything you hand it, sensibly or not", "caption": "**Its layers were trained on inputs with a particular scale and geometry — a specific typical norm, a specific distribution across dimensions — and nothing checks that what arrives resembles that.** So the projector's job is not only dimensional (**1024 → 4096**) but **distributional**: produce vectors that sit where token embeddings sit. The scale reference makes it concrete — **GPT-2's token embeddings have std 0.1437 and mean norm 3.9585** — and **a projector whose output norm is ten times that will be attended to as if it were a shouting token.**", "cols": 3, "nodes": [{"id": "d", "label": "1024 -> 4096", "sub": "the dimensional job", "tone": "good"}, {"id": "s", "label": "And into the right distribution", "sub": "std 0.1437, mean norm 3.9585", "tone": "violet"}, {"id": "n", "label": "Nothing validates the input", "sub": "the LLM processes it regardless", "tone": "crit"}, {"id": "t", "label": "A 10x norm = a shouting token", "sub": "attended to disproportionately", "tone": "crit"}, {"id": "l", "label": "So the projector is learned, not derived", "sub": "it has to find that geometry", "tone": "accent"}], "edges": [["d", "s"], ["s", "n"], ["n", "t"], ["t", "l"]], "t": "diagram", "id": "dg-7_3-03-1"},
 
 
-    { t: "out", text:
-"it maps ViT patch embeddings (d=1024) into the LLM's token space (d=4096)\n\nfor scale reference, gpt2's token embeddings:\n  std 0.1437, mean norm 3.9585" },
+    /* program:2 */ { t: "code", lang: "python", title: "What the language model's tokens look like (executed)", code: `from transformers import AutoModelForCausalLM
+e = AutoModelForCausalLM.from_pretrained("gpt2").get_input_embeddings().weight.detach()
+print(f"GPT-2 token embeddings: {tuple(e.shape)}, standard deviation {e.std():.4f}, mean length {e.norm(dim=1).mean():.4f}")
+x = torch.randn(1, 576, 1024)                      # 24 x 24 image patches from the vision encoder
+print("projected patches:", tuple(projector(x).shape), "= 576 extra tokens in the prompt")`,
+      out: `GPT-2 token embeddings: (50257, 768), standard deviation 0.1437, mean length 3.9585
+projected patches: (1, 576, 4096) = 576 extra tokens in the prompt` } /* end program:2 */,
 
     { t: "callout", kind: "insight", title: "It has to land the visual tokens where the LLM can read them",
       body: [{ t: "p", text: "The LLM has never seen a visual token. Its layers were trained on inputs with a particular scale and geometry — a specific typical norm, a specific distribution across dimensions — and it will process anything you hand it, sensibly or not. The projector's job is to produce vectors that sit in that same region, so the LLM's existing attention and FFN weights treat them as meaningful. A projector whose output has the wrong magnitude produces visual tokens the model effectively ignores, which is the classic stage-1 failure: the loss falls a little, the model learns to caption from the text prior alone, and the image contributes nothing. It is worth checking that the projected visual tokens have a norm comparable to real token embeddings." }] },
@@ -87,20 +101,43 @@ EC.receiveLesson({
 
     { t: "h2", n: "05", text: "Running one", id: "running" },
 
-    {"kind": "trace", "title": "Fluent, confident and wrong — and one prefix fixes it", "caption": "BLIP at 224M parameters on three synthetic images: **a red circle becomes `'a white circle with a black dot on it'`, and two blue squares become `\"a blue square icon with the word ' s logo\"`.** Fluent English, confidently wrong, **and nothing in the output signals the failure.** Then the conditional runs: **the prefix `'there are'` produces `'there are two squares'` — correct — while `'a picture of'` produces a degenerate loop of apostrophes.** So **the prompt is doing more work than the image here**, which is the honest reading of small-VLM captioning.", "left": "input", "codeW": 190, "vars": ["output", "right?"], "steps": [{"code": "red circle, unconditional", "state": ["'a white circle with a black dot'", "no"], "tone": "crit"}, {"code": "two squares, unconditional", "state": ["\"a blue square icon with the word\"", "no"], "changed": [0], "tone": "crit"}, {"code": "prefix 'a picture of'", "state": ["a loop of apostrophes", "no"], "changed": [0], "tone": "crit"}, {"code": "prefix 'there are'", "state": ["'there are two squares'", "YES"], "changed": [0, 1], "tone": "good", "note": "the prompt did the work"}], "t": "diagram", "id": "dg-7_3-05-3"},
+    {"kind": "trace", "title": "Right on photographs, fluently wrong on a drawing", "caption": "BLIP, with 224M parameters, on two photographs and one drawing. **The photographs get short, correct captions. The red circle becomes `'a white circle with a black dot on it'`**, in equally good English, **and nothing in the output signals the failure.** Asking for one fact at a time works on the photographs too: the flowers are *orange*, the pagoda *red*. On the drawing it fails again: *the colour of this is a black circle*, *there are no circles*. So **this is not a prompting problem: the image is too far from what the model was trained on.**", "left": "input", "codeW": 190, "vars": ["output", "right?"], "steps": [{"code": "photo of flowers", "state": ["'two orange flowers'", "YES"], "tone": "good"}, {"code": "photo of a pagoda", "state": ["'a pagoda tower'", "YES"], "changed": [0], "tone": "good"}, {"code": "drawn red circle", "state": ["'a white circle with a black dot on it'", "no"], "changed": [0, 1], "tone": "crit"}, {"code": "the same, asked for the colour", "state": ["'... is a black circle'", "no"], "changed": [0], "tone": "crit", "note": "the question did not help"}], "t": "diagram", "id": "dg-7_3-05-3"},
 
 
-    { t: "out", text:
-"Salesforce/blip-image-captioning-base: 223,971,644 params\n\nunconditional captioning of generated images\n\n  red circle    -> 'a white circle with a black dot on it'\n  two squares   -> \"a blue square icon with the word ' s logo\"\n  stripes       -> 'a white background with a black and white stripe'" },
+    /* program:3 */ { t: "code", lang: "python", title: "Captions for two photographs and one drawing (executed)", code: `from PIL import Image, ImageDraw
+from sklearn.datasets import load_sample_image
+from transformers import BlipForConditionalGeneration, BlipProcessor
+name = "Salesforce/blip-image-captioning-base"
+processor = BlipProcessor.from_pretrained(name); blip = BlipForConditionalGeneration.from_pretrained(name).eval()
 
-    { t: "callout", kind: "warn", title: "All three captions are wrong in a specific way",
-      body: [{ t: "p", text: "The circle is **red**, not white with a black dot. There are **two** squares, not one, and there is no logo and no text. The stripes are **black and red**, not black and white. Notice the pattern: each caption is a fluent, plausible sentence drawn from the caption distribution — *icons with logos* and *black and white stripes* are common captions — that happens not to describe this image. The model is doing what lesson 2.6 found summarisers doing: producing something distributionally typical rather than something faithful. On synthetic abstract shapes, well outside its training distribution, the text prior dominates." }] },
+def caption(image, text=None):
+    with torch.no_grad(): out = blip.generate(**processor(images=image, text=text, return_tensors="pt"), max_new_tokens=20)
+    return processor.decode(out[0], skip_special_tokens=True)
 
-    { t: "out", text:
-"conditional captioning — same image (two blue squares), different prefixes\n\n  'a picture of'             -> \"a picture of a blue square with the words ' ' ' ' ' ' ' '\"\n  'there are'                -> 'there are two squares'\n  'the number of shapes is'  -> 'the number of shapes is shown in the blue box'" },
+circle = Image.new("RGB", (384, 384), "white"); ImageDraw.Draw(circle).ellipse((90, 90, 294, 294), fill="red")
+images = {"photo of a flower": Image.fromarray(load_sample_image("flower.jpg")),
+          "photo of a pagoda": Image.fromarray(load_sample_image("china.jpg")), "drawn red circle": circle}
+print(f"{sum(w.numel() for w in blip.parameters()):,} parameters")
+for what, image in images.items(): print(f"{what:18} -> {caption(image)}")`,
+      out: `223,971,644 parameters
+photo of a flower  -> two orange flowers
+photo of a pagoda  -> a pagoda tower
+drawn red circle   -> a white circle with a black dot on it` } /* end program:3 */,
 
-    { t: "callout", kind: "crit", title: "One prefix produced exactly the right answer",
-      body: [{ t: "p", text: "*\"there are\"* → **\"there are two squares\"**. Correct count, correct shape, no hallucinated logo — from the same weights and the same pixels that produced *\"a blue square icon with the word ' s logo\"* moments earlier. The prefix constrains the model into a frame where counting is the natural continuation, and in that frame it can actually see the image. Meanwhile *\"a picture of\"* degenerated into repeated quote marks, the same repetition collapse lesson 6.7 found. The practical lesson is direct: **a VLM's apparent capability is partly a property of how you ask**, and if you need a specific fact from an image, ask for that fact rather than for a caption." }] },
+    { t: "callout", kind: "warn", title: "The wrong caption looks exactly like the right ones",
+      body: [{ t: "p", text: "The circle is **red**, not white, and it has no dot. Yet the sentence is fluent and plausible: captions about white circles and black dots exist in the training data, and this image resembles nothing else the model knows. It does what lesson 2.6 found summarisers doing: it produces something typical rather than something faithful. The model is not bad at images in general, as the two photographs show. **It is unreliable outside its training distribution, and it does not tell you when it is there.**" }] },
+
+    /* program:4 */ { t: "code", lang: "python", title: "Asking for one fact at a time (executed)", code: `for what, image in images.items():
+    for start in ("the colour of this is", "there are"): print(f"{what:18} {start:22} -> {caption(image, start)}")`,
+      out: `photo of a flower  the colour of this is  -> the colour of this is orange
+photo of a flower  there are              -> there are two flowers
+photo of a pagoda  the colour of this is  -> the colour of this is red
+photo of a pagoda  there are              -> there are many trees
+drawn red circle   the colour of this is  -> the colour of this is a black circle
+drawn red circle   there are              -> there are no circles` } /* end program:4 */,
+
+    { t: "callout", kind: "crit", title: "Ask for the fact you need, and then check that asking helps",
+      body: [{ t: "p", text: "A caption decides for itself what to mention. If you need the colour, ask for the colour: *\"the colour of this is\"* gives **orange** for the flowers and **red** for the pagoda. Beginning the sentence for the model is the simplest way to steer it. But look at the pagoda's second line: *\"there are\"* gives *many trees*, which is true and says nothing about the building. And on the drawn circle both questions fail. **A prompt can direct a model's attention; it cannot add an ability that the model lacks.** Test the questions you plan to use, on images like the ones you will have." }] },
 
     { t: "h2", n: "06", text: "When to build on a VLM", id: "when" },
 
@@ -123,10 +160,10 @@ EC.receiveLesson({
       ] },
 
     { t: "callout", kind: "tradeoff", title: "The failure mode is fluent wrongness",
-      body: [{ t: "p", text: "Every caption above was grammatical, confident and plausible. None was accurate. That is the characteristic VLM failure and it is much more dangerous than an obvious error, because nothing in the output signals low confidence — exactly the hallucination problem lesson 3.8 addressed with entailment checking. If a VLM's output feeds a decision, you need verification: ask the same question several ways and check for agreement, cross-check against a specialist model such as OCR or a detector, or keep a human in the loop. Treat a VLM as a strong prior about what an image probably contains, not as a measurement instrument." }] },
+      body: [{ t: "p", text: "All of those captions were grammatical, confident and plausible, and you could not tell the wrong ones from the right ones without seeing the image. That is the characteristic VLM failure and it is much more dangerous than an obvious error, because nothing in the output signals low confidence: exactly the hallucination problem lesson 3.8 addressed with entailment checking. If a VLM's output feeds a decision, you need verification: ask the same question several ways and check for agreement, cross-check against a specialist model such as OCR or a detector, or keep a human in the loop. Treat a VLM as a strong prior about what an image probably contains, not as a measurement instrument." }] },
 
     { t: "code", lang: "python", title: "A VLM, as two classes",
-      code: 'from transformers import AutoProcessor, LlavaForConditionalGeneration\n\nproc = AutoProcessor.from_pretrained("llava-hf/llava-1.5-7b-hf")\nmodel = LlavaForConditionalGeneration.from_pretrained(\n    "llava-hf/llava-1.5-7b-hf", torch_dtype=torch.float16)\n\ninputs = proc(images=image, text="USER: <image>\\nWhat is this? ASSISTANT:",\n              return_tensors="pt")\nout = model.generate(**inputs, max_new_tokens=64)\nproc.decode(out[0], skip_special_tokens=True)',
+      code: 'from transformers import AutoProcessor, LlavaForConditionalGeneration\n\nproc = AutoProcessor.from_pretrained("llava-hf/llava-1.5-7b-hf")\nmodel = LlavaForConditionalGeneration.from_pretrained(\n    "llava-hf/llava-1.5-7b-hf", dtype=torch.float16)\n\ninputs = proc(images=image, text="USER: <image>\\nWhat is this? ASSISTANT:",\n              return_tensors="pt")\nout = model.generate(**inputs, max_new_tokens=64)\nproc.decode(out[0], skip_special_tokens=True)',
       caption: "`<image>` in the prompt is a real token — the projected patches are substituted at its position." },
     { t: "p", text: "`AutoProcessor` is the detail worth knowing: **it bundles the image transform and the tokeniser into one object, because the two have to agree about the `<image>` placeholder** — how many visual tokens the projector will produce and where they go. Use a tokeniser alone and the placeholder is one token where the model expects 576, which fails as a shape error rather than as a bad answer. And the prompt template is model-specific: **LLaVA’s `USER:`/`ASSISTANT:` format is part of the checkpoint, not a convention.**" },
     { t: "code", lang: "python", title: "BLIP-2 in code, and the bridge that is the only thing trained",
@@ -135,7 +172,7 @@ from transformers import Blip2Processor, Blip2ForConditionalGeneration
 
 processor = Blip2Processor.from_pretrained("Salesforce/blip2-opt-2.7b")
 model = Blip2ForConditionalGeneration.from_pretrained(
-    "Salesforce/blip2-opt-2.7b", torch_dtype=torch.float16, device_map="auto")
+    "Salesforce/blip2-opt-2.7b", dtype=torch.float16, device_map="auto")
 
 # CAPTIONING: no prompt at all.
 inputs = processor(images=image, return_tensors="pt").to("cuda", torch.float16)
@@ -208,7 +245,6 @@ def text_image(text, size=(448, 120)):
 
 # ---- the exercise ----
 import os
-os.environ["HF_HUB_OFFLINE"] = "1"
 import torch
 from transformers import BlipForConditionalGeneration, BlipProcessor
 name = "Salesforce/blip-image-captioning-base"
@@ -268,13 +304,13 @@ text 'Total: $1,250.00'     -> caption: a white background with the words, ' the
 
   takeaways: [
     "Three patterns: dual encoder (similarity only), bridge to an LLM (VQA and chat), and native multimodal (trained jointly from the start).",
-    "LLaVA stage 1 trains 20,971,520 parameters — 0.2865% of the system — with both towers frozen.",
+    "LLaVA stage 1 trains only a 21-million-parameter projector, 0.30% of the system, with both towers frozen.",
     "That economics is why the design spread: inherit a contrastively-trained vision encoder and a pretrained LLM, learn only the map between them.",
     "The projector must land visual tokens in the region the LLM's weights expect; wrong scale means the LLM ignores the image and captions from its text prior.",
     "Stage 1 freezes the LLM to avoid catastrophic forgetting; Flamingo removes the risk entirely with a zero-initialised gate.",
-    "BLIP captioned a red circle as 'a white circle with a black dot', two blue squares as an icon with a logo, and black-and-red stripes as black and white.",
+    "BLIP captioned two photographs correctly and a drawn red circle as 'a white circle with a black dot on it', in equally fluent English.",
     "Each wrong caption was fluent and distributionally typical — the text prior dominating on out-of-distribution input.",
-    "The prefix 'there are' produced exactly 'there are two squares' from the same weights and pixels that had hallucinated a logo.",
+    "Asking for one fact ('the colour of this is') worked on the photographs and failed on the drawing: a prompt directs a model, it does not add an ability.",
     "A VLM's apparent capability is partly a property of how you ask — request the specific fact, not a caption.",
     "The characteristic failure is fluent wrongness with no confidence signal, so any decision-relevant output needs verification."
   ],
@@ -288,23 +324,23 @@ text 'Total: $1,250.00'     -> caption: a white background with the words, ' the
       options: ["It raises memory use", "Mis-scaled tokens get ignored", "It breaks the residual", "It causes gradient explosion"],
       answer: 1,
       why: "The LLM has never seen a visual token and will process whatever it is given. If the projected vectors do not sit where real token embeddings sit, attention and the FFN treat them as noise. The classic symptom is a loss that falls a little while the image contributes nothing — check the projected tokens' norm against real embeddings." },
-    { stem: "The same model captioned two blue squares as 'a blue square icon with the word s logo', then 'there are two squares'. What changed?",
-      options: ["The image was re-rendered", "The prefix framed it as counting", "The temperature was lowered", "A different checkpoint loaded"],
+    { stem: "BLIP named the colour of two photographs correctly and failed on a plain red circle, however it was asked. What is the best explanation?",
+      options: ["The drawing had too few pixels to see", "The drawing is unlike its training data", "The sampling temperature was too high", "The wrong checkpoint had been loaded"],
       answer: 1,
-      why: "Identical weights, identical pixels. Unconditional captioning is the hardest setting because nothing constrains the output, so a fluent distributionally-typical caption wins. Constraining the frame lets the visual evidence matter. If you need a specific fact from an image, ask for that fact rather than for a caption." },
+      why: "The same weights handled two photographs, so the model works. A flat shape on a white background is far from the web photographs it learned from, and there the language side fills in a typical caption. Rewording the question did not help, which is how you tell a missing ability from a badly asked question." },
     { stem: "What makes VLM errors particularly dangerous?",
       options: ["They are rare and hard to reproduce", "Fluent and confident, with no warning", "They only occur on synthetic images", "They crash downstream systems"],
       answer: 1,
-      why: "All three wrong captions were grammatical and distributionally typical — icons with logos and black-and-white stripes are common captions. That is the hallucination problem from lesson 3.8. Decision-relevant output needs verification: repeated questioning, cross-checks against specialist models, or a human in the loop." }
+      why: "The wrong caption was as grammatical as the right ones. That is the hallucination problem from lesson 3.8. Decision-relevant output needs verification: repeated questioning, cross-checks against specialist models, or a human in the loop." }
   ] },
 
   interview: { title: "Interview", sub: "Vision-language models", questions: [
     { level: "Core", q: "How is a vision-language model like LLaVA trained?",
       strong: "Two stages: align the projector with both towers frozen, then instruction-tune.",
-      answer: [{ t: "p", text: "Two stages. Stage one is feature alignment: freeze the vision encoder and freeze the LLM, and train only the projection between them on image-caption pairs. That's about 21 million parameters for a 1024-to-4096 MLP — I computed it at 0.2865% of the whole system against a 300M vision tower and a 7B LLM. The projector's job is to produce vectors that sit where the LLM's own token embeddings sit, so its existing attention and FFN weights treat them as meaningful input. Stage two is visual instruction tuning: unfreeze the LLM alongside the projector and train on conversational data with images, at a much lower learning rate. The reason for the split is catastrophic forgetting — training a 7B LLM directly on a few hundred thousand captions would narrow it and damage its language ability, so you teach the connector first. Flamingo takes a stronger approach to the same risk: its inserted cross-attention layers have a tanh gate initialised at zero, so at step zero the model is bit-identical to the original LLM. LLaVA's design won anyway, because leaving the LLM architecturally untouched means it inherits every serving optimisation and you can swap in a better base model by retraining only the projector." }] },
+      answer: [{ t: "p", text: "Two stages. Stage one is feature alignment: freeze the vision encoder and freeze the LLM, and train only the projection between them on image-caption pairs. That's about 21 million parameters for a 1024-to-4096 MLP — I computed it at 0.3% of the whole system against a 300M vision tower and a 7B LLM. The projector's job is to produce vectors that sit where the LLM's own token embeddings sit, so its existing attention and FFN weights treat them as meaningful input. Stage two is visual instruction tuning: unfreeze the LLM alongside the projector and train on conversational data with images, at a much lower learning rate. The reason for the split is catastrophic forgetting — training a 7B LLM directly on a few hundred thousand captions would narrow it and damage its language ability, so you teach the connector first. Flamingo takes a stronger approach to the same risk: its inserted cross-attention layers have a tanh gate initialised at zero, so at step zero the model is bit-identical to the original LLM. LLaVA's design won anyway, because leaving the LLM architecturally untouched means it inherits every serving optimisation and you can swap in a better base model by retraining only the projector." }] },
     { level: "Senior", q: "You are evaluating a VLM for production. What do you test?",
       strong: "The specific visual properties you depend on, with the prompting you will actually use.",
-      answer: [{ t: "p", text: "I'd test the properties my application depends on rather than a general benchmark, because VLM failures are structured and a good aggregate score hides them. Concretely: counting, spatial relations, reading text in images, and fine-grained within-category distinctions — those are the known weak areas, and they're weak because image captions rarely state them, so the training signal is thin. I'd also test with the exact prompting I plan to ship, because prompting changes capability substantially. I measured this directly: BLIP captioned two blue squares as 'a blue square icon with the word s logo' — wrong count, hallucinated logo — and then, given the prefix 'there are', produced 'there are two squares' from the same weights and the same pixels. Unconditional captioning is the hardest setting because nothing constrains the output, so a fluent distributionally-typical caption wins over an accurate one. The other thing I'd build into the evaluation is agreement testing: ask the same question several ways and measure how often the answers agree, because the characteristic failure mode is fluent, confident wrongness with no signal attached. If the model contradicts itself across phrasings, you know not to trust any single answer, and that's cheap to measure." }] },
+      answer: [{ t: "p", text: "I'd test the properties my application depends on rather than a general benchmark, because VLM failures are structured and a good aggregate score hides them. Concretely: counting, spatial relations, reading text in images, and fine-grained within-category distinctions — those are the known weak areas, and they're weak because image captions rarely state them, so the training signal is thin. I'd also test with the exact prompting I plan to ship, because prompting changes capability substantially. And I'd test on images like the ones I will have. I measured this directly: BLIP captioned two photographs correctly and then described a plain red circle as 'a white circle with a black dot on it', and asking directly for the colour didn't fix it. Outside the training distribution a fluent, typical caption wins over an accurate one. The other thing I'd build into the evaluation is agreement testing: ask the same question several ways and measure how often the answers agree, because the characteristic failure mode is fluent, confident wrongness with no signal attached. If the model contradicts itself across phrasings, you know not to trust any single answer, and that's cheap to measure." }] },
     { level: "Senior", q: "A VLM captions your images fluently but gets details wrong. What is happening and what do you do?",
       strong: "The text prior is dominating; constrain the task and verify against specialists.",
       answer: [{ t: "p", text: "What's happening is that the language prior is outweighing the visual evidence. The captions are fluent and distributionally typical — they're what a caption for an image like this usually says — rather than descriptions of the specific pixels. I saw this cleanly on synthetic shapes: a red circle captioned as 'a white circle with a black dot on it', black-and-red stripes as 'black and white'. It's the same mechanism I measured in summarisation, where BART hit a 100% copy rate on out-of-distribution input and fell back on what it knew rather than what it was given. It's worst when the image is far from the training distribution and when the task is unconstrained. Three things I'd do. First, constrain the task: ask a specific question instead of requesting a caption. The prefix 'there are' got me a correct count where free captioning didn't. Second, cross-check against specialists — OCR for text, an object detector for counting and position. A VLM is a strong prior about what an image probably contains, not a measurement instrument, and for anything measurable a dedicated model is both more accurate and cheaper. Third, if the domain is genuinely far from web imagery, fine-tune the projector on in-domain pairs, which is cheap since it's only about 21 million parameters, before concluding the model can't do the task." }] }

@@ -61,7 +61,7 @@ EC.receiveLesson({
           "Cannot reason about a specific pair",
           "Used for retrieval and zero-shot classification"
         ] },
-        { title: "Cross-attention — LLaVA, Flamingo", tone: "violet", items: [
+        { title: "Cross-attention — Flamingo, BLIP's decoder", tone: "violet", items: [
           "Modalities attend to each other",
           "Representation depends on the pair",
           "Must re-encode for every query",
@@ -75,13 +75,19 @@ EC.receiveLesson({
 
     { t: "h2", n: "03", text: "Where the models sit", id: "placing" },
 
-    {"kind": "trace", "title": "LLaVA has no cross-attention module and gets cross-attention anyway", "caption": "**It projects patches into the LLM's embedding space so they become ordinary tokens — and because self-attention then runs over text and visual tokens together, the *effect* is cross-modal attention in every layer.** So it achieves cross-attention fusion without a cross-attention module, which is why the architecture diagram is so much simpler than Flamingo's. The fusion point is the real axis: **CLIP has zero interaction, the bridges interact everywhere, and the bottlenecks interact through a fixed number of slots.**", "left": "model", "codeW": 140, "vars": ["fusion", "how"], "steps": [{"code": "CLIP", "state": ["late", "two towers, zero interaction"], "tone": "accent"}, {"code": "LLaVA", "state": ["cross-attention, implicitly", "visual tokens join self-attention"], "changed": [0, 1], "tone": "violet"}, {"code": "Flamingo", "state": ["cross-attention, explicitly", "gated layers, frozen towers"], "changed": [0, 1], "tone": "good"}, {"code": "Q-Former", "state": ["bottleneck", "32 learned queries"], "changed": [0, 1], "tone": "good"}, {"code": "Perceiver", "state": ["bottleneck", "a fixed latent array, any input"], "changed": [0, 1], "tone": "good"}], "t": "diagram", "id": "dg-7_1-03-1"},
+    {"kind": "trace", "title": "LLaVA has no cross-attention module and gets cross-attention anyway", "caption": "**It projects patches into the LLM's embedding space so they become ordinary tokens — and because self-attention then runs over text and visual tokens together, the *effect* is cross-modal attention in every layer.** So it is early fusion that has the effect of cross-attention without a cross-attention module, which is why the architecture diagram is so much simpler than Flamingo's. The fusion point is the real axis: **CLIP has zero interaction, the bridges interact everywhere, and the bottlenecks interact through a fixed number of slots.**", "left": "model", "codeW": 140, "vars": ["fusion", "how"], "steps": [{"code": "CLIP", "state": ["late", "two towers, zero interaction"], "tone": "accent"}, {"code": "LLaVA", "state": ["cross-attention, implicitly", "visual tokens join self-attention"], "changed": [0, 1], "tone": "violet"}, {"code": "Flamingo", "state": ["cross-attention, explicitly", "gated layers, frozen towers"], "changed": [0, 1], "tone": "good"}, {"code": "Q-Former", "state": ["bottleneck", "32 learned queries"], "changed": [0, 1], "tone": "good"}, {"code": "Perceiver", "state": ["bottleneck", "a fixed latent array, any input"], "changed": [0, 1], "tone": "good"}], "t": "diagram", "id": "dg-7_1-03-1"},
 
 
-    { t: "out", text:
-"CLIP        late fusion        two towers, zero interaction\nLLaVA       cross-attention    visual tokens share the LLM's self-attention\nFlamingo    cross-attention    gated layers between frozen towers\nQ-Former    bottleneck         32 learned queries compress the image\nPerceiver   bottleneck         fixed latent array, any input size" },
+    /* program:1 */ { t: "table", head: ["Model", "Where the modalities meet", "How"],
+      rows: [
+        ["CLIP", "late fusion", "two separate encoders; only the final vectors are compared"],
+        ["LLaVA", "early fusion, inside the language model", "projected image patches become tokens and share its self-attention"],
+        ["Flamingo", "cross-attention", "gated cross-attention layers inserted into a frozen language model"],
+        ["BLIP-2 (Q-Former)", "bottleneck", "32 learned queries read the image and pass on a short sequence"],
+        ["Perceiver", "bottleneck", "a fixed number of latent vectors reads an input of any size"]
+      ] } /* end program:1 */,
 
-    { t: "p", text: "LLaVA is worth a second look. It has no explicit cross-attention module — it projects patches into the LLM's embedding space so they become ordinary tokens. But because self-attention then runs over text and visual tokens together, the *effect* is cross-modal attention in every layer. It achieves cross-attention fusion without a cross-attention mechanism, which is why lesson 5.9 called it the approach that composes with everything." },
+    { t: "p", text: "LLaVA is worth a second look. It has no explicit cross-attention module — it projects patches into the LLM's embedding space so they become ordinary tokens. But because self-attention then runs over text and visual tokens together, the *effect* is cross-modal attention in every layer. By where the streams meet this is early fusion, since they share every layer of the language model. In effect it does the job of cross-attention with no extra module, which is why lesson 5.9 called it the approach that composes with everything." },
 
     { t: "h2", n: "04", text: "Bottleneck fusion", id: "bottleneck" },
 
@@ -159,7 +165,6 @@ def text_image(text, size=(448, 120)):
 
 # ---- the exercise ----
 import os
-os.environ["HF_HUB_OFFLINE"] = "1"
 import torch
 from transformers import CLIPModel, CLIPProcessor
 
@@ -216,7 +221,7 @@ CLIP prefers the correct relation`,
     "The hard part of multimodal is aligning representations, not processing each modality — tokenisation is the only architectural change.",
     "Four fusion points: early (shared encoder), late (separate encoders), cross-attention, and bottleneck (learned queries).",
     "The fusion point determines what the model can do: late fusion enables offline corpus embedding and dot-product retrieval; cross-attention makes representations pair-dependent and forbids it.",
-    "CLIP is late fusion with zero interaction between towers; LLaVA achieves cross-attention fusion without a cross-attention module, by putting visual tokens in the LLM's own self-attention stream.",
+    "CLIP is late fusion with zero interaction between towers; LLaVA is early fusion with the effect of cross-attention and no cross-attention module, by putting visual tokens in the LLM's own self-attention stream.",
     "Bottleneck fusion — Q-Former's 32 queries, Perceiver's 64 — decouples image cost from resolution, which is what makes multi-image and video feasible.",
     "The bottleneck's cost is explicit: whatever the fixed queries miss is gone, and fine detail is what a fixed-size summary loses first.",
     "Three alignment methods: contrastive (400M pairs, huge batches), projection (~21M trainable parameters), and joint training.",

@@ -81,14 +81,27 @@ EC.receiveLesson({
 
 
 
-    { t: "out", text: `  raw            '<b>Email</b> me at a@b.com or see https://x.co -- costs $30.50! Great…'
-  +unicode NFKD  '<b>Email</b> me at a@b.com or see https://x.co -- costs $30.50! Great...'
-  +html          ' Email  me at a@b.com or see https://x.co -- costs $30.50! Great...'
-  +urls          ' Email  me at a@b.com or see   -- costs $30.50! Great...'
-  +emails        ' Email  me at   or see   -- costs $30.50! Great...'
-  +lowercase     ' email  me at   or see   -- costs $30.50! great...'
-  +punctuation   ' email  me at   or see    costs 3050 great'
-  +whitespace    'email me at or see costs 3050 great'` },
+    /* program:1 */ { t: "code", lang: "python", title: "One text, one flag at a time (executed)", code: `import re, string, unicodedata
+text = "<b>Email</b> me at a@b.com or see https://x.co -- costs $30.50! Great…"
+steps = [("unicode NFKD", lambda t: unicodedata.normalize("NFKD", t)),
+         ("html", lambda t: re.sub(r"<[^>]+>", " ", t)),
+         ("urls", lambda t: re.sub(r"https?://\\S+|www\\.\\S+", " ", t)),
+         ("emails", lambda t: re.sub(r"\\S+@\\S+\\.\\S+", " ", t)),
+         ("lowercase", str.lower),
+         ("punctuation", lambda t: t.translate(str.maketrans("", "", string.punctuation))),
+         ("whitespace", lambda t: re.sub(r"\\s+", " ", t).strip())]
+print(f"{'raw':14s}{text!r}")
+for name, step in steps:
+    text = step(text)
+    print(f"{'+' + name:14s}{text!r}")`,
+      out: `raw           '<b>Email</b> me at a@b.com or see https://x.co -- costs $30.50! Great…'
++unicode NFKD '<b>Email</b> me at a@b.com or see https://x.co -- costs $30.50! Great...'
++html         ' Email  me at a@b.com or see https://x.co -- costs $30.50! Great...'
++urls         ' Email  me at a@b.com or see   -- costs $30.50! Great...'
++emails       ' Email  me at   or see   -- costs $30.50! Great...'
++lowercase    ' email  me at   or see   -- costs $30.50! great...'
++punctuation  ' email  me at   or see    costs 3050 great'
++whitespace   'email me at or see costs 3050 great'` } /* end program:1 */,
 
     { t: "callout", kind: "crit", title: "`$30.50` became `3050`",
       body: [{ t: "p", text: "Stripping punctuation removed the decimal point, so a price of thirty dollars fifty is now the number **3050** — off by a factor of a hundred, and indistinguishable from a genuine 3050. The same happens to dates (`2024-01-15` → `20240115`), version numbers, IP addresses and phone numbers. If numbers carry meaning in your corpus, either replace them with a placeholder token before stripping punctuation, or exclude `.` and `,` from the removal set. This is the sort of corruption that never raises an error and shows up as a model that is inexplicably bad at anything numeric." }] },
@@ -140,14 +153,19 @@ EC.receiveLesson({
 
 
 
-    { t: "out", text: `  word         porter     snowball
-  running      run        run
-  studies      studi      studi
-  better       better     better
-  generously   gener      generous
-  children     children   children
-  was          wa         was
-  mice         mice       mice` },
+    /* program:2 */ { t: "code", lang: "python", title: "Porter and Snowball on seven words (executed)", code: `from nltk.stem import PorterStemmer, SnowballStemmer
+porter, snowball = PorterStemmer(), SnowballStemmer("english")
+print(f"{'word':12s}{'porter':12s}{'snowball':12s}")
+for w in "running studies better generously children was mice".split():
+    print(f"{w:12s}{porter.stem(w):12s}{snowball.stem(w):12s}")`,
+      out: `word        porter      snowball    
+running     run         run         
+studies     studi       studi       
+better      better      better      
+generously  gener       generous    
+children    children    children    
+was         wa          was         
+mice        mice        mice` } /* end program:2 */,
 
     { t: "callout", kind: "insight", title: "A stemmer does not know any words",
       body: [{ t: "p", text: "`studies → studi` and `was → wa` are not words in any language — a stemmer chops suffixes by rule and has no dictionary to check against. That is fine if the only thing you need is for `studies` and `studying` to land on the same key, which is exactly what a search index needs. It is useless if a human will read the output. Two other failures are visible above: **irregular forms are untouched** (`children`, `mice`, `better` all pass through unchanged, because there is no suffix to strip), and Porter over-stems `generously` to `gener` where the newer Snowball correctly gives `generous`." }] },
@@ -170,14 +188,21 @@ EC.receiveLesson({
 
 
 
-    { t: "out", text: `  better     pos=a -> good
-  running    pos=v -> run
-  studies    pos=v -> study
-  children   pos=n -> child
-  mice       pos=n -> mouse
-  was        pos=v -> be
-  running    pos=n -> running   <- WRONG pos, wrong lemma
-  better     (no pos) -> better  <- defaults to noun` },
+    /* program:3 */ { t: "code", lang: "python", title: "WordNet lemmas, with and without the right part of speech (executed)", code: `import nltk
+nltk.download("wordnet", quiet=True)
+from nltk.stem import WordNetLemmatizer
+lemma = WordNetLemmatizer().lemmatize
+for word, pos in (("better", "a"), ("running", "v"), ("studies", "v"), ("children", "n"), ("mice", "n"), ("was", "v"), ("running", "n")):
+    print(f"{word:9s} pos={pos}    -> {lemma(word, pos=pos)}")
+print(f"{'better':9s} (no pos) -> {lemma('better')}     the default is noun")`,
+      out: `better    pos=a    -> good
+running   pos=v    -> run
+studies   pos=v    -> study
+children  pos=n    -> child
+mice      pos=n    -> mouse
+was       pos=v    -> be
+running   pos=n    -> running
+better    (no pos) -> better     the default is noun` } /* end program:3 */,
 
     { t: "p", text: "A lemmatiser has a dictionary, so it handles the irregulars a stemmer cannot: `children → child`, `mice → mouse`, `was → be`, and `better → good` when told it is an adjective. Every output is a real word." },
 

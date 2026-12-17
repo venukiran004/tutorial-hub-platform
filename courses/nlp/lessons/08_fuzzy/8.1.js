@@ -25,8 +25,11 @@ EC.receiveLesson({
 
     {"kind": "trace", "title": "Two families, and each one is blind to exactly what the other handles", "caption": "*“Jon Smith, 12 High St”* against *“John Smyth, 12 High Street”* — **there is no exact match to look up, so you need a score between 0 and 1 and a threshold above which you call it a match. Everything in this module is either a way to compute that score or a way to choose that threshold.** And the two families are complementary rather than competing: **edit distance handles typos and is blind to reordered words; set and vector methods handle reordering and are blind to typos inside a word.**", "left": "family", "codeW": 150, "vars": ["compares", "good at", "blind to"], "steps": [{"code": "edit distance", "state": ["characters, in order", "typos, OCR errors", "reordered words"], "tone": "good"}, {"code": "set / vector", "state": ["tokens, order ignored", "reordering, extra words", "typos inside a word"], "changed": [0, 1, 2], "tone": "good"}, {"code": "so", "state": ["each is blind to the other's strength", "-", "-"], "changed": [0, 1, 2], "tone": "violet"}], "t": "diagram", "id": "dg-8_1-01-0"},
 
-    { t: "out", text:
-"Two records say\n\n    \"Jon Smith, 12 High St\"\n    \"John Smyth, 12 High Street\"\n\nAre they the same person?" },
+    /* program:1 */ { t: "code", lang: "python", title: "Two records, compared in two ways (executed)", code: `a, b = "Jon Smith, 12 High St", "John Smyth, 12 High Street"
+print("identical:", a == b)
+print(f"edits to turn one into the other: {levenshtein(a, b)}   similarity {1 - levenshtein(a, b) / max(len(a), len(b)):.4f}")`,
+      out: `identical: False
+edits to turn one into the other: 6   similarity 0.7692` } /* end program:1 */,
 
     { t: "p", text: "There is no exact match to look up, so you need a **score** between 0 and 1 and a **threshold** above which you call it a match. Everything in this module is either a way to compute that score or a way to choose that threshold." },
 
@@ -52,83 +55,96 @@ EC.receiveLesson({
 
     { t: "h2", n: "03", text: "The matrix, filled", id: "matrix" },
 
-    {"kind": "trace", "title": "One cell checked by hand, and the diagonal wins at 1", "caption": "For row `k`, column `s`: **above gives 2, left gives 2, and the diagonal gives `d[0][0] + cost = 0 + 1 = 1` because `k ≠ s`** — so the minimum is 1, which is what the matrix says. **Every cell is the best of three neighbours, and the bottom-right cell is the answer for the whole pair: 3.** The three edits it found: **`kitten → sitten`, `sitten → sittin`, `sittin → sitting`** — two substitutions and an insert.", "left": "candidate", "codeW": 170, "vars": ["arithmetic", "value"], "steps": [{"code": "above (delete)", "state": ["d[0][1] + 1 = 1 + 1", "2"], "tone": "warn"}, {"code": "left (insert)", "state": ["d[1][0] + 1 = 1 + 1", "2"], "changed": [0, 1], "tone": "warn"}, {"code": "diagonal (substitute)", "state": ["d[0][0] + 1 = 0 + 1", "1"], "changed": [0, 1], "tone": "good", "note": "k != s, so cost 1"}, {"code": "minimum", "state": ["-", "1 - matches the matrix"], "changed": [0, 1], "tone": "violet"}, {"code": "bottom right", "state": ["the whole pair", "3"], "changed": [0, 1], "tone": "accent"}], "t": "diagram", "id": "dg-8_1-03-2"},
+    {"kind": "trace", "title": "One cell in detail, and the diagonal wins at 1", "caption": "For row `k`, column `s`: **above gives 2, left gives 2, and the diagonal gives `d[0][0] + cost = 0 + 1 = 1` because `k ≠ s`** — so the minimum is 1, which is what the matrix says. **Every cell is the best of three neighbours, and the bottom-right cell is the answer for the whole pair: 3.** The three edits it found: **`kitten → sitten`, `sitten → sittin`, `sittin → sitting`** — two substitutions and an insert.", "left": "candidate", "codeW": 170, "vars": ["arithmetic", "value"], "steps": [{"code": "above (delete)", "state": ["d[0][1] + 1 = 1 + 1", "2"], "tone": "warn"}, {"code": "left (insert)", "state": ["d[1][0] + 1 = 1 + 1", "2"], "changed": [0, 1], "tone": "warn"}, {"code": "diagonal (substitute)", "state": ["d[0][0] + 1 = 0 + 1", "1"], "changed": [0, 1], "tone": "good", "note": "k != s, so cost 1"}, {"code": "minimum", "state": ["-", "1 - matches the matrix"], "changed": [0, 1], "tone": "violet"}, {"code": "bottom right", "state": ["the whole pair", "3"], "changed": [0, 1], "tone": "accent"}], "t": "diagram", "id": "dg-8_1-03-2"},
 
-    { t: "out", text:
-"kitten -> sitting\n\n            \"\"    s    i    t    t    i    n    g\n   \"\"       0    1    2    3    4    5    6    7\n   k        1    1    2    3    4    5    6    7\n   i        2    2    1    2    3    4    5    6\n   t        3    3    2    1    2    3    4    5\n   t        4    4    3    2    1    2    3    4\n   e        5    5    4    3    2    2    3    4\n   n        6    6    5    4    3    3    2    3\n\n  answer: 3 (bottom right)" },
+    /* program:2 */ { t: "code", lang: "python", title: "The whole matrix for kitten and sitting (executed)", code: `def matrix(a, b):
+    d = [[i + j if i * j == 0 else 0 for j in range(len(b) + 1)] for i in range(len(a) + 1)]
+    for i in range(1, len(a) + 1):
+        for j in range(1, len(b) + 1):
+            d[i][j] = min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] != b[j - 1]))
+    return d
+d = matrix("kitten", "sitting")
+print("      " + "  ".join("-sitting"))
+for letter, row in zip("-kitten", d): print(f"  {letter}   " + "  ".join(map(str, row)))
+print("answer, bottom right:", d[-1][-1])`,
+      out: `      -  s  i  t  t  i  n  g
+  -   0  1  2  3  4  5  6  7
+  k   1  1  2  3  4  5  6  7
+  i   2  2  1  2  3  4  5  6
+  t   3  3  2  1  2  3  4  5
+  t   4  4  3  2  1  2  3  4
+  e   5  5  4  3  2  2  3  4
+  n   6  6  5  4  3  3  2  3
+answer, bottom right: 3` } /* end program:2 */,
 
-    { t: "out", text:
-"checking one cell by hand — row 'k', column 's'\n\n  above     d[0][1] + 1 = 1 + 1 = 2\n  left      d[1][0] + 1 = 1 + 1 = 2\n  diagonal  d[0][0] + cost = 0 + 1 = 1     ('k' != 's', so cost = 1)\n  minimum   -> 1                            matrix says 1" },
+    /* program:3 */ { t: "code", lang: "python", title: "One cell: row k, column s (executed)", code: `print(f"from above {d[0][1] + 1}, from the left {d[1][0] + 1}, diagonal {d[0][0] + ('k' != 's')}  ->  minimum {d[1][1]}")`,
+      out: `from above 2, from the left 2, diagonal 1  ->  minimum 1` } /* end program:3 */,
 
     { t: "p", text: "The three edits the matrix found: `kitten → sitten` (substitute k→s), `sitten → sittin` (substitute e→i), `sittin → sitting` (insert g). Every cell is the best of three neighbours, and the bottom-right cell is the answer for the whole pair." },
 
     { t: "h2", n: "04", text: "Implementing it", id: "implementation" },
 
-    {"kind": "trace", "title": "Three cases including the empty string, all matching the expected values", "caption": "The implementation reproduces all three: **`kitten`/`sitting` = 3, `flaw`/`lawn` = 2, and `''`/`'abc'` = 3.** The last is the one worth having in a test suite — **it exercises the boundary row the recurrence depends on**, and a version that initialises `d[0][j]` to zero instead of `j` passes the first two cases and fails only this one. **Which is the general shape of an edit-distance bug: the interior logic is easy and the base case is where it goes wrong.**", "left": "pair", "codeW": 190, "vars": ["distance", "reference"], "steps": [{"code": "'kitten' / 'sitting'", "state": ["3", "3 ok"], "tone": "good"}, {"code": "'flaw' / 'lawn'", "state": ["2", "2 ok"], "changed": [0, 1], "tone": "good"}, {"code": "'' / 'abc'", "state": ["3", "3 ok"], "changed": [0], "tone": "violet", "note": "exercises the base case"}], "t": "diagram", "id": "dg-8_1-04-3"},
+    {"kind": "trace", "title": "Three cases including the empty string, all matching the expected values", "caption": "The implementation gives the three known answers: **`kitten`/`sitting` = 3, `flaw`/`lawn` = 2, and `''`/`'abc'` = 3.** The last is the one worth having in a test suite: **it exercises the boundary row the recurrence depends on**, and a version that initialises `d[0][j]` to zero instead of `j` fails it. **Test the empty string whenever you write a dynamic programme over two sequences.**", "left": "pair", "codeW": 190, "vars": ["distance", "reference"], "steps": [{"code": "'kitten' / 'sitting'", "state": ["3", "3 ok"], "tone": "good"}, {"code": "'flaw' / 'lawn'", "state": ["2", "2 ok"], "changed": [0, 1], "tone": "good"}, {"code": "'' / 'abc'", "state": ["3", "3 ok"], "changed": [0], "tone": "violet", "note": "exercises the base case"}], "t": "diagram", "id": "dg-8_1-04-3"},
 
     { t: "code", lang: "python", title: "two rows, not a full matrix", code:
 "def levenshtein(a, b):\n    \"\"\"Two rows instead of the full matrix: O(min(m, n)) memory.\"\"\"\n    prev = list(range(len(b) + 1))          # the \"\" row: 0, 1, 2, ...\n    for i, ca in enumerate(a, 1):\n        cur = [i]                           # the \"\" column\n        for j, cb in enumerate(b, 1):\n            cur.append(min(\n                prev[j] + 1,                # delete\n                cur[j - 1] + 1,             # insert\n                prev[j - 1] + (ca != cb),   # substitute; True is 1\n            ))\n        prev = cur\n    return prev[-1]",
       caption: "Each row depends only on the previous one, so the full matrix is never needed — memory drops from O(m·n) to O(min(m,n)). Time stays O(m·n)." },
 
-    { t: "out", text:
-"levenshtein('kitten', 'sitting') = 3    expected 3    ok\nlevenshtein('flaw',   'lawn')    = 2    expected 2    ok\nlevenshtein('',       'abc')     = 3    expected 3    ok" },
+    /* program:after:two rows, not a full matrix */ { t: "code", lang: "python", title: "Three checks (executed)", code: `for a, b in (("kitten", "sitting"), ("flaw", "lawn"), ("", "abc")): print(f"levenshtein({a!r}, {b!r}) = {levenshtein(a, b)}")`,
+      out: `levenshtein('kitten', 'sitting') = 3
+levenshtein('flaw', 'lawn') = 2
+levenshtein('', 'abc') = 3` } /* end program:after:two rows, not a full matrix */,
 
     { t: "callout", kind: "insight", title: "O(m·n) is why blocking exists",
-      body: [{ t: "p", text: "Every comparison costs the product of the two string lengths. That is fine for one pair and ruinous at scale: comparing a million records pairwise is 5 × 10¹¹ comparisons, which lesson 8.5 computes at roughly **15 years** at ten thousand per second. The response is not a faster edit-distance implementation — it is to **not compare most pairs at all**, which is what blocking does. Recognising that the algorithm's cost forces an architectural decision is the important part." }] },
+      body: [{ t: "p", text: "Every comparison costs the product of the two string lengths. That is fine for one pair and ruinous at scale: comparing a million records pairwise is 5 × 10¹¹ comparisons, which lesson 8.5 computes at roughly **1.6 years** at ten thousand per second. The response is not a faster edit-distance implementation — it is to **not compare most pairs at all**, which is what blocking does. Recognising that the algorithm's cost forces an architectural decision is the important part." }] },
 
     { t: "h2", n: "05", text: "Damerau-Levenshtein", id: "damerau" },
 
-    {"kind": "trace", "title": "A transposition costs 2 under Levenshtein and 1 under Damerau", "caption": "**Levenshtein has three operations; Damerau adds a fourth — transposition of two adjacent characters, at a cost of 1.** The three cases it fixes are all the same keyboard event: **`ca`/`ac`, `teh`/`the` — the classic typo — and `Smith`/`Smtih`.** All three drop from 2 to 1. And the last row is the control: **`kitten`/`sitting` is 3 either way, because there is no transposition in it** — so Damerau is strictly a refinement rather than a different metric.", "left": "pair", "codeW": 160, "vars": ["Levenshtein", "Damerau", "why"], "steps": [{"code": "'ca' / 'ac'", "state": ["2", "1", "one transposition"], "tone": "good"}, {"code": "'teh' / 'the'", "state": ["2", "1", "the classic typo"], "changed": [2], "tone": "good"}, {"code": "'Smith' / 'Smtih'", "state": ["2", "1", "adjacent swap"], "changed": [2], "tone": "good"}, {"code": "'kitten' / 'sitting'", "state": ["3", "3", "no transposition"], "changed": [0, 1, 2], "tone": "accent"}], "t": "diagram", "id": "dg-8_1-05-4"},
+    {"kind": "trace", "title": "A transposition costs 2 under Levenshtein and 1 under Damerau", "caption": "**Levenshtein has three operations; Damerau adds a fourth, the transposition of two adjacent characters, at a cost of 1.** The three cases it fixes are all the same keyboard event: **`ca`/`ac`, `teh`/`the` and `Smith`/`Smtih`.** All three drop from 2 to 1. And the last row is the control: **`kitten`/`sitting` is 3 either way, because there is no transposition in it.**", "left": "pair", "codeW": 160, "vars": ["Levenshtein", "Damerau", "why"], "steps": [{"code": "'ca' / 'ac'", "state": ["2", "1", "one transposition"], "tone": "good"}, {"code": "'teh' / 'the'", "state": ["2", "1", "the classic typo"], "changed": [2], "tone": "good"}, {"code": "'Smith' / 'Smtih'", "state": ["2", "1", "adjacent swap"], "changed": [2], "tone": "good"}, {"code": "'kitten' / 'sitting'", "state": ["3", "3", "no transposition"], "changed": [0, 1, 2], "tone": "accent"}], "t": "diagram", "id": "dg-8_1-05-4"},
 
     { t: "p", text: "Levenshtein has three operations. Damerau adds a fourth: **transposition** of two adjacent characters, at a cost of 1." },
 
-    { t: "out", text:
-"pair                  Levenshtein    Damerau    why\n'ca' / 'ac'                2            1        one transposition\n'teh' / 'the'              2            1        the classic typo\n'Smith' / 'Smtih'          2            1        adjacent swap\n'kitten' / 'sitting'       3            3        no transposition here" },
+    /* program:4 */ { t: "code", lang: "python", title: "With and without transpositions (executed)", code: `from rapidfuzz.distance import OSA, DamerauLevenshtein, Levenshtein
+for a, b in (("ca", "ac"), ("teh", "the"), ("Smith", "Smtih"), ("kitten", "sitting"), ("ca", "abc")):
+    print(f"{a + ' / ' + b:18} Levenshtein {Levenshtein.distance(a, b)}   adjacent swaps allowed {OSA.distance(a, b)}   full Damerau {DamerauLevenshtein.distance(a, b)}")`,
+      out: `ca / ac            Levenshtein 2   adjacent swaps allowed 1   full Damerau 1
+teh / the          Levenshtein 2   adjacent swaps allowed 1   full Damerau 1
+Smith / Smtih      Levenshtein 2   adjacent swaps allowed 1   full Damerau 1
+kitten / sitting   Levenshtein 3   adjacent swaps allowed 3   full Damerau 3
+ca / abc           Levenshtein 3   adjacent swaps allowed 3   full Damerau 2` } /* end program:4 */,
 
-    { t: "callout", kind: "insight", title: "Keyboard typos are overwhelmingly transpositions",
+    { t: "callout", kind: "insight", title: "Swapped letters are a common typing error",
       body: [{ t: "p", text: "To Levenshtein, swapping two adjacent letters is **two** substitutions — it has no concept of a swap. To Damerau it is one edit. That matters because transposition is one of the most common human typing errors: `teh` for `the`, `Smtih` for `Smith`. If your data comes from human typing, Damerau's extra operation matches the actual error distribution, and using plain Levenshtein systematically over-penalises exactly the mistakes people make most. If your data comes from OCR, substitutions dominate instead and the distinction matters less." }] },
 
     { t: "code", lang: "python", title: "The transposition case", code:
 "# inside the usual double loop, after computing d[i][j] the normal way:\nif i > 1 and j > 1 and a[i-1] == b[j-2] and a[i-2] == b[j-1]:\n    d[i][j] = min(d[i][j], d[i-2][j-2] + 1)      # transposition",
-      caption: "This is *optimal string alignment* — it forbids editing a substring twice. True Damerau-Levenshtein allows it and is more complex; the OSA variant is what almost every library implements." },
+      caption: "This is *optimal string alignment* (OSA): it forbids editing the same piece of text twice. True Damerau-Levenshtein allows that and is more complex. The last line of the output above shows the difference: `ca` to `abc` costs 3 with OSA and 2 with the full version. RapidFuzz has both, as `OSA` and `DamerauLevenshtein`, so check which one your library means." },
 
     { t: "h2", n: "06", text: "From distance to similarity", id: "similarity" },
 
-    {"kind": "trace", "title": "The reordered pair scores 0.0909, which is worse than two unrelated names", "caption": "**Dividing by the longer length bounds the result in [0, 1] and makes scores comparable across lengths — a distance of 2 means something very different on a 4-character string than on a 40-character one.** Then the failure the whole module exists for: **`'John Smith'`/`'Jon Smyth'` scores 0.8000 with two typos, and `'John Smith'`/`'Smith, John'` scores 0.0909 for being the same name reordered.** Edit distance is not slightly wrong about reordering — **it rates a reordering as almost maximally different.**", "left": "pair", "codeW": 190, "vars": ["distance", "similarity"], "steps": [{"code": "'John Smith' / 'Jon Smyth'", "state": ["2", "0.8000"], "tone": "good", "note": "two typos"}, {"code": "'Acme Corp Ltd' / 'Ltd Acme Corp'", "state": ["8", "0.3846"], "changed": [0, 1], "tone": "crit"}, {"code": "'John Smith' / 'Smith, John'", "state": ["10", "0.0909"], "changed": [0, 1], "tone": "crit", "note": "the same name"}], "t": "diagram", "id": "dg-8_1-06-5"},
+    {"kind": "trace", "title": "The reordered pair scores 0.0909, far below the misspelt one", "caption": "**Dividing by the longer length bounds the result in [0, 1] and makes scores comparable across lengths — a distance of 2 means something very different on a 4-character string than on a 40-character one.** Then the failure the whole module exists for: **`'John Smith'`/`'Jon Smyth'` scores 0.8000 with two typos, and `'John Smith'`/`'Smith, John'` scores 0.0909 for being the same name reordered.** Edit distance is not slightly wrong about reordering — **it rates a reordering as almost maximally different.**", "left": "pair", "codeW": 190, "vars": ["distance", "similarity"], "steps": [{"code": "'John Smith' / 'Jon Smyth'", "state": ["2", "0.8000"], "tone": "good", "note": "two typos"}, {"code": "'Acme Corp Ltd' / 'Ltd Acme Corp'", "state": ["8", "0.3846"], "changed": [0, 1], "tone": "crit"}, {"code": "'John Smith' / 'Smith, John'", "state": ["10", "0.0909"], "changed": [0, 1], "tone": "crit", "note": "the same name"}], "t": "diagram", "id": "dg-8_1-06-5"},
 
     { t: "math", tex: "\\text{similarity} = 1 - \\frac{\\text{distance}}{\\max(|a|, |b|)}" },
 
     { t: "p", text: "Dividing by the longer length bounds the result in [0, 1] and makes scores comparable across strings of different lengths — a distance of 2 means something very different on a 4-character string than on a 40-character one." },
 
-    { t: "out", text:
-"pair                                     Levenshtein    similarity\n'John Smith' / 'Smith, John'                 10            0.0909\n'John Smith' / 'Jon Smyth'                    2            0.8000\n'Acme Corp Ltd' / 'Ltd Acme Corp'             8            0.3846" },
+    /* program:5 */ { t: "code", lang: "python", title: "The same formula on three pairs (executed)", code: `for a, b in (("John Smith", "Smith, John"), ("John Smith", "Jon Smyth"), ("Acme Corp Ltd", "Ltd Acme Corp")):
+    n = levenshtein(a, b); print(f"{a + ' / ' + b:32} distance {n:2}   similarity {1 - n / max(len(a), len(b)):.4f}")`,
+      out: `John Smith / Smith, John         distance 10   similarity 0.0909
+John Smith / Jon Smyth           distance  2   similarity 0.8000
+Acme Corp Ltd / Ltd Acme Corp    distance  8   similarity 0.3846` } /* end program:5 */,
 
     { t: "callout", kind: "crit", title: "The same person scores 0.0909 and the typo pair scores 0.8000",
       body: [{ t: "p", text: "`\"John Smith\"` and `\"Smith, John\"` are certainly the same person and score **0.0909** — below almost any threshold you would set. `\"John Smith\"` and `\"Jon Smyth\"` might well be different people and score **0.8000**. Reordering moves every character, so edit distance sees a near-total rewrite; a misspelling moves two. There is no threshold that fixes this, because the ordering is wrong rather than the scale. Reordered company names — `\"Acme Corp Ltd\"` against `\"Ltd Acme Corp\"` at 0.3846 — fail the same way, and in real corporate data that reordering is common." }] },
 
     { t: "code", lang: "python", title: "The RapidFuzz distance module, and the four metrics it keeps apart",
-      code: `from rapidfuzz.distance import Levenshtein, DamerauLevenshtein, Hamming, Indel
-
-a, b = "recieve", "receive"          # a single transposition
-
-Levenshtein.distance(a, b)            # 2 -- one delete plus one insert
-DamerauLevenshtein.distance(a, b)     # 1 -- one transposition
-Hamming.distance("karolin", "kathrin")        # 3 -- same length only
-Indel.distance(a, b)                  # 2 -- insertions and deletions, no substitution
-
-# NORMALISED FORMS, which are what a threshold should be set on:
-Levenshtein.normalized_similarity(a, b)        # 0.857, in 0..1
-DamerauLevenshtein.normalized_similarity(a, b) # 0.929
-
-# WEIGHTS: Levenshtein takes (insert, delete, replace) costs, and setting
-# replace to 2 turns it into Indel -- which is what the ratio in
-# rapidfuzz.fuzz is built on, and the reason fuzz.ratio and
-# Levenshtein.normalized_similarity disagree on the same pair.
-Levenshtein.distance(a, b, weights=(1, 1, 2))  # 2
-
-# score_cutoff stops the computation early once the distance exceeds it, which
-# is most of the speed when screening one string against a million:
-Levenshtein.distance(a, b, score_cutoff=1)     # returns 2 immediately`,
+      code: "from rapidfuzz.distance import DamerauLevenshtein, Hamming, Indel, Levenshtein\n\na, b = \"recieve\", \"receive\"          # two neighbouring letters swapped\nprint(\"Levenshtein        \", Levenshtein.distance(a, b))          # two substitutions\nprint(\"Damerau-Levenshtein\", DamerauLevenshtein.distance(a, b))   # one swap\nprint(\"Indel              \", Indel.distance(a, b))                # insert and delete only\nprint(\"Hamming            \", Hamming.distance(\"karolin\", \"kathrin\"), \"(same length only)\")\n\n# NORMALISED FORMS, which are what a threshold should be set on:\nprint(f\"similarity: Levenshtein {Levenshtein.normalized_similarity(a, b):.3f}, \"\n      f\"Damerau {DamerauLevenshtein.normalized_similarity(a, b):.3f}, \"\n      f\"Indel {Indel.normalized_similarity(a, b):.3f}\")\n\n# WEIGHTS are (insert, delete, replace). With replace = 2 Levenshtein becomes\n# Indel, which is what fuzz.ratio is built on. That is why fuzz.ratio and\n# Levenshtein.normalized_similarity disagree on the same pair.\nprint(\"weights (1, 1, 2):\", Levenshtein.distance(a, b, weights=(1, 1, 2)))\n\n# score_cutoff stops early once the distance is too large, and returns\n# cutoff + 1. That saves most of the work when you screen a million strings.\nprint(\"cutoff 1:\", Levenshtein.distance(\"kitten\", \"sitting\", score_cutoff=1))", out: `Levenshtein         2
+Damerau-Levenshtein 1
+Indel               2
+Hamming             3 (same length only)
+similarity: Levenshtein 0.714, Damerau 0.857, Indel 0.857
+weights (1, 1, 2): 2
+cutoff 1: 2`,
       caption: "**`recieve` against `receive` is the whole argument for Damerau-Levenshtein: one transposition, scored as 2 by Levenshtein and 1 by Damerau.** Typed human text is full of transpositions, so the distinction changes real match rates — and `Indel`, which forbids substitution entirely, is what `fuzz.ratio` is built on, which explains why the two families give different numbers for the same pair." },
     { t: "p", text: "**`score_cutoff` is where the speed comes from when screening at scale:** the computation abandons a pair as soon as the distance exceeds the threshold, so a million comparisons against a cutoff of 2 cost far less than a million full distances. Set thresholds on the normalised forms rather than on raw edit counts, or the same cutoff means something different for a postcode and for a company name." },
 
@@ -277,7 +293,7 @@ best threshold 0.85 classifies 20/30 pairs correctly
   interview: { title: "Interview", sub: "Edit distance", questions: [
     { level: "Core", q: "How does Levenshtein distance work?",
       strong: "Dynamic programming over a matrix where each cell is the best of three neighbours.",
-      answer: [{ t: "p", text: "It's the minimum number of single-character insertions, deletions or substitutions to turn one string into another, computed by dynamic programming. Build a matrix where cell i,j is the distance between the first i characters of one string and the first j of the other. The first row and column are just 0, 1, 2 and so on, since turning a string into an empty one costs one delete per character. Then each interior cell is the minimum of three options: the cell above plus one for a delete, the cell to the left plus one for an insert, and the diagonal plus zero or one depending on whether the characters match. The bottom-right cell is the answer — kitten to sitting is 3, which you can verify by hand. In practice you don't build the whole matrix: each row only depends on the previous one, so two rows give O of min m n memory while time stays O of m times n. That time complexity is the thing that actually shapes system design, because comparing a million records pairwise is about 5 times 10 to the 11 comparisons, roughly 15 years at ten thousand per second. The answer isn't a faster implementation, it's blocking — not comparing most pairs at all." }] },
+      answer: [{ t: "p", text: "It's the minimum number of single-character insertions, deletions or substitutions to turn one string into another, computed by dynamic programming. Build a matrix where cell i,j is the distance between the first i characters of one string and the first j of the other. The first row and column are just 0, 1, 2 and so on, since turning a string into an empty one costs one delete per character. Then each interior cell is the minimum of three options: the cell above plus one for a delete, the cell to the left plus one for an insert, and the diagonal plus zero or one depending on whether the characters match. The bottom-right cell is the answer — kitten to sitting is 3, which you can verify by hand. In practice you don't build the whole matrix: each row only depends on the previous one, so two rows give O of min m n memory while time stays O of m times n. That time complexity is the thing that actually shapes system design, because comparing a million records pairwise is about 5 times 10 to the 11 comparisons, roughly 1.6 years at ten thousand per second. The answer isn't a faster implementation, it's blocking — not comparing most pairs at all." }] },
     { level: "Senior", q: "When is edit distance the wrong tool?",
       strong: "Whenever tokens can be reordered — it scores the same person at 0.09.",
       answer: [{ t: "p", text: "Whenever word order can vary, which in record matching is constantly. I measured this: 'John Smith' against 'Smith, John' — definitely the same person — scores 0.0909 on normalised edit similarity, while 'John Smith' against 'Jon Smyth' — possibly different people — scores 0.8000. The ordering is exactly backwards, and no threshold fixes it because the problem isn't calibration, it's that the metric compares characters in sequence. A misspelling moves two characters; a reordering moves nearly all of them, so edit distance sees a near-total rewrite. The same thing happens with company names — 'Acme Corp Ltd' against 'Ltd Acme Corp' scores 0.3846 — and that reordering is common in real corporate registries. So the rule I'd apply is: if the fields are single tokens or fixed-order strings, like a postcode or a product code, edit distance is right and handles the OCR and typing errors you actually get. If the fields are multi-token and order can vary — names, addresses, company names — you need a set or vector method, or better, several scores combined. The families fail on disjoint cases, so combining them is what production systems do." }] },

@@ -60,23 +60,31 @@ EC.receiveLesson({
 
 
 
-    { t: "out", text: `  token       O        B-PER    I-PER
-  met         2.00     -1.00    -1.00
-  Steve       -1.00    1.40     1.50
-  Jobs        -1.00    0.90     1.10
-  yesterday   1.80     -1.00    0.20` },
+    /* program:1 */ { t: "code", lang: "python", title: "One score per word and tag (executed)", code: `import numpy as np
+words, tags = ["met", "Steve", "Jobs", "yesterday"], ["O", "B-PER", "I-PER"]
+E = np.array([[2.0, -1.0, -1.0], [-1.0, 1.4, 1.5], [-1.0, 0.9, 1.1], [1.8, -1.0, 0.2]])
+print("           " + "".join(f"{t:>8s}" for t in tags))
+for w, row in zip(words, E): print(f"{w:11s}" + "".join(f"{s:8.2f}" for s in row))`,
+      out: `                  O   B-PER   I-PER
+met            2.00   -1.00   -1.00
+Steve         -1.00    1.40    1.50
+Jobs          -1.00    0.90    1.10
+yesterday      1.80   -1.00    0.20` } /* end program:1 */,
 
     { t: "p", text: "These are the raw per-token scores an encoder produces before any structure is imposed. At *Steve* the model slightly prefers `I-PER` (1.50) over `B-PER` (1.40) — a difference of 0.1, which is well within the noise of any real model." },
 
-    { t: "out", text: `  greedy path : ['O', 'I-PER', 'I-PER', 'O']
-  invalid transitions emitted: [('O', 'I-PER')]` },
+    /* program:2 */ { t: "code", lang: "python", title: "Take the best tag for each word (executed)", code: `greedy = [tags[i] for i in E.argmax(1)]
+print("greedy:", greedy)
+print("invalid:", [(a, b) for a, b in zip(["O"] + greedy, greedy) if b == "I-PER" and a == "O"])`,
+      out: `greedy: ['O', 'I-PER', 'I-PER', 'O']
+invalid: [('O', 'I-PER')]` } /* end program:2 */,
 
     { t: "callout", kind: "crit", title: "`I-PER` following `O` is not unlikely — it is meaningless",
       body: [{ t: "p", text: "Greedy decoding takes the argmax at each position independently, so a 0.1 preference at one token produces a tag sequence that **cannot be decoded into spans at all**: the entity continues before it starts. Nothing in the per-token objective couples adjacent decisions, so the classifier has no way to know this. Lesson 1.7 counted six of twenty-five transitions as structurally invalid in a two-type scheme; greedy decoding will emit them whenever the local scores happen to favour it, which on real data is often." }] },
 
     { t: "h2", n: "03", text: "Viterbi", id: "viterbi" },
 
-    {"kind": "trace", "title": "Exact, not a heuristic, and 10^157 sequences become 136,900 updates", "caption": "Each cell holds **the best score of any path ending in that tag**, so the invalid `O → I-PER` move is scored at −∞ rather than pruned — **no valid path is ever discarded, which is why Viterbi is exact and not a search heuristic.** The result flips the decode: **`O B-PER I-PER O` at 8.80 against greedy's path at −999999991.70.** And the cost is `O(T·K²)` against `O(K^T)` — **at 100 tokens and 37 tags, 136,900 cell updates against 10^157 sequences.**", "left": "token", "codeW": 140, "vars": ["O", "B-PER", "I-PER"], "steps": [{"code": "met", "state": ["2.60", "-0.60", "-inf"], "tone": "good", "note": "-inf = unreachable"}, {"code": "Steve", "state": ["2.10", "4.30", "2.10"], "changed": [0, 1, 2], "tone": "good"}, {"code": "Jobs", "state": ["3.50", "4.70", "6.60"], "changed": [0, 1, 2], "tone": "good"}, {"code": "yesterday", "state": ["8.80", "5.20", "7.70"], "changed": [0, 1, 2], "tone": "violet", "note": "best total 8.80"}, {"code": "path", "state": ["O B-PER I-PER O", "-", "-"], "tone": "good"}], "t": "diagram", "id": "dg-2_5-03-2"},
+    {"kind": "trace", "title": "Exact, not a heuristic, and 10^157 sequences become 136,900 updates", "caption": "Each cell holds **the best score of any path ending in that tag**, so the invalid `O → I-PER` move is scored at −∞ rather than pruned. **No valid path is ever discarded, which is why Viterbi is exact and not a search heuristic.** The result changes the answer: **`O B-PER I-PER O` scores 8.70, and the greedy path scores −∞.** The cost is `O(T·K²)` against `O(K^T)`: **at 100 tokens and 37 tags, 136,900 cell updates against 10^157 sequences.**", "left": "token", "codeW": 140, "vars": ["O", "B-PER", "I-PER"], "steps": [{"code": "met", "state": ["2.60", "-0.60", "-inf"], "tone": "good", "note": "-inf = unreachable"}, {"code": "Steve", "state": ["2.10", "4.20", "2.10"], "changed": [0, 1, 2], "tone": "good"}, {"code": "Jobs", "state": ["3.40", "4.60", "6.50"], "changed": [0, 1, 2], "tone": "good"}, {"code": "yesterday", "state": ["8.70", "5.60", "7.50"], "changed": [0, 1, 2], "tone": "violet", "note": "best total 8.70"}, {"code": "path", "state": ["O B-PER I-PER O", "-", "-"], "tone": "good"}], "t": "diagram", "id": "dg-2_5-03-2"},
 
 
 
@@ -91,26 +99,44 @@ EC.receiveLesson({
 
     { t: "math", tex: "\\delta_t(k) = \\max_{j} \\big[\\delta_{t-1}(j) + T_{j,k}\\big] + E_t(k)" },
 
-    { t: "out", text: `  dp table (best score of any path ENDING in each tag):
-  token       O          B-PER      I-PER
-  met         2.60       -0.60      -inf
-  Steve       2.10       4.30       2.10
-  Jobs        3.50       4.70       6.60
-  yesterday   8.80       5.20       7.70
-
-  viterbi path : ['O', 'B-PER', 'I-PER', 'O']
-  greedy path  : ['O', 'I-PER', 'I-PER', 'O']
-  best total score: 8.80
-  greedy total score: -999999991.70` },
+    /* program:3 */ { t: "code", lang: "python", title: "Viterbi: the best whole sequence (executed)", code: `T = np.array([[0.5, 0.2, -np.inf],       # from O:      to O, B-PER, I-PER
+              [0.2, -0.5, 1.2],          # from B-PER
+              [0.4, 0.1, 0.8]])          # from I-PER
+start = np.array([0.6, 0.4, -np.inf])
+def viterbi(E):
+    score, back = start + E[0], []
+    table = [score]
+    for e in E[1:]:
+        total = score[:, None] + T               # (previous tag, next tag)
+        back.append(total.argmax(0))
+        score = total.max(0) + e
+        table.append(score)
+    path = [int(score.argmax())]
+    for b in back[::-1]: path.append(int(b[path[-1]]))
+    return path[::-1], np.array(table)
+path, table = viterbi(E)
+for w, row in zip(words, table): print(f"{w:11s}" + "".join(f"{s:8.2f}" for s in row))
+def total(p): return start[p[0]] + E[range(4), p].sum() + sum(T[a, b] for a, b in zip(p, p[1:]))
+print("viterbi:", [tags[i] for i in path], f"score {total(path):.2f}")
+print("greedy :", greedy, f"score {total(list(E.argmax(1))):.2f}")`,
+      out: `met            2.60   -0.60    -inf
+Steve          2.10    4.20    2.10
+Jobs           3.40    4.60    6.50
+yesterday      8.70    5.60    7.50
+viterbi: ['O', 'B-PER', 'I-PER', 'O'] score 8.70
+greedy : ['O', 'I-PER', 'I-PER', 'O'] score -inf` } /* end program:3 */,
 
     { t: "callout", kind: "insight", title: "Viterbi accepted a worse local score to unlock a better transition",
-      body: [{ t: "p", text: "At *Steve*, Viterbi chose `B-PER` with an emission of 1.40 rather than `I-PER` at 1.50 — a locally worse choice. It did so because `B-PER → I-PER` is a strong transition (+1.2) while `I-PER` after `O` is forbidden, so the `B-PER` path scores far better once *Jobs* is reached. The final totals make the gap absolute: **8.80 against −1e9**, because the greedy path contains a transition with an effectively infinite penalty. The `-inf` in the first row of the dp table is the same constraint: no path can begin with `I-PER`." }] },
+      body: [{ t: "p", text: "At *Steve*, Viterbi chose `B-PER` with an emission of 1.40 rather than `I-PER` at 1.50, a locally worse choice. It did so because `B-PER → I-PER` is a strong transition (+1.2) while `I-PER` after `O` is forbidden, so the `B-PER` path scores far better once *Jobs* is reached. The final totals are **8.70 against −∞**, because the greedy path contains a forbidden transition. The `-inf` in the first row of the table is the same constraint: no path can begin with `I-PER`." }] },
 
     { t: "p", text: "The algorithm is the same forward dynamic program as CTC in speech, and the same one as the n-gram lattice — fill a table where each cell holds the best score of any path ending in that state, keep a back-pointer, and read the path off at the end. It is **exact**, not a heuristic search: no valid path is pruned, they are just scored in a way that reuses shared prefixes." },
 
-    { t: "out", text: `  T= 10 tokens, K= 9 tags: viterbi    810 cell-updates, brute force K^T = 10^10
-  T= 50 tokens, K= 9 tags: viterbi   4050 cell-updates, brute force K^T = 10^48
-  T=100 tokens, K=37 tags: viterbi 136900 cell-updates, brute force K^T = 10^157` },
+    /* program:4 */ { t: "code", lang: "python", title: "The size of the search (executed)", code: `import math
+for length, k in ((10, 9), (50, 9), (100, 37)):
+    print(f"{length:3d} words, {k:2d} tags: Viterbi {length * k * k:7,} updates; trying every sequence 10^{length * math.log10(k):.0f}")`,
+      out: ` 10 words,  9 tags: Viterbi     810 updates; trying every sequence 10^10
+ 50 words,  9 tags: Viterbi   4,050 updates; trying every sequence 10^48
+100 words, 37 tags: Viterbi 136,900 updates; trying every sequence 10^157` } /* end program:4 */,
 
     { t: "p", text: "`O(T·K²)` against `O(K^T)`. At a hundred tokens and a 37-tag scheme — nine entity types in BIOES — enumeration is `10^157` sequences and Viterbi is 136,900 cell updates. That is the difference between impossible and instant." },
 
@@ -129,12 +155,14 @@ EC.receiveLesson({
 
 
 
-    { t: "out", text: `  "Book a flight from New York to London on Friday"
-  intent: book_flight
-  slots:
-    origin:      New York
-    destination: London
-    date:        Friday` },
+    /* program:5 */ { t: "table", head: ["Output", "Value"],
+      rows: [
+        ["Text", "*Book a flight from New York to London on Friday*"],
+        ["Intent (one label for the sentence)", "`book_flight`"],
+        ["Slot `origin`", "New York"],
+        ["Slot `destination`", "London"],
+        ["Slot `date`", "Friday"]
+      ] } /* end program:5 */,
 
     { t: "callout", kind: "mental", title: "Two outputs from one encoder",
       body: [{ t: "p", text: "Slot filling is NER with domain-specific types, and it is almost always paired with **intent classification** — one label for the whole utterance, several labels per token. The standard architecture runs both heads off the same encoder: a sentence-level classification head for the intent and a token-level head for the slots, trained jointly. That sharing helps in both directions, because knowing the intent is `book_flight` makes `London` far more likely to be a destination than a topic, and seeing a destination slot makes `book_flight` more likely. This is what sits behind every voice assistant's command understanding." }] },
@@ -297,7 +325,7 @@ print("  a full CRF learns these transition scores instead of fixing them; see l
   takeaways: [
     "NER, POS tagging, chunking and slot filling are one problem: one label per token, spans decoded from the sequence.",
     "Greedy decoding picked `I-PER` over `B-PER` by 0.1 and produced a sequence that cannot be decoded into spans.",
-    "Viterbi chose the locally worse tag to unlock a strong transition, scoring 8.80 against greedy's −1e9.",
+    "Viterbi chose the locally worse tag to unlock a strong transition: its path scores 8.70, and the greedy path is forbidden.",
     "`δ_t(k) = max_j [δ_{t−1}(j) + T_{j,k}] + E_t(k)` — fill the table, keep back-pointers, read off the path.",
     "Viterbi is exact, not a pruned search; it reuses shared prefixes rather than discarding paths.",
     "`O(T·K²)` against `O(K^T)`: 136,900 updates versus 10^157 sequences at 100 tokens and 37 tags.",
@@ -313,7 +341,7 @@ print("  a full CRF learns these transition scores instead of fixing them; see l
     { stem: "Why did Viterbi choose a tag with a lower emission score?",
       options: ["A bug in the implementation", "Its transition wins over the sequence", "To break a tie between two tags", "To satisfy the CRF's loss function"],
       answer: 1,
-      why: "At `Steve` it took `B-PER` at 1.40 rather than `I-PER` at 1.50, because `B-PER → I-PER` is a strong transition while `I-PER` after `O` is forbidden. The totals were 8.80 against −1e9. The best sequence is not the sequence of individual bests." },
+      why: "At `Steve` it took `B-PER` at 1.40 rather than `I-PER` at 1.50, because `B-PER → I-PER` is a strong transition while `I-PER` after `O` is forbidden. The totals were 8.70 against minus infinity. The best sequence is not the sequence of individual bests." },
     { stem: "Is Viterbi an approximation?",
       options: ["Yes, it prunes unlikely paths", "No, it is exact", "Only when paired with a CRF", "Only for short sequences"],
       answer: 1,
@@ -327,7 +355,7 @@ print("  a full CRF learns these transition scores instead of fixing them; see l
   interview: { title: "Interview", sub: "Sequence labelling", questions: [
     { level: "Core", q: "Why is greedy decoding insufficient for sequence labelling?",
       strong: "Because tag decisions are dependent, and a small local preference can produce an invalid sequence.",
-      answer: [{ t: "p", text: "Because the best sequence is not the sequence of individual bests. I ran a concrete case: at one token the model preferred `I-PER` over `B-PER` by 0.1, which is within any model's noise, and greedy took it — producing `O, I-PER, I-PER, O`, a sequence that cannot be decoded into spans at all, because an entity cannot continue before it begins. Viterbi took the locally worse tag there, because doing so unlocked a strong `B-PER` to `I-PER` transition at the next token, and scored 8.80 where the greedy path scored effectively minus infinity. The general point is that a per-token softmax optimises each position independently and nothing in that objective couples adjacent decisions, so any structural constraint in the tag scheme is unenforced. Viterbi over a transition matrix fixes it exactly, in `O(T·K²)`." }] },
+      answer: [{ t: "p", text: "Because the best sequence is not the sequence of individual bests. I ran a concrete case: at one token the model preferred `I-PER` over `B-PER` by 0.1, which is within any model's noise, and greedy took it — producing `O, I-PER, I-PER, O`, a sequence that cannot be decoded into spans at all, because an entity cannot continue before it begins. Viterbi took the locally worse tag there, because doing so unlocked a strong `B-PER` to `I-PER` transition at the next token, and scored 8.70 where the greedy path scored minus infinity. The general point is that a per-token softmax optimises each position independently and nothing in that objective couples adjacent decisions, so any structural constraint in the tag scheme is unenforced. Viterbi over a transition matrix fixes it exactly, in `O(T·K²)`." }] },
     { level: "Senior", q: "Do you need a CRF on top of a modern transformer for NER?",
       strong: "Usually not for accuracy, but constrained decoding is worth it for structural validity.",
       answer: [{ t: "p", text: "Usually not for the accuracy gain. A strong transformer encoder produces contextual representations that already make `I-PER` after `O` unlikely, so the F1 improvement from adding a CRF is often small — much smaller than it was over a BiLSTM. What a CRF still guarantees is that the output is well formed, and the encoder alone does not: relatively few invalid transitions is not zero, and each one is a span your downstream code has to handle or silently drop. So my preference is constrained decoding — mask the structurally invalid transitions during Viterbi at inference, with no learned transition matrix and no training cost. That takes the invalid count to exactly zero. I would train a full CRF when the tag scheme has hard constraints the training data does not fully demonstrate, or when I have relatively little data and the transition structure is useful supervision in its own right." }] },

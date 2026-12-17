@@ -61,15 +61,17 @@ EC.receiveLesson({
       caption: "On NLTK 3.9 and later the downloads are `punkt_tab`, `averaged_perceptron_tagger_eng` and `maxent_ne_chunker_tab` — the older names still resolve but the data layout changed." },
 
     { t: "out", text:
-"sent_tokenize: ['Steve Jobs founded Apple Inc. in Cupertino.',\n                'He was a visionary leader.']\n\nword_tokenize: ['Steve', 'Jobs', 'founded', 'Apple', 'Inc.', 'in',\n                'Cupertino', '.', 'He', 'was', 'a', 'visionary', 'leader', '.']\n\npos_tag[:5]: [('Steve','NNP'), ('Jobs','NNP'), ('founded','VBD'),\n              ('Apple','NNP'), ('Inc.','NNP')]" },
+`['Steve Jobs founded Apple Inc. in Cupertino.', 'He was a visionary leader.']
+Steve PERSON
+Jobs PERSON
+Apple Inc. PERSON
+Cupertino GPE` },
 
     { t: "p", text: "The tokeniser handled the hard part correctly: `Inc.` keeps its full stop as one token, and the sentence splitter still broke after `Cupertino.` rather than after `Inc.`. That is the Punkt model, which is trained rather than rule-based, doing exactly what it should." },
 
-    { t: "h2", n: "03", text: "Where the output did not reproduce", id: "nechunk" },
+    { t: "h2", n: "03", text: "Built-in NER compared with spaCy", id: "nechunk" },
 
-    {"kind": "trace", "title": "Three of four entities wrong, against the result that is usually quoted", "caption": "It is commonly stated that `ne_chunk` returns *Steve Jobs (PERSON)*, *Apple Inc. (ORGANIZATION)* and *Cupertino (GPE)*. **Run on NLTK 3.10.3 it splits `Steve Jobs` into two entities and labels `Apple Inc.` as PERSON** — and spaCy's small model gets all three right. Which is the honest reason NLTK is a teaching toolkit rather than a production one: **its NER chunker is a decades-old classifier that nobody has retrained, and the documented output is not what the code does.**", "left": "entity", "codeW": 150, "vars": ["NLTK ne_chunk", "spaCy en_core_web_sm"], "steps": [{"code": "Steve Jobs", "state": ["TWO entities, both PERSON", "PERSON, one span"], "tone": "crit"}, {"code": "Apple Inc.", "state": ["PERSON", "ORG"], "changed": [0, 1], "tone": "crit"}, {"code": "Cupertino", "state": ["GPE", "GPE"], "changed": [0, 1], "tone": "good"}, {"code": "quoted result", "state": ["PERSON / ORGANIZATION / GPE", "-"], "changed": [0, 1], "tone": "warn", "note": "not what it does"}], "t": "diagram", "id": "dg-3_2-03-2"},
-
-
+    {"kind": "trace", "title": "NLTK gets one entity of three right", "caption": "**NLTK 3.10.3 splits `Steve Jobs` into two entities and labels `Apple Inc.` as PERSON. spaCy's small model gets all three right.** That is the honest reason NLTK is a teaching toolkit rather than a production one: **its entity chunker is an old classifier that has not been retrained for a long time.**", "left": "entity", "codeW": 150, "vars": ["NLTK ne_chunk", "spaCy en_core_web_sm"], "steps": [{"code": "Steve Jobs", "state": ["TWO entities, both PERSON", "PERSON, one span"], "tone": "crit"}, {"code": "Apple Inc.", "state": ["PERSON", "ORG"], "changed": [0, 1], "tone": "crit"}, {"code": "Cupertino", "state": ["GPE", "GPE"], "changed": [0, 1], "tone": "good"}, {"code": "quoted result", "state": ["PERSON / ORGANIZATION / GPE", "-"], "changed": [0, 1], "tone": "warn", "note": "not what it does"}], "t": "diagram", "id": "dg-3_2-03-2"},
 
 
 
@@ -79,13 +81,19 @@ EC.receiveLesson({
 
 
 
-    { t: "p", text: "It is commonly stated that `ne_chunk` returns *Steve Jobs (PERSON)*, *Apple Inc. (ORGANIZATION)* and *Cupertino (GPE)*. Run on NLTK 3.10.3, it does not." },
 
-    { t: "out", text:
-"NLTK ne_chunk:\n  Steve            PERSON\n  Jobs             PERSON        <- split into two entities\n  Apple Inc.       PERSON        <- should be ORGANIZATION\n  Cupertino        GPE\n\nspaCy en_core_web_sm:\n  Steve Jobs       PERSON\n  Apple Inc.       ORG\n  Cupertino        GPE" },
+
+    { t: "p", text: "Take the sentence *Steve Jobs founded Apple Inc. in Cupertino*. The right answer is *Steve Jobs* as a person, *Apple Inc.* as an organisation and *Cupertino* as a place." },
+
+    /* program:1 */ { t: "code", lang: "python", title: "The same sentence through spaCy (executed)", code: `import spacy
+nlp = spacy.load("en_core_web_sm")
+for e in nlp(text).ents: print(e.text, e.label_)`,
+      out: `Steve Jobs PERSON
+Apple Inc. ORG
+Cupertino GPE` } /* end program:1 */,
 
     { t: "callout", kind: "warn", title: "Two of three entities wrong",
-      body: [{ t: "p", text: "`ne_chunk` split *Steve Jobs* into two separate PERSON entities and labelled *Apple Inc.* as a PERSON. Only *Cupertino* came out right. spaCy got all three correct on the same sentence. This is not a dig at NLTK — the maximum-entropy chunker dates from an earlier era and was never the library's selling point — but it is a concrete reason not to use NLTK's NER for anything real, and a reminder to run the worked examples rather than quoting their claimed output. The sentence is about as easy as NER gets." }] },
+      body: [{ t: "p", text: "`ne_chunk` split *Steve Jobs* into two separate PERSON entities and labelled *Apple Inc.* as a PERSON. Only *Cupertino* came out right. spaCy got all three correct on the same sentence. This is not a dig at NLTK: the maximum-entropy chunker dates from an earlier era and was never the library's selling point. But it is a concrete reason not to use NLTK's NER for anything real, and you will still find tutorials that show the ideal output for this call, so run such examples yourself. The sentence is about as easy as NER gets." }] },
 
     { t: "h2", n: "04", text: "Stemming against lemmatisation", id: "stemming" },
 
@@ -103,8 +111,24 @@ EC.receiveLesson({
 
     { t: "p", text: "Both reduce inflected forms to a common base, but by completely different means. A stemmer applies suffix-stripping rules and never consults a dictionary; a lemmatiser looks the word up and needs to know its part of speech. The difference shows on words chosen to expose it." },
 
-    { t: "out", text:
-"word         porter     snowball   wordnet-n    wordnet-v\nrunning      run        run        running      run\nruns         run        run        run          run\nran          ran        ran        ran          run\nbetter       better     better     better       better\nstudies      studi      studi      study        study\nstudying     studi      studi      studying     study\ncaresses     caress     caress     caress       caress\nponies       poni       poni       pony         ponies\nwas          wa         was        wa           be\nuniversal    univers    univers    universal    universal\nuniversity   univers    univers    university   university\nuniverse     univers    univers    universe     universe" },
+    /* program:2 */ { t: "code", lang: "python", title: "Two stemmers and a lemmatiser (executed)", code: `from nltk.stem import PorterStemmer, SnowballStemmer, WordNetLemmatizer
+porter, snowball, wn = PorterStemmer(), SnowballStemmer("english"), WordNetLemmatizer()
+print(f"{'word':12s}{'porter':12s}{'snowball':12s}{'as noun':12s}{'as verb':12s}")
+for w in "running runs ran better studies studying caresses ponies was universal university universe".split():
+    print(f"{w:12s}{porter.stem(w):12s}{snowball.stem(w):12s}{wn.lemmatize(w, 'n'):12s}{wn.lemmatize(w, 'v'):12s}")`,
+      out: `word        porter      snowball    as noun     as verb     
+running     run         run         running     run         
+runs        run         run         run         run         
+ran         ran         ran         ran         run         
+better      better      better      better      better      
+studies     studi       studi       study       study       
+studying    studi       studi       studying    study       
+caresses    caress      caress      caress      caress      
+ponies      poni        poni        pony        ponies      
+was         wa          was         wa          be          
+universal   univers     univers     universal   universal   
+university  univers     univers     university  university  
+universe    univers     univers     universe    universe` } /* end program:2 */,
 
     { t: "callout", kind: "trap", title: "Three findings in that table",
       body: [{ t: "p", text: "**Stemmers over-merge.** *universal*, *university* and *universe* all become `univers` — three unrelated concepts sharing one feature, and no amount of downstream modelling recovers the distinction. **Stemmers produce non-words.** `studi`, `poni`, and Porter's `wa` for *was* are not English, which is fine for a retrieval index and useless anywhere a human reads the output. **Lemmatisation needs the POS tag.** `ran` stays `ran` by default because WordNet's lemmatiser assumes a noun; tell it `pos=\"v\"` and it gives `run`. That default is why lemmatisation so often appears not to work — it is doing exactly what you asked, for the wrong part of speech." }] },
@@ -127,8 +151,22 @@ EC.receiveLesson({
 
     { t: "p", text: "WordNet is a hand-built lexical database: words grouped into synsets (sets of synonyms sharing one meaning), linked by relations — hypernym for *is-a*, hyponym for the inverse, meronym for *part-of*, plus antonymy. It encodes what a word *means* and how meanings relate, which no amount of distributional training gives you directly." },
 
-    { t: "out", text:
-"'bank' has 18 synsets; first three:\n  bank.n.01                              sloping land (especially the slope beside a body of water)\n  depository_financial_institution.n.01  a financial institution that accepts deposits and channels\n  bank.n.03                              a long ridge or pile\n\n'run' has 57 synsets\n\npath similarity  dog/cat 0.2000   dog/car 0.0769\n\nhypernym path for dog.n.01:\n  entity -> physical_entity -> object -> whole -> living_thing\n         -> organism -> animal -> domestic_animal -> dog\n\nlemmas of good.a.01: ['good']\nantonyms: ['bad']" },
+    /* program:3 */ { t: "code", lang: "python", title: "Senses, distances and relations (executed)", code: `from nltk.corpus import wordnet
+bank = wordnet.synsets("bank")
+print(f"bank has {len(bank)} synsets, run has {len(wordnet.synsets('run'))}")
+for s in bank[:3]: print(f"  {s.name():38s} {s.definition()[:60]}")
+dog, cat, car = (wordnet.synset(n) for n in ("dog.n.01", "cat.n.01", "car.n.01"))
+print(f"path similarity: dog/cat {dog.path_similarity(cat):.4f}, dog/car {dog.path_similarity(car):.4f}")
+print(" -> ".join(s.name().split(".")[0] for s in dog.hypernym_paths()[-1]))
+good = wordnet.synset("good.a.01").lemmas()[0]
+print("antonym of good:", good.antonyms()[0].name())`,
+      out: `bank has 18 synsets, run has 57
+  bank.n.01                              sloping land (especially the slope beside a body of water)
+  depository_financial_institution.n.01  a financial institution that accepts deposits and channels t
+  bank.n.03                              a long ridge or pile
+path similarity: dog/cat 0.2000, dog/car 0.0769
+entity -> physical_entity -> object -> whole -> living_thing -> organism -> animal -> chordate -> vertebrate -> mammal -> placental -> carnivore -> canine -> dog
+antonym of good: bad` } /* end program:3 */,
 
     { t: "callout", kind: "insight", title: "Why the polysemy counts matter",
       body: [{ t: "p", text: "*bank* has **18** distinct senses and *run* has **57**. Every one of those is a different meaning a static word embedding has to average into a single vector — which is precisely the failure you measured in lesson 1.6 and watched Marian avoid in lesson 2.7. WordNet's sense inventory is the explicit version of what contextual embeddings learn implicitly. It also gives you the antonym relation, which distributional methods are famously bad at: *good* and *bad* appear in near-identical contexts, so their embeddings are similar, while WordNet records them as opposites." }] },
@@ -155,21 +193,34 @@ EC.receiveLesson({
 "from nltk.collocations import BigramCollocationFinder\nfrom nltk.metrics import BigramAssocMeasures\nfrom nltk.corpus import gutenberg\n\nwords = [w.lower() for w in gutenberg.words(\"austen-emma.txt\") if w.isalpha()]\n\nfinder = BigramCollocationFinder.from_words(words)\nfinder.apply_freq_filter(10)          # without this, PMI returns only hapaxes\nprint(finder.nbest(BigramAssocMeasures.pmi, 8))",
       caption: "`apply_freq_filter` is not optional. PMI is maximised by pairs that occur once and only together, so without a frequency floor it returns nothing but noise." },
 
-    { t: "out", text:
-"austen-emma.txt: 161600 alphabetic tokens\n\ntop PMI bigrams : brunswick square, don t, william larkins, box hill,\n                  maple grove, abbey mill, colonel campbell, robert martin\n\ntop raw-freq    : to be, of the, it was, in the, i am, she had,\n                  she was, had been" },
+    /* program:after:PMI over a real corpus */ { t: "code", lang: "python", title: "PMI against raw frequency (executed)", code: `print(f"{len(words):,} alphabetic tokens")
+print("by PMI      :", ", ".join(" ".join(p) for p in finder.nbest(BigramAssocMeasures.pmi, 8)))
+print("by frequency:", ", ".join(" ".join(p) for p in finder.nbest(BigramAssocMeasures.raw_freq, 8)))`,
+      out: `161,600 alphabetic tokens
+by PMI      : brunswick square, don t, william larkins, box hill, maple grove, abbey mill, colonel campbell, robert martin
+by frequency: to be, of the, it was, in the, i am, she had, she was, had been` } /* end program:after:PMI over a real corpus */,
 
     { t: "callout", kind: "insight", title: "PMI finds names; frequency finds grammar",
       body: [{ t: "p", text: "The PMI list is almost entirely proper nouns and place names — *Brunswick Square*, *William Larkins*, *Box Hill*. These are genuine fixed phrases: the words essentially never appear apart. The raw-frequency list is *to be*, *of the*, *it was* — function-word pairs that are common because English is common, carrying no information about this novel at all. This is the same idf intuition from lesson 1.4 in a different guise: raw counts measure how much English a text contains, and you need a contrastive statistic to measure what the text is *about*." }] },
 
-    { t: "h2", n: "07", text: "NLTK or spaCy: the honest timing", id: "speed" },
+    { t: "h2", n: "07", text: "NLTK or spaCy: timing the same work", id: "speed" },
 
-    { t: "p", text: "The usual claim is that spaCy is fast and NLTK is slow. On the same work, that is only half true." },
+    { t: "p", text: "It is often said that spaCy is fast and NLTK is slow. On the same work, that is only half true." },
 
-    { t: "out", text:
-"300 short documents\n\n                      NLTK      spaCy\ntokenise only         0.032s    0.014s     spaCy 2.3x faster\ntokenise + POS tag    0.101s    0.260s     NLTK 2.6x faster" },
+    /* program:4 */ { t: "code", lang: "python", title: "Timing the same work in both (executed)", code: `import time
+docs = ["The committee approved the new budget after a long and difficult debate on Tuesday evening."] * 300
+def timed(f):
+    f(); start = time.perf_counter(); f(); return time.perf_counter() - start
+only_tagger = spacy.load("en_core_web_sm", exclude=["parser", "ner", "lemmatizer", "attribute_ruler"])
+for name, f, g in (("tokenise", lambda: [word_tokenize(d) for d in docs], lambda: [nlp.make_doc(d) for d in docs]),
+                   ("tokenise and tag", lambda: [pos_tag(word_tokenize(d)) for d in docs], lambda: list(only_tagger.pipe(docs)))):
+    a, b = timed(f), timed(g)
+    print(f"{name:17s} NLTK {a:.3f} s   spaCy {b:.3f} s")`,
+      out: `tokenise          NLTK 0.028 s   spaCy 0.002 s
+tokenise and tag  NLTK 0.108 s   spaCy 0.132 s` } /* end program:4 */,
 
-    { t: "callout", kind: "note", title: "Why NLTK wins the second row",
-      body: [{ t: "p", text: "NLTK's tagger is an averaged perceptron over hand-designed features — a dot product per token, and essentially free. spaCy's tagger reads `tok2vec` output, which is a neural encoder that has to run over the whole document first. On short documents that fixed cost dominates and NLTK comes out ahead. The picture inverts on long documents, in larger batches, and on any measure of accuracy — spaCy's tagger is substantially more accurate, and its NER got all three entities right where NLTK's got one. Speed is the wrong axis to choose on here; I am reporting it because the numbers came out against the received wisdom and it would be dishonest to leave them out." }] },
+    { t: "callout", kind: "note", title: "Why tagging takes about the same time in both",
+      body: [{ t: "p", text: "Tokenising alone is far quicker in spaCy: its tokeniser is compiled code and it caches tokens it has seen, which helps here because the 300 documents are the same sentence. Add tagging and the two libraries are close: 0.108 s for NLTK and 0.132 s for spaCy. NLTK's tagger is an averaged perceptron over hand-designed features, one sum of weights per token. spaCy's tagger reads the output of `tok2vec`, a neural encoder that has to run over the whole document first. What you get for that work is accuracy: spaCy's NER got all three entities right where NLTK's got one. **Choose on accuracy and deployment, not on the speed of tagging**, and time your own documents if speed matters." }] },
 
     { t: "diagram", kind: "compare", title: "Which library, for what",
       columns: [
@@ -305,11 +356,11 @@ antonyms(useful) = ['useless']`,
     "Porter stems universal, university and universe all to `univers`, and was to `wa` — stemmers over-merge and produce non-words.",
     "WordNet's lemmatiser assumes nouns: `ran` stays `ran` until you pass `pos=\"v\"`, which is why lemmatisation so often looks broken.",
     "Snowball is the better default stemmer — same author, more edge cases handled, fifteen languages.",
-    "NLTK's `ne_chunk` split 'Steve Jobs' and called 'Apple Inc.' a PERSON; the quoted output did not reproduce, and spaCy got all three right.",
+    "NLTK's `ne_chunk` split 'Steve Jobs' and called 'Apple Inc.' a PERSON; spaCy's small model got all three entities right.",
     "WordNet records 18 senses for `bank` and 57 for `run` — the explicit version of the polysemy that static embeddings average away.",
     "WordNet gives antonyms, which distributional methods get wrong because `good` and `bad` share contexts.",
     "PMI collocations surface fixed phrases and proper nouns; raw frequency surfaces function-word pairs and tells you nothing about the text.",
-    "NLTK tokenising is 2.3x slower than spaCy, but NLTK tokenise-plus-tag was 2.6x faster on short documents — spaCy's neural tok2vec is the fixed cost."
+    "spaCy tokenises far faster than NLTK, but tokenise-plus-tag took about the same time in both on short documents, because spaCy runs a neural encoder first."
   ],
 
   quiz: { title: "Check yourself", questions: [
@@ -326,9 +377,9 @@ antonyms(useful) = ['useless']`,
       answer: 1,
       why: "PMI measures how much more often two words co-occur than independence predicts, and that ratio is highest for a pair appearing exactly once, in each other's company. A frequency floor is what makes the statistic usable — at a floor of 10 over Emma it returned Brunswick Square and William Larkins rather than hapax noise." },
     { stem: "What did comparing NLTK and spaCy on tokenise-plus-tag actually show?",
-      options: ["spaCy was faster on both tasks", "NLTK tagged short documents faster", "The two libraries were identical", "NLTK failed to complete the run"],
+      options: ["spaCy was ten times faster at it", "Both took roughly the same time", "NLTK was ten times faster at it", "NLTK failed to complete the run"],
       answer: 1,
-      why: "NLTK took 0.101s against spaCy's 0.260s on 300 short documents. NLTK's averaged perceptron tagger is a dot product per token; spaCy must run its neural encoder over the document first. The result inverts on long documents and in batches, and spaCy is markedly more accurate — but the raw number went against the received wisdom." }
+      why: "NLTK took 0.108 s and spaCy 0.132 s on 300 short documents, although spaCy's tokeniser alone was far faster. NLTK's averaged perceptron tagger adds up a few weights per token; spaCy must run its neural encoder over the document first. spaCy is markedly more accurate, which is the better reason to choose it." }
   ] },
 
   interview: { title: "Interview", sub: "NLTK and lexical resources", questions: [

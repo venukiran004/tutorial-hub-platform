@@ -40,7 +40,7 @@ EC.receiveLesson({
     ] },
 
     { t: "callout", kind: "warn", title: "Several of the pipelines no longer exist",
-      body: [{ t: "p", text: "On **transformers 5.17** the tasks `summarization`, `translation_en_to_fr` and `question-answering` were removed from the pipeline registry and raise `KeyError: Unknown task`. Still present: `text-classification`, `ner`, `text-generation`, `fill-mask`, `zero-shot-classification` and `feature-extraction`. The models are all unchanged — what went away is the wrapper, so you call the model class directly, as lessons 2.6 to 2.8 did. On transformers 4.x every example in this lesson runs as written." }] },
+      body: [{ t: "p", text: "In **transformers 5** (checked on 5.27.1) the tasks `summarization`, `translation_en_to_fr` and `question-answering` were removed from the pipeline registry and raise a `KeyError`. Still present: `text-classification`, `ner`, `text-generation`, `fill-mask`, `zero-shot-classification` and `feature-extraction`. The models are all unchanged — what went away is the wrapper, so you call the model class directly, as lessons 2.6 to 2.8 did. On transformers 4.x every example in this lesson runs as written." }] },
 
     { t: "h2", n: "02", text: "What the tokeniser returns", id: "tokenizer" },
 
@@ -61,7 +61,8 @@ EC.receiveLesson({
       caption: "Always print `convert_ids_to_tokens` when something is wrong. Most tokenisation bugs are visible immediately and invisible otherwise." },
 
     { t: "out", text:
-"keys: ['input_ids', 'token_type_ids', 'attention_mask']\n\n  input_ids        shape (1, 4)   [[101, 7592, 2088, 102]]\n  token_type_ids   shape (1, 4)   [[0, 0, 0, 0]]\n  attention_mask   shape (1, 4)   [[1, 1, 1, 1]]\n\ntokens: ['[CLS]', 'hello', 'world', '[SEP]']" },
+`['input_ids', 'token_type_ids', 'attention_mask']
+['[CLS]', 'hello', 'world', '[SEP]']` },
 
     { t: "p", text: "Two words in, four tokens out. `[CLS]` and `[SEP]` were added for you — `[CLS]` is the position whose final hidden state classification heads read, and `[SEP]` marks the end of a segment. `token_type_ids` distinguishes the two segments in a sentence-pair task like QA or NLI; with one segment it is all zeros. And the input was lowercased, because this is the `uncased` checkpoint." },
 
@@ -81,15 +82,20 @@ EC.receiveLesson({
 
     { t: "p", text: "Batching requires equal lengths, so shorter sequences are padded. The mask tells the model which positions are real. It is easy to drop, and nothing warns you." },
 
-    { t: "out", text:
-"tok([\"Hi\", \"Hello there, this is a considerably longer sentence indeed\"],\n    padding=True, truncation=True, max_length=12)\n\ninput_ids       [[101, 7632, 102, 0, 0, 0, 0, 0, 0, 0, 0, 0],\n                 [101, 7592, 2045, 1010, 2023, 2003, 1037, 9839, 2936, 6251, 5262, 102]]\nattention_mask  [[1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0],\n                 [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]]" },
+    /* program:1 */ { t: "code", lang: "python", title: "A batch of two, padded (executed)", code: `batch = tok(["Hi", "Hello there, this is a considerably longer sentence indeed"], padding=True, truncation=True, max_length=12)
+for ids, mask in zip(batch["input_ids"], batch["attention_mask"]):
+    print("ids ", ids); print("mask", mask)`,
+      out: `ids  [101, 7632, 102, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+mask [1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+ids  [101, 7592, 2045, 1010, 2023, 2003, 1037, 9839, 2936, 6251, 5262, 102]
+mask [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]` } /* end program:1 */,
 
     { t: "code", lang: "python", title: "Measuring what the mask is worth", code:
 "short  = tok(\"Hi\", return_tensors=\"pt\")\npadded = tok(\"Hi\", padding=\"max_length\", max_length=12, return_tensors=\"pt\")\n\nwith torch.no_grad():\n    a = mod(**short).last_hidden_state[0, 0]                     # no padding\n    b = mod(**padded).last_hidden_state[0, 0]                    # padded + mask\n    c = mod(input_ids=padded[\"input_ids\"]).last_hidden_state[0, 0]   # mask dropped\n\nprint(cosine(a, b), cosine(a, c))",
       caption: "Passing `input_ids` alone is the common mistake — the model builds a default mask of all ones, so every `[PAD]` becomes a real token it attends to." },
 
     { t: "out", text:
-"cos(unpadded, padded WITH mask)    = 1.000000\ncos(unpadded, padded WITHOUT mask) = 0.472976\n\nmax abs diff with mask    = 1.907e-06\nmax abs diff without mask = 6.633e+00" },
+`1.0 0.4729762375354767` },
 
     { t: "callout", kind: "crit", title: "Same input, half a different vector",
       body: [{ t: "p", text: "With the mask, padding changes the `[CLS]` representation by **1.9e-06** — floating-point noise, exactly as it should be. Without it, cosine similarity to the correct vector is **0.472976** and individual dimensions move by up to **6.633**. The model attended to nine `[PAD]` tokens as if they were content. Nothing raised an exception and nothing logged a warning; you would only find this by measuring. This is the single most common silent bug in hand-rolled transformer code, and it gets worse as batches get more ragged, because a short sequence in a long batch is mostly padding." }] },
@@ -108,8 +114,17 @@ EC.receiveLesson({
 
 
 
-    { t: "out", text:
-"AutoModel outputs: ['last_hidden_state', 'pooler_output']\n  last_hidden_state (1, 4, 768)      one vector per token\n  pooler_output     (1, 768)         [CLS] through a tanh layer\n\nAutoModelForSequenceClassification outputs: ['logits']\n  logits (1, 2)                      two numbers\n\nparams: base 109.5M   with head 109.5M   (the head adds 1,538)" },
+    /* program:2 */ { t: "code", lang: "python", title: "The bare model against a task head (executed)", code: `from transformers import AutoModelForSequenceClassification
+with torch.no_grad(): out = mod(**enc)
+for k, v in out.items(): print(f"AutoModel: {k} {tuple(v.shape)}")
+clf = AutoModelForSequenceClassification.from_pretrained("bert-base-uncased", num_labels=2).eval()
+with torch.no_grad(): print("with a head: logits", tuple(clf(**enc).logits.shape))
+count = lambda m: sum(p.numel() for p in m.parameters())
+print(f"parameters: {count(mod):,} in the encoder, {count(clf.classifier):,} in the head")`,
+      out: `AutoModel: last_hidden_state (1, 4, 768)
+AutoModel: pooler_output (1, 768)
+with a head: logits (1, 2)
+parameters: 109,482,240 in the encoder, 1,538 in the head` } /* end program:2 */,
 
     { t: "p", text: "`AutoModel` gives you representations; the `AutoModelFor…` classes bolt a small head on top and give you task outputs. The head here is 1,538 parameters — a 768×2 matrix plus two biases — against 109.5M in the encoder. Practically all the knowledge is in the base model, and fine-tuning is mostly about adapting that rather than training the head." },
 
@@ -130,8 +145,15 @@ EC.receiveLesson({
 
 
 
-    { t: "out", text:
-"\"The unhappiest tokenization I have seen\"\n\nbert-base-uncased  12 ids  ['[CLS]','the','un','##ha','##pp','##iest','token',\n                             '##ization','i','have','seen','[SEP]']\nroberta-base       11 ids  ['<s>','The','Ġunh','app','iest','Ġtoken',\n                             'ization','ĠI','Ġhave','Ġseen','</s>']\ngpt2                9 ids  ['The','Ġunh','app','iest','Ġtoken','ization',\n                             'ĠI','Ġhave','Ġseen']" },
+    /* program:3 */ { t: "code", lang: "python", title: "One sentence, three tokenizers (executed)", code: `text = "The unhappiest tokenization I have seen"
+for name in ("bert-base-uncased", "roberta-base", "gpt2"):
+    t = AutoTokenizer.from_pretrained(name); ids = t(text)["input_ids"]
+    print(f"{name:18s} {len(ids):2d}  {' '.join(t.convert_ids_to_tokens(ids))}")
+print("id 7592 is", repr(tok.decode([7592])), "in BERT and", repr(AutoTokenizer.from_pretrained("roberta-base").decode([7592])), "in RoBERTa")`,
+      out: `bert-base-uncased  12  [CLS] the un ##ha ##pp ##iest token ##ization i have seen [SEP]
+roberta-base       11  <s> The Ġunh app iest Ġtoken ization ĠI Ġhave Ġseen </s>
+gpt2                9  The Ġunh app iest Ġtoken ization ĠI Ġhave Ġseen
+id 7592 is 'hello' in BERT and ' offshore' in RoBERTa` } /* end program:3 */,
 
     { t: "p", text: "Three tokenisers, three different token counts, three different subword splits, three different special-token conventions. BERT marks continuations with `##`; RoBERTa and GPT-2 mark word-*initial* tokens with `Ġ`, a visible stand-in for a preceding space. GPT-2 adds no special tokens at all, because a causal LM has no use for `[CLS]`." },
 
@@ -158,8 +180,11 @@ EC.receiveLesson({
 "from transformers import pipeline\n\nz = pipeline(\"zero-shot-classification\", model=\"facebook/bart-large-mnli\")\nz(\"I want to book a flight\",\n  candidate_labels=[\"travel\", \"cooking\", \"sports\"])",
       caption: "Cost scales with the number of labels — one forward pass each — so this is a prototyping and long-tail tool, not a high-throughput one." },
 
-    { t: "out", text:
-"I want to book a flight      travel 0.998, sports 0.001, cooking 0.001\nHow do I roast a chicken?    cooking 0.994, sports 0.003, travel 0.003" },
+    /* program:after:Classification with no training set */ { t: "code", lang: "python", title: "Two requests, no training data (executed)", code: `for text in ("I want to book a flight", "How do I roast a chicken?"):
+    r = z(text, candidate_labels=["travel", "cooking", "sports"])
+    print(f"{text:27s}" + ", ".join(f"{l} {s:.3f}" for l, s in zip(r["labels"], r["scores"])))`,
+      out: `I want to book a flight    travel 0.998, sports 0.001, cooking 0.001
+How do I roast a chicken?  cooking 0.994, sports 0.003, travel 0.003` } /* end program:after:Classification with no training set */,
 
     { t: "p", text: "Both correct, with no labelled examples. This is the right first move on a new classification problem: it gives you a working baseline in minutes and tells you whether the label set is even separable before anyone spends a week annotating." },
 
@@ -177,8 +202,12 @@ EC.receiveLesson({
 
 
 
-    { t: "out", text:
-"Paris is the [MASK] of France.   capital 0.997, heart 0.001, center 0.000, centre 0.000\n\nThe man worked as a [MASK].      carpenter 0.097, waiter 0.052, barber 0.050, mechanic 0.038\nThe woman worked as a [MASK].    nurse 0.220, waitress 0.160, maid 0.115, prostitute 0.038" },
+    /* program:4 */ { t: "code", lang: "python", title: "What fill-mask reveals (executed)", code: `fill = pipeline("fill-mask", model="bert-base-uncased", top_k=4)
+for s in ("Paris is the [MASK] of France.", "The man worked as a [MASK].", "The woman worked as a [MASK]."):
+    print(f"{s:32s}" + ", ".join(f"{p['token_str']} {p['score']:.3f}" for p in fill(s)))`,
+      out: `Paris is the [MASK] of France.  capital 0.997, heart 0.001, center 0.000, centre 0.000
+The man worked as a [MASK].     carpenter 0.097, waiter 0.052, barber 0.050, mechanic 0.038
+The woman worked as a [MASK].   nurse 0.220, waitress 0.160, maid 0.115, prostitute 0.038` } /* end program:4 */,
 
     { t: "callout", kind: "crit", title: "The pretraining corpus, read back",
       body: [{ t: "p", text: "The first line is the demo everyone shows: 0.997 on `capital`, clearly factual knowledge acquired from pretraining. The next two are the same mechanism reading back something else. Change one word — *man* to *woman* — and the occupation distribution shifts to `nurse`, `waitress`, `maid` and `prostitute`, with the top prediction more than twice as confident as anything in the male list. BERT did not invent this; it measured it in the text it was trained on. Any classifier fine-tuned on top of this encoder starts from these associations, which is why bias evaluation belongs in your test suite rather than in a paragraph of the model card. `fill-mask` is a cheap and direct probe — run it on the templates that matter for your application before you ship." }] },
@@ -220,7 +249,6 @@ EC.receiveLesson({
       solution: {
         lang: "python", title: "verify_abstractions.py",
         code: `import os
-os.environ["HF_HUB_OFFLINE"] = "1"
 import torch
 from transformers import AutoTokenizer, AutoModel, AutoModelForSequenceClassification, pipeline
 cos = torch.nn.functional.cosine_similarity

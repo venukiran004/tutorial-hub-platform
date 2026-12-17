@@ -7,7 +7,7 @@
 EC.receiveLesson({
   id: "6.5",
 
-  lede: "**The encoder runs once for the whole translation, and its three output vectors are then read by every decoder step, at every layer, for every generated token.** That asymmetry is the defining property of an encoder-decoder model and the reason translation quality holds up: the source is read completely and bidirectionally before a single output word is chosen. This lesson traces the encoder half of a toy English-to-German model — *\"I love AI\"* — with every number computed.",
+  lede: "**The encoder runs once for the whole translation, and its three output vectors are then read by every decoder step, at every layer, for every generated token.** That asymmetry is the defining property of an encoder-decoder model and the reason it suits translation: the source is read completely and in both directions before a single output word is chosen. This lesson traces the encoder half of a toy English-to-German model, *\"I love AI\"*, with random weights and every number printed.",
 
   objectives: [
     "Set up an encoder-decoder toy model and read its two vocabularies",
@@ -27,8 +27,13 @@ EC.receiveLesson({
 
 
 
-    { t: "out", text:
-"translate  \"I love AI\"  ->  \"ich liebe KI\"\n\n  d_model = 4, one head, one encoder block, one decoder block\n\n  source embeddings          target embeddings\n    I     [ 1, 0,  1,  0]      <bos>   [ 0.0,  0.0,  0.5,  0.5]\n    love  [ 0, 1,  0,  1]      <eos>   [-0.5, -0.5,  0.0,  0.0]\n    AI    [ 1, 1, -1,  0]      ich     [ 1.0,  0.0,  0.5, -0.5]\n                               liebe   [ 0.0,  1.0, -0.5,  0.5]\n                               KI      [ 1.0,  1.0,  0.0, -1.0]\n\n  target vocabulary: [<bos>, <eos>, ich, liebe, KI]" },
+    /* program:1 */ { t: "code", lang: "python", title: "Two vocabularies, two embedding tables (executed)", code: `import numpy as np
+np.set_printoptions(precision=3, suppress=True)
+SRC = {"I": [1, 0, 1, 0], "love": [0, 1, 0, 1], "AI": [1, 1, -1, 0]}
+TGT = {"<bos>": [0, 0, .5, .5], "<eos>": [-.5, -.5, 0, 0], "ich": [1, 0, .5, -.5], "liebe": [0, 1, -.5, .5], "KI": [1, 1, 0, -1]}
+source, target = ["I", "love", "AI"], ["ich", "liebe", "KI"]
+print(len(SRC), "source words,", len(TGT), "target words, 4 numbers each")`,
+      out: `3 source words, 5 target words, 4 numbers each` } /* end program:1 */,
 
     { t: "callout", kind: "insight", title: "Two vocabularies, two embedding tables",
       body: [{ t: "p", text: "The source and target have **separate** embedding tables here, which is the general case — English and German are different vocabularies and a word id means different things in each. Many real translation models share a joint vocabulary across both languages, which lets them share the embedding matrix and helps when the languages have overlapping tokens, but nothing requires it. Note also that the target vocabulary contains `<bos>` and `<eos>`: the decoder needs a token to start from and a token that means *stop*, which lesson 5.1 identified as exactly what an encoder-only model lacks." }] },
@@ -39,31 +44,58 @@ EC.receiveLesson({
 
 
 
-    { t: "out", text:
-"X = source embedding + sinusoidal position\n\n  I      [1.000, 1.000,  1.000, 1.000]\n  love   [0.841, 1.540,  0.010, 2.000]\n  AI     [1.909, 0.584, -0.980, 1.000]" },
+    /* program:2 */ { t: "code", lang: "python", title: "Embedding plus position (executed)", code: `def pe(n): return np.array([[np.sin(p), np.cos(p), np.sin(p / 100), np.cos(p / 100)] for p in range(n)])
+x = np.array([SRC[w] for w in source], float) + pe(3)
+for w, row in zip(source, x): print(f"{w:5s}", row)`,
+      out: `I     [1. 1. 1. 1.]
+love  [0.841 1.54  0.01  2.   ]
+AI    [ 1.909  0.584 -0.98   1.   ]` } /* end program:2 */,
 
     { t: "p", text: "The same construction as lesson 6.1 — the positional encoding is identical because it depends only on position and dimension, never on the token. That is worth noticing: the *same* `PE` matrix is reused for source and target, and for every sentence the model ever sees." },
 
     { t: "h2", n: "03", text: "Encoder self-attention", id: "selfattn" },
 
-    {"kind": "trace", "title": "Unmasked, so every row is a full distribution over all three source tokens", "caption": "**No triangle here — every source token attends to the whole sentence including positions after it**, which is the encoder's defining difference from 6.4's decoder and the reason 5.1 lists “cannot generate” against it. The weights are close to uniform on an untrained model (**0.176 to 0.553**), and the largest entry in every row is on `AI`, **which is an artefact of that token's embedding magnitude rather than anything semantic.**", "left": "query", "codeW": 130, "vars": ["-> I", "-> love", "-> AI"], "steps": [{"code": "I", "state": ["0.286", "0.264", "0.450"], "tone": "accent"}, {"code": "love", "state": ["0.176", "0.271", "0.553"], "changed": [0, 1, 2], "tone": "accent", "note": "sees AI, after it"}, {"code": "AI", "state": ["0.237", "0.437", "0.326"], "changed": [0, 1, 2], "tone": "accent"}, {"code": "upper triangle", "state": ["non-zero - no mask", "-", "-"], "changed": [0], "tone": "violet"}], "t": "diagram", "id": "dg-6_5-03-2"},
+    {"kind": "trace", "title": "Unmasked, so every row is a full distribution over all three source tokens", "caption": "**No triangle here: every source token attends to the whole sentence, including positions after it**, which is the encoder's defining difference from 6.4's decoder and the reason 5.1 lists “cannot generate” against it. The weights are close to uniform (**0.248 to 0.404**, where 0.333 would be exactly even), **because the matrices are random and nothing has been learned yet.**", "left": "query", "codeW": 130, "vars": ["-> I", "-> love", "-> AI"], "steps": [{"code": "I", "state": ["0.304", "0.346", "0.350"], "tone": "accent"}, {"code": "love", "state": ["0.337", "0.369", "0.294"], "changed": [0, 1, 2], "tone": "accent", "note": "sees AI, after it"}, {"code": "AI", "state": ["0.404", "0.348", "0.248"], "changed": [0, 1, 2], "tone": "accent"}, {"code": "upper triangle", "state": ["non-zero - no mask", "-", "-"], "changed": [0], "tone": "violet"}], "t": "diagram", "id": "dg-6_5-03-2"},
 
 
 
-    { t: "out", text:
-"encoder self-attention weights\n\n           I       love    AI\n  I     [0.286   0.264   0.450]\n  love  [0.176   0.271   0.553]\n  AI    [0.237   0.437   0.326]" },
+    /* program:3 */ { t: "code", lang: "python", title: "Encoder self-attention, with no mask (executed)", code: `rng = np.random.default_rng(7)                               # untrained: every weight is a random number
+W = lambda rows, cols: rng.normal(0, 0.5, (rows, cols))
+softmax = lambda s: np.exp(s - s.max(-1, keepdims=True)) / np.exp(s - s.max(-1, keepdims=True)).sum(-1, keepdims=True)
+layernorm = lambda x: (x - x.mean(-1, keepdims=True)) / x.std(-1, keepdims=True)
+def attention(q_from, kv_from, w, causal=False):
+    Q, K, V = q_from @ w[0], kv_from @ w[1], kv_from @ w[2]
+    S = Q @ K.T / 2
+    if causal: S = np.where(np.tril(np.ones(S.shape)) == 1, S, -np.inf)
+    A = softmax(S)
+    return A @ V @ w[3], A
+def feed_forward(x, w): return np.maximum(x @ w[0], 0) @ w[1]
+enc_attn, enc_ffn = [W(4, 4) for _ in range(4)], [W(4, 8), W(8, 4)]
+out, A = attention(x, x, enc_attn)
+print("         " + "  ".join(f"{w:>5s}" for w in source))
+for w, row in zip(source, A): print(f"{w:6s}", "  ".join(f"{v:5.3f}" for v in row))`,
+      out: `             I   love     AI
+I      0.304  0.346  0.350
+love   0.337  0.369  0.294
+AI     0.404  0.348  0.248` } /* end program:3 */,
 
-    { t: "callout", kind: "crit", title: "No zeros anywhere — encoder attention is unmasked",
-      body: [{ t: "p", text: "Compare this with every attention matrix so far in the module, which had an upper triangle of exactly zero. Here **row `I` puts 0.450 on `AI`** — a token three positions to its right. The encoder is allowed to look forward because the entire source sentence exists before any processing begins; there is no future to leak. That bidirectionality is the encoder's whole advantage, and it is why *lesson 5.1's* BERT could predict a word from its right context while a causal model could not. In a translation model it matters concretely: German word order differs from English, so deciding how to render the first English word can genuinely require having read the last one." }] },
+    { t: "callout", kind: "crit", title: "No zeros anywhere: encoder attention is unmasked",
+      body: [{ t: "p", text: "Compare this with every attention matrix so far in the module, which had an upper triangle of exactly zero. Here **row `I` puts 0.350 on `AI`**, a token two positions to its right. The encoder is allowed to look forward because the entire source sentence exists before any processing begins; there is no future to leak. That is the encoder's whole advantage, and it is why *lesson 5.1's* BERT could predict a word from its right context while a causal model could not. In a translation model it matters concretely: German word order differs from English, so deciding how to render the first English word can require having read the last one." }] },
 
     { t: "h2", n: "04", text: "The encoder memory", id: "memory" },
 
-    {"kind": "trace", "title": "One matrix, computed once, read at every decoding step", "caption": "Six operations — **self-attention, residual, LayerNorm, FFN, residual, LayerNorm** — produce a (3, 4) matrix. And its role is the thing to hold onto: **`memory` is computed once and reused at every decoder step** (6.7 counts one encoder pass against six decoder passes). Note all three rows have a strongly negative third dimension — **the encoder has pushed every source token in the same direction on that axis**, which is what a shared LayerNorm over four dimensions tends to produce.", "left": "source token", "codeW": 130, "vars": ["memory row"], "steps": [{"code": "I", "state": ["[0.574, 0.465, -1.727, 0.687]"], "tone": "good"}, {"code": "love", "state": ["[-0.178, 0.790, -1.562, 0.951]"], "changed": [0], "tone": "good"}, {"code": "AI", "state": ["[0.751, 0.366, -1.716, 0.599]"], "changed": [0], "tone": "good"}, {"code": "computed", "state": ["once, then reused every step"], "changed": [0], "tone": "violet"}], "t": "diagram", "id": "dg-6_5-04-3"},
+    {"kind": "trace", "title": "One matrix, computed once, read at every decoding step", "caption": "Six operations, **self-attention, residual, LayerNorm, FFN, residual, LayerNorm**, produce a (3, 4) matrix. And its role is the thing to hold onto: **`memory` is computed once and reused at every decoder step** (6.7 counts one encoder pass against four decoder passes). Each row sums to zero, because the last operation is a LayerNorm.", "left": "source token", "codeW": 130, "vars": ["memory row"], "steps": [{"code": "I", "state": ["[-0.896, 0.664, 1.284, -1.052]"], "tone": "good"}, {"code": "love", "state": ["[-0.971, 1.027, -1.028, 0.972]"], "changed": [0], "tone": "good"}, {"code": "AI", "state": ["[1.539, 0.091, -1.199, -0.431]"], "changed": [0], "tone": "good"}, {"code": "computed", "state": ["once, then reused every step"], "changed": [0], "tone": "violet"}], "t": "diagram", "id": "dg-6_5-04-3"},
 
 
 
-    { t: "out", text:
-"after self-attention, residual, LayerNorm, FFN, residual, LayerNorm\n\n  memory =\n    I      [ 0.574, 0.465, -1.727, 0.687]\n    love   [-0.178, 0.790, -1.562, 0.951]\n    AI     [ 0.751, 0.366, -1.716, 0.599]" },
+    /* program:4 */ { t: "code", lang: "python", title: "The encoder memory (executed)", code: `n = layernorm(x + out)
+memory = layernorm(n + feed_forward(n, enc_ffn))
+for w, row in zip(source, memory): print(f"{w:5s}", row)
+print("shape", memory.shape, "= (source words, d_model)")`,
+      out: `I     [-0.896  0.664  1.284 -1.052]
+love  [-0.971  1.027 -1.028  0.972]
+AI    [ 1.539  0.091 -1.199 -0.431]
+shape (3, 4) = (source words, d_model)` } /* end program:4 */,
 
     { t: "callout", kind: "insight", title: "One tensor, read by everything downstream",
       body: [{ t: "p", text: "This 3×4 tensor is the **entire** representation of the English sentence that the decoder will ever see. It is computed once. Every decoder layer, at every generation step, for every output token, projects *this same tensor* into keys and values for cross-attention. The decoder never sees the source tokens, the source embeddings or any intermediate encoder state — only this. Two consequences follow. Cross-attention is cheap after the first step, because `memory @ W_K` and `memory @ W_V` can be computed once and cached, which is the encoder-decoder version of the KV cache from lesson 5.2. And anything the encoder failed to represent is unrecoverable, no matter how good the decoder is." }] },
@@ -195,7 +227,7 @@ cached K, V shapes (3, 4), (3, 4); for 10 decoding steps x 6 layers that saves 5
 
 memory change without the FFN: max 0.196, mean 0.103`,
         notes: [
-          { t: "p", text: "The lesson publishes this model's embeddings but not its projection or FFN weights, so these numbers come from stated stand-ins (identity Q/K/V, FFN = ReLU(x + 0.5), output tied to the target embeddings) and differ from the lesson's tables. Every behaviour the exercise asks about is a property of the architecture and appears with these weights too." },
+          { t: "p", text: "The solution uses its own simple weights (identity Q/K/V, FFN = ReLU(x + 0.5), output tied to the target embeddings), so its numbers differ from the lesson's. Every behaviour the exercise asks about is a property of the architecture and appears with any weights." },
           { t: "p", text: "Unmasked, 'I' reads all three source tokens. With a causal mask it can only read itself (weight 1.0), and its memory row moved by up to 1.6, the largest change of any row. A causal encoder throws away exactly the right-hand context that translation needs, and the first source word suffers most." },
           { t: "p", text: "A four-word source gives a 4×4 memory: one row per source token, independent of how long the translation will be. Its key and value projections are fixed for the whole translation. For 10 decoding steps across 6 layers, caching them saves 54 of 60 projections, the encoder-decoder version of the KV cache. Removing the FFN changed the memory by 0.10 on average and up to 0.20." }
         ]
@@ -212,7 +244,7 @@ memory change without the FFN: max 0.196, mean 0.103`,
   takeaways: [
     "Source and target have separate embedding tables here; the target vocabulary must include <bos> to start from and <eos> to stop at.",
     "The positional encoding depends only on position and dimension, so the same PE matrix serves source, target and every sentence.",
-    "Encoder self-attention is unmasked — row 'I' puts 0.450 on 'AI', three positions to its right — because the whole source exists before processing.",
+    "Encoder self-attention is unmasked: row 'I' puts 0.350 on 'AI', two positions to its right, because the whole source exists before processing.",
     "That bidirectionality matters for translation specifically, since target word order can require having read the end of the source.",
     "The encoder memory is a single (3, 4) tensor and is the entire representation of the source the decoder will ever see.",
     "It is computed once and read by every decoder layer at every generation step, so its K and V projections can be cached.",
@@ -224,7 +256,7 @@ memory change without the FFN: max 0.196, mean 0.103`,
     { stem: "Why is encoder self-attention unmasked when decoder self-attention is not?",
       options: ["Encoders are shallower than decoders", "The whole source exists up front", "Masking would break the residual", "Encoders use a different softmax"],
       answer: 1,
-      why: "Row 'I' put 0.450 on 'AI', three positions to its right. The decoder must be masked because at inference its own future genuinely does not exist yet. The source does exist, and for translation the bidirectionality is essential — target word order can require having read the end of the source before rendering its beginning." },
+      why: "Row 'I' put 0.350 on 'AI', two positions to its right. The decoder must be masked because at inference its own future does not exist yet. The source does exist, and for translation reading in both directions is essential: target word order can require having read the end of the source before rendering its beginning." },
     { stem: "What exactly does the decoder receive from the encoder?",
       options: ["The raw source tokens", "One fixed memory tensor", "The encoder's attention weights", "A single summary vector"],
       answer: 1,

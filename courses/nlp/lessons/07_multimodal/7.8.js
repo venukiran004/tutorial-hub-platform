@@ -7,7 +7,7 @@
 EC.receiveLesson({
   id: "7.8",
 
-  lede: "**On an image containing exactly two blue squares, CLIPScore rates the caption \"one blue square\" at 0.6741 and the correct \"two blue squares\" at 0.6717.** The wrong count scores higher. Colour errors it catches (−0.0595), shape errors it catches (−0.0482), an unrelated caption it catches decisively (−0.1635) — but counting, the single most checkable property of a caption, it gets backwards. This is lesson 3.4's finding repeating in a new modality: the metric inherits the blind spots of the model underneath it.",
+  lede: "**Shown drawings with three, four or five blue squares, CLIP picked the caption with the right number once in 60 tries. Asked for their colour, it was right 100 times out of 100.** CLIPScore, the most used automatic score for captions, is that same comparison. So it catches a wrong colour, a wrong shape or an unrelated caption, and it is nearly blind to number, the single most checkable property of a caption. This is lesson 3.4's finding repeating in a new modality: the metric inherits the blind spots of the model underneath it.",
 
   objectives: [
     "Read FID, IS and LPIPS and say what each actually measures",
@@ -59,17 +59,58 @@ EC.receiveLesson({
 
     { t: "h2", n: "03", text: "CLIPScore, tested", id: "clipscore" },
 
-    {"kind": "trace", "title": "The wrong count scores higher than the right one", "caption": "The image has **exactly two blue squares**, and the measurement is damning: **`'one blue square'` scores 0.6741 against the correct `'two blue squares'` at 0.6717 — the wrong caption wins by +0.0023.** Meanwhile wrong colour costs −0.0595 and wrong shape −0.0482, **so CLIPScore sees colour and shape and is blind to number.** And the longest caption scores highest at **0.7028**: **length and specificity inflate it somewhat independently of accuracy**, which matters before comparing captioners with different output lengths.", "left": "caption", "codeW": 210, "vars": ["CLIPScore", "gap from correct"], "steps": [{"code": "'two blue squares' (correct)", "state": ["0.6717", "-"], "tone": "accent"}, {"code": "'one blue square'", "state": ["0.6741", "+0.0023 - HIGHER"], "changed": [0, 1], "tone": "crit"}, {"code": "'three blue squares'", "state": ["0.6708", "-0.0009"], "changed": [0, 1], "tone": "crit", "note": "count is invisible"}, {"code": "'two red squares'", "state": ["0.6122", "-0.0595"], "changed": [0, 1], "tone": "good"}, {"code": "'...on the left and...on the right'", "state": ["0.7028", "+0.0311 - longest"], "changed": [0, 1], "tone": "warn"}], "t": "diagram", "id": "dg-7_8-03-2"},
+    {"kind": "trace", "title": "A wrong count costs a quarter of what a wrong colour costs", "caption": "The image has **exactly two blue squares**. The correct caption scores 0.8066 and the two wrong counts are only **0.03** behind, while a wrong colour costs 0.11 and a wrong shape 0.09. **So CLIPScore sees colour and shape clearly and number hardly at all.** And the longest caption scores highest at **0.8775**: **length and detail raise the score**, which matters before you compare captioners with different output lengths.", "left": "caption", "codeW": 210, "vars": ["CLIPScore", "gap from correct"], "steps": [{"code": "'two blue squares' (correct)", "state": ["0.8066", "-"], "tone": "accent"}, {"code": "'one blue square'", "state": ["0.7769", "-0.0297"], "changed": [0, 1], "tone": "crit"}, {"code": "'three blue squares'", "state": ["0.7789", "-0.0277"], "changed": [0, 1], "tone": "crit", "note": "hardly penalised"}, {"code": "'two red squares'", "state": ["0.6972", "-0.1094"], "changed": [0, 1], "tone": "good"}, {"code": "'...on the left and...on the right'", "state": ["0.8775", "+0.0709 - longest"], "changed": [0, 1], "tone": "warn"}], "t": "diagram", "id": "dg-7_8-03-2"},
 
 
-    { t: "out", text:
-"image: exactly TWO BLUE SQUARES\n\ncaption                                                    CLIPScore\ntwo blue squares                                            0.6717\nthree blue squares                                          0.6708\none blue square                                             0.6741\ntwo red squares                                             0.6122\ntwo blue circles                                            0.6235\na blue square on the left and a blue square on the right    0.7028\na photograph of a cat                                       0.5082" },
+    /* program:1 */ { t: "code", lang: "python", title: "CLIPScore for seven captions of one image (executed)", code: `import torch
+from PIL import Image, ImageDraw
+from transformers import CLIPModel, CLIPProcessor
+name = "openai/clip-vit-base-patch32"
+clip = CLIPModel.from_pretrained(name).eval(); processor = CLIPProcessor.from_pretrained(name)
+image = Image.new("RGB", (224, 224), "white"); d = ImageDraw.Draw(image)
+d.rectangle((20, 72, 92, 144), fill="blue"); d.rectangle((132, 72, 204, 144), fill="blue")       # exactly two blue squares
+captions = ["two blue squares", "three blue squares", "one blue square", "two red squares", "two blue circles",
+            "a blue square on the left and a blue square on the right", "a photograph of a cat"]
+with torch.no_grad(): out = clip(**processor(text=captions, images=image, return_tensors="pt", padding=True))
+score = (2.5 * (out.text_embeds @ out.image_embeds.T)[:, 0]).clamp(min=0)                        # CLIPScore = 2.5 x cosine
+for c, s in zip(captions, score.tolist()): print(f"{s:.4f}  {s - score[0].item():+.4f}  {c}")`,
+      out: `0.8066  +0.0000  two blue squares
+0.7789  -0.0277  three blue squares
+0.7769  -0.0297  one blue square
+0.6972  -0.1094  two red squares
+0.7208  -0.0858  two blue circles
+0.8775  +0.0709  a blue square on the left and a blue square on the right
+0.5418  -0.2649  a photograph of a cat` } /* end program:1 */,
 
-    { t: "out", text:
-"gap against the correct caption\n\n  wrong COUNT (three)      -0.0009\n  wrong COUNT (one)        +0.0023      <- the wrong caption scores HIGHER\n  wrong COLOUR             -0.0595\n  wrong SHAPE              -0.0482\n  completely unrelated     -0.1635" },
+    /* program:2 */ { t: "code", lang: "python", title: "Can it count? One hundred images with one to five squares (executed)", code: `import random
+random.seed(0)
+def squares(n, colour="blue"):                     # n squares in random cells of a 4 x 4 grid
+    im = Image.new("RGB", (224, 224), "white"); d = ImageDraw.Draw(im)
+    for x, y in random.sample([(x * 56 + 8, y * 56 + 8) for x in range(4) for y in range(4)], n): d.rectangle((x, y, x + 38, y + 38), fill=colour)
+    return im
+def choose(images, texts):
+    with torch.no_grad(): return clip(**processor(text=texts, images=images, return_tensors="pt", padding=True)).logits_per_image.argmax(1).tolist()
 
-    { t: "callout", kind: "crit", title: "It cannot count, and it is not merely indifferent — it is wrong",
-      body: [{ t: "p", text: "*\"one blue square\"* beats the correct *\"two blue squares\"* by **+0.0023** on an image with two squares. *\"three blue squares\"* is within 0.0009, which is noise. Meanwhile colour and shape errors are separated by 0.05 and an unrelated caption by 0.16, so the metric is not broken in general — it is specifically blind to count. The reason is exactly lesson 7.2's finding: CLIPScore *is* a CLIP cosine, and CLIP encodes counting weakly because web alt-text rarely states it. **A metric built on a model inherits that model's blind spots**, which is the same lesson lesson 3.4 reached when BLEU, METEOR and BERTScore all ranked a reversed meaning above a correct paraphrase." }] },
+numbers = ["one blue square", "two blue squares", "three blue squares", "four blue squares", "five blue squares"]
+right = 0
+for n in range(1, 6):
+    picks = choose([squares(n) for _ in range(20)], numbers); right += picks.count(n - 1)
+    print(f"{n} drawn: " + ", ".join(f"'{numbers[k].split()[0]}' {picks.count(k)}" for k in range(5) if k in picks))
+print(f"count right in {right} of 100; always guessing one number would get 20")
+
+colours = ["red", "green", "blue", "yellow", "black"]
+hits = sum(choose([squares(3, c) for _ in range(20)], [f"three {k} squares" for k in colours]).count(i) for i, c in enumerate(colours))
+print(f"colour right in {hits} of 100")`,
+      out: `1 drawn: 'one' 17, 'two' 3
+2 drawn: 'one' 1, 'two' 19
+3 drawn: 'two' 18, 'three' 1, 'five' 1
+4 drawn: 'two' 14, 'three' 6
+5 drawn: 'two' 19, 'three' 1
+count right in 37 of 100; always guessing one number would get 20
+colour right in 100 of 100` } /* end program:2 */,
+
+    { t: "callout", kind: "crit", title: "It answers “two” whenever there is more than one",
+      body: [{ t: "p", text: "One image proves little, so the second program draws 100. With one or two squares CLIP picks the right number 36 times out of 40. With three, four or five it says *two* 51 times out of 60 and is right once. In total 37 of 100 are right, where always giving the same answer would get 20. On the same kind of drawings it names the colour correctly 100 times out of 100, so the images are not the problem. The reason is lesson 7.2's finding: CLIPScore *is* a CLIP cosine, and CLIP learned from web captions, which rarely state a count. **A metric built on a model inherits that model's blind spots**, which is what lesson 3.4 concluded when BLEU, METEOR and BERTScore all ranked a reversed meaning above a correct paraphrase." }] },
 
     { t: "p", text: "Note also that the *longest* caption scores highest at 0.7028 — the spatially-explicit one. Length and specificity inflate CLIPScore somewhat independently of accuracy, which is worth knowing before using it to compare captioners that produce different caption lengths." },
 
@@ -95,7 +136,7 @@ EC.receiveLesson({
           "Give a number a pull request can gate on"
         ] },
         { title: "What they miss", tone: "warn", items: [
-          "Counting — CLIPScore prefers the wrong count",
+          "Counting: CLIP was right once in 60 above two",
           "Spatial relations, for the same reason",
           "Hallucinated objects in a fluent caption",
           "Novelty, which FID actively penalises",
@@ -104,10 +145,10 @@ EC.receiveLesson({
       ] },
 
     { t: "callout", kind: "tradeoff", title: "The same conclusion as lesson 3.4",
-      body: [{ t: "p", text: "Treat these as **regression detectors**, not quality measures. A drop reliably means something changed; a rise does not reliably mean the system improved, because the metric is blind in known directions. So: fix one metric with its exact configuration for CI, add **targeted adversarial cases** covering the known blind spots — for multimodal that means counting, spatial relations and hallucinated objects — and sample for human evaluation. The adversarial cases are cheap and worth the most: you now have one that CLIPScore gets backwards, and it took four generated squares to build." }] },
+      body: [{ t: "p", text: "Treat these as **regression detectors**, not quality measures. A drop reliably means something changed; a rise does not reliably mean the system improved, because the metric is blind in known directions. So: fix one metric with its exact configuration for CI, add **targeted adversarial cases** covering the known blind spots — for multimodal that means counting, spatial relations and hallucinated objects — and sample for human evaluation. The adversarial cases are cheap and worth the most: you now have one that CLIPScore can hardly see, and it took a few lines of drawing code to build." }] },
 
     { t: "callout", kind: "insight", title: "A better counting check, for free",
-      body: [{ t: "p", text: "If you need to evaluate counting, do not ask a metric that cannot count. Generate images with a **known** object count, and score the caption by extracting the number and comparing it directly — an exact check against ground truth you constructed, with no model in the loop. The same applies to spatial relations, colours and any attribute you can control at generation time. Synthetic probes with known answers are the most reliable multimodal evaluation available, and this lesson's four-square image is an example of exactly that." }] },
+      body: [{ t: "p", text: "If you need to evaluate counting, do not ask a metric that cannot count. Generate images with a **known** object count, and score the caption by extracting the number and comparing it directly: an exact check against ground truth you constructed, with no model in the loop. The same applies to spatial relations, colours and any attribute you can control at generation time. Synthetic probes with known answers make failures unambiguous, and this lesson's 100 drawings are an example. They complement real images, as lesson 7.3 showed, and do not replace them." }] },
 
     { t: "code", lang: "python", title: "FID and CLIPScore, as library calls",
       code: 'from torchmetrics.image.fid import FrechetInceptionDistance\nfrom torchmetrics.multimodal.clip_score import CLIPScore\n\nfid = FrechetInceptionDistance(feature=2048)\nfid.update(real_uint8, real=True)      # accumulate over MANY images\nfid.update(fake_uint8, real=False)\nfid.compute()\n\nclip = CLIPScore(model_name_or_path="openai/clip-vit-base-patch16")\nclip(image_uint8, "two blue squares")',
@@ -154,7 +195,6 @@ def text_image(text, size=(448, 120)):
 
 # ---- the exercise ----
 import os
-os.environ["HF_HUB_OFFLINE"] = "1"
 import numpy as np, torch, torch.nn.functional as F
 from scipy import linalg
 from transformers import CLIPModel, CLIPProcessor
@@ -238,8 +278,8 @@ probe suite: 3/7 pass`,
     "FID compares distributions, not images — it needs thousands of samples, is sensitive to sample size, and inherits Inception-v3's feature space.",
     "FID rewards matching the training distribution, so genuine novelty is penalised; it measures distributional fidelity, not quality.",
     "CLIPScore is reference-free, which makes it usable at scale where CIDEr and SPICE are not.",
-    "On an image of two blue squares, CLIPScore rated 'one blue square' at 0.6741 ABOVE the correct 'two blue squares' at 0.6717.",
-    "It separates colour errors by 0.0595, shape by 0.0482 and unrelated captions by 0.1635 — it is specifically blind to count, not broken generally.",
+    "On 60 drawings with three to five squares CLIP chose the right number once, and on 100 drawings it chose the right colour every time.",
+    "A wrong colour cost 0.11, a wrong shape 0.09 and an unrelated caption 0.26, but a wrong count only 0.03: the score is nearly blind to number, not broken generally.",
     "The reason is that CLIPScore IS a CLIP cosine, and CLIP encodes counting weakly because captions rarely state it — a metric inherits its model's blind spots.",
     "The longest caption scored highest at 0.7028, so length and specificity inflate CLIPScore somewhat independently of accuracy.",
     "VQA soft accuracy is min(humans giving that answer / 3, 1), an explicit admission that ground truth is a distribution.",
@@ -248,10 +288,10 @@ probe suite: 3/7 pass`,
   ],
 
   quiz: { title: "Check yourself", questions: [
-    { stem: "On an image of two blue squares, CLIPScore rated 'one blue square' higher than 'two blue squares'. Why?",
+    { stem: "CLIP almost never picks the right number for three, four or five squares, but always names the colour. Why?",
       options: ["A bug in the implementation", "CLIP encodes counting weakly", "Shorter captions score higher", "The image was ambiguous"],
       answer: 1,
-      why: "The gap was +0.0023 for the wrong count, while colour errors were separated by 0.0595 and shape by 0.0482 — so the metric works in general and is specifically blind to count. A metric built on a model inherits that model's blind spots, exactly as lesson 3.4 found for BLEU, METEOR and BERTScore." },
+      why: "A wrong count cost only 0.03 where a wrong colour cost 0.11, and over 60 drawings with three to five squares CLIP chose the right number once, while naming the colour correctly every time. A metric built on a model inherits that model's blind spots, exactly as lesson 3.4 found for BLEU, METEOR and BERTScore." },
     { stem: "What does FID actually compare?",
       options: ["Two individual images", "Two image distributions", "Caption quality", "Matched-pair similarity"],
       answer: 1,
@@ -263,18 +303,18 @@ probe suite: 3/7 pass`,
     { stem: "How should you evaluate a property like object counting?",
       options: ["CLIPScore with more samples", "Known counts, checked directly", "FID on the generated images", "CIDEr against human captions"],
       answer: 1,
-      why: "Do not ask a metric that cannot count. Synthetic probes with controlled attributes give exact ground truth for counting, spatial relations, colours — anything you can set at generation time. They are the most reliable multimodal evaluation available, and this lesson's probe took four generated squares to build." }
+      why: "Do not ask a metric that cannot count. Synthetic probes with controlled attributes give exact ground truth for counting, spatial relations, colours — anything you can set at generation time. They make failures unambiguous, and this lesson's probe took a few lines of drawing code to build." }
   ] },
 
   interview: { title: "Interview", sub: "Evaluating multimodal systems", questions: [
     { level: "Core", q: "How would you evaluate an image captioning model?",
       strong: "Reference-based metrics for regression, plus targeted probes for what they miss.",
-      answer: [{ t: "p", text: "I'd use several things because no single metric covers it. CIDEr and SPICE against human references are the standard reported numbers — CIDEr is TF-IDF weighted n-gram overlap, SPICE parses both captions into scene graphs and compares objects, attributes and relations, which makes it more semantic. CLIPScore is useful because it's reference-free, just a scaled cosine between CLIP's image and text embeddings, so it runs at scale without human captions. But I'd be specific about what CLIPScore misses, because I've measured it. On an image containing exactly two blue squares, it scored 'one blue square' at 0.6741 and the correct 'two blue squares' at 0.6717 — the wrong count scored higher. It caught colour errors by 0.06 and shape errors by 0.05 and an unrelated caption by 0.16, so it isn't broken generally; it's specifically blind to counting, because CLIPScore is a CLIP cosine and CLIP learned from captions that rarely state counts. So the metric inherits the model's blind spots, which is the same conclusion I reached for BLEU and BERTScore on text. My suite would be: one reference metric fixed for CI, CLIPScore for scale, and a set of synthetic probes with known counts, positions and colours where I can check answers exactly against ground truth I constructed." }] },
+      answer: [{ t: "p", text: "I'd use several things because no single metric covers it. CIDEr and SPICE against human references are the standard reported numbers — CIDEr is TF-IDF weighted n-gram overlap, SPICE parses both captions into scene graphs and compares objects, attributes and relations, which makes it more semantic. CLIPScore is useful because it's reference-free, just a scaled cosine between CLIP's image and text embeddings, so it runs at scale without human captions. But I'd be specific about what CLIPScore misses, because I've measured it. On drawings with three, four or five squares, CLIP chose the caption with the right number once in 60 tries, and chose the right colour every time. So it isn't broken generally; it's specifically blind to counting, because CLIPScore is a CLIP cosine and CLIP learned from captions that rarely state counts. So the metric inherits the model's blind spots, which is the same conclusion I reached for BLEU and BERTScore on text. My suite would be: one reference metric fixed for CI, CLIPScore for scale, and a set of synthetic probes with known counts, positions and colours where I can check answers exactly against ground truth I constructed." }] },
     { level: "Senior", q: "What does FID measure and what does it miss?",
       strong: "Distributional fidelity to a reference set — which penalises genuine novelty.",
       answer: [{ t: "p", text: "It embeds a set of real images and a set of generated ones through Inception-v3, fits a Gaussian to each feature distribution, and measures the Fréchet distance between them. The first thing to be clear about is that it scores distributions, not images — it's undefined for a single image, needs thousands on each side to be stable, and moves with sample size, so FID numbers are only comparable when computed identically. That alone invalidates a lot of cross-paper comparison. What it misses follows from what it optimises. A model that reproduces the reference distribution exactly scores zero, including reproducing its biases, artefacts and typical compositions. A model generating something genuinely novel but plausible is penalised, because novelty is distance from the reference. So FID measures distributional fidelity, not quality and certainly not usefulness — it's the same shape of problem as ROUGE rewarding a summariser for copying. It also inherits Inception-v3's feature space entirely, so a difference Inception was never trained to notice is invisible to it. I'd use FID as a regression detector across training runs of the same model, never as a cross-paper quality claim, and pair it with human preference evaluation and prompt-adherence checks, which measure things FID structurally cannot." }] },
     { level: "Senior", q: "Your multimodal metrics all look good but users complain. What is happening?",
       strong: "The metrics are blind in known directions — find which failure they cannot see.",
-      answer: [{ t: "p", text: "Almost certainly that the failures users care about are in the metrics' blind spots, and those blind spots are known and enumerable rather than mysterious. The pattern I'd check first is counting and spatial relations, because both CLIP-based metrics and CLIP-conditioned generators are weak there for the same reason — web alt-text rarely states them, so the training signal is thin. I measured CLIPScore rating 'one blue square' above 'two blue squares' on an image with two squares, so a captioner that systematically miscounts would show no metric penalty at all. Second, hallucinated objects: a fluent caption mentioning something absent scores well on n-gram overlap and on CLIPScore, because it's distributionally typical. Third, if it's a generative model, FID actively penalises novelty, so a model optimised toward FID drifts toward the average of its training set and produces images that are technically faithful and boring. The diagnostic approach is to collect actual user complaints, categorise them, and then construct a targeted probe for each category — usually synthetic, with known ground truth, which is both cheap and exact. Then check whether your existing metrics move on those probes. If they don't, you've found the gap, and those probes become the regression suite that actually protects the thing users care about." }] }
+      answer: [{ t: "p", text: "Almost certainly that the failures users care about are in the metrics' blind spots, and those blind spots are known and enumerable rather than mysterious. The pattern I'd check first is counting and spatial relations, because both CLIP-based metrics and CLIP-conditioned generators are weak there for the same reason — web alt-text rarely states them, so the training signal is thin. I measured that on drawings: a wrong count cost 0.03 of CLIPScore where a wrong colour cost 0.11, so a captioner that systematically miscounts would show almost no metric penalty. Second, hallucinated objects: a fluent caption mentioning something absent scores well on n-gram overlap and on CLIPScore, because it's distributionally typical. Third, if it's a generative model, FID actively penalises novelty, so a model optimised toward FID drifts toward the average of its training set and produces images that are technically faithful and boring. The diagnostic approach is to collect actual user complaints, categorise them, and then construct a targeted probe for each category — usually synthetic, with known ground truth, which is both cheap and exact. Then check whether your existing metrics move on those probes. If they don't, you've found the gap, and those probes become the regression suite that actually protects the thing users care about." }] }
   ] }
 });

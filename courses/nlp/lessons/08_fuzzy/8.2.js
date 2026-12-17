@@ -7,13 +7,13 @@
 EC.receiveLesson({
   id: "8.2",
 
-  lede: "**`abcd` and `dcba` — a complete reversal with not one character in the same place — score 0.5000 on Jaro.** That is not a bug. Jaro counts characters that appear within a sliding window regardless of order, so a reversal of four characters still finds matches. It is the property that makes Jaro tolerant of the small displacements typing produces, and the property you must understand before trusting it on short strings. This lesson implements Jaro and Jaro-Winkler and reproduces the canonical values exactly.",
+  lede: "**`abcd` and `dcba` — a complete reversal with not one character in the same place — score 0.5000 on Jaro.** That is not a bug. Jaro counts characters that appear within a sliding window regardless of order, so a reversal of four characters still finds matches. It is the property that makes Jaro tolerant of the small displacements typing produces, and the property you must understand before trusting it on short strings. This lesson implements Jaro and Jaro-Winkler and checks both against a library.",
 
   objectives: [
     "Compute Jaro similarity from matches, lengths and transpositions",
     "Explain the matching window and what it tolerates",
     "Apply the Winkler prefix bonus and justify it for names",
-    "Reproduce the canonical benchmark values",
+    "Check an implementation against two well-known examples",
     "Recognise where Jaro's order-tolerance becomes a liability"
   ],
 
@@ -37,14 +37,20 @@ EC.receiveLesson({
     { t: "callout", kind: "insight", title: "The window is what makes it different from edit distance",
       body: [{ t: "p", text: "Edit distance requires characters to line up through a sequence of operations. Jaro just asks: is this character present *nearby* in the other string? For two 6-character strings the window is `6/2 − 1 = 2`, so a character can be displaced by up to two positions and still count as a match. That tolerance is deliberate — typing errors displace characters slightly rather than rewriting them — and it is why Jaro was designed for census and name matching rather than for general string comparison." }] },
 
-    { t: "h2", n: "02", text: "The canonical values", id: "canonical" },
+    { t: "h2", n: "02", text: "Six pairs to test against", id: "canonical" },
 
-    {"kind": "trace", "title": "Both literature examples reproduce, and one pair gets no bonus at all", "caption": "**`MARTHA`/`MARHTA` at 0.9444 and `DIXON`/`DICKSONX` at 0.7667 are the two examples used throughout the literature, and both reproduce exactly.** The row to stop on is `JELLYFISH`/`SMELLYFISH`: **0.8963 before the bonus and 0.8963 after — no Winkler bonus at all, because the first characters differ.** **The bonus is strictly a prefix bonus**, so a leading character difference forfeits it entirely however similar the rest is. And `abcd`/`dcba` at **0.5000** is §05's liability in one number.", "left": "pair", "codeW": 170, "vars": ["Jaro", "Jaro-Winkler", "prefix"], "steps": [{"code": "'MARTHA' / 'MARHTA'", "state": ["0.9444", "0.9611", "3"], "tone": "good"}, {"code": "'DIXON' / 'DICKSONX'", "state": ["0.7667", "0.8133", "2"], "changed": [0, 1, 2], "tone": "good"}, {"code": "'JELLYFISH' / 'SMELLYFISH'", "state": ["0.8963", "0.8963", "0"], "changed": [0, 1, 2], "tone": "crit", "note": "no bonus"}, {"code": "'Jon' / 'John'", "state": ["0.9167", "0.9333", "2"], "changed": [0, 1, 2], "tone": "good"}, {"code": "'abcd' / 'dcba'", "state": ["0.5000", "0.5000", "0"], "changed": [0, 1, 2], "tone": "crit"}], "t": "diagram", "id": "dg-8_2-02-1"},
+    {"kind": "trace", "title": "Two well-known examples, and one pair that gets no bonus at all", "caption": "**`MARTHA`/`MARHTA` at 0.9444 and `DIXON`/`DICKSONX` at 0.7667 are the two examples most descriptions of Jaro use, so they make good test cases.** The row to stop on is `JELLYFISH`/`SMELLYFISH`: **0.8963 before the bonus and 0.8963 after — no Winkler bonus at all, because the first characters differ.** **The bonus is strictly a prefix bonus**, so a leading character difference forfeits it entirely however similar the rest is. And `abcd`/`dcba` at **0.5000** is §05's liability in one number.", "left": "pair", "codeW": 170, "vars": ["Jaro", "Jaro-Winkler", "prefix"], "steps": [{"code": "'MARTHA' / 'MARHTA'", "state": ["0.9444", "0.9611", "3"], "tone": "good"}, {"code": "'DIXON' / 'DICKSONX'", "state": ["0.7667", "0.8133", "2"], "changed": [0, 1, 2], "tone": "good"}, {"code": "'JELLYFISH' / 'SMELLYFISH'", "state": ["0.8963", "0.8963", "0"], "changed": [0, 1, 2], "tone": "crit", "note": "no bonus"}, {"code": "'Jon' / 'John'", "state": ["0.9167", "0.9333", "2"], "changed": [0, 1, 2], "tone": "good"}, {"code": "'abcd' / 'dcba'", "state": ["0.5000", "0.5000", "0"], "changed": [0, 1, 2], "tone": "crit"}], "t": "diagram", "id": "dg-8_2-02-1"},
 
-    { t: "out", text:
-"pair                          Jaro       Jaro-Winkler   common prefix\n'MARTHA' / 'MARHTA'          0.9444        0.9611            3\n'DIXON' / 'DICKSONX'         0.7667        0.8133            2\n'JELLYFISH' / 'SMELLYFISH'   0.8963        0.8963            0\n'Jon' / 'John'               0.9167        0.9333            2\n'Smith' / 'Smyth'            0.8667        0.8933            2\n'abcd' / 'dcba'              0.5000        0.5000            0" },
+    /* program:1 */ { t: "code", lang: "python", title: "Six pairs through both functions (executed)", code: `for a, b in (("MARTHA", "MARHTA"), ("DIXON", "DICKSONX"), ("JELLYFISH", "SMELLYFISH"), ("Jon", "John"), ("Smith", "Smyth"), ("abcd", "dcba")):
+    print(f"{a + ' / ' + b:24} Jaro {jaro(a, b):.4f}   Jaro-Winkler {jaro_winkler(a, b):.4f}")`,
+      out: `MARTHA / MARHTA          Jaro 0.9444   Jaro-Winkler 0.9611
+DIXON / DICKSONX         Jaro 0.7667   Jaro-Winkler 0.8133
+JELLYFISH / SMELLYFISH   Jaro 0.8963   Jaro-Winkler 0.8963
+Jon / John               Jaro 0.9167   Jaro-Winkler 0.9333
+Smith / Smyth            Jaro 0.8667   Jaro-Winkler 0.8933
+abcd / dcba              Jaro 0.5000   Jaro-Winkler 0.5000` } /* end program:1 */,
 
-    { t: "p", text: "`MARTHA`/`MARHTA` and `DIXON`/`DICKSONX` are the two examples used throughout the literature, and both reproduce exactly. Note `JELLYFISH`/`SMELLYFISH` gets **no** Winkler bonus at all, because the first characters differ — the bonus is strictly a prefix bonus." },
+    { t: "p", text: "`MARTHA`/`MARHTA` and `DIXON`/`DICKSONX` are the two examples most descriptions of Jaro use, so they make good test cases. Note `JELLYFISH`/`SMELLYFISH` gets **no** Winkler bonus at all, because the first characters differ — the bonus is strictly a prefix bonus." },
 
     { t: "h2", n: "03", text: "The Winkler bonus", id: "winkler" },
 
@@ -57,8 +63,11 @@ EC.receiveLesson({
     { t: "callout", kind: "insight", title: "Why a prefix bonus, and why cap it at four",
       body: [{ t: "p", text: "Winkler's observation came from census data: **people get the beginnings of names right**. Misspellings, mishearings and OCR errors cluster toward the end of a word, so agreement on the first few characters is unusually strong evidence of a match. Capping `ℓ` at 4 stops the bonus dominating on long strings — without it, two unrelated 30-character company names sharing a long common prefix would be pushed arbitrarily high. And `p = 0.1` with a cap of 4 bounds the maximum bonus at `0.4 × (1 − Jaro)`, so the score can never exceed 1." }] },
 
-    { t: "out", text:
-"the bonus in action\n\n  'Jon'/'John'      Jaro 0.9167 + 2 x 0.1 x (1 - 0.9167) = 0.9333\n  'Smith'/'Smyth'   Jaro 0.8667 + 2 x 0.1 x (1 - 0.8667) = 0.8933\n  'DIXON'/'DICKSONX' Jaro 0.7667 + 2 x 0.1 x (1 - 0.7667) = 0.8133" },
+    /* program:2 */ { t: "code", lang: "python", title: "The bonus, term by term (executed)", code: `for a, b, prefix in (("Jon", "John", 2), ("Smith", "Smyth", 2), ("DIXON", "DICKSONX", 2)):
+    j = jaro(a, b); print(f"{a} / {b}: {j:.4f} + {prefix} x 0.1 x (1 - {j:.4f}) = {j + prefix * 0.1 * (1 - j):.4f}")`,
+      out: `Jon / John: 0.9167 + 2 x 0.1 x (1 - 0.9167) = 0.9333
+Smith / Smyth: 0.8667 + 2 x 0.1 x (1 - 0.8667) = 0.8933
+DIXON / DICKSONX: 0.7667 + 2 x 0.1 x (1 - 0.7667) = 0.8133` } /* end program:2 */,
 
     { t: "p", text: "`DIXON`/`DICKSONX` gains the most — **0.0466** — because it started lowest. That is the `(1 − Jaro)` term doing its job: the bonus helps borderline pairs across a threshold, and barely moves pairs that were already clearly matching." },
 
@@ -100,7 +109,11 @@ EC.receiveLesson({
       body: [{ t: "p", text: "Jaro-Winkler's two design choices — a matching window and a prefix bonus — both encode assumptions about **personal names** specifically: that errors are small displacements and that beginnings are reliable. On names it outperforms raw edit distance and it is the default in most record-linkage systems for that reason. On addresses, product codes or free text those assumptions are weaker, and the prefix bonus can actively mislead — two unrelated addresses both starting *\"12 \"* get a bonus for nothing. Match the metric's assumptions to your field, and use different metrics for different columns of the same record." }] },
 
     { t: "code", lang: "python", title: "And the two libraries that ship it",
-      code: 'import jellyfish\n\njellyfish.jaro_similarity("MARTHA", "MARHTA")          # 0.9444\njellyfish.jaro_winkler_similarity("MARTHA", "MARHTA")  # 0.9611\njellyfish.soundex("Smith"), jellyfish.soundex("Smyth") # both S530\njellyfish.metaphone("Smith")\n\nfrom rapidfuzz.distance import JaroWinkler\nJaroWinkler.similarity("MARTHA", "MARHTA")             # the same, in C++',
+      code: "import jellyfish\nfrom rapidfuzz.distance import Jaro, JaroWinkler\n\nprint(f\"{jellyfish.jaro_similarity('MARTHA', 'MARHTA'):.4f}  {jellyfish.jaro_winkler_similarity('MARTHA', 'MARHTA'):.4f}\")\nprint(f\"{Jaro.similarity('MARTHA', 'MARHTA'):.4f}  {JaroWinkler.similarity('MARTHA', 'MARHTA'):.4f}   the same, in C++\")\n\n# codes for how a word sounds: equal codes mean \"sounds alike\"\nfor name in (\"Smith\", \"Smyth\", \"Schmidt\"):\n    print(f\"{name:8} soundex {jellyfish.soundex(name)}   metaphone {jellyfish.metaphone(name)}\")", out: `0.9444  0.9611
+0.9444  0.9611   the same, in C++
+Smith    soundex S530   metaphone SM0
+Smyth    soundex S530   metaphone SM0
+Schmidt  soundex S530   metaphone SXMTT`,
       caption: "The same two numbers as the hand implementation — and `soundex` gives `Smith` and `Smyth` one key." },
     { t: "p", text: "`jellyfish` is the one to reach for when you want the phonetic functions as well, because **`soundex(\"Smith\")` and `soundex(\"Smyth\")` are both `S530`, which is 8.5’s phonetic blocking key in one call.** `rapidfuzz.distance.JaroWinkler` is the same metric with C++ internals, and it takes a `score_cutoff` — **so a comparison that cannot beat your threshold is abandoned early rather than computed in full**, which matters when the thing you are doing is millions of comparisons." },
     { t: "callout", kind: "trap", title: "Using Jaro-Winkler on codes with shared prefixes",
@@ -215,7 +228,7 @@ prefix bonus crosses 0.9: 'Michael Lee' / 'Michelle Lee'  Jaro 0.864 -> JW 0.918
     "Jaro combines three terms: the fraction of each string that matched, and the fraction of matches in the correct order.",
     "Matches are counted within a window of max(len)/2 − 1 positions, so characters displaced slightly still count.",
     "Each character can be matched only once — omitting the break after a match inflates scores on repeated letters.",
-    "Canonical values reproduce exactly: MARTHA/MARHTA 0.9444, DIXON/DICKSONX 0.7667.",
+    "Two well-known test values: MARTHA/MARHTA 0.9444 and DIXON/DICKSONX 0.7667 on Jaro, 0.9611 and 0.8133 with the Winkler bonus.",
     "The Winkler bonus is ℓ · p · (1 − Jaro) with ℓ capped at 4 and p = 0.1, so the maximum bonus is 0.4 × (1 − Jaro).",
     "The (1 − Jaro) factor means the bonus helps borderline pairs most — DIXON/DICKSONX gained 0.0466 while JELLYFISH/SMELLYFISH gained nothing.",
     "The bonus exists because people get the beginnings of names right; errors cluster toward the end.",

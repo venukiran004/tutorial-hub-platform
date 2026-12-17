@@ -47,20 +47,31 @@ EC.receiveLesson({
 }`,
       caption: "Wrapping vectoriser and classifier in a `Pipeline` is not cosmetic — it means the vectoriser is fitted inside each cross-validation fold, which is the only way to avoid the leakage lesson 4.8 of the DL course measured." },
 
-    { t: "out", text: `  2323 train, 1546 test, 4 classes
-  class counts (train): [584, 600, 593, 546]
+    /* program:after:TF-IDF plus a linear classifier */ { t: "code", lang: "python", title: "Four newsgroups, five-fold cross-validation (executed)", code: `from sklearn.datasets import fetch_20newsgroups
+from sklearn.model_selection import cross_val_score
+groups = ["comp.graphics", "rec.sport.hockey", "sci.space", "talk.politics.guns"]
+train, test = (fetch_20newsgroups(subset=s, categories=groups, remove=("headers", "footers", "quotes"), data_home="sk") for s in ("train", "test"))
+print(f"{len(train.data)} training and {len(test.data)} test posts; per class {np.bincount(train.target).tolist()}\\n")
+for name, pipe in pipelines.items():
+    s = cross_val_score(pipe, train.data, train.target, cv=5)
+    print(f"{name:20s} {s.mean():.4f} +/- {s.std():.4f}")
+print(f"{'always one class':20s} {np.bincount(train.target).max() / len(train.target):.4f}")`,
+      out: `2323 training and 1546 test posts; per class [584, 600, 593, 546]
 
-  Logistic Regression  0.8782 +/- 0.0156
-  Naive Bayes          0.9040 +/- 0.0084
-  SVM                  0.8911 +/- 0.0115
-  majority class       0.2583            <- the baseline to beat` },
+Logistic Regression  0.8782 +/- 0.0156
+Naive Bayes          0.9040 +/- 0.0084
+SVM                  0.8911 +/- 0.0115
+always one class     0.2583` } /* end program:after:TF-IDF plus a linear classifier */,
 
     { t: "callout", kind: "insight", title: "Naive Bayes won, and that is not unusual on text",
       body: [{ t: "p", text: "Naive Bayes beat both discriminative models in cross-validation and again on the held-out test set — **0.8933 against 0.8642 for logistic regression**. Its independence assumption is plainly false for language, and it wins anyway on this kind of task because text is high-dimensional and sparse, the assumption's bias is a form of regularisation, and it needs very little data to estimate its parameters. It is also the fastest thing in the table by a wide margin. The lesson is not that Naive Bayes is best, but that **you cannot predict which classical model wins without running all three**, and running all three takes under a minute." }] },
 
-    { t: "out", text: `  Logistic Regression  acc 0.8642   macro-F1 0.8643
-  Naive Bayes          acc 0.8933   macro-F1 0.8928
-  SVM                  acc 0.8700   macro-F1 0.8694` },
+    /* program:1 */ { t: "code", lang: "python", title: "The same three on the test posts (executed)", code: `for name, pipe in pipelines.items():
+    pred = pipe.fit(train.data, train.target).predict(test.data)
+    print(f"{name:20s} accuracy {accuracy_score(test.target, pred):.4f}   macro-F1 {f1_score(test.target, pred, average='macro'):.4f}")`,
+      out: `Logistic Regression  accuracy 0.8642   macro-F1 0.8643
+Naive Bayes          accuracy 0.8933   macro-F1 0.8928
+SVM                  accuracy 0.8700   macro-F1 0.8694` } /* end program:1 */,
 
     { t: "h2", n: "02", text: "Naive Bayes by hand", id: "nb" },
 
@@ -79,16 +90,29 @@ EC.receiveLesson({
 
     { t: "math", tex: "\\hat{y} = \\arg\\max_{c} \\; \\log P(c) + \\sum_{i} \\log P(w_i \\mid c), \\qquad P(w \\mid c) = \\frac{\\text{count}(w, c) + \\alpha}{\\text{count}(c) + \\alpha|V|}" },
 
-    { t: "out", text: `  corpus: [('good movie great acting', 1), ('bad movie poor acting', 0),
-           ('great film good story', 1), ('terrible film bad story', 0)]
-  vocabulary (9): ['acting','bad','film','good','great','movie','poor','story','terrible']
-
-  classifying 'good film' with add-1 smoothing:
-    class 1: P(good|c1)=(2+1)/(8+9)=0.1765  P(film|c1)=(1+1)/(8+9)=0.1176
-             log P = -4.5678
-    class 0: P(good|c0)=(0+1)/(8+9)=0.0588  P(film|c0)=(1+1)/(8+9)=0.1176
-             log P = -5.6664
-  sklearn MultinomialNB predicts class 1 for 'good film'` },
+    /* program:2 */ { t: "code", lang: "python", title: "'good film', classified by hand (executed)", code: `import math
+corpus = [("good movie great acting", 1), ("bad movie poor acting", 0), ("great film good story", 1), ("terrible film bad story", 0)]
+vocab = sorted({w for text, _ in corpus for w in text.split()})
+print(f"vocabulary ({len(vocab)}): {vocab}")
+for c in (1, 0):
+    words = [w for text, label in corpus if label == c for w in text.split()]
+    log_p = math.log(2 / 4)                                        # P(c): two of the four reviews
+    for w in ("good", "film"):
+        p = (words.count(w) + 1) / (len(words) + len(vocab))       # add-one smoothing
+        log_p += math.log(p)
+        print(f"  class {c}: P({w} | {c}) = ({words.count(w)}+1)/({len(words)}+{len(vocab)}) = {p:.4f}")
+    print(f"  class {c}: log P = {log_p:.4f}")
+cv = CountVectorizer().fit(t for t, _ in corpus)
+nb = MultinomialNB().fit(cv.transform(t for t, _ in corpus), [c for _, c in corpus])
+print("scikit-learn chooses class", nb.predict(cv.transform(["good film"]))[0])`,
+      out: `vocabulary (9): ['acting', 'bad', 'film', 'good', 'great', 'movie', 'poor', 'story', 'terrible']
+  class 1: P(good | 1) = (2+1)/(8+9) = 0.1765
+  class 1: P(film | 1) = (1+1)/(8+9) = 0.1176
+  class 1: log P = -4.5678
+  class 0: P(good | 0) = (0+1)/(8+9) = 0.0588
+  class 0: P(film | 0) = (1+1)/(8+9) = 0.1176
+  class 0: log P = -5.6664
+scikit-learn chooses class 1` } /* end program:2 */,
 
     { t: "p", text: "`good` never appears in a negative document, so without smoothing its probability there would be zero and the whole product would collapse — the same failure lesson 1.5 measured for n-gram models, and the same fix. With add-one smoothing it gets 0.0588 rather than 0, and the class-1 log-probability wins by about 1.1 nats. The hand calculation and scikit-learn agree." },
 
@@ -110,10 +134,9 @@ EC.receiveLesson({
 
 
 
-    { t: "out", text: `  a 2% positive rate, and a model that ALWAYS predicts negative:
-    accuracy  0.9800   <- looks excellent
-    macro-F1  0.4949   <- tells the truth
-    recall on the positive class: 0.0000` },
+    /* program:3 */ { t: "code", lang: "python", title: "A classifier that never says yes (executed)", code: `y = np.array([1] * 20 + [0] * 980); never = np.zeros(1000, dtype=int)
+print(f"accuracy {accuracy_score(y, never):.4f}   macro-F1 {f1_score(y, never, average='macro'):.4f}   recall on the rare class {recall_score(y, never):.4f}")`,
+      out: `accuracy 0.9800   macro-F1 0.4949   recall on the rare class 0.0000` } /* end program:3 */,
 
     { t: "callout", kind: "crit", title: "98 % accuracy, zero recall, nothing learned",
       body: [{ t: "p", text: "The model never predicts the positive class at all — it has learned nothing — and accuracy rewards it with 0.98 because 98 % of the data is negative. This is not a corner case: spam, fraud, defect detection, medical screening and content moderation are all heavily imbalanced, and they are all tasks where the minority class is the only one anyone cares about. **Macro-F1 averages the per-class F1 scores equally**, so a class the model ignores drags it down — 0.4949 here, correctly reporting that half the job is not being done. Report macro-F1 or per-class recall on any imbalanced problem, and treat a bare accuracy figure as a claim that needs checking." }] },

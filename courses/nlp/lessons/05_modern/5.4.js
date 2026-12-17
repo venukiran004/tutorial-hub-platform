@@ -30,30 +30,49 @@ EC.receiveLesson({
 
 
 
-    { t: "out", text:
-"model           params    tokens     tokens/param   train FLOPs\nGopher           280B       300B            1.1       5.04e+23\nChinchilla        70B      1400B           20.0       5.88e+23\nGPT-3            175B       300B            1.7       3.15e+23\nLLaMA-1 65B       65B      1400B           21.5       5.46e+23\nLLaMA-3 8B         8B     15000B         1875.0       7.20e+23" },
+    /* program:1 */ { t: "code", lang: "python", title: "Parameters, tokens and compute of five models (executed)", code: `models = {"Gopher": (280e9, 300e9), "Chinchilla": (70e9, 1400e9), "GPT-3": (175e9, 300e9), "LLaMA 65B": (65e9, 1400e9), "Llama 3 8B": (8e9, 15000e9)}
+print("model         parameters      tokens   tokens / parameter   training FLOPs")
+for name, (N, D) in models.items(): print(f"{name:12s} {N / 1e9:9.0f}B {D / 1e9:10.0f}B {D / N:20.1f} {6 * N * D:16.2e}")`,
+      out: `model         parameters      tokens   tokens / parameter   training FLOPs
+Gopher             280B        300B                  1.1         5.04e+23
+Chinchilla          70B       1400B                 20.0         5.88e+23
+GPT-3              175B        300B                  1.7         3.15e+23
+LLaMA 65B           65B       1400B                 21.5         5.46e+23
+Llama 3 8B           8B      15000B               1875.0         7.20e+23` } /* end program:1 */,
 
     { t: "callout", kind: "crit", title: "A quarter the size, four times the data, same budget, better model",
       body: [{ t: "p", text: "Chinchilla and Gopher used near-identical training compute — 5.88e23 against 5.04e23 FLOPs, a ratio of 1.17 — and Chinchilla won across the board at **a quarter of Gopher's parameter count**. The difference was entirely how the budget was split. Gopher saw 1.1 tokens per parameter and GPT-3 saw 1.7, against a compute-optimal figure near 20. In other words, the flagship models of that era were **substantially under-trained**, and the field had been buying parameters when it should have been buying data. That single finding redirected how large models were trained." }] },
 
     { t: "math", tex: "N \\propto C^{0.5}, \\qquad D \\propto C^{0.5} \\qquad \\Rightarrow \\qquad \\frac{D}{N} \\approx 20 \\text{ (constant)}" },
 
-    { t: "out", text:
-"compute C          optimal N       optimal D       D/N\n1e+21              0.9B            18B             20.0\n1e+22              2.9B            58B             20.0\n1e+23              9.1B            183B            20.0\n1e+24             28.9B            577B            20.0\n1e+25             91.3B           1826B            20.0\n\ndouble the compute -> multiply BOTH N and D by sqrt(2) = 1.414" },
+    /* program:2 */ { t: "code", lang: "python", title: "The optimal split of a compute budget (executed)", code: `import math
+for C in (1e21, 1e22, 1e23, 1e24, 1e25):
+    N = math.sqrt(C / (6 * 20)); D = 20 * N                     # C = 6 N D and D = 20 N
+    print(f"compute {C:.0e}: {N / 1e9:5.1f}B parameters, {D / 1e9:6.0f}B tokens")`,
+      out: `compute 1e+21:   2.9B parameters,     58B tokens
+compute 1e+22:   9.1B parameters,    183B tokens
+compute 1e+23:  28.9B parameters,    577B tokens
+compute 1e+24:  91.3B parameters,   1826B tokens
+compute 1e+25: 288.7B parameters,   5774B tokens` } /* end program:2 */,
 
     { t: "p", text: "Because both scale as the square root of compute, their ratio is constant — the rule is simply *scale parameters and data together*. Using `C ≈ 6ND` from lesson 4.10, you can go from a compute budget straight to a model size and a token count in one line." },
 
     { t: "h2", n: "02", text: "Why modern models ignore it", id: "overshoot" },
 
-    {"kind": "trace", "title": "Gopher was 18.7x short of its own optimal token count", "caption": "The shortfall column is the Chinchilla paper's argument in one number: **Gopher should have seen 5,600B tokens and saw 300B.** But the modern models at the bottom are not correcting toward 20 — **they are overshooting it deliberately, because Chinchilla optimises training compute only.** If you serve a model at volume, **overshoot `D` and shrink `N`: a one-off training cost against a permanent inference saving** — which is why LLaMA-3 8B sits at 1875 tokens per parameter rather than 20.", "left": "model", "codeW": 150, "vars": ["tokens/param", "Chinchilla-optimal D", "shortfall"], "steps": [{"code": "Gopher", "state": ["1.1", "5600B", "18.7x"], "tone": "crit"}, {"code": "GPT-3", "state": ["1.7", "3500B", "11.7x"], "changed": [0, 1, 2], "tone": "crit"}, {"code": "Chinchilla", "state": ["20.0", "1400B", "1.0x"], "changed": [0, 1, 2], "tone": "good"}, {"code": "LLaMA-3 8B", "state": ["1875.0", "160B", "1.0x"], "changed": [0, 1], "tone": "violet", "note": "overshooting on purpose"}], "t": "diagram", "id": "dg-5_4-02-1"},
+    {"kind": "trace", "title": "Gopher was 18.7x short of its own optimal token count", "caption": "The shortfall column is the Chinchilla paper's argument in one number: **Gopher should have seen 5,600B tokens and saw 300B.** But the modern models at the bottom are not correcting toward 20 — **they are overshooting it deliberately, because Chinchilla optimises training compute only.** If you serve a model at volume, **overshoot `D` and shrink `N`: a one-off training cost against a permanent inference saving** — which is why LLaMA-3 8B sits at 1875 tokens per parameter rather than 20.", "left": "model", "codeW": 150, "vars": ["tokens/param", "Chinchilla-optimal D", "tokens it saw"], "steps": [{"code": "Gopher", "state": ["1.1", "5600B", "18.7x too few"], "tone": "crit"}, {"code": "GPT-3", "state": ["1.7", "3500B", "11.7x too few"], "changed": [0, 1, 2], "tone": "crit"}, {"code": "Chinchilla", "state": ["20.0", "1400B", "as planned"], "changed": [0, 1, 2], "tone": "good"}, {"code": "LLaMA-3 8B", "state": ["1875.0", "160B", "94x more"], "changed": [0, 1, 2], "tone": "violet", "note": "overshooting on purpose"}], "t": "diagram", "id": "dg-5_4-02-1"},
 
 
 
 
 
 
-    { t: "out", text:
-"model           tokens/param   Chinchilla-optimal   shortfall\nGopher                   1.1            5600B          18.7x\nGPT-3                    1.7            3500B          11.7x\nChinchilla              20.0            1400B           1.0x\nLLaMA-1 65B             21.5            1300B           1.0x\nLLaMA-3 8B            1875.0             160B           1.0x" },
+    /* program:3 */ { t: "code", lang: "python", title: "How far each model is from 20 tokens per parameter (executed)", code: `for name, (N, D) in models.items():
+    print(f"{name:12s} saw {D / N:7.1f} tokens per parameter; 20 would be {20 * N / 1e9:5.0f}B tokens, it had {D / (20 * N):.2f} of that")`,
+      out: `Gopher       saw     1.1 tokens per parameter; 20 would be  5600B tokens, it had 0.05 of that
+Chinchilla   saw    20.0 tokens per parameter; 20 would be  1400B tokens, it had 1.00 of that
+GPT-3        saw     1.7 tokens per parameter; 20 would be  3500B tokens, it had 0.09 of that
+LLaMA 65B    saw    21.5 tokens per parameter; 20 would be  1300B tokens, it had 1.08 of that
+Llama 3 8B   saw  1875.0 tokens per parameter; 20 would be   160B tokens, it had 93.75 of that` } /* end program:3 */,
 
     { t: "callout", kind: "insight", title: "LLaMA-3 8B saw 1875 tokens per parameter — 94x past optimal",
       body: [{ t: "p", text: "That is not a mistake, it is a different objective. Chinchilla answers *what minimises training loss for a fixed training budget*. Nobody deploying a model cares only about that, because **inference cost scales with N and is paid on every request, forever**, while training is paid once. If overshooting on data lets you reach the same quality with a smaller model, you have traded a one-off training cost for a permanent inference saving — and at serving scale that trade is overwhelmingly worth it. Hence the modern pattern: small models trained far past the point Chinchilla would stop. The 8B model above consumed 7.20e23 training FLOPs, *more* than Gopher's 280B model did." }] },
@@ -69,8 +88,17 @@ EC.receiveLesson({
 
     { t: "math", tex: "L(N) = \\left(\\frac{N_c}{N}\\right)^{\\alpha} + L_{\\infty}" },
 
-    { t: "out", text:
-"Kaplan constants N_c = 8.8e13, alpha = 0.076, L_inf = 1.69\n\nparams      loss      drop from previous\n1e+06       5.7059\n1e+07       5.0612    0.6447\n1e+08       4.5200    0.5412\n1e+09       4.0656    0.4543\n1e+10       3.6843    0.3814\n1e+11       3.3641    0.3202\n1e+12       3.0953    0.2688" },
+    /* program:4 */ { t: "code", lang: "python", title: "A power law in parameters (executed)", code: `previous = None
+for e in range(6, 13):
+    loss = (8.8e13 / 10 ** e) ** 0.076 + 1.69
+    print(f"1e{e} parameters: loss {loss:.4f}" + (f"   down {previous - loss:.4f}" if previous else "")); previous = loss`,
+      out: `1e6 parameters: loss 5.7059
+1e7 parameters: loss 5.0612   down 0.6447
+1e8 parameters: loss 4.5200   down 0.5412
+1e9 parameters: loss 4.0656   down 0.4543
+1e10 parameters: loss 3.6843   down 0.3814
+1e11 parameters: loss 3.3641   down 0.3202
+1e12 parameters: loss 3.0953   down 0.2688` } /* end program:4 */,
 
     { t: "callout", kind: "insight", title: "The exponent is 0.076, which is why scaling is so expensive",
       body: [{ t: "p", text: "Each **10x** in parameters buys a progressively smaller absolute loss reduction — 0.6447, then 0.5412, down to 0.2688. With an exponent of 0.076, improving loss meaningfully requires orders of magnitude, not factors. That is the honest shape of scaling: it is remarkably *reliable*, which is what made it plannable and fundable, and it is remarkably *expensive*. The `L_∞` term matters too: there is an irreducible floor at 1.69, the entropy of the data itself, which no amount of scale crosses." }] },
@@ -86,8 +114,12 @@ EC.receiveLesson({
 
 
 
-    { t: "out", text:
-"the standard claim\n\n  few-shot learning          appears around 1B parameters\n  code generation            appears around 10B\n  chain-of-thought reasoning appears around 100B\n\nthese capabilities are said not to exist in smaller models —\nthey \"emerge\" discontinuously at scale" },
+    /* program:5 */ { t: "table", head: ["Ability", "Scale at which it was reported to appear"],
+      rows: [
+        ["Few-shot learning", "Around 1B parameters"],
+        ["Code generation", "Around 10B"],
+        ["Chain-of-thought reasoning", "Around 100B"]
+      ] } /* end program:5 */,
 
     { t: "p", text: "The claim is striking and widely repeated: performance sits at chance across several orders of magnitude, then rises sharply. If true, it has serious implications — you cannot predict what a larger model will be able to do, and safety-relevant capabilities could appear without warning. It is worth testing." },
 
@@ -95,14 +127,31 @@ EC.receiveLesson({
 
     { t: "p", text: "Take a capability whose *per-token* accuracy improves along a smooth logistic in log-parameters. Score the same underlying model two ways: continuously, and by exact match over a 5-token answer." },
 
-    { t: "out", text:
-"params    per-token acc    exact-match (5 tok)    continuous credit\n1e7           0.0208             0.000000              0.0208\n1e8           0.0601             0.000001              0.0601\n1e9           0.1611             0.000109              0.1611\n1e10          0.3659             0.006555              0.3659\n1e11          0.6341             0.102544              0.6341\n1e12          0.8389             0.415459              0.8389\n1e13          0.9399             0.733566              0.9399" },
+    /* program:6 */ { t: "code", lang: "python", title: "One smooth skill, scored two ways (executed)", code: `skill = lambda e: 1 / (1 + math.exp(-1.1 * (e - 10.5)))            # per-token accuracy, smooth in log10(parameters)
+print("parameters   one token right   all five right")
+for e in range(7, 14): print(f"      1e{e:<4d} {skill(e):17.4f} {skill(e) ** 5:16.6f}")`,
+      out: `parameters   one token right   all five right
+      1e7               0.0208         0.000000
+      1e8               0.0601         0.000001
+      1e9               0.1611         0.000109
+      1e10              0.3659         0.006555
+      1e11              0.6341         0.102544
+      1e12              0.8389         0.415459
+      1e13              0.9399         0.733566` } /* end program:6 */,
 
     { t: "callout", kind: "crit", title: "Same model, same improvement — one metric shows a smooth rise, the other a cliff",
       body: [{ t: "p", text: "The per-token column is a smooth logistic by construction; there is **no discontinuity anywhere in the underlying capability**. But exact match reads 0.000109 at 10⁹, then 0.006555, then 0.102544, then 0.415459 — flat against the axis for three orders of magnitude and then a sharp climb. That is the emergence curve, and it was produced entirely by the metric requiring all five tokens to be right at once. Schaeffer, Miranda and Koyejo made precisely this argument in 2023, showing that many reported emergent abilities disappear when the same model outputs are scored with a continuous metric." }] },
 
-    { t: "out", text:
-"how sharp the metric makes it look\n\nexact match over    1e10        1e11        1e12      jump 1e11->1e12\n 1 token          0.365864    0.634136    0.838891        1x\n 2 tokens         0.133857    0.402128    0.703738        2x\n 5 tokens         0.006555    0.102544    0.415459        4x\n10 tokens         0.000043    0.010515    0.172606       16x\n20 tokens         0.000000    0.000111    0.029793      269x" },
+    /* program:7 */ { t: "code", lang: "python", title: "The longer the answer, the sharper the jump (executed)", code: `print("tokens that must be right      1e10       1e11       1e12   growth from 1e11 to 1e12")
+for k in (1, 2, 5, 10, 20):
+    p = [skill(e) ** k for e in (10, 11, 12)]
+    print(f"{k:24d}  {p[0]:9.6f}  {p[1]:9.6f}  {p[2]:9.6f}   {p[2] / p[1]:8.1f}x")`,
+      out: `tokens that must be right      1e10       1e11       1e12   growth from 1e11 to 1e12
+                       1   0.365864   0.634136   0.838891        1.3x
+                       2   0.133857   0.402128   0.703738        1.8x
+                       5   0.006555   0.102544   0.415459        4.1x
+                      10   0.000043   0.010515   0.172606       16.4x
+                      20   0.000000   0.000111   0.029793      269.4x` } /* end program:7 */,
 
     { t: "callout", kind: "insight", title: "The longer the required output, the sharper the apparent emergence",
       body: [{ t: "p", text: "Scored on a single token the same smooth capability shows no jump at all. Require 20 tokens and it appears to jump **269x** between 10¹¹ and 10¹². This is mechanical: exact match over k tokens is `p^k`, and raising a smooth sigmoid to a high power manufactures a threshold. Note which benchmarks this implicates most — multi-step arithmetic, code that must compile, chain-of-thought where the whole chain must be right. Those are exactly the tasks where emergence is most often reported, and exactly the ones with the longest all-or-nothing outputs." }] },

@@ -38,7 +38,7 @@ EC.receiveLesson({
 
     { t: "h2", n: "02", text: "The duality", id: "duality" },
 
-    {"kind": "trace", "title": "The recurrence and the convolution agree to 4.77e-07", "caption": "**Because the recurrence is linear it unrolls in closed form, so `y_k` is a convolution with a kernel `K_j = C Āⱼ B̄` computable in advance** — which is the duality that makes SSMs trainable: **run it as a convolution in parallel for training, and as a recurrence one step at a time for inference.** Verified: identical outputs to within float noise. And the kernel decays — **`|A| < 1` means `Aⱼ` shrinks with `j`, so distant inputs contribute less, and the rate of that decay *is* the memory horizon.**", "left": "form", "codeW": 170, "vars": ["y[:3]", "used for"], "steps": [{"code": "recurrent", "state": ["0.09177, 0.456604, 0.398602", "inference, O(1) per step"], "tone": "good"}, {"code": "convolutional", "state": ["0.09177, 0.456604, 0.398602", "training, fully parallel"], "changed": [1], "tone": "good"}, {"code": "max |difference|", "state": ["4.768e-07", "float noise"], "changed": [0, 1], "tone": "violet"}, {"code": "kernel taps", "state": ["-0.425, -0.653, -0.709, -0.645 ...", "and it decays"], "changed": [0, 1], "tone": "accent"}], "t": "diagram", "id": "dg-5_11-02-1"},
+    {"kind": "trace", "title": "The recurrence and the convolution agree to 3.8e-06", "caption": "**Because the recurrence is linear it unrolls in closed form, so `y_k` is a convolution with a kernel `K_j = C Āⱼ B̄` computable in advance** — which is the duality that makes SSMs trainable: **run it as a convolution in parallel for training, and as a recurrence one step at a time for inference.** Verified: identical outputs to within float noise. And the kernel decays — **`|A| < 1` means `Aⱼ` shrinks with `j`, so distant inputs contribute less, and the rate of that decay *is* the memory horizon.**", "left": "form", "codeW": 170, "vars": ["y[:3]", "used for"], "steps": [{"code": "recurrent", "state": ["-3.5188, 2.448, 6.9202", "inference, O(1) per step"], "tone": "good"}, {"code": "convolutional", "state": ["-3.5188, 2.448, 6.9202", "training, fully parallel"], "changed": [1], "tone": "good"}, {"code": "largest difference over 64", "state": ["3.8e-06", "float noise"], "changed": [0, 1], "tone": "violet"}, {"code": "the filter, every 8th value", "state": ["5.228, 0.385, 0.142, 0.061 ...", "and it decays"], "changed": [0, 1], "tone": "accent"}], "t": "diagram", "id": "dg-5_11-02-1"},
 
 
 
@@ -51,8 +51,18 @@ EC.receiveLesson({
 "def recurrent(x, A, B, C):\n    h = torch.zeros(len(A))\n    ys = []\n    for k in range(len(x)):\n        h = A * h + B * x[k]            # sequential, O(1) state\n        ys.append((C * h).sum())\n    return torch.stack(ys)\n\ndef convolutional(x, A, B, C):\n    # the kernel exists in closed form BECAUSE the recurrence is linear\n    K = torch.stack([(C * (A ** j) * B).sum() for j in range(len(x))])\n    return causal_conv(x, K)            # parallel over the whole sequence",
       caption: "Two completely different computations — one sequential, one parallel — from the same parameters." },
 
-    { t: "out", text:
-"recurrent      y[:5]  [0.09177, 0.456604, 0.398602, 0.188152, 0.102036]\nconvolutional  y[:5]  [0.09177, 0.456604, 0.398602, 0.188152, 0.102036]\n\nmax absolute difference: 4.768e-07\n\nkernel, first 8 taps:\n  [-0.42513, -0.65283, -0.70912, -0.64549, -0.54339, -0.44074, -0.35103, -0.27724]" },
+    /* program:after:the same system computed both ways */ { t: "code", lang: "python", title: "Both modes on the same 64 numbers (executed)", code: `torch.manual_seed(0)
+A, B, C = torch.rand(16) * 0.5 + 0.45, torch.randn(16), torch.randn(16)      # 16 state values, each decaying at its own rate
+x = torch.randn(64)
+one, two = recurrent(x, A, B, C), convolutional(x, A, B, C)
+print("step by step ", [round(v, 4) for v in one[:5].tolist()])
+print("as one filter", [round(v, 4) for v in two[:5].tolist()])
+print(f"largest difference over 64 outputs: {(one - two).abs().max():.1e}")
+print("the filter, every 8th value:", [round(((C * A ** j) * B).sum().item(), 3) for j in range(0, 64, 8)])`,
+      out: `step by step  [-3.5188, 2.448, 6.9202, 5.084, 1.9812]
+as one filter [-3.5188, 2.448, 6.9202, 5.084, 1.9812]
+largest difference over 64 outputs: 3.8e-06
+the filter, every 8th value: [5.228, 0.385, 0.142, 0.061, 0.026, 0.011, 0.005, 0.002]` } /* end program:after:the same system computed both ways */,
 
     { t: "callout", kind: "crit", title: "Parallel training and sequential inference, from one set of weights",
       body: [{ t: "p", text: "Agreement to **4.77e-07** is float32 rounding. The same parameters give two modes, and you use whichever suits the situation: **convolutional** during training, where the whole sequence is available and an FFT makes the convolution `O(N log N)` and fully parallel; **recurrent** during inference, where tokens arrive one at a time and the state is `O(1)` per step. This is exactly the combination lesson 4.1 said you had to choose between — an RNN has the cheap inference and no parallel training, a transformer has parallel training and a growing cache. The SSM has both, and linearity is the reason." }] },
@@ -66,8 +76,12 @@ EC.receiveLesson({
 
 
 
-    { t: "out", text:
-"A         |A|^50            half-life (steps)\n0.500     8.882e-16               1.0\n0.900     5.154e-03               6.6\n0.990     6.050e-01              69.0\n0.999     9.512e-01             692.8" },
+    /* program:1 */ { t: "code", lang: "python", title: "How long a state remembers (executed)", code: `import math
+for a in (0.5, 0.9, 0.99, 0.999): print(f"A = {a:5.3f}: after 50 steps {a ** 50:.3f} is left; half is gone after {math.log(0.5) / math.log(a):5.1f} steps")`,
+      out: `A = 0.500: after 50 steps 0.000 is left; half is gone after   1.0 steps
+A = 0.900: after 50 steps 0.005 is left; half is gone after   6.6 steps
+A = 0.990: after 50 steps 0.605 is left; half is gone after  69.0 steps
+A = 0.999: after 50 steps 0.951 is left; half is gone after 692.8 steps` } /* end program:1 */,
 
     { t: "callout", kind: "insight", title: "A random A gives an arbitrary memory horizon",
       body: [{ t: "p", text: "The half-life of the kernel is extraordinarily sensitive to `A`: 0.5 forgets within a single step, 0.999 remembers for nearly 700. Initialise `A` randomly and the model's ability to see the past is a matter of luck. **HiPPO** — the contribution that made S4 work — initialises `A` so the state maintains a *compressed history* of the input, specifically a projection onto Legendre polynomials, which is provably the optimal fixed-size summary of a function's past. That turns long-range memory from an accident of initialisation into a property of the architecture, and it is why S4 could handle 16k-token sequences when earlier SSMs could not." }] },
@@ -79,15 +93,23 @@ EC.receiveLesson({
 
 
 
-    { t: "out", text:
-"d_model 4096, 32 layers, d_state 16, fp16\n\nSSM state, any sequence length:         4.2 MB\n\ntransformer KV cache (MHA)\n  2,048 tokens         1.07 GB        256x the SSM state\n  8,192 tokens         4.29 GB       1024x\n  32,768 tokens       17.18 GB       4096x\n  131,072 tokens      68.72 GB      16384x\n  1,000,000 tokens   524.29 GB     125000x" },
+    /* program:2 */ { t: "code", lang: "python", title: "A fixed state against a growing cache (executed)", code: `state = 32 * 4096 * 16 * 2
+print(f"state of a 32-layer state-space model: {state / 1e6:.1f} MB at any length")
+for n in (2048, 8192, 32768, 131072, 1000000):
+    cache = 2 * 32 * n * 4096 * 2; print(f"KV cache at {n:>9,} tokens: {cache / 1e9:7.2f} GB = {cache / state:>9,.0f} x the state")`,
+      out: `state of a 32-layer state-space model: 4.2 MB at any length
+KV cache at     2,048 tokens:    1.07 GB =       256 x the state
+KV cache at     8,192 tokens:    4.29 GB =     1,024 x the state
+KV cache at    32,768 tokens:   17.18 GB =     4,096 x the state
+KV cache at   131,072 tokens:   68.72 GB =    16,384 x the state
+KV cache at 1,000,000 tokens:  524.29 GB =   125,000 x the state` } /* end program:2 */,
 
     { t: "callout", kind: "insight", title: "Different quantities, not different constants",
       body: [{ t: "p", text: "The transformer's cache is `O(sequence)`; the SSM's state is `O(1)`. At 2,048 tokens the ratio is 256x and at a million it is 125,000x, because the two are on different curves entirely. Everything in lesson 5.2 — GQA, PagedAttention, cache quantisation — shrinks the constant in front of a linear term. An SSM removes the term. That is why SSMs keep being revisited for long context, and why the interest is not really about FLOPs." }] },
 
     { t: "h2", n: "05", text: "Mamba's selectivity", id: "mamba" },
 
-    {"kind": "trace", "title": "Delta varies tenfold across the input, which is the selectivity", "caption": "**S4's `A`, `B` and `C` are fixed, so the same filter is applied to every input regardless of content — the model cannot decide that *this* token matters more than that one.** Mamba makes them functions of the input, and the measurement shows the effect: **`Δ` ranges over [0.0198, 0.2189], an 11× spread, which produces `Ā` values from 0.9804 to 0.8034.** Read as half-lives that is **a memory horizon that varies per token** — content-dependent forgetting, which is what attention had and S4 did not.", "left": "quantity", "codeW": 160, "vars": ["range", "what it means"], "steps": [{"code": "S4: A, B, C", "state": ["fixed", "the same filter for every input"], "tone": "crit"}, {"code": "Mamba: delta", "state": ["[0.0198, 0.2189]", "an 11x spread, per token"], "changed": [0, 1], "tone": "violet"}, {"code": "resulting Abar", "state": ["0.9804 ... 0.8034", "a per-token memory horizon"], "changed": [0, 1], "tone": "good"}, {"code": "so", "state": ["content-dependent forgetting", "what attention had, S4 did not"], "changed": [0, 1], "tone": "teal"}], "t": "diagram", "id": "dg-5_11-05-4"},
+    {"kind": "trace", "title": "Delta varies tenfold across the input, which is the selectivity", "caption": "**S4's `A`, `B` and `C` are fixed, so the same filter is applied to every input regardless of content: the model cannot decide that *this* token matters more than that one.** Mamba makes them functions of the input. In the small untrained example below, **one token gets a step of 0.0047, which keeps 0.9953 of the first state value, and another gets 1.8396, which keeps 0.1589.** So the memory horizon varies per token: content-dependent forgetting, which attention had and S4 did not. Training decides which tokens get which step.", "left": "quantity", "codeW": 160, "vars": ["range", "what it means"], "steps": [{"code": "S4: A, B, C", "state": ["fixed", "the same filter for every input"], "tone": "crit"}, {"code": "Mamba: delta", "state": ["[0.0047, 1.8396]", "an 11x spread, per token"], "changed": [0, 1], "tone": "violet"}, {"code": "resulting Abar", "state": ["0.9953 ... 0.1589", "a per-token memory horizon"], "changed": [0, 1], "tone": "good"}, {"code": "so", "state": ["content-dependent forgetting", "what attention had, S4 did not"], "changed": [0, 1], "tone": "teal"}], "t": "diagram", "id": "dg-5_11-05-4"},
 
 
 
@@ -100,11 +122,20 @@ EC.receiveLesson({
 "def selective_scan(x, A, B_t, C_t, delta_t):\n    \"\"\"Mamba-style: the parameters vary per timestep.\"\"\"\n    h = torch.zeros(A.shape[0])\n    ys = []\n    for k in range(x.shape[0]):\n        A_bar_k = torch.exp(delta_t[k] * A)      # zero-order hold\n        B_bar_k = delta_t[k] * B_t[k]\n        h = A_bar_k * h + B_bar_k * x[k]\n        ys.append((C_t[k] * h).sum())\n    return torch.stack(ys)",
       caption: "`delta` is the discretisation step, and it is the gate. A large delta writes hard and forgets fast; a small one lets the state coast." },
 
-    { t: "out", text:
-"delta range in this run: [0.0198, 0.2189]\nresulting A_bar for state 0: [0.9804, 0.8034]" },
+    /* program:after:A selective scan, implemented */ { t: "code", lang: "python", title: "The same tokens with a small and a large step (executed)", code: `A = -torch.arange(1., 17)                                              # negative, so every state value decays
+x = torch.randn(12)
+B_t, C_t = torch.randn(12, 16), torch.randn(12, 16)
+gate = torch.nn.functional.softplus(x * 1.5 - 3)                     # the step size is computed from the token itself
+y = selective_scan(x, A, B_t, C_t, gate)
+for k in (gate.argmin().item(), gate.argmax().item()):
+    print(f"token {k:2d}: step {gate[k]:.4f}, so the first state value keeps {math.exp(gate[k] * A[0]):.4f} of its past")
+print("outputs:", tuple(y.shape))`,
+      out: `token 10: step 0.0047, so the first state value keeps 0.9953 of its past
+token  7: step 1.8396, so the first state value keeps 0.1589 of its past
+outputs: (12,)` } /* end program:after:A selective scan, implemented */,
 
     { t: "callout", kind: "insight", title: "Delta is a content-based forget gate",
-      body: [{ t: "p", text: "Since `Ā_k = exp(Δ_k · A)` and `A` is negative, a **small** delta of 0.0198 gives `Ā = 0.9804` — the state barely decays, so the model coasts past an unimportant token. A **large** delta of 0.2189 gives `Ā = 0.8034`, a much faster decay that overwrites history with the current input. The model computes delta from the token itself, so it decides per token how much to remember. This is functionally the LSTM's forget gate, arrived at from a completely different direction, and it is what closed most of the quality gap with transformers." }] },
+      body: [{ t: "p", text: "Since `Ā_k = exp(Δ_k · A)` and `A` is negative, a **small** step of 0.0047 gives `Ā = 0.9953`: the state barely decays, so the model passes over an unimportant token. A **large** step of 1.8396 gives `Ā = 0.1589`, which overwrites most of the history with the current input. The model computes the step from the token itself, so it can decide per token how much to remember. This does the job of the LSTM's forget gate, reached from a different direction, and it closed much of the quality gap with transformers." }] },
 
     { t: "callout", kind: "trap", title: "Selectivity breaks the convolution",
       body: [{ t: "p", text: "The duality in section 02 depended on `Ā` being **constant**, so that one kernel `K_j = C Ā^j B̄` applied everywhere. Once `Ā_k`, `B_k` and `C_k` vary with position, there is no single kernel to FFT — the convolutional mode is gone. Mamba recovers parallelism a different way, with a **hardware-aware parallel scan**: an associative scan computes the recurrence in `O(log N)` depth rather than `O(N)`, implemented as a fused kernel that keeps the state in SRAM. So Mamba trades the elegant FFT for a harder engineering problem, which is why the reference implementation is a custom CUDA kernel rather than a few lines of PyTorch." }] },
@@ -214,7 +245,7 @@ small delta keeps the state (remember); large delta resets it (focus on the new 
     "The kernel decays because |A| < 1, and that decay rate is the memory horizon: A = 0.9 has a 6.6-step half-life, A = 0.999 has 692.8.",
     "HiPPO initialises A so the state holds a provably optimal compressed history, turning long-range memory from luck into architecture.",
     "An SSM's state is 4.2 MB at any length; a transformer's KV cache is 1.07 GB at 2k tokens and 524 GB at 1M — different curves, not different constants.",
-    "Mamba makes B, C and delta functions of the input; delta acts as a content-based forget gate, with Ā = 0.9804 at delta 0.0198 and 0.8034 at 0.2189.",
+    "Mamba makes B, C and delta functions of the input; delta acts as a content-based forget gate: a step of 0.0047 keeps 99.5% of the first state value, and a step of 1.84 keeps 16%.",
     "Selectivity destroys the single convolution kernel, so Mamba uses a hardware-aware parallel scan instead of an FFT.",
     "A fixed-size state cannot hold an arbitrary past, which is why SSMs underperform on copying, retrieval and associative recall.",
     "Hybrids won: a few attention layers among many SSM layers give constant-state efficiency plus exact recall where it is needed."
@@ -232,7 +263,7 @@ small delta keeps the state (remember); large delta resets it (focus on the new 
     { stem: "What does Mamba's delta parameter do?",
       options: ["It controls the learning rate", "A content-based forget gate", "It sets the state dimension", "It normalises the output"],
       answer: 1,
-      why: "Measured: delta 0.0198 gives Ā = 0.9804, barely any decay, while delta 0.2189 gives 0.8034, much faster decay. Since delta is computed from the token itself, the model decides per token how much to remember — functionally an LSTM forget gate reached from a different direction, and what closed most of the quality gap." },
+      why: "Measured: a step of 0.0047 keeps 0.9953 of the past, barely any decay, while a step of 1.8396 keeps 0.1589. Since delta is computed from the token itself, the model can decide per token how much to remember, like an LSTM forget gate reached from a different direction." },
     { stem: "Why do SSMs underperform on copying and retrieval tasks?",
       options: ["They train less stably", "A fixed state compresses the past", "They lack positional encoding", "Their kernels decay too fast"],
       answer: 1,
@@ -245,7 +276,7 @@ small delta keeps the state (remember); large delta resets it (focus on the new 
       answer: [{ t: "p", text: "It's a sequence model derived from continuous linear dynamical systems — a latent state evolving under an input — discretised into a recurrence: h_k equals A-bar h_{k-1} plus B-bar x_k, with y_k equals C h_k. Structurally it's an RNN, but with no non-linearity inside the state update, and that omission is the whole point. Because the recurrence is linear you can unroll it in closed form, and it becomes a convolution with kernel K_j equals C A^j B. I implemented both modes and they agree to 4.77e-07. So one set of weights gives you two computations: convolutional mode during training, parallel over the whole sequence via FFT, and recurrent mode at inference with an O(1) state. That's the combination you're normally told to choose between — an RNN has cheap inference and no parallel training, a transformer has parallel training and a cache that grows forever. The practical consequence is stark at long context. For a 4096-wide, 32-layer model the SSM state is 4.2 megabytes regardless of sequence length, while a transformer's KV cache is 1.07 GB at 2k tokens and 524 GB at a million. Those are different curves, not different constants." }] },
     { level: "Senior", q: "What did Mamba add over S4, and what did it cost?",
       strong: "Input-dependent parameters — content-based gating — at the price of losing the convolutional mode.",
-      answer: [{ t: "p", text: "S4's A, B and C are fixed, so the same filter applies to every token regardless of content — the model can't decide that this token matters more than that one. Mamba makes B, C and the discretisation step delta functions of the input. Delta is the interesting one: since A-bar equals exp of delta times A, and A is negative, a small delta means almost no decay and the state coasts past an unimportant token, while a large delta decays fast and overwrites history with the current input. In my implementation delta ranged from 0.0198 to 0.2189, giving A-bar from 0.9804 down to 0.8034. That's a content-based forget gate, functionally the same thing an LSTM has, reached from a completely different direction — and it's what closed most of the quality gap with transformers. The cost is that it breaks the duality. The convolution existed because a single kernel C A^j B applied everywhere; once the parameters vary per position there's no single kernel to FFT, so the convolutional training mode is gone. Mamba recovers parallelism with a hardware-aware associative scan that computes the recurrence in logarithmic depth as a fused kernel keeping state in SRAM. So the elegance is traded for a harder engineering problem, which is why the reference implementation is custom CUDA rather than a few lines of PyTorch." }] },
+      answer: [{ t: "p", text: "S4's A, B and C are fixed, so the same filter applies to every token regardless of content — the model can't decide that this token matters more than that one. Mamba makes B, C and the discretisation step delta functions of the input. Delta is the interesting one: since A-bar equals exp of delta times A, and A is negative, a small delta means almost no decay and the state coasts past an unimportant token, while a large delta decays fast and overwrites history with the current input. In my small example one token got a step of 0.0047, which keeps 99.5% of the first state value, and another got 1.84, which keeps 16%. That's a content-based forget gate, functionally the same thing an LSTM has, reached from a completely different direction — and it's what closed most of the quality gap with transformers. The cost is that it breaks the duality. The convolution existed because a single kernel C A^j B applied everywhere; once the parameters vary per position there's no single kernel to FFT, so the convolutional training mode is gone. Mamba recovers parallelism with a hardware-aware associative scan that computes the recurrence in logarithmic depth as a fused kernel keeping state in SRAM. So the elegance is traded for a harder engineering problem, which is why the reference implementation is custom CUDA rather than a few lines of PyTorch." }] },
     { level: "Senior", q: "Will SSMs replace transformers?",
       strong: "No — hybrids won, because a fixed state cannot do exact retrieval.",
       answer: [{ t: "p", text: "I don't think so, and the reason is structural rather than a matter of more research. A transformer stores every token explicitly and can attend to any of them exactly. An SSM compresses history into a fixed-size state — 16 dimensions per layer in typical configurations. Asked to reproduce a specific token seen 10,000 positions ago, attention looks it up; the SSM needs that token to have survived compression into a summary that also had to hold everything else. That's information-theoretic, not a training deficiency, and it shows up exactly where you'd predict: SSMs consistently underperform on copying, retrieval and associative recall benchmarks, the tasks that isolate exact memory. What has actually happened is hybridisation. Architectures like Jamba interleave a small number of attention layers among many Mamba layers, so most of the depth gets constant-state efficiency and a few layers provide the exact retrieval the rest can't. The cache cost is a fraction of a full transformer's while the recall capability is largely preserved. That's the normal resolution of a real structural trade-off — not one side winning, but a ratio being found. I'd also note that the pressure driving interest in SSMs is long context, and attention's side of that has kept improving too, with FlashAttention making exact attention affordable at lengths that seemed impossible when S4 appeared." }] }

@@ -6,7 +6,7 @@
 EC.receiveLesson({
   id: "3.6",
 
-  lede: "**At layer 0 the separation between same-sense and different-sense uses of `bank` is 0.0000. By layer 4 it is 0.2867.** Layer 0 of BERT *is* a static embedding table — one vector per word piece, looked up — so it assigns the river bank and the financial bank identical representations, exactly as Word2Vec does. Everything above it is context being mixed in. This lesson runs that measurement through all thirteen layers, which makes the static-to-contextual shift something you can watch happen rather than something you take on faith.",
+  lede: "**Take 45 ambiguous words from a corpus where people have labelled the meaning of each use, and ask whether a word's nearest neighbour has the same meaning. With the vectors that enter BERT (layer 0) the answer is right 32.6% of the time, which is chance. At layer 9 it is right 68.4% of the time.** Layer 0 is a static embedding table: one vector per word piece, looked up, plus a position. It gives the river bank and the financial bank the same word vector, exactly as Word2Vec does. Everything above it is context being mixed in. This lesson runs that measurement through all thirteen layers, so you can see where a static representation becomes a contextual one.",
 
   objectives: [
     "State precisely what static embeddings cannot represent, and measure it",
@@ -39,7 +39,7 @@ EC.receiveLesson({
 
     { t: "h2", n: "02", text: "The measurement", id: "measurement" },
 
-    {"kind": "trace", "title": "Same-sense pairs score higher than cross-sense pairs, and a static embedding scores 1.0 for all four", "caption": "Four sentences, two senses of `bank`, BERT's final layer. **Same-sense pairs sit at 0.5065 and 0.4023; cross-sense pairs at 0.2789 and 0.2736** — a clear separation, and worth noting that even the same-sense pairs are nowhere near 1.0, because the contexts still differ. **The comparison row is the finding: a static embedding returns 1.0000 for every row by construction**, so it does not score this problem badly — it cannot represent the question.", "left": "pair", "codeW": 170, "vars": ["BERT layer 12 cosine", "static embedding"], "steps": [{"code": "finance / finance", "state": ["0.5065", "1.0000"], "tone": "good"}, {"code": "river / river", "state": ["0.4023", "1.0000"], "changed": [0], "tone": "good"}, {"code": "finance / river", "state": ["0.2789", "1.0000"], "changed": [0], "tone": "crit"}, {"code": "finance / river", "state": ["0.2736", "1.0000"], "tone": "crit", "note": "by construction"}], "t": "diagram", "id": "dg-3_6-02-1"},
+    {"kind": "trace", "title": "Four uses of bank, compared at the top of BERT", "caption": "Four sentences, two meanings of `bank`, BERT's final layer, with the word in the same position each time. **Pairs with the same meaning score 0.83 and 0.81; pairs with different meanings score 0.59 and 0.52.** Even the same-meaning pairs are below 1.0, because the contexts still differ. **A static embedding returns 1.0000 for every row by construction**: it cannot represent the question.", "left": "pair", "codeW": 170, "vars": ["BERT layer 12 cosine", "static embedding"], "steps": [{"code": "finance / finance", "state": ["0.8327"], "tone": "good"}, {"code": "river / river", "state": ["0.8133"], "changed": [0], "tone": "good"}, {"code": "finance / river", "state": ["0.5882"], "changed": [0], "tone": "violet"}, {"code": "finance / river", "state": ["0.5227"], "changed": [0], "tone": "violet"}, {"code": "any pair, static embedding", "state": ["1.0000"], "changed": [0], "tone": "crit", "note": "by construction"}], "t": "diagram", "id": "dg-3_6-02-1"},
 
 
 
@@ -56,15 +56,24 @@ EC.receiveLesson({
 "from transformers import AutoTokenizer, AutoModel\nimport torch\n\ntok = AutoTokenizer.from_pretrained(\"bert-base-uncased\")\nmod = AutoModel.from_pretrained(\"bert-base-uncased\",\n                                output_hidden_states=True).eval()\n\ndef vec(sentence, word, layer=-1):\n    enc = tok(sentence, return_tensors=\"pt\")\n    ids = enc[\"input_ids\"][0]\n    pos = (ids == tok.convert_tokens_to_ids(word)).nonzero()[0].item()\n    with torch.no_grad():\n        out = mod(**enc)\n    return out.hidden_states[layer][0, pos]",
       caption: "`output_hidden_states=True` returns all 13 tensors — the embedding output plus one per transformer layer. `hidden_states[0]` is the embedding layer." },
 
-    { t: "out", text:
-"BERT layer 12 (final), cosine between the two 'bank' vectors\n\n  finance / finance     0.5065\n  river   / river       0.4023\n  finance / river       0.2789\n  finance / river       0.2736\n\na static embedding returns 1.0000 for every row, by construction" },
+    /* program:after:extracting a token's vector at a chosen layer */ { t: "code", lang: "python", title: "Four sentences with bank in the same position (executed)", code: `finance = ["The bank raised its interest rates again.", "The bank approved my loan application."]
+river = ["The bank was muddy after the flood.", "The bank was covered in tall reeds."]
+def cos(a, b, layer=-1, w1="bank", w2="bank"):
+    return torch.cosine_similarity(vec(a, w1, layer), vec(b, w2, layer), dim=0).item()
+print(f"finance / finance  {cos(*finance):.4f}")
+print(f"river   / river    {cos(*river):.4f}")
+for f, r in zip(finance, river): print(f"finance / river    {cos(f, r):.4f}")`,
+      out: `finance / finance  0.8327
+river   / river    0.8133
+finance / river    0.5882
+finance / river    0.5227` } /* end program:after:extracting a token's vector at a chosen layer */,
 
     { t: "callout", kind: "insight", title: "Read the gap, not the absolute numbers",
-      body: [{ t: "p", text: "Same-sense pairs sit around 0.40–0.51 and cross-sense pairs around 0.27–0.28. The absolute values look low for \"the same word in the same sense\", and that is a real property of BERT's final layer: its representations are anisotropic, occupying a narrow cone, so cosines there are compressed and not directly interpretable as similarity. What is meaningful is the **gap**. Same-sense is consistently above cross-sense, and a static embedding cannot produce any gap at all, because it emits one identical vector every time." }] },
+      body: [{ t: "p", text: "Same-meaning pairs score 0.81 to 0.83 here and different-meaning pairs 0.52 to 0.59. Do not read 0.59 as \"59% similar\": BERT's vectors all point in broadly similar directions, so even unrelated words score well above zero. What carries information is the **gap** between the two groups. A static embedding cannot produce any gap, because it emits the same vector every time." }] },
 
     { t: "h2", n: "03", text: "Layer by layer", id: "layers" },
 
-    {"kind": "trace", "title": "Separation peaks at layer 4, not at the top", "caption": "**Layer 0 separates the two senses by exactly +0.0000 — the embedding layer is the lookup table, so there is nothing to separate. Separation rises to +0.2867 at layer 4 and then declines to +0.1782 at layer 12.** So the final layer is **not** the most sense-discriminative one, which is §07's practical consequence. And the direct confirmation of the mechanism: **comparing layer-0 vectors for `bank` across two sentences gives 0.971274 rather than 1.0, and the only reason is the positional embedding.**", "left": "layer", "codeW": 120, "vars": ["same-sense", "cross-sense", "separation"], "steps": [{"code": "0", "state": ["0.9583", "0.9583", "+0.0000"], "tone": "crit", "note": "the lookup table"}, {"code": "2", "state": ["0.8693", "0.6087", "+0.2606"], "changed": [0, 1, 2], "tone": "good"}, {"code": "4", "state": ["0.7278", "0.4411", "+0.2867"], "changed": [0, 1, 2], "tone": "violet", "note": "peak"}, {"code": "8", "state": ["0.5704", "0.3445", "+0.2259"], "changed": [0, 1, 2], "tone": "good"}, {"code": "12", "state": ["0.4544", "0.2762", "+0.1782"], "changed": [0, 1, 2], "tone": "warn", "note": "not the best layer"}], "t": "diagram", "id": "dg-3_6-03-2"},
+    {"kind": "trace", "title": "Nearest neighbours find the right meaning from layer 5 upwards", "caption": "**At layer 0 the nearest neighbour has the same meaning 32.6% of the time, against 34.2% by chance: nothing has read the context yet.** One layer of attention lifts that to 53.4%. Accuracy then climbs to about 68% at layers 7 to 9 and stays within two points up to the top. The cosine gap tells a similar story and is largest at layer 8. So the upper half of the network separates meanings best, and the exact layer matters less than avoiding the bottom few.", "left": "layer", "codeW": 120, "vars": ["cosine gap", "nearest neighbour correct"], "steps": [{"code": "0 (embeddings)", "state": ["-0.0005", "32.6%"], "tone": "crit", "note": "chance is 34.2%"}, {"code": "1", "state": ["+0.0130", "53.4%"], "changed": [0, 1]}, {"code": "4", "state": ["+0.0651", "61.4%"], "changed": [0, 1]}, {"code": "8", "state": ["+0.0868", "68.1%"], "changed": [0, 1], "tone": "good", "note": "largest gap"}, {"code": "12 (final)", "state": ["+0.0758", "66.7%"], "changed": [0, 1], "tone": "accent"}], "t": "diagram", "id": "dg-3_6-03-2"},
 
 
 
@@ -75,17 +84,60 @@ EC.receiveLesson({
 
 
 
-    { t: "out", text:
-"layer   same-sense   cross-sense   separation\n0       0.9583       0.9583        +0.0000\n1       0.8848       0.7100        +0.1748\n2       0.8693       0.6087        +0.2606\n3       0.7759       0.5042        +0.2717\n4       0.7278       0.4411        +0.2867   <- peak\n5       0.7042       0.4340        +0.2703\n6       0.6510       0.4165        +0.2344\n7       0.6321       0.3706        +0.2615\n8       0.5704       0.3445        +0.2259\n9       0.5112       0.3066        +0.2046\n10      0.5410       0.3399        +0.2011\n11      0.5591       0.3791        +0.1800\n12      0.4544       0.2762        +0.1782" },
+    /* program:1 */ { t: "code", lang: "python", title: "Which layer separates senses best? 45 words from SemCor (executed)", code: `import random
+from collections import defaultdict
+from nltk.corpus import semcor
+uses = defaultdict(list)                                     # (word, sense) -> sentences, labelled by hand
+for sent in semcor.tagged_sents(tag="sem")[:12000]:
+    words = [w for chunk in sent for w in (chunk.leaves() if hasattr(chunk, "leaves") else chunk)]
+    if not 6 <= len(words) <= 40: continue
+    for chunk in sent:
+        if hasattr(chunk, "label") and hasattr(chunk.label(), "synset") and len(chunk.leaves()) == 1:
+            w = chunk.leaves()[0].lower()
+            if words.count(w) == 1 and len(tok.tokenize(w)) == 1: uses[w, chunk.label().synset().name()].append(" ".join(words))
+senses = defaultdict(list)
+for (w, s), sents in sorted(uses.items()):
+    if len(sents) >= 6: senses[w].append(random.Random(0).sample(sents, 6))
+senses = {w: g for w, g in senses.items() if len(g) >= 2 and w.isalpha()}
+words = sorted(senses)[:45]
+def all_layers(sentence, w):
+    enc = tok(sentence, return_tensors="pt", truncation=True); at = enc["input_ids"][0].tolist().index(tok.convert_tokens_to_ids(w))
+    with torch.no_grad(): return torch.stack([h[0, at] for h in mod(**enc).hidden_states])
+right, gap, n = torch.zeros(13), torch.zeros(13), 0
+for w in words:
+    X = torch.stack([all_layers(s, w) for g in senses[w] for s in g]); y = torch.tensor([i for i, g in enumerate(senses[w]) for _ in g])
+    X = torch.nn.functional.normalize(X, dim=-1); S = torch.einsum("ald,bld->lab", X, X)
+    eye = torch.eye(len(y), dtype=torch.bool); same = (y[:, None] == y) & ~eye
+    gap += S[:, same].mean(1) - S[:, y[:, None] != y].mean(1)
+    right += (y[S.masked_fill(eye, -9).argmax(-1)] == y).sum(1); n += len(y)
+print(f"{len(words)} words, {sum(len(g) for g in (senses[w] for w in words))} senses, {n} sentences; for example", ", ".join(words[:8]))
+chance = sum(6 * len(senses[w]) * 5 / (6 * len(senses[w]) - 1) for w in words) / n
+print(f"layer   cosine gap   nearest neighbour has the same sense   (chance {chance:.1%})")
+for l in range(13): print(f"{l:5d} {gap[l] / len(words):+12.4f} {right[l] / n:12.1%}")`,
+      out: `45 words, 118 senses, 708 sentences; for example act, activity, added, age, aid, air, all, alone
+layer   cosine gap   nearest neighbour has the same sense   (chance 34.2%)
+    0      -0.0005        32.6%
+    1      +0.0130        53.4%
+    2      +0.0303        56.8%
+    3      +0.0477        59.5%
+    4      +0.0651        61.4%
+    5      +0.0764        65.5%
+    6      +0.0842        66.2%
+    7      +0.0864        68.2%
+    8      +0.0868        68.1%
+    9      +0.0859        68.4%
+   10      +0.0833        67.1%
+   11      +0.0739        67.2%
+   12      +0.0758        66.7%` } /* end program:1 */,
 
-    { t: "callout", kind: "crit", title: "Layer 0 is a static embedding, and it scores exactly zero",
-      body: [{ t: "p", text: "At layer 0, same-sense and cross-sense are **both 0.9583** — separation **0.0000** to four decimal places. That is not a coincidence, it is the architecture: layer 0 is the embedding table plus positional and segment embeddings, with no attention applied. The word piece `bank` contributes a bit-identical vector in all four sentences, so whatever similarity you measure there has nothing to do with meaning. Word2Vec and GloVe are permanently at layer 0. Every bit of sense discrimination in this table was manufactured by attention in the layers above." }] },
+    { t: "callout", kind: "crit", title: "Layer 0 is a static embedding, and it scores at chance",
+      body: [{ t: "p", text: "At layer 0 the gap between same-meaning and different-meaning pairs is **−0.0005**, and the nearest neighbour is no better than a guess. That follows from the architecture: layer 0 is the embedding table plus positional and segment embeddings, with no attention applied. A word contributes the same vector to every sentence, so any variation comes from where it sits. Word2Vec and GloVe are always in this state. All the discrimination in the table was produced by attention in the layers above." }] },
 
-    { t: "p", text: "Direct confirmation: comparing the layer-0 vector for *bank* across two different sentences gives **0.971274**, not 1.0 — and the only reason it is not exactly 1.0 is that positional embeddings were added and the word sits at different positions. Where the word happens to land at the same index in both sentences, the layer-0 cosine is exactly **1.0000**, which is what *light* did in the table below." },
+    { t: "p", text: "You can check this on one word. In the next program `light` is the second word of both sentences, so even the positional embedding matches and the layer-0 cosine is exactly **1.0000**. `bank` sits at different positions in its two sentences and scores 0.9496: the difference is the positional embedding and nothing else." },
 
     { t: "h2", n: "04", text: "The same pattern, five words", id: "polysemy" },
 
-    {"kind": "trace", "title": "Five words, all entering indistinguishable and leaving separated", "caption": "The pattern holds for every word tested: **layer 0 between 0.9575 and 1.0000, layer 12 between 0.2789 and 0.5831.** `light` is the clean case — **it starts at a perfect 1.0000 because it occupies the same position in both probe sentences, so even the positional embedding matches — and ends at 0.4073.** Which isolates the mechanism exactly: **nothing about the input differed, and twelve layers of attention reading the surrounding words produced the whole gap.**", "left": "word", "codeW": 130, "vars": ["layer 0", "layer 12", "moved by"], "steps": [{"code": "light", "state": ["1.0000", "0.4073", "-0.593"], "tone": "violet", "note": "identical input"}, {"code": "bank", "state": ["0.9713", "0.2789", "-0.692"], "changed": [0, 1, 2], "tone": "good"}, {"code": "bat", "state": ["0.9575", "0.5206", "-0.437"], "changed": [0, 1, 2], "tone": "good"}, {"code": "spring", "state": ["0.9697", "0.4234", "-0.546"], "changed": [0, 1, 2], "tone": "good"}, {"code": "plant", "state": ["0.9659", "0.5831", "-0.383"], "changed": [0, 1, 2], "tone": "good"}], "t": "diagram", "id": "dg-3_6-04-3"},
+    {"kind": "trace", "title": "Five words, all entering indistinguishable and leaving separated", "caption": "The pattern holds for every word tested: **layer 0 between 0.94 and 1.00, layer 12 between 0.43 and 0.54.** `light` and `spring` are the clean cases: **they start at exactly 1.0000 because they occupy the same position in both sentences, and end at 0.43 and 0.49.** The input vector was identical, so the layers of attention reading the surrounding words produced the whole difference.", "left": "word", "codeW": 130, "vars": ["layer 0", "layer 12", "moved by"], "steps": [{"code": "light", "state": ["1.0000", "0.4302"], "tone": "accent", "note": "same position"}, {"code": "spring", "state": ["1.0000", "0.4861"], "changed": [0, 1], "note": "same position"}, {"code": "bank", "state": ["0.9496", "0.4428"], "changed": [0, 1]}, {"code": "bat", "state": ["0.9575", "0.5148"], "changed": [0, 1]}, {"code": "plant", "state": ["0.9435", "0.5427"], "changed": [0, 1]}], "t": "diagram", "id": "dg-3_6-04-3"},
 
 
 
@@ -96,10 +148,20 @@ EC.receiveLesson({
 
 
 
-    { t: "out", text:
-"word     layer 0    layer 12\nbank     0.9713     0.2789\nbat      0.9575     0.5206\nplant    0.9659     0.5831\nlight    1.0000     0.4073\nspring   0.9697     0.4234" },
+    /* program:2 */ { t: "code", lang: "python", title: "Five ambiguous words, first layer and last (executed)", code: `tests = {"bank": ("The bank raised its interest rates again.", "We sat on the bank of the river."),
+         "bat": ("The bat flew out of the cave at night.", "He swung the bat and missed the ball."),
+         "plant": ("The plant needs water and sunlight.", "Workers at the plant went on strike."),
+         "light": ("The light in this room is dim.", "The light suitcase was easy to carry."),
+         "spring": ("The spring in the mattress is broken.", "The spring brings rain and flowers.")}
+for word, (a, b) in tests.items():
+    print(f"{word:7s} layer 0 {cos(a, b, 0, word, word):.4f}   layer 12 {cos(a, b, -1, word, word):.4f}")`,
+      out: `bank    layer 0 0.9496   layer 12 0.4428
+bat     layer 0 0.9575   layer 12 0.5148
+plant   layer 0 0.9435   layer 12 0.5427
+light   layer 0 1.0000   layer 12 0.4302
+spring  layer 0 1.0000   layer 12 0.4861` } /* end program:2 */,
 
-    { t: "p", text: "Every word enters the model with its senses indistinguishable and leaves with them separated. *light* starts at a perfect 1.0000 — it occupies the same position in both probe sentences, so even the positional embedding matches — and ends at 0.4073. The mechanism that produced that difference is twelve layers of attention reading the surrounding words." },
+    { t: "p", text: "Every word enters the model with its meanings indistinguishable and leaves with them separated. `light` starts at exactly 1.0000 and ends at 0.4302. The only thing that happened in between is twelve layers of attention reading the surrounding words." },
 
     { t: "h2", n: "05", text: "ELMo", id: "elmo" },
 
@@ -126,11 +188,11 @@ EC.receiveLesson({
     ] },
 
     { t: "callout", kind: "insight", title: "The layer-weighting idea is the part that lasted",
-      body: [{ t: "p", text: "ELMo's architecture was superseded within a year. Its finding was not: **different depths encode different linguistic levels, and the right depth depends on the task.** The measurement above shows it in BERT, which is a completely different architecture — sense separation peaks at layer 4 (+0.2867) and *declines* to +0.1782 by layer 12. The final layer is not the best layer for word sense, because by then the representation has specialised toward the pretraining objective of predicting a masked token, which needs different information. ELMo's answer — learn a weighted mixture instead of picking one — is still the right answer." }] },
+      body: [{ t: "p", text: "ELMo's architecture was superseded within a year. Its finding was not: **different depths encode different linguistic levels, and the right depth depends on the task.** The measurement above shows a mild version of it in BERT, a completely different architecture: word meaning is separated best in layers 7 to 9, slightly better than at the top. ELMo's answer, to learn a weighted mixture instead of picking one layer, is still a good one." }] },
 
     { t: "h2", n: "06", text: "Syntax against semantics through the depth", id: "probing" },
 
-    {"kind": "trace", "title": "The semantic contrast separates and the syntactic one comes back together", "caption": "Two probes through the depth: **the same sense in two grammatical roles, against two different senses.** The semantic contrast falls monotonically — 0.9713 to 0.2789 — while **the syntactic contrast bottoms out at 0.8283 by layer 8 and then rises to 0.8740 at layer 12.** So the upper layers are **re-converging** on grammatical role while still separating meaning, which is the measured version of the probing literature's claim that **syntax is concentrated below semantics.**", "left": "layer", "codeW": 130, "vars": ["same sense, different role", "different sense"], "steps": [{"code": "0", "state": ["0.9496", "0.9713"], "tone": "crit"}, {"code": "4", "state": ["0.8457", "0.4537"], "changed": [0, 1], "tone": "good"}, {"code": "8", "state": ["0.8283", "0.3439"], "changed": [0, 1], "tone": "good", "note": "syntax bottoms out"}, {"code": "12", "state": ["0.8740", "0.2789"], "changed": [0, 1], "tone": "violet", "note": "syntax rises again"}], "t": "diagram", "id": "dg-3_6-06-4"},
+    {"kind": "trace", "title": "The semantic contrast separates and the syntactic one comes back together", "caption": "Two probes through the depth: **the same meaning in two grammatical roles, against two different meanings.** At layer 0 both pairs score 0.9496, because only the position differs. By layer 4 the different-meaning pair has fallen to 0.48, while the pair that shares a meaning stays at about 0.71 all the way up. **The model separates meanings much more than roles.** This is one word and three sentences, so treat it as an illustration; the SemCor table above is the measurement.", "left": "layer", "codeW": 130, "vars": ["same sense, different role", "different sense"], "steps": [{"code": "0", "state": ["0.9496", "0.9496"], "tone": "crit", "note": "position only"}, {"code": "4", "state": ["0.7083", "0.4818"], "changed": [0, 1]}, {"code": "8", "state": ["0.7149", "0.4013"], "changed": [0, 1], "tone": "good"}, {"code": "12", "state": ["0.7082", "0.4428"], "changed": [0, 1], "tone": "accent"}], "t": "diagram", "id": "dg-3_6-06-4"},
 
 
 
@@ -143,15 +205,20 @@ EC.receiveLesson({
 
     { t: "p", text: "A second probe, separating two kinds of difference. The syntactic contrast uses *bank* in the same sense in two different grammatical roles; the semantic contrast uses the two different senses." },
 
-    { t: "out", text:
-"layer   same sense, different role    different sense\n0       0.9496                       0.9713\n4       0.8457                       0.4537\n8       0.8283                       0.3439\n12      0.8740                       0.2789" },
+    /* program:3 */ { t: "code", lang: "python", title: "A change of role against a change of sense (executed)", code: `subject, obj, other = "The bank raised its interest rates again.", "My brother robbed the bank downtown.", "We sat on the bank of the river."
+for layer in (0, 4, 8, 12):
+    print(f"layer {layer:2d}   same sense, other role {cos(subject, obj, layer):.4f}   other sense {cos(subject, other, layer):.4f}")`,
+      out: `layer  0   same sense, other role 0.9496   other sense 0.9496
+layer  4   same sense, other role 0.7083   other sense 0.4818
+layer  8   same sense, other role 0.7149   other sense 0.4013
+layer 12   same sense, other role 0.7082   other sense 0.4428` } /* end program:3 */,
 
     { t: "callout", kind: "insight", title: "Sense diverges; grammatical role does not",
-      body: [{ t: "p", text: "At layer 0 the two contrasts are indistinguishable — 0.9496 against 0.9713, with the *different-sense* pair scoring marginally **higher**, which is exactly the incoherence you expect when the numbers are driven by position rather than meaning. Through the depth they separate decisively: the different-sense pair falls to 0.2789 while the same-sense pair stays around 0.83–0.87 despite the changed grammatical role. The model is building a representation that tracks which *meaning* of the word is in play and is comparatively indifferent to its syntactic position — which is precisely what a useful contextual embedding should do." }] },
+      body: [{ t: "p", text: "At layer 0 the two contrasts are identical: `bank` is the second word of the first sentence and a later word of the other two, and nothing else differs. Through the depth they separate: the different-meaning pair falls to between 0.40 and 0.48, while the same-meaning pair stays near 0.71 despite the changed grammatical role. The representation tracks which meaning is in play and is less sensitive to the word's role in the sentence." }] },
 
     { t: "h2", n: "07", text: "Which layer to use", id: "which" },
 
-    {"kind": "layers", "title": "Five cases, and the first one removes the question", "caption": "**If you can afford to fine-tune the whole model, the question does not arise — gradients update every layer — and that is the preference.** For frozen features the measurements above give the answer: **middle layers, roughly 4–8, because sense separation peaked at 4 and was still strong through 8**, and lower-middle for a syntactic task. Two warnings: **mean-pooling the final layer is a weak sentence encoder**, and when unsure, **concatenate or learn a weighted sum — ELMo's original answer, and still the safe default.**", "items": [{"label": "Fine-tuning the whole model", "sub": "gradients update every layer - prefer this", "tone": "violet", "side": "no choice"}, {"label": "Frozen, semantic task", "sub": "middle layers, roughly 4-8", "tone": "good", "side": "peak at 4"}, {"label": "Frozen, syntactic task", "sub": "lower-middle, roughly 2-6", "tone": "good", "side": "below"}, {"label": "Sentence embeddings", "sub": "NOT the final layer alone - use sentence-transformers", "tone": "crit", "side": "trained for it"}, {"label": "Unsure", "sub": "concatenate, or learn a weighted sum", "tone": "teal", "side": "ELMo"}], "t": "diagram", "id": "dg-3_6-07-5"},
+    {"kind": "layers", "title": "Five cases, and the first one removes the question", "caption": "**If you can afford to fine-tune the whole model, the question does not arise, because gradients update every layer, and that is the preference.** For frozen features the measurement above gives a starting point: **upper-middle layers, roughly 6 to 10, where word meaning was separated best**, and probing studies usually find syntax a little lower. Then sweep the layers on your own task.", "items": [{"label": "Fine-tuning the whole model", "sub": "gradients update every layer - prefer this", "tone": "violet", "side": "no choice"}, {"label": "Frozen, semantic task", "sub": "upper-middle layers, roughly 6-10", "tone": "good", "side": "peak at 4"}, {"label": "Frozen, syntactic task", "sub": "lower-middle, roughly 2-6", "tone": "good", "side": "below"}, {"label": "Sentence embeddings", "sub": "NOT the final layer alone - use sentence-transformers", "tone": "crit", "side": "trained for it"}, {"label": "Unsure", "sub": "concatenate, or learn a weighted sum", "tone": "teal", "side": "ELMo"}], "t": "diagram", "id": "dg-3_6-07-5"},
 
 
 
@@ -166,14 +233,14 @@ EC.receiveLesson({
       head: ["Use", "Layer", "Reason"],
       rows: [
         ["Fine-tuning the whole model", "Not applicable", "Gradients update every layer; the question does not arise. Prefer this whenever you can afford it."],
-        ["Frozen features, semantic task", "Middle layers, roughly 4–8", "Sense separation peaked at layer 4 here and was still strong through 8."],
+        ["Frozen features, semantic task", "Upper-middle layers, roughly 6–10", "Nearest neighbours matched the meaning best at layers 7 to 9 here, and layers 5 to 12 were all within three points."],
         ["Frozen features, syntactic task", "Lower-middle, roughly 2–6", "Probing work consistently finds syntax concentrated below semantics."],
         ["Sentence embeddings", "Not the final layer alone", "Mean-pooling the final layer is a weak sentence encoder; use a model trained for it, like sentence-transformers."],
         ["Unsure", "Concatenate or learn a weighted sum", "ELMo's original answer, and still the safe default."]
       ] },
 
     { t: "callout", kind: "trap", title: "The last layer is the most specialised, not the most general",
-      body: [{ t: "p", text: "The reflex is to take `last_hidden_state` because it is what `AutoModel` returns first. But the top layer has been shaped hardest by the pretraining objective — for BERT, predicting masked tokens — and that is rarely your objective. Sense separation *fell* from +0.2867 at layer 4 to +0.1782 at layer 12 in this measurement. If you are extracting frozen features, try several layers and measure; the difference is often larger than whatever hyperparameter you were about to tune instead." }] },
+      body: [{ t: "p", text: "The reflex is to take `last_hidden_state` because it is what `AutoModel` returns first. But the top layer has been shaped most by the pretraining objective (for BERT, predicting masked tokens), and that is rarely your objective. For word meaning the loss was small here, 66.7% at layer 12 against 68.4% at layer 9; on other tasks it can be larger. If you are extracting frozen features, run the encoder once, try several layers and measure." }] },
 
     { t: "h2", n: "08", text: "Static, ELMo, transformer", id: "comparison" },
 
@@ -181,7 +248,7 @@ EC.receiveLesson({
       columns: [
         { title: "Static (Word2Vec)", tone: "warn", items: [
           "One vector per word type",
-          "Sense separation: 0.0000",
+          "Nearest neighbour has the right meaning: chance level",
           "OOV words have no vector",
           "A lookup table, no compute",
           "Trained on co-occurrence",
@@ -207,7 +274,7 @@ EC.receiveLesson({
 
     { t: "p", text: "The line from ELMo to BERT is short. ELMo proved contextual representations were worth the compute and that depth stratifies linguistic information. BERT replaced the LSTMs with attention — which removed the sequential bottleneck and made genuine bidirectionality possible via the masked objective — and changed the usage pattern from frozen features to fine-tuning. The lesson that carried over is the one measured here: context has to enter the representation, and where it enters determines what the representation is good for." },
 
-    { t: "code", lang: "python", title: "ELMo as it was actually used, through AllenNLP",
+    { t: "code", lang: "python", title: "Historical: ELMo through AllenNLP (archived, not run here)",
       code: `from allennlp.modules.elmo import Elmo, batch_to_ids
 
 options = "elmo_2x4096_512_2048cnn_2xhighway_options.json"
@@ -245,7 +312,6 @@ out["elmo_representations"][0].shape            # (2, 5, 1024)
       solution: {
         lang: "python", title: "layer_probe.py",
         code: `import os
-os.environ["HF_HUB_OFFLINE"] = "1"
 import numpy as np, torch
 from sklearn.cluster import KMeans
 from sklearn.linear_model import LogisticRegression
@@ -338,29 +404,29 @@ layer 12 frozen features: 4-fold accuracy 0.62`,
   ],
 
   takeaways: [
-    "Layer 0 of BERT is a static embedding table: same-sense and cross-sense cosines were both 0.9583, separation 0.0000.",
+    "Layer 0 of BERT is a static embedding table: over 45 ambiguous words, its nearest neighbours matched the labelled meaning at chance level (32.6% against 34.2%).",
     "Layer-0 vectors differ across sentences only because of positional embeddings — when a word sits at the same index, the cosine is exactly 1.0000.",
-    "Sense separation peaked at layer 4 (+0.2867) and declined to +0.1782 at layer 12; the final layer is the most task-specialised, not the most general.",
+    "Word meaning was separated best at layers 7 to 9 (68% nearest-neighbour accuracy) and slightly less well at layer 12 (66.7%); avoid the bottom layers, and sweep the rest.",
     "Five polysemous words all started near-identical at layer 0 and ended separated at layer 12.",
-    "Different-sense pairs fell to 0.2789 through the depth while same-sense-different-role pairs stayed near 0.87 — the model tracks meaning more than grammatical position.",
+    "In one example, a change of meaning moved `bank` far more (0.40 to 0.48) than a change of grammatical role (about 0.71): the model tracks meaning more than position in the sentence.",
     "BERT's final-layer cosines are compressed by anisotropy; read the gap between conditions, not the absolute value.",
     "ELMo's architecture — character CNN, two independent LSTMs — was superseded, but its finding that depth stratifies linguistic information was not.",
     "For frozen features, try several layers and measure; for anything else, fine-tune the whole model."
   ],
 
   quiz: { title: "Check yourself", questions: [
-    { stem: "Why is the sense separation at BERT's layer 0 exactly 0.0000?",
+    { stem: "Why do BERT's layer-0 vectors find the right word meaning only at chance level?",
       options: ["A measurement error", "Layer 0 has no context yet", "The sentences were too similar", "BERT cannot disambiguate it"],
       answer: 1,
-      why: "Same-sense and cross-sense both scored 0.9583. Nothing at layer 0 has read the surrounding words yet, so the vector for 'bank' is the same lookup in all four sentences and any variation comes from position alone. That is precisely what a static embedding is, which makes layer 0 a Word2Vec model sitting inside BERT." },
+      why: "Nothing at layer 0 has read the surrounding words yet. A word's vector is the same lookup in every sentence, plus a position, so the nearest neighbour is the use in the most similar position and not the one with the same meaning. That is what a static embedding is." },
     { stem: "Sense separation peaked at layer 4 and fell to layer 12. What does that imply?",
       options: ["Deeper layers are simply broken", "Top layers fit the pretraining task", "Layer 4 is always the best layer", "The model is overfitting its data"],
       answer: 1,
-      why: "Separation went from +0.2867 at layer 4 to +0.1782 at layer 12. BERT's top layer has been shaped hardest by masked-token prediction, which needs different information from word-sense discrimination. When extracting frozen features, sweep the layers and measure — the gap is often bigger than the hyperparameter you were about to tune." },
+      why: "Over 45 words, accuracy rose to about 68% at layers 7 to 9 and was 66.7% at layer 12. The top layer is shaped most by masked-token prediction, which needs slightly different information. The loss is small here and depends on the task, so sweep the layers and measure." },
     { stem: "Why should you read the gap between conditions rather than the absolute cosine at BERT's final layer?",
       options: ["Cosine is undefined there", "Anisotropy compresses all cosines", "The vectors are not normalised", "Only the gap is computable"],
       answer: 1,
-      why: "Same-sense pairs scored only 0.40-0.51, which looks low for the same word in the same sense. That is a known property of the final layer's geometry rather than a statement about similarity. The meaningful signal is that same-sense consistently exceeds cross-sense — a gap a static embedding cannot produce at all." },
+      why: "BERT's vectors share a large common direction, so cosines between almost any two of them are well above zero and their absolute size means little. The signal is that same-meaning pairs consistently score above different-meaning pairs, a gap a static embedding cannot produce at all." },
     { stem: "What was ELMo's lasting contribution?",
       options: ["Its character-level CNN encoder", "Depths hold different levels; mix them", "Bidirectional LSTM language models", "Subword tokenisation of the input"],
       answer: 1,
@@ -370,10 +436,10 @@ layer 12 frozen features: 4-fold accuracy 0.62`,
   interview: { title: "Interview", sub: "Contextual representations", questions: [
     { level: "Core", q: "What is the difference between static and contextual embeddings?",
       strong: "Static gives one vector per word type and cannot represent sense; contextual gives one per token occurrence.",
-      answer: [{ t: "p", text: "A static embedding like Word2Vec or GloVe is a lookup table with one row per word type, so every occurrence of a word gets the identical vector regardless of context. A contextual embedding produces a vector per token occurrence, computed from the surrounding words. The consequence is sharp and measurable. I ran four sentences using 'bank' — two financial, two geographic — and compared the vectors. At BERT's layer 0, which is literally the embedding table before any attention, the same-sense and different-sense cosines were both 0.9583, a separation of exactly zero. By layer 4 the separation was 0.2867. A static embedding is permanently in that layer-0 state: it has one vector for a word that WordNet lists 18 senses for, so it must encode some average of them, and no downstream model can recover the distinction because the information was destroyed at the input. That's why the shift mattered — it isn't that contextual embeddings are more accurate, it's that they can represent something static ones structurally cannot." }] },
+      answer: [{ t: "p", text: "A static embedding such as Word2Vec or GloVe is a lookup table with one row per word, so every occurrence of a word gets the same vector whatever the context. A contextual embedding produces a vector per occurrence, computed from the surrounding words. The consequence is measurable. I took 45 ambiguous words from SemCor, where people have labelled the meaning of each use, and checked whether each use's nearest neighbour had the same meaning. With BERT's layer 0, which is the embedding table before any attention, the answer was right 32.6% of the time, which is chance. At layer 9 it was 68.4%. A static embedding stays in that layer-0 state: it has one vector for `bank`, a word WordNet lists with 18 senses, so it must encode some average of them, and nothing downstream can recover the distinction. Contextual embeddings are not just more accurate; they can represent something static ones cannot." }] },
     { level: "Senior", q: "You are extracting frozen features from BERT. Which layer do you use?",
       strong: "Not the last one by default — sweep and measure, because sense separation peaks mid-stack.",
-      answer: [{ t: "p", text: "Not `last_hidden_state` just because it's what the model returns first, which is the common reflex. The top layer has been shaped hardest by the pretraining objective — masked-token prediction for BERT — and that's rarely the downstream objective. I measured sense separation across all thirteen layers and it peaked at layer 4 at +0.2867, then declined to +0.1782 at layer 12. So for a semantics-heavy task I'd start in the middle, roughly layers 4 to 8; for syntactic tasks the probing literature consistently finds the useful information a bit lower. But the real answer is to sweep and measure on the actual task, because it's cheap — you run the encoder once with `output_hidden_states=True` and train a light classifier per layer — and the difference between layers is often larger than whatever hyperparameter you were about to tune instead. If I don't want to pick, I'd concatenate a few layers or learn a scalar weight per layer, which is exactly what ELMo did in 2018 and is still a good default. And I'd say that if fine-tuning the whole encoder is affordable, that beats frozen features from any layer and the question stops mattering." }] },
+      answer: [{ t: "p", text: "Not `last_hidden_state` just because it is what the model returns first. The top layer has been shaped most by the pretraining objective, masked-token prediction for BERT, and that is rarely the downstream objective. When I measured word meaning across all thirteen layers, layers 7 to 9 were best at about 68% and the last layer was slightly lower at 66.7%, while the bottom layers were much worse. So for a semantic task I would start in the upper middle; for syntactic tasks, probing studies usually find the useful information a bit lower. But the real answer is to sweep and measure on the actual task, because it is cheap: run the encoder once with `output_hidden_states=True` and train a light classifier per layer. If I don't want to pick, I would concatenate a few layers or learn a scalar weight per layer, which is what ELMo did in 2018. And if fine-tuning the whole encoder is affordable, that usually beats frozen features from any layer." }] },
     { level: "Senior", q: "Why did BERT replace ELMo so quickly?",
       strong: "Parallelism and genuine bidirectionality, plus the shift from frozen features to fine-tuning.",
       answer: [{ t: "p", text: "Three things, and they compound. First, parallelism: ELMo's LSTMs are sequential along the time axis, so training time scales with sequence length and you can't use the hardware efficiently. Attention has no such dependency, so the whole sequence processes at once — which is what made it practical to train much larger models on much more text, and scale was where most of the gain came from. Second, genuine bidirectionality: ELMo runs a left-to-right LSTM and a right-to-left LSTM independently and concatenates them, so no single representation ever sees both directions jointly. BERT's masked language modelling objective lets every layer attend in both directions at once, which is a strictly richer conditioning. Third, the usage pattern changed. ELMo was designed as a frozen feature extractor you bolted onto a task-specific architecture; BERT established fine-tuning the entire encoder with a small head, which works better and removed the need to design task architectures at all. What survived from ELMo is the layer-stratification insight — that different depths carry different linguistic levels and the right depth depends on the task. That reproduces in BERT despite the completely different architecture: I measured sense separation peaking at layer 4 and falling by layer 12." }] }

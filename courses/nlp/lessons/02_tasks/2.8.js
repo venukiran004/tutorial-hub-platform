@@ -143,6 +143,27 @@ EC.receiveLesson({
     { t: "callout", kind: "tradeoff", title: "Abstention is a product decision, not a model one",
       body: [{ t: "p", text: "The threshold on `score_best − score_null` sets where your system says \"I don't know\", and there is no correct value in the abstract. A support bot that answers wrongly erodes trust faster than one that declines, so it should abstain readily. A research assistant whose users can check the cited source should surface a low-confidence answer with its citation and let the reader judge. Set the threshold from the cost of a wrong answer in your setting, and measure it: report accuracy on answered questions and abstention rate separately, because a single accuracy number hides which one you traded away." }] },
 
+    { t: "disclose", summary: "docs.py: the six passages this exercise's solution reads", tag: "data", body: [{ t: "code", lang: "python", title: "docs.py", code: `DOCS = [
+    "The city council approved a new budget on Tuesday. The plan raises spending on public transport by 12 percent. "
+    "Bus routes in the northern districts will run every ten minutes at peak times. Two council members voted against the plan. "
+    "They said the money should go to road repairs first. The new timetable starts in September.",
+    "Researchers at the university tested a battery that charges in six minutes. The cell uses a silicon anode instead of graphite. "
+    "After 800 cycles it kept 91 percent of its capacity. The team warned that manufacturing costs remain high. "
+    "Several carmakers have asked for samples. Commercial production is not expected before 2028.",
+    "Our support team received 4,200 tickets in June, up from 3,100 in May. Most of the increase came from password reset requests after the login change. "
+    "Average first response time rose to nine hours. Two new agents start next week. "
+    "We will also add a self-service reset link to the help page. The goal is to bring response time under four hours by August.",
+    "Heavy rain in April delayed planting across the region. Farmers said the wheat crop could be a fifth smaller than last year. "
+    "Maize was planted later and has suffered less. Grain prices rose by eight percent in two weeks. "
+    "The farming union has asked the government for emergency loans. A decision is expected before the end of the month.",
+    "The city museum reopened on Saturday after a two-year renovation. Visitors can now see the restored ceiling of the main hall, painted in 1874. "
+    "A new gallery displays textiles from West Africa. Entry is free on the first Sunday of every month. "
+    "The museum expects 300,000 visitors this year. The cafe will open in the spring.",
+    "The software update fixes a memory leak in the export module. Large reports no longer crash the application after an hour of use. "
+    "The update also adds a dark mode. Support for the old file format ends in December. "
+    "Users should back up their projects before they install it. The next release is planned for March.",
+]` }] },
+
     { t: "exercise", kind: "Challenge", title: "Build and probe a QA system", difficulty: "core", minutes: 45,
       requirements: [
         "Run the span search on a passage of your own and print the top five candidate spans with their scores, not just the best.",
@@ -155,12 +176,10 @@ EC.receiveLesson({
       solution: {
         lang: "python", title: "qa_probe.py",
         code: `import os
-os.environ["HF_HUB_OFFLINE"] = "1"
 import numpy as np, torch
 from transformers import AutoTokenizer, AutoModelForQuestionAnswering
 from sentence_transformers import SentenceTransformer
-from docs import DOCS   # docs.py is yours: DOCS = [six or more multi-sentence English passages]
-                        # the output shown is from the author's passages, so your figures will differ
+from docs import DOCS                 # the six passages above, saved as docs.py
 
 name = "deepset/roberta-base-squad2"
 tok = AutoTokenizer.from_pretrained(name); mod = AutoModelForQuestionAnswering.from_pretrained(name).eval()
@@ -218,32 +237,32 @@ for k in (1, 5, 20):
     print(f"retriever recall@{k:<2} = {hit}/{len(gold)}  over {len(passages)} passages")
 `,
         out: `top-5 spans for 'How long does the battery take to charge?'
-   11.30  'six minutes'
-    7.97  'in six minutes'
-    7.44  'six minutes. The cell uses a silicon anode instead of graphite. After 800 cycles'
-    5.89  'charges in six minutes'
-    5.48  'minutes'
+   11.29  'six minutes'
+    7.96  'in six minutes'
+    7.58  'six minutes. The cell uses a silicon anode instead of graphite. After 800 cycles'
+    5.91  'charges in six minutes'
+    5.46  'minutes'
 
 margin = best span - null   answerable?  question
-    +9.25   yes   What anode does the cell use?  -> 'silicon'
-   +11.53   yes   How much capacity is kept after 800 cycles?  -> '91 percent'
-    +2.52   yes   When is commercial production expected?  -> '2028'
-    +4.48   yes   Who asked for samples?  -> 'carmakers'
-    -1.79   no    What is the price of the battery?  -> 'high'
-    -8.39   no    Which university ran the test?  -> 'silicon anode instead of graphite. After 800 cycles it kept 91 percent of its capacity.'
-    -2.75   no    What colour is the battery?  -> 'graphite'
-    -5.72   no    How heavy is the cell?  -> 'silicon'
-   -13.59   no    Who leads the team?  -> 'The team warned that manufacturing costs remain high.'
-lowest answerable margin +2.52, highest unanswerable -1.79 -> separable
+    +9.19   yes   What anode does the cell use?  -> 'silicon'
+   +11.31   yes   How much capacity is kept after 800 cycles?  -> '91 percent'
+    +3.61   yes   When is commercial production expected?  -> '2028'
+    +4.36   yes   Who asked for samples?  -> 'Several carmakers'
+    -1.29   no    What is the price of the battery?  -> 'high'
+    -8.75   no    Which university ran the test?  -> 'silicon anode instead of graphite'
+    -2.25   no    What colour is the battery?  -> 'graphite'
+    -5.24   no    How heavy is the cell?  -> 'silicon'
+   -13.89   no    Who leads the team?  -> 'silicon anode instead of graphite. After 800 cycles it kept 91 percent of its capacity.'
+lowest answerable margin +3.61, highest unanswerable -1.29 -> separable
 
-no span cap, 'What happened?': 19 words -> 'The cell uses a silicon anode instead of graphite. After 800 cycles it kept 91 p'...
+no span cap, 'What happened?': 10 words -> 'After 800 cycles it kept 91 percent of its capacity'...
 retriever recall@1  = 5/6  over 36 passages
 retriever recall@5  = 6/6  over 36 passages
 retriever recall@20 = 6/6  over 36 passages`,
         notes: [
           { t: "p", text: "The top five spans are mostly the same answer with different boundaries: 'six minutes', 'in six minutes', 'charges in six minutes'. That is normal. The start and end heads score positions independently, so near-duplicates crowd the list. If you show alternatives to a user, deduplicate overlapping spans first." },
-          { t: "p", text: "Every unanswerable question still produced a span, 'high' for the price and 'silicon' for the weight, because the span search always returns something. The margin over the null score separated the two groups here (lowest answerable +2.52, highest unanswerable −1.79). Threshold on that margin. A threshold on the best span's score alone would let these through." },
-          { t: "p", text: "Without the span cap, a vague question returned a 19-word stretch across two sentences. The cap is a guard against the model's own scoring, not just a speed trick. The retriever check uses sentence-level passages from this corpus, not the 1,000 documents the exercise asks for. The pattern is the same: measure recall@k before tuning the reader, because a reader cannot answer from a passage it never saw." }
+          { t: "p", text: "Every unanswerable question still produced a span, 'high' for the price and 'silicon' for the weight, because the span search always returns something. The margin over the null score separated the two groups here (lowest answerable +3.61, highest unanswerable −1.29). Threshold on that margin. A threshold on the best span's score alone would let these through." },
+          { t: "p", text: "Without the span cap, a vague question returned a whole 10-word sentence. The cap is a guard against the model's own scoring, not just a speed trick. The retriever check uses sentence-level passages from this corpus, not the 1,000 documents the exercise asks for. The pattern is the same: measure recall@k before tuning the reader, because a reader cannot answer from a passage it never saw." }
         ]
       } },
 

@@ -58,35 +58,22 @@ EC.receiveLesson({
 
 
 
-    { t: "code", lang: "python", title: "The setup",
-      code: `vectorizer = CountVectorizer(max_df=0.95, min_df=2, stop_words="english")
-dtm = vectorizer.fit_transform(documents)
-
-lda = LatentDirichletAllocation(
-    n_components=5, max_iter=20,
-    learning_method="online", random_state=42)
-lda.fit(dtm)`,
+    { t: "code", lang: "python", title: "Four topics on four newsgroups (executed)",
+      code: "from sklearn.datasets import fetch_20newsgroups\nfrom sklearn.decomposition import LatentDirichletAllocation\nfrom sklearn.feature_extraction.text import CountVectorizer\nfrom collections import Counter\ng = [\"comp.graphics\", \"rec.sport.hockey\", \"sci.space\", \"talk.politics.guns\"]\ntr = fetch_20newsgroups(subset=\"train\", categories=g, remove=(\"headers\", \"footers\", \"quotes\"), data_home=\"sk\")\ncv = CountVectorizer(max_df=0.95, min_df=2, stop_words=\"english\"); X = cv.fit_transform(tr.data)\nlda = LatentDirichletAllocation(n_components=4, max_iter=20, learning_method=\"online\", random_state=42).fit(X)\nprint(X.shape)\nw =cv.get_feature_names_out(); z=lda.transform(X).argmax(1)\nfor k,row in enumerate(lda.components_):\n    c=Counter(tr.target[z==k]); t,n=c.most_common(1)[0]\n    print(k,\" \".join(w[i] for i in row.argsort()[::-1][:10]), \"->\", g[t], f\"{n}/{sum(c.values())} = {100*n/sum(c.values()):.0f}%\")",
       caption: "LDA takes raw **counts**, not TF-IDF — the generative story is about drawing words, and a fractional weight has no interpretation in it. `max_df=0.95` and `stop_words` do the job idf would have done." },
 
-    { t: "out", text: `  2323 documents, 14444 terms after max_df/min_df filtering
-  (the real categories, which LDA is NOT told:
-   ['comp.graphics', 'rec.sport.hockey', 'sci.space', 'talk.politics.guns'])
-
-  topic 0: space data image graphics edu nasa use program
-            -> comp.graphics        532/910 = 58% pure
-  topic 1: game team hockey season play games players nhl
-            -> rec.sport.hockey     490/525 = 93% pure
-  topic 2: pts la pt 16 10 vs 25 11
-            -> rec.sport.hockey     39/48 = 81% pure
-  topic 3: people gun don just like think guns time
-            -> talk.politics.guns   509/840 = 61% pure` },
+    { t: "out", text: `(2323, 14444)
+0 space data image graphics edu nasa use program images available -> comp.graphics 532/910 = 58%
+1 game team hockey season play games players nhl year like -> rec.sport.hockey 490/525 = 93%
+2 pts la pt 16 10 vs 25 11 12 15 -> rec.sport.hockey 39/48 = 81%
+3 people gun don just like think guns time right know -> talk.politics.guns 509/840 = 61%` },
 
     { t: "callout", kind: "insight", title: "Three outcomes in one run",
       body: [{ t: "p", text: "**Topic 1 is a clean success**: `game team hockey season nhl` at 93 % purity, discovered with no labels from word co-occurrence alone. **Topic 0 is a merge**: `space data image graphics nasa` combines two of the real categories, because computer graphics and space documents share a technical register and LDA had no reason to separate them. **Topic 2 is an artefact**: `pts la pt 16 10 vs 25 11` is not a topic in any human sense — it is the vocabulary of hockey box scores, which co-occur strongly and so form a perfectly valid statistical topic. All three are correct behaviour from the algorithm's point of view, and only a human reading the words can tell them apart." }] },
 
     { t: "h2", n: "03", text: "Choosing the number of topics", id: "k" },
 
-    {"kind": "trace", "title": "Perplexity keeps falling past the number of real categories", "caption": "There are **four** real categories in this corpus, and perplexity improves monotonically through `k=10` — **4889 at k=2, 4350 at k=4, 3970 at k=10.** So the metric does not have a minimum at the right answer, and **optimising it selects for more topics, not better ones.** Which is the practical point: **`k` is chosen by reading the topics and deciding whether they are useful, with perplexity as a sanity check rather than a criterion.**", "left": "k", "codeW": 130, "vars": ["perplexity", "against 4 real categories"], "steps": [{"code": "2", "state": ["4889.2", "too few - categories merge"], "tone": "crit"}, {"code": "4", "state": ["4350.7", "the true number"], "changed": [0, 1], "tone": "good"}, {"code": "6", "state": ["4098.4", "better perplexity, extra topics"], "changed": [0, 1], "tone": "warn"}, {"code": "10", "state": ["3969.7", "best perplexity, most fragments"], "changed": [0, 1], "tone": "crit", "note": "no minimum at k=4"}], "t": "diagram", "id": "dg-2_3-03-2"},
+    {"kind": "trace", "title": "Training perplexity and held-out perplexity disagree about k", "caption": "There are **four** real categories in this corpus. On the posts the model was fitted to, perplexity keeps falling through `k=10` and is still low at 20. On held-out posts it is best at `k=4` and then gets worse: 5228, 5461, 5615, 5970. So if you use perplexity at all, **measure it on documents the model has not seen.** Even then it scores word prediction and not whether a topic makes sense to a reader, so use it as a sanity check and read the topics.", "left": "k", "codeW": 130, "vars": ["training posts", "held-out posts"], "steps": [{"code": "k = 2", "state": ["4742", "5416"]}, {"code": "k = 4", "state": ["3916", "5228"], "changed": [0, 1], "tone": "good", "note": "best on held-out posts"}, {"code": "k = 6", "state": ["3825", "5461"], "changed": [0, 1]}, {"code": "k = 10", "state": ["3749", "5615"], "changed": [0, 1], "tone": "crit", "note": "best on training posts"}, {"code": "k = 20", "state": ["3874", "5970"], "changed": [0, 1]}], "t": "diagram", "id": "dg-2_3-03-2"},
 
 
 
@@ -99,13 +86,26 @@ lda.fit(dtm)`,
 
 
 
-    { t: "out", text: `  k= 2  perplexity 4889.2
-  k= 4  perplexity 4350.7
-  k= 6  perplexity 4098.4
-  k=10  perplexity 3969.7` },
+    /* program:1 */ { t: "code", lang: "python", title: "Perplexity for four values of k (executed)", code: `from sklearn.datasets import fetch_20newsgroups
+from sklearn.decomposition import LatentDirichletAllocation
+from sklearn.feature_extraction.text import CountVectorizer
+groups = ["comp.graphics", "rec.sport.hockey", "sci.space", "talk.politics.guns"]
+train, test = (fetch_20newsgroups(subset=s, categories=groups, remove=("headers", "footers", "quotes"), data_home="sk").data for s in ("train", "test"))
+cv = CountVectorizer(max_df=0.95, min_df=2, stop_words="english"); X, X_test = cv.fit_transform(train), None
+X_test = cv.transform(test)
+print(" k   perplexity on training posts   on held-out posts")
+for k in (2, 4, 6, 10, 20):
+    lda = LatentDirichletAllocation(n_components=k, max_iter=20, learning_method="online", random_state=42).fit(X)
+    print(f"{k:2d}   {lda.perplexity(X):10.0f} {lda.perplexity(X_test):25.0f}")`,
+      out: ` k   perplexity on training posts   on held-out posts
+ 2         4742                      5416
+ 4         3916                      5228
+ 6         3825                      5461
+10         3749                      5615
+20         3874                      5970` } /* end program:1 */,
 
-    { t: "callout", kind: "crit", title: "Perplexity improves monotonically, so it cannot pick k",
-      body: [{ t: "p", text: "Every increase in `k` lowers perplexity, because more topics always fit the data better — exactly as more parameters always fit better. Following the metric leads you to as many topics as you can afford, which produces fragments rather than themes. **Perplexity is not the selection criterion**, which is a genuinely common mistake. Use **topic coherence**, which scores whether the top words of a topic actually co-occur in documents and correlates far better with human judgement; or accept that this is a human decision, fit several values of `k`, read the top words for each, and pick the one where the topics are interpretable. That is less satisfying and it is what practitioners do." }] },
+    { t: "callout", kind: "crit", title: "Never choose k by perplexity on the training posts",
+      body: [{ t: "p", text: "More topics give the model more freedom, so perplexity on the posts it was fitted to mostly keeps improving, and following it leads to fragments. Held-out perplexity corrects for that and here it happens to pick the true number of categories. Do not rely on that: studies that asked people to judge topics found that better held-out perplexity often did not mean more interpretable topics. **Topic coherence**, which scores whether a topic's top words occur together in documents, agrees better with human judgement. In practice, fit several values of `k` with several seeds, compare held-out perplexity and coherence, then read the top words and choose the one you can explain." }] },
 
     { t: "h2", n: "04", text: "The alternatives", id: "alternatives" },
 
@@ -171,11 +171,113 @@ lda.fit(dtm)`,
         "Match topics across seeds by the overlap of their top-20 word lists.",
         "Junk topics usually come from vocabulary you should have filtered."
       ],
-      solution: {
+      solution: { lang: "python", title: "solution.py", code: `import numpy as np
+from sklearn.datasets import fetch_20newsgroups
+from sklearn.decomposition import NMF, LatentDirichletAllocation
+from sklearn.feature_extraction.text import CountVectorizer, TfidfVectorizer
+groups = ["comp.graphics", "rec.sport.hockey", "sci.space", "talk.politics.guns"]
+data = fetch_20newsgroups(subset="train", categories=groups, remove=("headers", "footers", "quotes"), data_home="sk")
+opts = dict(max_df=0.95, min_df=2, stop_words="english", token_pattern=r"\\b[a-z]{3,}\\b")     # letters only: no box scores
+cv, tv = CountVectorizer(**opts), TfidfVectorizer(**opts)
+X, T = cv.fit_transform(data.data), tv.fit_transform(data.data)
+
+def top(model, vec, n):
+    words = vec.get_feature_names_out()
+    return [[words[i] for i in row.argsort()[::-1][:n]] for row in model.components_]
+
+def purity(doc_topic):
+    assigned = doc_topic.argmax(1)
+    return sum(np.bincount(data.target[assigned == k]).max() for k in np.unique(assigned)) / len(assigned)
+
+for k in (3, 5, 10, 20):
+    m = LatentDirichletAllocation(n_components=k, max_iter=20, learning_method="online", random_state=42).fit(X)
+    print(f"LDA k={k:2d}  purity {purity(m.transform(X)):.3f}")
+    if k == 5:
+        for t in top(m, cv, 8): print("     ", " ".join(t))
+m = NMF(n_components=5, random_state=42, max_iter=400).fit(T)
+print(f"NMF k= 5  purity {purity(m.transform(T)):.3f}")
+for t in top(m, tv, 8): print("     ", " ".join(t))
+
+runs = [top(LatentDirichletAllocation(n_components=5, max_iter=20, learning_method="online", random_state=s).fit(X), cv, 20) for s in range(5)]
+print("Best top-20 overlap of each seed-0 topic with a topic in the other four runs:")
+for t in runs[0]:
+    print("     ", [max(len(set(t) & set(u)) for u in r) for r in runs[1:]], " ".join(t[:5]))`,
+ out: `LDA k= 3  purity 0.653
+LDA k= 5  purity 0.643
+      data image graphics space edu images available software
+      know like does points edu problem don point
+      pts game team hockey play season games period
+      space just don like think people time know
+      gun guns people file firearms law control weapons
+LDA k=10  purity 0.647
+LDA k=20  purity 0.569
+NMF k= 5  purity 0.800
+      thanks graphics files image file know program does
+      game team hockey players season games nhl play
+      gun people guns don just think right government
+      space nasa shuttle launch orbit moon earth lunar
+      pittsburgh period chicago let detroit pts rangers win
+Best top-20 overlap of each seed-0 topic with a topic in the other four runs:
+      [17, 18, 20, 18] image graphics edu file data
+      [12, 13, 12, 11] pts period play calgary detroit
+      [12, 4, 14, 10] space nasa launch earth orbit
+      [17, 18, 15, 19] gun people don guns right
+      [9, 11, 9, 16] like just team game don`, lang: "python", title: "solution.py", code: `import numpy as np
+from sklearn.datasets import fetch_20newsgroups
+from sklearn.decomposition import NMF, LatentDirichletAllocation
+from sklearn.feature_extraction.text import CountVectorizer, TfidfVectorizer
+groups = ["comp.graphics", "rec.sport.hockey", "sci.space", "talk.politics.guns"]
+data = fetch_20newsgroups(subset="train", categories=groups, remove=("headers", "footers", "quotes"), data_home="sk")
+opts = dict(max_df=0.95, min_df=2, stop_words="english", token_pattern=r"\\b[a-z]{3,}\\b")     # letters only: no box scores
+cv, tv = CountVectorizer(**opts), TfidfVectorizer(**opts)
+X, T = cv.fit_transform(data.data), tv.fit_transform(data.data)
+
+def top(model, vec, n):
+    words = vec.get_feature_names_out()
+    return [[words[i] for i in row.argsort()[::-1][:n]] for row in model.components_]
+
+def purity(doc_topic):
+    assigned = doc_topic.argmax(1)
+    return sum(np.bincount(data.target[assigned == k]).max() for k in np.unique(assigned)) / len(assigned)
+
+for k in (3, 5, 10, 20):
+    m = LatentDirichletAllocation(n_components=k, max_iter=20, learning_method="online", random_state=42).fit(X)
+    print(f"LDA k={k:2d}  purity {purity(m.transform(X)):.3f}")
+    if k == 5:
+        for t in top(m, cv, 8): print("     ", " ".join(t))
+m = NMF(n_components=5, random_state=42, max_iter=400).fit(T)
+print(f"NMF k= 5  purity {purity(m.transform(T)):.3f}")
+for t in top(m, tv, 8): print("     ", " ".join(t))
+
+runs = [top(LatentDirichletAllocation(n_components=5, max_iter=20, learning_method="online", random_state=s).fit(X), cv, 20) for s in range(5)]
+print("Best top-20 overlap of each seed-0 topic with a topic in the other four runs:")
+for t in runs[0]:
+    print("     ", [max(len(set(t) & set(u)) for u in r) for r in runs[1:]], " ".join(t[:5]))`,
+ out: `LDA k= 3  purity 0.653
+LDA k= 5  purity 0.643
+      data image graphics space edu images available software
+      know like does points edu problem don point
+      pts game team hockey play season games period
+      space just don like think people time know
+      gun guns people file firearms law control weapons
+LDA k=10  purity 0.647
+LDA k=20  purity 0.569
+NMF k= 5  purity 0.800
+      thanks graphics files image file know program does
+      game team hockey players season games nhl play
+      gun people guns don just think right government
+      space nasa shuttle launch orbit moon earth lunar
+      pittsburgh period chicago let detroit pts rangers win
+Best top-20 overlap of each seed-0 topic with a topic in the other four runs:
+      [17, 18, 20, 18] image graphics edu file data
+      [12, 13, 12, 11] pts period play calgary detroit
+      [12, 4, 14, 10] space nasa launch earth orbit
+      [17, 18, 15, 19] gun people don guns right
+      [9, 11, 9, 16] like just team game don`,
         notes: [
-          { t: "p", text: "The stability check across seeds is the most useful thing here and it is rarely done. Some topics appear in every run with almost the same top words — those are genuine structure in the corpus. Others shift completely between runs, which means they are artefacts of the initialisation rather than of the data, and any conclusion drawn from them is not reproducible. Reporting only the stable topics is more honest and usually more interesting." },
-          { t: "p", text: "Junk topics like the box-score one I measured — `pts la pt 16 10 vs` — are a vocabulary problem rather than a model problem. Numbers, mailing-list artefacts and boilerplate co-occur strongly and so form statistically valid topics. Filtering them out of the vocabulary before fitting is more effective than trying to ignore the topic afterwards, because the junk vocabulary is also diluting the real topics." },
-          { t: "p", text: "On purity: I measured 93 % for a clean topic and 58 % for a merged one on the same run. That spread is the honest summary of topic modelling — it finds real structure and it finds it unevenly, and there is no k at which every topic is clean. If you need reliable assignments, label a sample and train a classifier instead." }
+          { t: "p", text: "Compare topics across seeds before you report any of them. Here the graphics and gun topics kept 15 or more of their top 20 words in every other run, so they are stable. The space topic fell to 4 shared words in one run, and the generic topic moved between 9 and 16. A conclusion that depends on an unstable topic will not survive a second run." },
+          { t: "p", text: "Keeping only words of three or more letters removed the bare numbers of the box-score topic. It did not remove everything: `pts`, `period` and the city names still form a second hockey topic. Such topics come from the vocabulary, so fix the vocabulary first and the model second." },
+          { t: "p", text: "NMF on TF-IDF reached a purity of 0.800 against 0.643 for LDA at the same k, and its topics are easier to name. That is one corpus of short posts, not a general ranking. Purity also tends to rise with k for a reason that has nothing to do with quality: many small topics are easily pure. If you need reliable assignments, label a sample and train a classifier." }
         ]
       } },
 
@@ -193,7 +295,7 @@ lda.fit(dtm)`,
     "Measured on real data: topic 1 was 93 % pure hockey, discovered with no labels.",
     "Topic 0 merged computer graphics with space — related registers, no reason to separate them.",
     "Topic 2 was `pts la pt 16 10 vs` — a statistically valid topic made of box-score vocabulary.",
-    "Perplexity improved monotonically with k (4889 → 3970), so it cannot select k.",
+    "Perplexity on training posts favoured k = 10 while held-out posts favoured k = 4: measure it on unseen documents, and still choose k by reading the topics.",
     "Use topic coherence, or fit several k and read the words — it is a human decision.",
     "NMF is faster, deterministic and often more coherent on short text.",
     "Topic assignments are not labels: 58 % and 61 % purity on two of four topics."
@@ -207,7 +309,7 @@ lda.fit(dtm)`,
     { stem: "Can perplexity be used to choose the number of topics?",
       options: ["Yes: pick the minimum perplexity", "No: it keeps improving with k", "Yes: pick the elbow of the curve", "Only for NMF, not for LDA"],
       answer: 1,
-      why: "Measured: perplexity fell from 4889 at k=2 to 3970 at k=10 and keeps falling, because more topics always fit better. Following it leads to fragments rather than themes. Use topic coherence, which correlates with human judgement, or fit several k and read the top words." },
+      why: "On the training posts perplexity favours many topics (3749 at k=10), while on held-out posts it was best at k=4 and then worsened. Held-out perplexity is a useful check, but it scores word prediction and not whether topics make sense to people. Use coherence as well, fit several k, and read the top words." },
     { stem: "LDA produced a topic whose top words are `pts la pt 16 10 vs 25 11`. What is this?",
       options: ["A failure of the model to converge", "A valid topic from box-score vocabulary", "Evidence that k is too small", "A tokenisation bug in preprocessing"],
       answer: 1,
@@ -221,7 +323,7 @@ lda.fit(dtm)`,
   interview: { title: "Interview", sub: "Topic modelling", questions: [
     { level: "Core", q: "How does LDA work and how do you choose the number of topics?",
       strong: "A generative mixture model over word distributions; k is chosen by coherence or by reading, not by perplexity.",
-      answer: [{ t: "p", text: "LDA assumes each document is a mixture of topics and each topic is a distribution over the vocabulary, so every word was produced by picking a topic from the document's mixture and then a word from that topic. Fitting runs that story backwards to infer both sets of distributions from the observed words. For choosing k, the important negative result is that perplexity does not work — it improves monotonically as you add topics, because more parameters always fit better, so following it gives you fragments. I measured it falling from 4889 at k=2 to 3970 at k=10 with no sign of turning. What is used instead is topic coherence, which scores whether a topic's top words genuinely co-occur and tracks human judgement much better, or simply fitting several values and reading the top words to see which is interpretable. I would also fit each k several times with different seeds and keep the topics that recur, since unstable topics are artefacts of initialisation." }] },
+      answer: [{ t: "p", text: "LDA assumes each document is a mixture of topics and each topic is a distribution over the vocabulary, so every word was produced by picking a topic from the document's mixture and then a word from that topic. Fitting runs that story backwards to infer both sets of distributions from the observed words. For choosing k, the first thing is never to use perplexity on the training documents, because more topics give more freedom: on one corpus with four real categories it favoured k=10. On held-out documents the same corpus was best at k=4. Even held-out perplexity measures word prediction, and it is known to agree poorly with what people find interpretable, so I would also use topic coherence, which scores whether a topic's top words occur together. Then I would read the top words for a few candidate values. I would also fit each k several times with different seeds and keep the topics that recur, since unstable topics are artefacts of initialisation." }] },
     { level: "Senior", q: "How would you present topic-modelling results to a stakeholder?",
       strong: "Only the stable topics, labelled by a human, with the junk and merges disclosed.",
       answer: [{ t: "p", text: "First I would fit the same k several times with different seeds and keep only the topics that recur, because topics that shift between runs are artefacts of initialisation and any conclusion drawn from them is not reproducible. Then I would label the surviving topics myself by reading their top words, since the model produces distributions and not names, and present those labels as my interpretation rather than as output. I would show the junk topics too rather than quietly dropping them — on real data I got one whose top words were `pts la pt 16 10 vs`, which is box-score vocabulary and a perfectly valid statistical topic that means nothing to a person. Showing it makes clear what the method does and does not do. And I would state the purity honestly where labels exist: I measured 93 per cent on one topic and 58 per cent on another in the same run, which is the real character of the technique. The framing I would use throughout is that this is a map of an unfamiliar corpus, not a classifier, and that if they now know which categories they care about, the next step is to label a few hundred documents and train one." }] },
