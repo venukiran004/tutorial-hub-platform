@@ -405,6 +405,22 @@ figure.trace:focus-visible { outline: 2px solid var(--accent); outline-offset: 3
 .tr-step { display: inline-block; margin-right: 8px; font-family: var(--mono); font-size: 11.5px; font-weight: 600; color: var(--accent); text-transform: uppercase; letter-spacing: .04em; }
 @media print { .tr-controls { display: none; } .tr-frame[hidden] { display: block !important; } }
 figure.trace .viz-scroll svg { margin: 0 auto; min-width: 0; }
+/* LangGraph step-through: input picker, node results, state before and after */
+.st-runs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.st-run { font: inherit; font-size: 12.8px; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface); color: var(--ink-2); cursor: pointer; }
+.st-run:hover { border-color: var(--border-strong); color: var(--ink); }
+.st-run[aria-pressed="true"] { border-color: var(--accent); color: var(--ink); background: color-mix(in srgb, var(--accent) 14%, var(--surface)); }
+.st-panel:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.st-up { display: flex; flex-wrap: wrap; gap: 4px 7px; align-items: baseline; margin-top: 9px; font-size: 13px; color: var(--ink-3); }
+.st-up b { font-family: var(--mono); font-size: 12.5px; color: var(--accent); }
+.st-up code { white-space: pre-wrap; overflow-wrap: anywhere; color: var(--ink); }
+.st-table { width: 100%; margin-top: 10px; border-collapse: collapse; font-size: 12.6px; table-layout: fixed; }
+.st-table th, .st-table td { text-align: left; vertical-align: top; padding: 6px 9px; border-bottom: 1px solid var(--border-soft); font-family: var(--mono); font-weight: 400; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--ink-2); }
+.st-table thead th { font-family: inherit; color: var(--ink-3); font-size: 12px; }
+.st-table th:first-child { width: 19%; color: var(--ink-3); }
+.st-table i { color: var(--ink-3); opacity: .7; }
+.st-table .st-ch td:last-child { color: var(--good); background: color-mix(in srgb, var(--good) 9%, transparent); }
+.st-table .st-ch th { color: var(--ink); }
 
 /* ---------------------------------------------------------------- sqlrun --
    The SQL course's in-browser runner (assets/js/sqlrun.js): a Run button in

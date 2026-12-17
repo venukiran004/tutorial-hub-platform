@@ -10,7 +10,7 @@ Open `index.html` in a browser. It works from `file://` and from any static host
 
 ## What is here
 
-Sixteen courses and 1,522 published lessons. The counts include each course's
+Sixteen courses and 1,549 published lessons. The counts include each course's
 practice and interview tracks, which is why the home page, counting the taught
 track alone, can show a smaller number for the same course.
 
@@ -26,7 +26,7 @@ track alone, can show a smaller number for the same course.
 | **Deep Learning** | 24 | 141 | 85 |
 | **NLP & Transformers** | 13 | 98 | 90 |
 | **GenAI & LLMs** | 13 | 177 | 177 |
-| **LangChain & LangGraph** | 14 | 118 | 118 |
+| **LangChain & LangGraph** | 19 | 145 | 137 |
 | **Model Context Protocol** | 5 | 16 | 16 |
 | **MLOps & Deployment** | 19 | 79 | 79 |
 | **System Design** | 15 | 79 | 79 |

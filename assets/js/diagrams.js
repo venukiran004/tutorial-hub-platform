@@ -74,7 +74,86 @@
   }
 
   /* ---------------------------------------------------------------- flow -- */
+  // A flow that branches, skips or goes back (layout: "graph"): nodes in layers, long edges
+  // through free lanes between the boxes, so no line crosses a box and no label sits on another.
+  function layered(b) {
+    var nodes = b.nodes || [], edges = b.edges || [], idx = {}, layer = {}, at = [], chains = [];
+    nodes.forEach(function (n, i) { idx[n.id] = i; layer[n.id] = 0; });
+    var fwd = edges.filter(function (e) { return idx[e[0]] != null && idx[e[1]] != null; }).map(function (e) {
+      var back = idx[e[0]] > idx[e[1]];
+      return { a: back ? e[1] : e[0], b: back ? e[0] : e[1], back: back, label: e[2], dashed: e[3] === "dashed" };
+    });
+    nodes.forEach(function (n) { fwd.forEach(function (e) { if (e.a === n.id) layer[e.b] = Math.max(layer[e.b], layer[n.id] + 1); }); });
+    nodes.forEach(function (n) { (at[layer[n.id]] = at[layer[n.id]] || []).push({ id: n.id, n: n }); });
+    fwd.forEach(function (e) {
+      var chain = [at[layer[e.a]].filter(function (s) { return s.id === e.a; })[0]];
+      var twin = e.back && fwd.some(function (o) { return !o.back && o.a === e.a && o.b === e.b; });
+      e.twin = twin;
+      for (var l = layer[e.a] + 1; l < layer[e.b]; l++) { var d = { lane: true }; at[l].push(d); chain.push(d); }
+      chain.push(at[layer[e.b]].filter(function (s) { return s.id === e.b; })[0]);
+      e.chain = chain; chains.push(chain);
+    });
+    var L = at.length, down = L > 5, sweep, i;
+    at.forEach(function (c) { c.forEach(function (s, k) { s.k = k - (c.length - 1) / 2; }); });
+    for (sweep = 0; sweep < 8; sweep++) {           // order each layer by the mean position of its neighbours
+      for (i = 0; i < L; i++) {
+        var l = sweep % 2 ? L - 1 - i : i;
+        at[l].forEach(function (s) {
+          var sum = 0, m = 0;
+          chains.forEach(function (c) { var p = c.indexOf(s); if (p < 0) return; [c[p - 1], c[p + 1]].forEach(function (o) { if (o) { sum += o.k; m++; } }); });
+          s.want = m ? sum / m : s.k;
+        });
+        at[l].sort(function (p, q) { return p.want - q.want; }).forEach(function (s, k) { s.k = k - (at[l].length - 1) / 2; });
+      }
+    }
+    var W = 760, pad = 16, longest = Math.max.apply(null, [0].concat(fwd.map(function (e) { return tw(e.label, 5.6); }))),
+      gap = down ? 46 : L > 1 ? Math.max(44, Math.min(longest + 26, (W - 2 * pad - L * 104) / (L - 1))) : 44, id = "d" + Math.random().toString(36).slice(2, 7);
+    var bw = down ? 150 : Math.min(150, (W - 2 * pad - gap * (L - 1)) / L), bh = down ? 50 : 58, lane = down ? 80 : 34, between = 22;
+    var sizes = at.map(function (c) { return c.reduce(function (t, s) { return t + (s.lane ? lane : down ? bw : bh) + between; }, -between); });
+    var cross = Math.max.apply(null, sizes), x0 = (W - (L * bw + (L - 1) * gap)) / 2;
+    if (down && cross > W - 2 * pad) { bw = 120; lane = 50; between = 14; sizes = at.map(function (c) { return c.reduce(function (t, s) { return t + (s.lane ? lane : bw) + between; }, -between); }); cross = Math.max.apply(null, sizes); }
+    at.forEach(function (c, l) {
+      var p = ((down ? W : cross + 40) - sizes[l]) / 2;
+      c.forEach(function (s) {
+        var w = s.lane ? lane : down ? bw : bh;
+        s.c = p + w / 2; p += w + between;            // centre across the layers
+        s.m = down ? 16 + l * (bh + gap) + bh / 2 : x0 + l * (bw + gap) + bw / 2;
+      });
+    });
+    var half = (down ? bh : bw) / 2, svg = marker(id), texts = "", used = [];
+    fwd.forEach(function (e) {
+      var mate = e.twin ? fwd.filter(function (o) { return !o.back && o.a === e.a && o.b === e.b; })[0] : e;
+      var off = e.twin ? 7 : fwd.some(function (o) { return o.twin && o.a === e.a && o.b === e.b; }) ? -7 : 0, pts = [];
+      e.chain.forEach(function (s, k) {
+        if (k) pts.push([s.m - half, s.c]);
+        if (k < e.chain.length - 1) pts.push([s.m + half, s.c]);
+      });
+      // several lines at one side of a box start and end at different points
+      var outs = fwd.filter(function (o) { return o.a === e.a && !o.twin; }), ins = fwd.filter(function (o) { return o.b === e.b && !o.twin; }), room = (down ? bw : bh) * .75;
+      outs.sort(function (p, q) { return p.chain[1].c - q.chain[1].c; }); pts[0][1] += room * ((outs.indexOf(mate) + .5) / outs.length - .5);
+      ins.sort(function (p, q) { return p.chain[p.chain.length - 2].c - q.chain[q.chain.length - 2].c; }); pts[pts.length - 1][1] += room * ((ins.indexOf(mate) + .5) / ins.length - .5);
+      pts.forEach(function (p) { p[1] += outs.length > 2 || ins.length > 2 ? off * .5 : off; });
+      var xy = pts.map(function (p) { return down ? [p[1], p[0]] : [p[0], p[1]]; }); if (e.back) xy.reverse();
+      svg += '<polyline points="' + xy.map(function (p) { return p[0].toFixed(1) + "," + p[1].toFixed(1); }).join(" ") + '" fill="none" style="stroke:var(--line)' + (e.dashed || e.back ? ";stroke-dasharray:5 4" : "") + '" stroke-width="1.4" stroke-linejoin="round" marker-end="url(#' + id + ')"/>';
+      if (!e.label) return;
+      var best = null;                                // the label goes where no other label is, near the middle of the line
+      for (var k = 0; k + 1 < xy.length; k++) [.5, .35, .65].forEach(function (f) {
+        var x = xy[k][0] + (xy[k + 1][0] - xy[k][0]) * f, y = xy[k][1] + (xy[k + 1][1] - xy[k][1]) * f + (down ? 4 : e.twin ? 13 : -5), w = tw(e.label, 5.6);
+        x = Math.max(w / 2 + 4, Math.min(W - w / 2 - 4, x));
+        var hit = used.filter(function (u) { return Math.abs(u[0] - x) < (u[2] + w) / 2 + 4 && Math.abs(u[1] - y) < 13; }).length;
+        at.forEach(function (c) { c.forEach(function (s) { if (s.lane) return; var bx = down ? s.c : s.m, by = down ? s.m : s.c; if (Math.abs(bx - x) < (bw + w) / 2 && Math.abs(by - y + 3) < bh / 2 + 8) hit += 2; }); });
+        var cost = hit * 10 + Math.abs(k - (xy.length - 2) / 2) + (f === .5 ? 0 : .3);
+        if (!best || cost < best[3]) best = [x, y, w, cost];
+      });
+      used.push(best);
+      texts += '<text x="' + best[0].toFixed(1) + '" y="' + best[1].toFixed(1) + '" text-anchor="middle" class="s-sub" style="paint-order:stroke;stroke:var(--panel,var(--bg));stroke-width:4px;stroke-linejoin:round">' + esc(e.label) + "</text>";
+    });
+    at.forEach(function (c) { c.forEach(function (s) { if (!s.lane) svg += box(down ? s.c - bw / 2 : s.m - bw / 2, (down ? s.m : s.c) - bh / 2, bw, bh, s.n.label, s.n.sub, s.n.tone); }); });
+    return wrap(W, down ? 32 + L * bh + (L - 1) * gap : cross + 40, svg + texts, b.title);
+  }
+
   function flow(b) {
+    if (b.layout === "graph") return layered(b);
     var nodes = b.nodes || [], edges = b.edges || [];
     var cols = b.cols || Math.min(nodes.length, 5), rows = Math.ceil(nodes.length / cols);
     var labelled = edges.some(function (e) { return e[2]; });

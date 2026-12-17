@@ -1,0 +1,569 @@
+#### 0.1 | 00_start | The Ecosystem: Which Package Does What
+@lede LangChain is not one package. It is a small core, one package for each model provider, a library for agents, and LangGraph, which runs them. Most wrong code on the internet comes from the years before this split. This lesson gives you the map, a way to see which version a tutorial was written for, and a rule for when you need none of it.
+@obj Name the packages and say what each one is for ;; Choose between a provider SDK, LangChain and LangGraph ;; Recognise code from before version 1.0 ;; Check the installed versions and find a bad mixture ;; Explain which parts are free software and which are a paid service
+@take **`langchain-core` is the contract**: messages, tools, prompts and the Runnable interface. ;; **One package per provider**: `langchain-openai`, `langchain-anthropic` and so on. They change at their own speed. ;; **`langchain` is the agent library** since version 1.0: `create_agent` and middleware. ;; **`langgraph` is the runtime**: state, branches, pauses and saved progress. `create_agent` builds a LangGraph graph. ;; **`langchain-classic` holds the old chains.** Use it to maintain code, not to start a project. ;; **`langchain-community` is no longer actively maintained.** Look for a package of its own first. ;; **LangSmith is a service.** Your program works without it. ;; **If one model call solves the task, use the provider SDK.**
+
+## Four layers | What you install, and what it brings
+
+@layers The packages, from your code down to the provider | Each layer works without the ones above it. You can use LangGraph without `langchain`, and `langchain-core` without either. | your application:graphs, tools, prompts:accent;langchain:create_agent and middleware:violet;langgraph:state, branches, pauses, saved progress:teal;langchain-core:messages, tools, Runnable:good;langchain-openai, langchain-anthropic, ...:one package per provider:warn
+
+|Package|What it is for|Do you need it?|
+|`langchain-core`|the common types and interfaces|always, it comes with the others|
+|`langchain-openai`, `-anthropic`, `-google-genai`, `-aws`, `-ollama`|one provider each|one or two of them|
+|`langgraph`|workflows and agents with state|as soon as there is a loop, a pause or saved progress|
+|`langchain`|a ready agent with hooks|for agents|
+|`langgraph-checkpoint-postgres`, `-sqlite`|where the progress is stored|in production|
+|`langchain-classic`|chains, retrievers and memory from before 1.0|to maintain old code|
+|`langchain-community`|hundreds of small integrations|avoid it for new projects|
+|`langsmith`|client for a hosted service: traces and evaluation|comes with the core, and sends nothing until you switch it on|
+
+```run What is installed, and who depends on whom | Everything depends on `langchain-core` in the end, and no lower layer depends on a higher one.
+import importlib.metadata as md, re
+names = ["langchain-core", "langgraph", "langchain", "langchain-openai", "langchain-anthropic", "langgraph-checkpoint-postgres"]
+for n in names:
+    needs = sorted({m[0] for r in md.requires(n) or [] if "extra ==" not in r and (m := re.match(r"lang[a-z-]+", r))})
+    print(f"{n:30} {md.version(n):8} needs {', '.join(needs)}")
+```
+
+## Three levels of help | Take the lowest one that solves the task
+
+@flow Which level do I need? | Start at the top and stop at the first “yes”. Moving up later is easy, because messages and tools stay the same. | a:One call, no tools?:a text in, a text out;b:A fixed order of steps?:known before the run;c:A loop, a pause, saved progress?:or several agents;s:Provider SDK:or one chat model:good;l:LangChain:prompt, model, parser:good;g:LangGraph:a graph with state:good | a>s:yes, a>b:no, b>l:yes, b>c:no, c>g:yes
+
+```run The same question on three levels | The graph does nothing more here, and it needs more code. It pays for itself when there is something to remember, to repeat or to wait for.
+from langchain_core.prompts import ChatPromptTemplate
+from langgraph.graph import START, MessagesState, StateGraph
+from fake import FakeChatModel
+
+model = FakeChatModel(["Paris."])
+print("1 model :", model.invoke("Capital of France?").content)
+chain = ChatPromptTemplate.from_template("Capital of {country}?") | model
+print("2 chain :", chain.invoke({"country": "France"}).content)
+graph = StateGraph(MessagesState).add_node("answer", lambda s: {"messages": [model.invoke(s["messages"])]}).add_edge(START, "answer").compile()
+print("3 graph :", graph.invoke({"messages": ["Capital of France?"]})["messages"][-1].content)
+```
+
+```state The smallest graph, step by step | One node. The state is a list of messages, and the node adds one to it.
+dump(graph, record(graph, {"messages": ["Capital of France?"]}, "one question", {0: "The input becomes the first state.", 1: "The node returned one message. The state did not lose the question: the two lists were joined."}))
+```
+
+## Old code and new code | How to date a tutorial
+
+|If you read this|It is from|Write this now|
+|`from langchain.llms import OpenAI`|2023|`from langchain_openai import ChatOpenAI`|
+|`LLMChain(llm=..., prompt=...)`|2023|`prompt \| model`|
+|`initialize_agent(..., AgentType...)`|2023|`create_agent(model, tools)`|
+|`ConversationBufferMemory`|2023|a graph with a checkpointer (9.4)|
+|`AgentExecutor`|2024|`create_agent(model, tools)`|
+|`from langgraph.prebuilt import create_react_agent`|2024 to 2025|`from langchain.agents import create_agent`|
+|`graph.set_entry_point("a")`|still works|`add_edge(START, "a")`|
+
+!trap Mixed versions: The most confusing errors come from an old `langchain` next to a new `langchain-core`. The message names a missing class, and the cause is in your lock file. // Install the packages in one command, so that the installer can find versions that fit, and commit the lock file.
+
+!insight The interface is the product: You can replace the provider, the vector store or the checkpointer by changing one line, because they meet at interfaces from `langchain-core`. That is the reason to use the library. Parsing one string is not.
+
+@ex Find old code in a project | intermediate | 25
+@body Write a program that reads Python source and reports imports and names from before version 1.0, with the line and the modern replacement. It must not execute the code. Then write a second check for a bad mixture of installed versions.
+@req Uses `ast`, so a comment or a text is no hit ;; Line number and replacement for each hit ;; A check of the installed versions ;; Runs on an example with at least four findings
+@hint `ast.walk` gives you `ImportFrom` nodes with `module` and `names`.
+@note `ast` sees the structure and not the characters, so the word in a comment is ignored.
+@note The table is data. Add a row whenever you meet a new old name.
+@note `packaging` compares versions correctly. As text, “1.10” is smaller than “1.9”.
+@note Run such a check in the build, and nobody can copy an old tutorial into the project unnoticed.
+
+```sol find_old.py
+import ast
+from packaging.requirements import Requirement
+OLD = {("langchain.llms", "*"): "langchain_openai (one package per provider)", ("langchain.chains", "*"): "prompt | model, or langchain_classic",
+       ("langchain.memory", "*"): "a graph with a checkpointer", ("langchain.agents", "AgentExecutor"): "create_agent",
+       ("langchain.agents", "initialize_agent"): "create_agent", ("langgraph.prebuilt", "create_react_agent"): "langchain.agents.create_agent"}
+
+def find(source):
+    for node in ast.walk(ast.parse(source)):
+        if isinstance(node, ast.ImportFrom):
+            for a in node.names:
+                new = OLD.get((node.module, a.name)) or OLD.get((node.module, "*"))
+                if new: yield node.lineno, f"{node.module}.{a.name}", new
+
+example = '''# from langchain.llms import OpenAI   <- a comment is no hit
+from langchain.llms import OpenAI
+from langchain.memory import ConversationBufferMemory
+from langchain.agents import AgentExecutor, create_agent
+from langgraph.prebuilt import ToolNode, create_react_agent
+'''
+for line, old, new in find(example): print(f"line {line}: {old:45} -> {new}")
+
+def mixture(packages):
+    bad = []
+    for p in packages:
+        for r in map(Requirement, md.requires(p) or []):
+            if r.name.startswith("lang") and not r.marker:
+                try: v = md.version(r.name)
+                except md.PackageNotFoundError: bad.append(f"{p} needs {r.name}, which is not installed"); continue
+                if not r.specifier.contains(v, prereleases=True): bad.append(f"{p} needs {r}, installed is {v}")
+    return bad or "versions fit together"
+print(mixture(names))
+```
+
+Q: Which package contains `create_agent`? ;; `langchain-core` ;; `langgraph` ;; *`langchain` ;; `langchain-community` => Since version 1.0 the package `langchain` is the agent library. It builds a LangGraph graph, so `langgraph` is installed with it, but the function is not in there.
+Q: A program sends one prompt and prints the answer. What do you need? ;; LangGraph with a checkpointer ;; *The SDK of the provider ;; An agent without tools ;; LangSmith and a graph => One call without a loop, tools or saved progress needs no framework. You can add LangChain later, when a second provider or a second step appears.
+Q: What does `langchain-classic` contain? ;; The stable release of the current API ;; *Chains and memory from before version 1.0 ;; Example programs for beginners ;; Only classes for classic machine learning => The old chains were moved there so that existing programs can still run. New projects should not depend on it, apart from a few retrievers that have no successor yet.
+Q: An import fails with a missing class inside `langchain_core`. What do you check first? ;; The API key of the provider ;; The spelling in the prompt ;; *Whether the versions fit ;; Whether the server is reachable => A missing class inside a library nearly always means that two packages of different age are installed together. No request was sent, so keys and servers cannot be the reason.
+
+I: Beginner | What is the difference between LangChain and LangGraph? | Names the two jobs, and says how they are connected. => LangChain gives common interfaces for models, prompts, tools and messages, and a ready agent. LangGraph runs workflows as a graph with state: loops, branches, pauses and saved progress. // They are connected: the agent of LangChain is a LangGraph graph inside. I use LangChain parts inside the nodes of a graph.
+I: Intermediate | When would you not use LangChain? | Gives concrete cases and the cost of a dependency. => For one or two calls to one provider, or if I need a feature that only the provider SDK has on the day it appears. Every dependency must be updated and understood by the team. // I would use it when there are several providers, several steps, tools, or a need for traces and tests at a common interface. // **Likely follow-up:** *Can you mix them?* Yes. A node of a graph is a function, so it can call the SDK directly.
+I: Advanced | You inherit a project with `AgentExecutor` and `ConversationBufferMemory`. How do you migrate it? | Protects the behaviour first, then moves in small steps. => First I write tests with a scripted model that record which messages are sent and which tools are called. Then I move the provider imports, replace the executor by `create_agent`, and the memory by a checkpointer with a thread id. // I keep `langchain-classic` for the parts that are not migrated yet, so that each step can be released alone. Old conversations are read once and written as messages of a new thread. // **Common wrong answer:** rewriting everything in one branch.
+
+!scenario Scenario: the tutorial that did not fit: A developer follows a popular article, gets an import error, and installs the version of `langchain` that the article mentions. Now the article works, and the rest of the project fails with a missing class in `langchain_core`. // The installer replaced one package and left the newer core in place. The cure is to undo the change, update the project in one command, and translate the article with the table above. // Afterwards the team adds `find_old.py` to the build. The next article fails there, with the name of the modern function in the message.
+
+#### 0.2 | 00_start | Project Setup: uv, Settings, and a Model Without a Key
+@pre 0.1
+@lede A notebook with a key in the first cell is a demo. This lesson builds the folder that the rest of the course uses: locked versions, settings that are checked at the start, a log that never contains a key, and a chat model that reads its answers from a list. With that model you can run and test every program of this course without a key, without a network and without cost.
+@obj Create a project with locked versions with uv or pip ;; Read settings and secrets from the environment and check them at the start ;; Keep keys out of logs, code and version control ;; Use a scripted chat model to develop and test ;; Choose a folder structure in which the parts can be tested alone
+@take **Lock the versions** and commit the lock file. ;; **Read settings once, at the start**, with types. A missing key must stop the program at once. ;; **`SecretStr` hides a key** in `print` and in logs. ;; **`.env` is for your computer**, is listed in `.gitignore`, and never goes into an image. ;; **`FakeChatModel` is a real chat model** for LangChain. Only the answers come from a list. ;; **`model.seen` shows what was sent.** That is the most useful thing to test. ;; **Pass the model in** instead of creating it inside a function.
+
+## A project that others can install | uv, or pip
+
+```show Create the project | With uv the last command installs exactly the versions in `uv.lock`. Commit `pyproject.toml` and `uv.lock`. | bash
+uv init assistant && cd assistant
+uv add langchain langgraph langchain-openai pydantic-settings
+uv add --dev pytest pytest-asyncio
+uv run pytest            # runs inside the environment of the project
+uv sync --locked         # on a server: install exactly what is in uv.lock
+
+# the same with pip
+python -m venv .venv && . .venv/bin/activate      # Windows: .venv\Scripts\activate
+pip install langchain langgraph langchain-openai pydantic-settings
+pip freeze > requirements.lock
+```
+
+```show The folders | `graph.py` knows no web server and `api.py` knows no prompt. Every arrow goes down. | text
+assistant/
+  pyproject.toml   uv.lock   .env.example   .gitignore
+  src/assistant/
+    settings.py    # types and defaults, read from the environment
+    models.py      # the only file that knows a provider
+    tools.py       # functions that the model may call
+    prompts.py     # texts with a version
+    graph.py       # build(model, checkpointer) -> graph
+    api.py         # HTTP, login, streaming
+  tests/
+    fake.py        # the scripted model of this lesson
+    test_graph.py
+```
+
+## Settings that are checked | Fail at the start, not at the first request
+
+```run settings.py | The program stops at the start with the name of the missing value. The key is hidden in every output.
+import os
+from pydantic import Field, SecretStr, ValidationError
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_prefix="APP_", env_file=".env", extra="ignore")
+    api_key: SecretStr
+    model: str = "gpt-6-luna"
+    timeout_s: float = Field(default=30, gt=0, le=300)
+    max_calls: int = Field(default=10, ge=1, le=50)
+
+try: Settings()
+except ValidationError as e: print("stops at the start:", e.errors()[0]["loc"][0], "-", e.errors()[0]["msg"])
+os.environ |= {"APP_API_KEY": "sk-very-secret", "APP_TIMEOUT_S": "12"}
+s = Settings(); print(s); print("only where it is needed:", s.api_key.get_secret_value()[:5] + "...")
+```
+
+!trap A key in the history of git: Deleting the line does not delete the key. Everybody with a copy of the project still has it, and programs search public projects for keys within minutes. // Replace the key at the provider first. Then add `.env` to `.gitignore`, and commit a `.env.example` with empty values.
+
+## A model that reads from a list | The scripted model of this course
+
+Every program of this course runs with the model below. It implements the same class as the models of the providers, so prompts, tools, streams, agents and graphs cannot see a difference. Only the answers are not created: they come from a list. **That is why this course can show real outputs without a key, and why it never claims that a model would give a certain answer.**
+
+@KIT
+
+```run Using it | A text, a request for a tool, an exception, or a function of the messages. `seen` remembers everything that was sent.
+from fake import FakeChatModel, ask, call, show
+model = FakeChatModel(["Hello!", ask(call("get_time", city="Paris")), lambda messages: f"You wrote {len(messages)} message(s)."])
+print(model.invoke("Hi").content)
+print(model.invoke("What time is it?").tool_calls[0]["args"])
+print(model.invoke([("system", "Be brief."), ("human", "Hi")]).content)
+print("sent in the last call:", [(m.type, m.content) for m in model.seen[-1]])
+print("as a stream:", [c.content for c in FakeChatModel(["one two three"]).stream("x")])
+```
+
+## Pass the model in | The line that makes testing possible
+
+@ladder Where is the model created? | bad;;Inside the function;;No test without a key.;;def answer(q):\n    model = ChatOpenAI(model="gpt-6-luna")\n    return model.invoke(q).content;;Every test sends a request, costs money and can fail for reasons outside your code. | ok;;A global variable;;A test can replace it, with tricks.;;model = ChatOpenAI(model="gpt-6-luna")\ndef answer(q): return model.invoke(q).content;;The import already needs the key. Tests that run at the same time disturb each other. | best;;An argument;;The caller decides.;;def build(model): return lambda q: model.invoke(q).content\napp = build(ChatOpenAI(model="gpt-6-luna"))\ntest = build(FakeChatModel(["Hello"]));;Production, tests and experiments use the same function with another argument.
+
+```state The graph of the project, with a scripted model | The state before and after each step. The scripted model asks for a tool first and then answers.
+from langchain.agents import create_agent
+from langchain_core.tools import tool
+from fake import FakeChatModel, ask, call
+@tool
+def get_time(city: str) -> str:
+    """The local time of a city."""
+    return "14:05"
+def build(model): return create_agent(model, [get_time], system_prompt="Be brief.")
+g = build(FakeChatModel([ask(call("get_time", city="Paris")), "It is 14:05 in Paris."]))
+dump(g, record(g, {"messages": [("human", "What time is it in Paris?")]}, "a question with a tool",
+     {0: "The question is the first state.", 1: "The model did not answer. It asked for a tool.", 2: "Your function ran. Its result is a new message.", 3: "The model answered, without a new request, so the run ends."}))
+```
+
+!good One file knows the provider: Keep `ChatOpenAI` and the name of the model in `models.py`. A change of the provider is then a change of one file, and lesson 0.4 shows how to check it.
+
+@ex A project that starts safely | intermediate | 35
+@body Write `check_project(files, environment)`: it finds keys in source files, settings that are used but not described in `.env.example`, and a missing lock file. Then write a logging filter that removes keys from every log line, also from the text of an exception.
+@req Finds a key by its shape ;; Compares the names in the code with `.env.example` ;; The filter works for arguments and for exceptions ;; Every finding has a file and a reason
+@hint A `logging.Formatter` sees the complete text, with the arguments and the traceback. A `Filter` does not.
+@note The shape of a key (`sk-`, `sk-ant-`, `AIza`) finds the common cases. Use a tool such as gitleaks in the build for the rest.
+@note The formatter is the right place. A filter sees the message and the arguments separately, and never the traceback.
+@note The check reads texts. It can run before the commit, in less than a second.
+
+```sol check_project.py
+import logging, re, sys
+KEY = re.compile(r"\b(sk-(?:ant-)?[A-Za-z0-9_-]{8,}|AIza[\w-]{10,})")
+def check_project(files):
+    found = []
+    for name, text in files.items():
+        if name != ".env" and (m := KEY.search(text)): found.append(f"{name}: contains a key ({m[0][:5]}...), replace it at the provider")
+    used = set(re.findall(r'(?:getenv\(|environ\[)"(\w+)"', "\n".join(t for n, t in files.items() if n.endswith(".py"))))
+    described = set(re.findall(r"^(\w+)=", files.get(".env.example", ""), re.M))
+    found += [f".env.example: {n} is used and not described" for n in sorted(used - described)]
+    if not {"uv.lock", "requirements.lock", "poetry.lock"} & files.keys(): found.append("project: no lock file")
+    if ".env" not in files.get(".gitignore", ""): found.append(".gitignore: .env is missing")
+    return found
+files = {"app.py": 'key = "sk-abcdefgh1234"\nurl = os.environ["DB_URL"]\nmodel = os.getenv("MODEL")', ".env.example": "MODEL=\n", ".gitignore": "__pycache__\n"}
+for f in check_project(files): print("-", f)
+
+class Safe(logging.Formatter):
+    def format(self, record): return KEY.sub("[key removed]", super().format(record))
+    def formatException(self, info): return f"  {info[0].__name__}: {info[1]}"              # no paths, no source lines
+h = logging.StreamHandler(sys.stdout);  h.setFormatter(Safe("%(levelname)s %(message)s")); log = logging.getLogger("app"); log.addHandler(h); log.propagate = False
+log.error("request failed with %s", "sk-abcdefgh1234")
+try: raise RuntimeError("401 for key sk-abcdefgh1234")
+except RuntimeError: log.exception("provider said no")
+```
+
+Q: Why should a missing key stop the program at the start? ;; Because Python cannot read the environment later ;; Because the provider blocks late requests ;; *Because the first user would find it otherwise ;; Because a lock file requires it => A program that starts without its settings looks healthy until the first request. A check at the start moves the error to the deployment, where somebody is watching.
+Q: What is real when a program uses the scripted model? ;; Only the prompt and its variables ;; *All of it except the answers ;; Nothing, the run is a simulation ;; Only the calls of the tools => Messages, tools, graphs and checkpoints are the real libraries. The text of an answer comes from a list, so nothing can be concluded about the quality of a model.
+Q: A key was committed yesterday and deleted today. What is the first step? ;; Rewrite the history of git for everybody ;; Make the project private ;; *Replace the key at the provider ;; Add the file to `.gitignore` => The key must be treated as known. Only a new key ends the danger. Cleaning the history can follow, but copies of the project exist already.
+Q: Why does `print(settings)` show stars for the key? ;; Pydantic encrypts all text fields in memory ;; *The field has the type `SecretStr` ;; The key is too long to be printed ;; The variable was not set at all => `SecretStr` replaces the value in every text form. The real value is returned only by `get_secret_value()`, which is easy to find in a review.
+
+I: Beginner | How do you keep API keys out of your code? | Environment, a secret store, and a hidden type. => The key is read from the environment at the start, in production from a secret store. In the settings it has the type `SecretStr`, so it does not appear in a log. `.env` is only for my computer and is ignored by git. // **Common wrong answer:** a private repository is safe enough.
+I: Intermediate | How do you test code that calls a language model? | Separates the code from the model. => I pass the model in and use a scripted one in tests. Then I check what was sent, which tools were called and what happens with errors. These tests are fast and stable. // Whether the answers are good is another question. I measure that with an evaluation set and a real model, outside the normal test run.
+I: Advanced | How do you structure a project with several agents and two providers? | Clear borders, and one place for each decision. => One module knows the providers and returns chat models by role, such as `fast` and `strong`. Each graph is built by a function that receives models, tools and the checkpointer. The web layer only starts runs and streams events. // That makes it possible to test a graph without HTTP, to change a provider for one role, and to run the same graph in a worker. // **Likely follow-up:** *Where do prompts live?* In the code with a version, so that a trace can say which text was used.
+
+!scenario Scenario: it works on my computer: A team deploys an assistant. The first request fails, because a variable is missing on the server. The second one fails, because the server installed a newer version of a package than the developers have. // Both errors could have been found before the first user. Typed settings stop the program at the start, and a lock file makes both computers equal. // The team adds one step to the deployment: start the program with the production settings and a scripted model, send one question, and only then switch the traffic.
+
+#### 0.3 | 00_start | The Python You Need: Types, Pydantic, Async
+@pre 0.2
+@lede The frameworks in this course read your type hints. A hint on a tool becomes the schema that the model sees, and a hint on a state decides how two results are joined. In normal Python a hint is a comment. Here it is part of the program. This lesson shows the five pieces of Python that appear on every page: typed dictionaries, `Annotated`, Pydantic, decorators and async.
+@obj Explain what a framework does with type hints ;; Use `TypedDict` and `Annotated` to describe a state ;; Check and convert data with Pydantic ;; Read a decorator and write one ;; Run several waiting calls at the same time, with a limit
+@take **Type hints are read at run time** by LangChain and LangGraph. ;; **`TypedDict` describes a dictionary** and checks nothing while the program runs. ;; **`Annotated[T, x]` attaches `x` to a type.** LangGraph uses it for the rule that joins two values. ;; **Pydantic checks and converts.** Use it where data comes from outside, and that includes a model. ;; **A decorator replaces a function** by the result of another function. `@tool` returns an object. ;; **`await` gives the time to others.** A blocking call inside async code stops everything. ;; **Limit what runs at the same time**, with a semaphore or `max_concurrency`.
+
+## Hints that are read | What `@tool` does with your function
+
+```run A function and its schema | This is nearly all that `@tool` does: name, docstring and hints become a description that a model can read.
+import inspect
+from typing import Annotated, Literal, TypedDict, get_type_hints
+def refund(order_id: str, reason: Literal["late", "broken"], amount: float = 0) -> str:
+    """Refund an order."""
+    return f"refunded {order_id}"
+print("hints  :", {k: v for k, v in get_type_hints(refund).items() if k != "return"})
+print("docs   :", inspect.getdoc(refund), "| required:", [p.name for p in inspect.signature(refund).parameters.values() if p.default is p.empty])
+from langchain_core.tools import tool
+t = tool(refund); print("schema :", t.args["reason"], "| type now:", type(t).__name__)
+```
+
+## `TypedDict` and `Annotated` | The two words of a LangGraph state
+
+```run A dictionary with a description | Python ignores the hints at run time, so the wrong value in the last line is accepted. `Annotated` carries a function along, and LangGraph looks for it.
+import operator
+class State(TypedDict):
+    question: str
+    notes: Annotated[list[str], operator.add]          # the rule: join the lists
+hints = get_type_hints(State, include_extras=True)
+print("rule for notes:", hints["notes"].__metadata__[0].__name__)
+def join(old, update):                                 # what LangGraph does after every node, in short
+    out = dict(old)
+    for k, v in update.items():
+        rule = getattr(hints[k], "__metadata__", [None])[0]
+        out[k] = rule(old[k], v) if rule and k in old else v
+    return out
+print(join({"question": "q1", "notes": ["a"]}, {"question": "q2", "notes": ["b"]}))
+wrong: State = {"question": 7, "notes": []}; print("no check at run time:", wrong["question"])
+```
+
+```state The same rule in a real graph | `question` is replaced, `notes` grows.
+import operator
+from typing import Annotated, TypedDict
+from langgraph.graph import START, StateGraph
+class State(TypedDict):
+    question: str
+    notes: Annotated[list[str], operator.add]
+g = (StateGraph(State).add_node("shorten", lambda s: {"question": s["question"][:9], "notes": ["shortened"]})
+     .add_node("search", lambda s: {"notes": ["two hits"]}).add_edge(START, "shorten").add_edge("shorten", "search").compile())
+dump(g, record(g, {"question": "refund policy for annual plans", "notes": ["start"]}, "one run", {1: "`question` has no rule, so the new value replaces the old one. `notes` has `operator.add`, so the lists are joined.", 2: "This node returned `notes` only. `question` stays as it was."}))
+```
+
+## Pydantic | For data that comes from outside
+
+```run Checked and converted | Texts become numbers if that is possible. Otherwise the error names the field. A validator holds a rule that a type cannot express.
+from pydantic import BaseModel, Field, ValidationError, field_validator
+class Invoice(BaseModel):
+    """An invoice."""
+    number: str = Field(pattern=r"^INV-\d+$")
+    total: float = Field(gt=0)
+    currency: Literal["EUR", "USD"] = "EUR"
+    @field_validator("number", mode="before")
+    @classmethod
+    def clean(cls, v): return v.strip().upper() if isinstance(v, str) else v
+print(Invoice.model_validate_json('{"number": " inv-17 ", "total": "59.97"}'))
+try: Invoice(number="17", total=-1, currency="GBP")
+except ValidationError as e:
+    for x in e.errors(): print("  ", x["loc"][0], "-", x["msg"])
+```
+
+|Use|For|Checks at run time|
+|`TypedDict`|the state of a graph|no|
+|`dataclass`|your own objects, the context of a run|no|
+|`BaseModel`|arguments of tools, answers of a model, requests, settings|yes|
+
+## Decorators | What the `@` does
+
+```run A decorator is a call | `@timed` is short for `slow = timed(slow)`. `functools.wraps` keeps the name and the docstring, and a tool needs both.
+import functools, time
+def timed(f):
+    @functools.wraps(f)
+    def inner(*a, **kw):
+        start = time.perf_counter()
+        try: return f(*a, **kw)
+        finally: inner.calls.append(time.perf_counter() - start)
+    inner.calls = []; return inner
+@timed
+def slow(x):
+    """Waits a little."""
+    time.sleep(.02); return x * 2
+print([slow(i) for i in range(3)], "| calls:", len(slow.calls), "| name and docs kept:", slow.__name__, slow.__doc__)
+```
+
+## Async | Waiting without blocking
+
+```run Ten calls at the same time | Ten waits of 0.1 s take 0.1 s together. With a limit of five they take two rounds. The blocking version stops everybody.
+import asyncio
+async def ask(i): await asyncio.sleep(.1); return i                    # stands for a request to a model
+async def blocking(i): time.sleep(.1); return i                        # looks async and is not
+async def limited(n, jobs):
+    gate = asyncio.Semaphore(n)
+    async def one(j):
+        async with gate: return await ask(j)
+    return await asyncio.gather(*(one(j) for j in jobs))
+async def main():
+    for title, work in (("together", lambda: asyncio.gather(*map(ask, range(10)))), ("limit 5", lambda: limited(5, range(10))), ("blocking", lambda: asyncio.gather(*map(blocking, range(10))))):
+        t = time.perf_counter(); await work(); print(f"{title:9} {time.perf_counter() - t:.1f} s")
+asyncio.run(main())
+```
+
+!trap A blocking call in an async function: `requests.get`, `time.sleep` and a normal database driver stop the whole event loop. One slow request then delays all users of the process, and nothing in the log explains it. // Use the async version of the library, or move the call to a thread with `await asyncio.to_thread(f, x)`.
+
+!mental Who waits for whom: Threads and async help if your program *waits*, and a program that calls models waits nearly all the time. They do not help if it *computes*. For that you need more processes.
+
+@ex Build a small `@tool` | intermediate | 30
+@body Write `as_tool(function)`. It returns an object with the name, the description and a JSON schema made from the type hints, and with `run(args)`, which checks the arguments and turns an error into a text for the model. Then run several calls at the same time with a limit and a timeout.
+@req A function without a docstring is refused ;; The schema comes from the hints ;; A wrong argument gives a text and no exception ;; Async and normal functions both work ;; A timeout for each call
+@hint `pydantic.create_model` builds a model class from names and types.
+@note `create_model` does the same work as LangChain: the hints become fields, and Pydantic gives the schema and the checks.
+@note `asyncio.to_thread` runs a normal function without blocking the others. Its thread cannot be stopped by the timeout. Only the waiting ends.
+@note The error texts are written for the model. They name the argument and the problem.
+
+```sol as_tool.py
+from pydantic import create_model
+class Tool:
+    def __init__(self, f):
+        if not f.__doc__: raise ValueError(f"{f.__name__} needs a docstring: the model reads it")
+        self.f, self.name, self.description = f, f.__name__, inspect.getdoc(f)
+        hints = get_type_hints(f, include_extras=True)
+        self.args = create_model(f.__name__, **{n: (hints[n], ... if p.default is p.empty else p.default) for n, p in inspect.signature(f).parameters.items()})
+    async def run(self, args, timeout=1.0):
+        try: checked = self.args(**args).model_dump()
+        except ValidationError as e: return "error: " + "; ".join(f"{x['loc'][0]}: {x['msg']}" for x in e.errors())
+        work = self.f(**checked) if inspect.iscoroutinefunction(self.f) else asyncio.to_thread(self.f, **checked)
+        try: return str(await asyncio.wait_for(work, timeout))
+        except TimeoutError: return f"error: {self.name} took longer than {timeout} s"
+        except Exception as e: return f"error: {type(e).__name__}: {e}"
+
+def add(a: int, b: int = 1) -> int:
+    """Add two numbers."""
+    return a + b
+async def weather(city: Annotated[str, Field(min_length=2)], days: Literal[1, 3] = 1) -> str:
+    """The weather of a city."""
+    await asyncio.sleep(5 if city == "Slowtown" else .01); return f"{city}: sunny"
+tools = {t.name: t for t in (Tool(add), Tool(weather))}
+print({k: v for k, v in tools["add"].args.model_json_schema().items() if k in ("properties", "required")})
+async def many(calls):
+    gate = asyncio.Semaphore(4)
+    async def one(name, args):
+        async with gate: return await tools[name].run(args, timeout=.2)
+    return await asyncio.gather(*(one(*c) for c in calls))
+for out in asyncio.run(many([("add", {"a": "2", "b": 3}), ("add", {"a": "two"}), ("weather", {"city": "Paris"}), ("weather", {"city": "P", "days": 2}), ("weather", {"city": "Slowtown"})])): print(out)
+try: Tool(lambda x: x)
+except ValueError as e: print("refused:", e)
+```
+
+Q: What happens if you put a number into a `TypedDict` field of type `str`? ;; Python raises a `TypeError` ;; The number is converted to a text ;; *Nothing, the value is stored ;; The field is removed again => A `TypedDict` is a normal dictionary at run time. Only a type checker complains. If you need a check while the program runs, use a Pydantic model.
+Q: What does LangGraph read from `Annotated[list, operator.add]`? ;; The largest length that the list may have ;; *How to join the old and new value ;; The type that every element must have ;; The order in which the nodes run => The second part is the reducer. After each node LangGraph calls it with the stored value and the update. Without it, the update replaces the value.
+Q: Ten async functions call `time.sleep(1)`. How long does `gather` take? ;; 1 second ;; 0.1 seconds ;; *10 seconds ;; It raises an error => `time.sleep` blocks the event loop, so nothing else can run. The functions are executed one after the other. `await asyncio.sleep(1)` would let them wait together.
+Q: Why does a decorator for tools need `functools.wraps`? ;; It makes each call of the tool faster ;; *It keeps the name and docstring ;; It checks the arguments of the call ;; It turns the function into an async one => The name and the docstring of the function are what the model reads. Without `wraps` the tool would be called `inner` and would have no description.
+
+I: Beginner | What is the difference between `TypedDict` and a Pydantic model? | Check at run time, and where to use each. => A `TypedDict` describes a dictionary for the type checker and changes nothing at run time. A Pydantic model checks and converts data when it is created. // I use `TypedDict` for the state inside a graph, because it is light, and Pydantic at the borders: requests, settings, arguments of tools and answers of a model.
+I: Intermediate | An async endpoint is slow for all users when one request is slow. What do you suspect? | A blocking call in the event loop. => Something blocks the event loop: a normal HTTP client, a database driver without async, or long work in Python. I would turn on the debug mode of asyncio, which reports slow steps, and look for calls without `await`. // The cure is the async version of the library or `asyncio.to_thread`. // **Common wrong answer:** adding more `async` words. That changes nothing about a blocking call.
+I: Advanced | When would you use a Pydantic model as the state of a LangGraph graph? | Knows what is checked, and what it costs. => If nodes are written by several teams, or if the state comes from outside. LangGraph checks the state when a node starts. // It costs time for a large state, and the check happens at the input of a node, so an error of one node appears at the next one. For small graphs I prefer `TypedDict` and a check at the borders.
+
+!scenario Scenario: the agent that froze every afternoon: An assistant answers fast in the morning. In the afternoon all users wait, although the processor is idle. The tool for reports uses a normal HTTP client inside an async function, and the report service is slow in the afternoon. // One report blocks the event loop for 20 seconds, and everybody else waits. The traces show long gaps *between* steps and not inside them. // The team moves the call to `asyncio.to_thread`, adds a timeout, and starts the tests with `PYTHONASYNCIODEBUG=1`, which would have reported the slow step.
+
+#### 0.4 | 00_start | Talking to Providers: OpenAI, Anthropic, Gemini, Azure, Bedrock, Local
+@pre 0.2, 0.3
+@lede All chat models in LangChain have the same methods. That makes it easy to change the provider, and it hides what does not change with it: names of parameters, limits, errors, prices and the meaning of “temperature”. This lesson creates a model for seven providers, sends real HTTP requests to a server inside the program, and shows what is sent, what comes back and who repeats a failed request.
+@obj Create chat models for hosted, cloud and local providers ;; Set the parameters that matter and explain what they do ;; Read tokens, the reason for the end, and the cost of a call ;; Set timeouts and repeats in one place ;; Test a provider setting without a key
+@take **`init_chat_model("provider:model")`** creates a model from a text, so the choice can be a setting. ;; **Set `timeout` and `max_retries` yourself.** The defaults are made for nobody in particular. ;; **Only one layer should repeat a request**: the client or your code. ;; **`usage_metadata` has the same form for every provider.** Prices do not. ;; **Look at the reason for the end.** `length` means that the answer was cut off. ;; **Temperature 0 is not deterministic**, and some models refuse the parameter. ;; **A local model has the same interface**, with another kind of limit: your memory. ;; **Test the request with a fake HTTP transport.** It shows what is sent.
+
+## One interface, seven providers | And what each of them needs
+
+|Provider|Package and class|Where the key comes from|
+|OpenAI|`langchain-openai`, `ChatOpenAI`|`OPENAI_API_KEY`|
+|Azure OpenAI|`langchain-openai`, `AzureChatOpenAI`|`AZURE_OPENAI_API_KEY` or Microsoft Entra ID, with endpoint, deployment and API version|
+|Anthropic|`langchain-anthropic`, `ChatAnthropic`|`ANTHROPIC_API_KEY`|
+|Google Gemini|`langchain-google-genai`, `ChatGoogleGenerativeAI`|`GOOGLE_API_KEY`, or a Google Cloud project|
+|Amazon Bedrock|`langchain-aws`, `ChatBedrockConverse`|the AWS login of the computer, and a region|
+|Ollama, local|`langchain-ollama`, `ChatOllama`|no key, a program on port 11434|
+|vLLM and other compatible servers|`langchain-openai`, `ChatOpenAI(base_url=...)`|whatever the server asks for|
+
+```run Create them from a text | No request is sent here. The class is found from the name of the provider, and a key is needed only for a call.
+import warnings; warnings.filterwarnings("ignore")
+from langchain.chat_models import init_chat_model
+common = {"timeout": 30, "max_retries": 2}
+choices = {"openai:gpt-6-luna": {"api_key": "unused"}, "anthropic:claude-sonnet-5-5": {"api_key": "unused"}, "google_genai:gemini-3-flash": {"api_key": "unused"},
+           "azure_openai:my-deployment": {"api_key": "unused", "azure_endpoint": "https://example.openai.azure.com", "api_version": "2025-01-01"}, "ollama:qwen3": {}}
+for name, extra in choices.items(): print(f"{name:32} {type(init_chat_model(name, **common, **extra)).__name__}")
+```
+
+!warn Names of models change every few months: The names on this page are examples. Look up the current ones at the provider, keep them in the settings (0.2), and write the exact version into your logs. An alias such as `latest` can change its behaviour overnight.
+
+## What is really sent | A server inside the program
+
+The client below is the real `ChatOpenAI` with the real HTTP library. Only the last step is replaced: a function answers instead of the network.
+
+```run Look at the request | The parameters of the class become fields of the request. `stop_reason` tells you how the answer ended.
+import json, httpx
+from langchain_openai import ChatOpenAI
+def server(*answers):
+    """An HTTP client that answers from a list, and the requests it has seen."""
+    seen = []
+    def respond(request):
+        a = answers[min(len(seen), len(answers) - 1)]; seen.append(json.loads(request.content))
+        if isinstance(a, Exception): raise a
+        status, body = a
+        return httpx.Response(status, json=body, headers={"retry-after": "0"})
+    return httpx.Client(transport=httpx.MockTransport(respond)), seen
+def ok(text, end="stop", tokens=(12, 3)):
+    return 200, {"id": "1", "object": "chat.completion", "created": 0, "model": "gpt-6-luna-2026-05-01", "choices": [{"index": 0, "finish_reason": end, "message": {"role": "assistant", "content": text}}],
+                 "usage": {"prompt_tokens": tokens[0], "completion_tokens": tokens[1], "total_tokens": sum(tokens)}}
+http, seen = server(ok("Paris is the cap", end="length"))
+model = ChatOpenAI(model="gpt-6-luna", api_key="unused", http_client=http, temperature=0.2, max_tokens=4, timeout=10, max_retries=0)
+answer = model.invoke([("system", "Be brief."), ("human", "Capital of France?")])
+print({k: v for k, v in seen[0].items() if k != "messages"}); print([m["role"] for m in seen[0]["messages"]])
+print(repr(answer.content), "| end:", answer.response_metadata["finish_reason"], "| tokens:", answer.usage_metadata["input_tokens"], "in,", answer.usage_metadata["output_tokens"], "out | version:", answer.response_metadata["model_name"])
+```
+
+|Parameter|What it does|What to know|
+|`temperature`|spreads the choice of the next token|0 makes the answers similar, not equal. Some reasoning models do not accept it|
+|`max_tokens`|cuts the answer|the text ends in the middle of a sentence, so check the reason for the end|
+|`timeout`|the longest wait|with a stream it limits the time between two pieces, not the whole answer|
+|`max_retries`|repeats inside the client|it multiplies with the repeats in your own code|
+|`seed`|asks for the same answer|a wish and no promise, and not every provider has it|
+
+## Who repeats? | The client already does
+
+```run Repeats multiply | With the defaults of the client and three attempts outside, one question can become nine requests.
+down = (500, {"error": {"message": "busy"}})
+for title, inner, outer in (("client only", 2, 1), ("both", 2, 3), ("your code only", 0, 3)):
+    http, seen = server(down); m = ChatOpenAI(model="m", api_key="unused", http_client=http, max_retries=inner)
+    try: m.with_retry(stop_after_attempt=outer, exponential_jitter_params={"initial": .001, "max": .002}).invoke("hi")
+    except Exception as e: print(f"{title:15} {len(seen)} requests, then {type(e).__name__}")
+http, seen = server(down); spare, other = server(ok("from the second provider"))
+first, second = (ChatOpenAI(model="m", api_key="unused", http_client=h, max_retries=1) for h in (http, spare))
+print("with a second provider:", first.with_fallbacks([second]).invoke("hi").content, "| requests", len(seen), "+", len(other))
+```
+
+!trap Same interface, other behaviour: A prompt that was tuned for one model is not tuned for another. Tool calls, refusals and the length of the answers change too. // A second provider for emergencies must be tested with your evaluation set (14.7) before the emergency. Otherwise you replace an error message by wrong answers.
+
+## Tokens and money | Count every call
+
+```run The price of a call | The form of `usage_metadata` is the same for all providers. The prices are yours to keep.
+PRICES = {"small": (.25, 2.0, .025), "large": (5.0, 25.0, .5)}                   # example prices per million tokens: input, output, input from the cache
+def cost(usage, model):
+    cached = usage.get("input_token_details", {}).get("cache_read", 0); i, o, c = PRICES[model]
+    return ((usage["input_tokens"] - cached) * i + cached * c + usage["output_tokens"] * o) / 1e6
+usage = {"input_tokens": 8000, "output_tokens": 400, "total_tokens": 8400}
+for m in PRICES: print(f"{m:6} ${cost(usage, m):.4f} per call, ${1000 * cost(usage, m):7.2f} per 1,000 calls | with 7,500 tokens from the cache ${cost({**usage, 'input_token_details': {'cache_read': 7500}}, m):.4f}")
+```
+
+```state A node that chooses the model | The choice is a value in the state, so you can see it, test it and change it.
+from typing import TypedDict
+from langgraph.graph import END, START, StateGraph
+from fake import FakeChatModel
+class State(TypedDict, total=False):
+    question: str
+    level: str
+    answer: str
+small, large = FakeChatModel(["Paris."]), FakeChatModel(["A plan with five steps ..."])
+g = (StateGraph(State).add_node("choose", lambda s: {"level": "large" if len(s["question"]) > 40 else "small"})
+     .add_node("small", lambda s: {"answer": small.invoke(s["question"]).content}).add_node("large", lambda s: {"answer": large.invoke(s["question"]).content})
+     .add_edge(START, "choose").add_conditional_edges("choose", lambda s: s["level"], ["small", "large"]).add_edge("small", END).add_edge("large", END).compile())
+dump(g, record(g, {"question": "Capital of France?"}, "a short question", {1: "A simple rule chose the small model. It costs nothing.", 2: "Only the chosen node ran."}),
+     record(g, {"question": "Plan a migration of our billing system to a new provider."}, "a long question", {1: "The same rule, another path."}))
+```
+
+@ex One function for all models of a project | advanced | 40
+@body Write `get_model(role)`. A table maps roles such as `fast` and `strong` to a provider, a model, limits and a second choice. Check the table at the start without sending a request. Then test with an in-process server: the right model name is sent, a failed first provider leads to the second one, and a cut answer raises an error.
+@req Roles and not names of models in the rest of the code ;; One place that repeats requests ;; Timeout and token limit for every role ;; A cut answer is an error ;; All tests run without a key
+@hint Put `raise_if_cut` behind each model with `|`, inside the fallback.
+@note The rest of the project asks for `fast` or `strong`. A change of the provider is one line in the table.
+@note The check of the end stands inside the fallback, so a cut answer also leads to the second model. Decide whether you want that.
+@note `max_retries` is set once. The second model is tried only after the first has used up its attempts.
+@note The table is data, so a wrong name of a provider is found at the start.
+
+```sol models.py
+from pydantic import BaseModel, Field
+from langchain_core.runnables import RunnableLambda
+class Choice(BaseModel):
+    model: str; timeout: float = Field(gt=0, le=120); max_tokens: int = Field(gt=0); spare: str | None = None
+TABLE = {"fast": Choice(model="small-1", timeout=10, max_tokens=300, spare="other-1"), "strong": Choice(model="large-1", timeout=60, max_tokens=2000)}
+class CutOff(ValueError): pass
+def raise_if_cut(m):
+    if m.response_metadata.get("finish_reason") == "length": raise CutOff(f"cut after {m.usage_metadata['output_tokens']} tokens")
+    return m
+def get_model(role, make):
+    c = TABLE[role]; one = lambda name: make(name, timeout=c.timeout, max_tokens=c.max_tokens) | RunnableLambda(raise_if_cut)
+    return one(c.model).with_fallbacks([one(c.spare)]) if c.spare else one(c.model)
+
+def maker(http): return lambda name, **kw: ChatOpenAI(model=name, api_key="unused", http_client=http, max_retries=1, **kw)
+def test(role, *answers):
+    http, seen = server(*answers)
+    try: text = get_model(role, maker(http)).invoke("hi").content
+    except Exception as e: text = f"{type(e).__name__}: {str(e)[:40]}"
+    print(f"{role:6} {text:28} asked: {[r['model'] for r in seen]}")
+test("fast", ok("hello")); test("fast", down, down, ok("hello from the spare")); test("fast", ok("hel", end="length"), ok("complete")); test("strong", ok("half a pl", end="length"))
+print("limits sent:", {r: (c.timeout, c.max_tokens) for r, c in TABLE.items()})
+try: Choice(model="x", timeout=0, max_tokens=10)
+except ValueError as e: print("found at the start:", e.errors()[0]["loc"][0], e.errors()[0]["msg"])
+```
+
+Q: A client has `max_retries=2`, and your code makes three attempts. How many requests can one question cause? ;; 3 ;; 5 ;; *9 ;; 6 => Each of the three attempts outside sends one request and two repeats inside. Let only one of the two layers repeat, best the one that knows your deadline.
+Q: An answer ends in the middle of a sentence. Where do you look first? ;; At the temperature of the call ;; *At the reason for the end ;; At the system prompt ;; At the name of the model => `length` means that the limit for the output was reached. The text is incomplete, and JSON in it cannot be parsed. Raise the limit or ask for a shorter answer.
+Q: What does temperature 0 guarantee? ;; The same answer for the same input ;; A correct answer for every question ;; A shorter answer, which costs less ;; *Nothing, it only reduces variation => The computation on the servers of the provider is not exactly repeatable, and models are updated. Tests must not depend on the exact text of an answer.
+Q: Why create models in one function with a role name? ;; LangChain requires such a function ;; It makes the requests faster ;; *A new provider touches one place ;; It hides the key from the provider => If the rest of the code asks for `fast` or `strong`, the decision for a provider, its limits and its second choice is made and tested in one place.
+
+I: Beginner | How do you switch a LangChain program from OpenAI to Anthropic? | Names the one-line change and the work after it. => I install `langchain-anthropic` and create the model with another name, for example through `init_chat_model`. Prompts, tools and graphs stay the same. // Then the real work starts: I run the evaluation set, because prompts, the length of answers and tool calls behave differently. // **Common wrong answer:** it is one line and nothing else.
+I: Intermediate | What do you configure before a model call goes to production? | Time, repeats, size, cost, and a second choice. => A timeout, a limit for the output, repeats in exactly one layer with growing pauses, and a limit for requests at the same time. I log the tokens and the exact version of the model, and I check the reason for the end. // For important paths I add a second provider that has passed the same evaluation.
+I: Advanced | Your company must not send customer data outside the EU. How does that change the design? | Regions, contracts and local models, with the cost of each. => The choice of the provider becomes a question of region and contract: models on Azure, Bedrock or Google Cloud in an EU region, or an open model on own servers. Logs, traces and caches hold the same data, so the rule applies to them too. // I would enforce it in code: one function creates models, and it refuses every endpoint that is not on the list. // **Likely follow-up:** *And the fallback?* It must follow the same rule. A second provider in another region would break it exactly in an emergency.
+
+!scenario Scenario: the bill after the outage: A provider has problems for 20 minutes. The assistant repeats three times, the client inside repeats twice, and the users press the button again. The service receives many times the normal traffic, reaches its limit, and stays down after the provider has recovered. // The team finds nine requests for each question in the log. It sets `max_retries=0` in the client, keeps three attempts with growing random pauses in its own code, and adds a circuit breaker (14.2). // The test for it is the in-process server of this lesson: one question, a provider that is down, and an assertion about the number of requests.

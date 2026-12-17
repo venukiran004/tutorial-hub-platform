@@ -1,0 +1,815 @@
+#### p1.1 | practice/01_lc_practice | Build It: Ten Tasks from the Coding Round
+@lede **10 tasks** of the kind that interviewers give for 20 to 40 minutes, from easy to hard. Each one has requirements and a test that must pass. Write your version first, with `fake.py` from lesson 0.2 as the model. Then open the solution: it was executed, and you see its output.
+@obj Build chains, tools and graphs from a short description ;; Work with a test that tells you when you are finished ;; Keep limits, errors and repetition in mind without being asked ;; Explain your solution in two sentences
+
+## Chains and output
+
+%% beginner | chain, parallel | Summarise a text and find three keywords at the same time, and return both together with the original text.
+
+- Input: `{"text": "..."}`. Output: `{"text", "summary", "keywords"}`, with `keywords` as a list.
+- Two model calls that run in parallel.
+- Test: the keys of the result, and the type of `keywords`.
+
+%sol
+
+`RunnablePassthrough.assign` keeps the input. Both new fields are computed in one call of `assign`, so they run in parallel.
+
+```run solution.py | Each branch is a small chain of its own.
+from langchain_core.output_parsers import CommaSeparatedListOutputParser, StrOutputParser
+from langchain_core.prompts import ChatPromptTemplate
+from langchain_core.runnables import RunnablePassthrough
+from fake import FakeChatModel, ask, call, show
+model = FakeChatModel([lambda m: "tea, water, time" if "keywords" in m[0].content else "How to make tea."])
+branch = lambda task, parser: ChatPromptTemplate.from_template(task + "\n\n{text}") | model | parser
+chain = RunnablePassthrough.assign(summary=branch("Summarise in one sentence.", StrOutputParser()), keywords=branch("Give three keywords, separated by commas.", CommaSeparatedListOutputParser()))
+out = chain.invoke({"text": "Boil water, wait three minutes."}); print(out); assert set(out) == {"text", "summary", "keywords"} and isinstance(out["keywords"], list)
+```
+
+**What an interviewer looks for:** that you do not run the two calls one after the other, and that you can say what happens if one of them fails: the whole `assign` raises an error.
+
+%% beginner | structured output, validation | Read an invoice text into a typed object, and refuse a result whose sum is wrong.
+
+- Fields: `supplier`, `items` (name, price), `total`.
+- The sum of the items must be equal to `total`, with a tolerance of one cent.
+- One more try with the reason, then an exception.
+- Test: first answer wrong, second right. And twice wrong.
+
+%sol
+
+The rule belongs to the schema, as a validator. Then every user of the class has it, and the error text can go back to the model.
+
+```run solution.py | The validator compares two fields, which types alone cannot do.
+from pydantic import BaseModel, ValidationError, model_validator
+from langchain_core.messages import HumanMessage, ToolMessage
+class Item(BaseModel): name: str; price: float
+class Invoice(BaseModel):
+    """An invoice."""
+    supplier: str; items: list[Item]; total: float
+    @model_validator(mode="after")
+    def sums(self):
+        s = sum(i.price for i in self.items)
+        if abs(s - self.total) > .01: raise ValueError(f"the items add up to {s:.2f}, total says {self.total:.2f}")
+        return self
+def read(model, text, tries=2):
+    chain, msgs = model.with_structured_output(Invoice, include_raw=True), [HumanMessage(text)]
+    for _ in range(tries):
+        out = chain.invoke(msgs)
+        if out["parsed"]: return out["parsed"]
+        why = str(out["parsing_error"] or "no form"); msgs += [out["raw"], *(ToolMessage(why, tool_call_id=c["id"]) for c in out["raw"].tool_calls)]
+    raise ValueError("could not read the invoice")
+bill = lambda total: ask(call("Invoice", supplier="ACME", items=[{"name": "tea", "price": 3.5}, {"name": "cup", "price": 6}], total=total))
+m = FakeChatModel([bill(10), bill(9.5)]); print(read(m, "...")); print("the model was told:", next(l.strip()[:75] for l in m.seen[1][-1].content.splitlines() if "add up" in l))
+try: read(FakeChatModel([bill(10)]), "...")
+except ValueError as e: print("twice wrong:", e)
+```
+
+**Follow-up:** what if the invoice itself is wrong? Then both tries fail, and a person must look. That is the right result.
+
+## Tools and agents
+
+%% intermediate | agent loop, from scratch | Write the agent loop without `create_agent` and without LangGraph.
+
+- A function `run(model, tools, question, max_steps)`.
+- Several tool calls in one answer, unknown tools and exceptions are handled.
+- The loop ends after `max_steps`, with a text and not with an exception.
+- Test: two parallel calls, one unknown tool, and a model that never stops.
+
+%sol
+
+```run solution.py | Every call gets exactly one result, whatever happens.
+from langchain.tools import tool
+def run(model, tools, question, max_steps=5):
+    by_name, bound, msgs = {t.name: t for t in tools}, model.bind_tools(tools), [HumanMessage(question)]
+    for _ in range(max_steps):
+        ai = bound.invoke(msgs); msgs.append(ai)
+        if not ai.tool_calls: return ai.content, msgs
+        for c in ai.tool_calls:
+            try: msgs.append(by_name[c["name"]].invoke(c) if c["name"] in by_name else ToolMessage(f"error: unknown tool. Tools: {sorted(by_name)}", tool_call_id=c["id"]))
+            except Exception as e: msgs.append(ToolMessage(f"error: {type(e).__name__}", tool_call_id=c["id"]))
+    return "I could not finish this in time.", msgs
+@tool
+def half(n: int) -> int:
+    """Half of an even number."""
+    if n % 2: raise ValueError("odd")
+    return n // 2
+text, msgs = run(FakeChatModel([ask(call("half", n=8), call("half", n=7), call("double", n=1)), "4"]), [half], "half of 8 and 7?"); show(msgs)
+print("never stops:", run(FakeChatModel([lambda m: ask(call("half", n=2))]), [half], "x", 3)[0])
+```
+
+**What an interviewer looks for:** the answer for *every* call, also for the unknown one. Without it the next request to the provider fails. Then they ask what `create_agent` adds: saved state, streaming, hooks, parallel execution.
+
+%% intermediate | routing, graph | Build a graph with conditional routing: questions about invoices go to billing, technical ones to support, and everything else to a person.
+
+- The classification is a model call with a typed answer. Low confidence goes to a person.
+- The decision is visible in the state.
+- Test: one case for each route, and one with low confidence.
+
+%sol
+
+```run solution.py | The router is a pure function of the state, so it can be tested without a graph.
+from typing import Literal, NotRequired, TypedDict
+from langgraph.graph import END, START, StateGraph
+from pydantic import Field
+class Topic(BaseModel):
+    """The topic of a question."""
+    topic: Literal["billing", "technical", "other"]; confidence: float = Field(ge=0, le=1)
+class State(TypedDict): question: str; topic: NotRequired[Topic]; answer: NotRequired[str]
+def build(model):
+    def classify(s): return {"topic": model.with_structured_output(Topic).invoke(s["question"])}
+    g = StateGraph(State).add_node("classify", classify)
+    for n in ("billing", "technical", "person"): g.add_node(n, lambda s, n=n: {"answer": f"handled by {n}"}).add_edge(n, END)
+    return g.add_edge(START, "classify").add_conditional_edges("classify", route, ["billing", "technical", "person"]).compile()
+def route(s): t = s["topic"]; return "person" if t.confidence < .7 or t.topic == "other" else t.topic
+def clerk(m): q = m[0].content; return ask(call("Topic", topic="billing" if "invoice" in q else "technical" if "error" in q else "other", confidence=.4 if "maybe" in q else .95))
+for q in ("Where is my invoice?", "I get an error", "Do you like tea?", "maybe an invoice problem"): print(f"{q:26}", build(FakeChatModel([clerk])).invoke({"question": q})["answer"])
+```
+
+```state The state on two routes | The topic is written into the state by the first node, and the edge only reads it.
+g = build(FakeChatModel([clerk])); dump(g, record(g, {"question": "Where is my invoice?"}, "sure"), record(g, {"question": "maybe an invoice problem"}, "not sure", {2: "The topic is right, and the confidence is too low."}))
+```
+
+**A good remark:** a confidence that the model states itself is badly calibrated. Compare it with labelled cases before you choose the limit of 0.7.
+
+%% intermediate | reliability | Implement a retry with a fallback, without using the methods of LangChain.
+
+- Temporary errors: up to three attempts with growing pauses. Permanent errors: no retry.
+- After that the second model is used, with the same rules.
+- Test: temporary, permanent, and both models down. The clock must be replaceable.
+
+%sol
+
+```run solution.py | The sleep function is an argument, so the test needs no time.
+import random
+class Temporary(Exception): ...
+class Permanent(Exception): ...
+def robust(models, msgs, attempts=3, base=.5, sleep=lambda s: None, rng=random.Random(1)):
+    errors = []
+    for name, m in models:
+        for n in range(attempts):
+            try: return name, m.invoke(msgs).content
+            except Permanent as e: errors.append(f"{name}: {e}"); break                     # the same request would fail again
+            except Temporary as e:
+                errors.append(f"{name}: {e}")
+                if n < attempts - 1: sleep(base * 2 ** n * rng.uniform(.5, 1))
+    raise RuntimeError("no model answered: " + "; ".join(errors))
+def case(title, a, b):
+    waits = []
+    try: r = robust([("A", FakeChatModel(a)), ("B", FakeChatModel(b))], "hi", sleep=waits.append)
+    except RuntimeError as e: r = str(e)[:80]
+    print(f"{title:18} {r}  pauses: {[round(w, 2) for w in waits]}")
+case("short problem", [Temporary("429"), "ok"], ["-"]); case("long problem", [Temporary("503")], ["ok"]); case("wrong key", [Permanent("401")], ["ok"]); case("both down", [Permanent("401")], [Temporary("503")])
+```
+
+**Follow-up:** should an invalid request (400) go to the second model? Usually not. It is our mistake, and the second provider would see it too. A prompt that is too long is an exception, if the second model accepts longer ones.
+
+## State, people, parallel work
+
+%% intermediate | memory, threads | Build an assistant with threads that sends at most the last four messages to the model and keeps all of them in the state.
+
+- A new thread starts empty.
+- What the model sees never begins with an AI message or a tool result.
+- Test: number of messages in the state and in the model, after five questions.
+
+%sol
+
+`trim_messages` with `start_on="human"` does the cut. The state stays complete, because the node changes only what it sends.
+
+```run solution.py | Nine messages in the state before the last answer, and three or four for the model.
+from langchain_core.messages import trim_messages
+from langgraph.checkpoint.memory import InMemorySaver
+from langgraph.graph import MessagesState
+bot = FakeChatModel([lambda m: "answer to " + m[-1].content])
+def chat(s): return {"messages": [bot.invoke(trim_messages(s["messages"], max_tokens=4, token_counter=len, strategy="last", start_on="human"))]}
+g = StateGraph(MessagesState).add_node("chat", chat).add_edge(START, "chat").compile(checkpointer=InMemorySaver())
+for i in range(5): out = g.invoke({"messages": [("human", f"q{i}")]}, {"configurable": {"thread_id": "a"}})
+print("in the state:", len(out["messages"]), "| the model saw:", [m.content for m in bot.seen[-1]]); print("new thread:", len(g.invoke({"messages": [("human", "hi")]}, {"configurable": {"thread_id": "b"}})["messages"]))
+```
+
+**Follow-up:** what is lost? Everything before the last messages. The next step is a summary or facts in a store (project 4).
+
+%% advanced | human-in-the-loop | Implement a human approval before a tool call.
+
+- The tools `read` and `delete`. Only `delete` asks.
+- The person can approve or refuse with a reason. The reason goes to the model.
+- It works after a restart, and `delete` runs once.
+- Test: both decisions, and no question for `read`.
+
+%sol
+
+The question is in a node of its own, between the model and the tools. If only one of several calls is refused, the others still run, and each call gets its result.
+
+```run solution.py | A refused call gets a message and is taken out of the list that the tool node receives.
+from langgraph.prebuilt import ToolNode
+from langgraph.types import Command, interrupt
+deleted = []
+@tool
+def read(name: str) -> str:
+    """Read a file."""
+    return f"text of {name}"
+@tool
+def delete(name: str) -> str:
+    """Delete a file."""
+    deleted.append(name); return f"deleted {name}"
+def build(model, saver):
+    tools = [read, delete]; node = ToolNode(tools)
+    def think(s): return {"messages": [model.bind_tools(tools).invoke(s["messages"])]}
+    def act(s):
+        ai = s["messages"][-1]; risky = [c for c in ai.tool_calls if c["name"] == "delete"]
+        answers = interrupt([{"id": c["id"], **c["args"]} for c in risky]) if risky else {}       # nothing has happened before this line
+        no = {c["id"]: answers[c["id"]] for c in risky if answers.get(c["id"]) != "yes"}
+        refused = [ToolMessage(f"A person refused this: {why}", tool_call_id=i) for i, why in no.items()]
+        ok = ai.model_copy(update={"tool_calls": [c for c in ai.tool_calls if c["id"] not in no]})
+        return {"messages": refused + (node.invoke({"messages": [ok]})["messages"] if ok.tool_calls else [])}
+    g = StateGraph(MessagesState).add_node("think", think).add_node("act", act).add_edge(START, "think").add_edge("act", "think")
+    return g.add_conditional_edges("think", lambda s: "act" if s["messages"][-1].tool_calls else END, ["act", END]).compile(checkpointer=saver)
+for say in ("yes", "this file is needed"):
+    deleted.clear(); saver, cfg = InMemorySaver(), {"configurable": {"thread_id": "1"}}; model = FakeChatModel([ask(call("read", name="a"), call("delete", name="b")), lambda m: " / ".join(x.content for x in m if x.type == "tool")])
+    q = build(model, saver).invoke({"messages": ["clean up"]}, cfg)["__interrupt__"][0].value
+    out = build(model, saver).invoke(Command(resume={x["id"]: say for x in q}), cfg); print(f"{say:20} deleted {deleted}  {out['messages'][-1].content}")          # a new graph, as after a restart
+```
+
+**A weak point to mention yourself:** if the process dies after `delete` and before the save, the node runs again. Deleting twice is harmless, paying twice is not. For a payment, add a key.
+
+%% advanced | map-reduce, Send | Rate a list of documents in parallel, at most three at the same time, and return the best two in the right order. One broken document must not stop the others.
+
+- The number of documents is known only at run time.
+- The result does not depend on which one finishes first.
+- Test: five documents with different durations, one of them broken.
+
+%sol
+
+```run solution.py | The error becomes a value in the branch. The order is made after the join.
+import asyncio, operator
+from typing import Annotated
+from langgraph.types import Send
+active, most = 0, 0
+class D(TypedDict): docs: list[dict]; ratings: Annotated[list[dict], operator.add]; best: NotRequired[list[str]]; failed: NotRequired[list[str]]
+async def rate(d):
+    global active, most
+    active += 1; most = max(most, active)
+    try:
+        await asyncio.sleep(d["ms"] / 1000)
+        if d["score"] is None: raise ValueError("cannot read it")
+        return {"ratings": [{"id": d["id"], "score": d["score"]}]}
+    except Exception as e: return {"ratings": [{"id": d["id"], "error": str(e)}]}
+    finally: active -= 1
+def choose(s):
+    ok = sorted((r for r in s["ratings"] if "score" in r), key=lambda r: (-r["score"], r["id"])); return {"best": [r["id"] for r in ok[:2]], "failed": [r["id"] for r in s["ratings"] if "error" in r]}
+g = (StateGraph(D).add_node("rate", rate).add_node("choose", choose).add_conditional_edges(START, lambda s: [Send("rate", d) for d in s["docs"]] or "choose", ["rate", "choose"]).add_edge("rate", "choose").compile())
+docs = [{"id": i, "ms": ms, "score": sc} for i, ms, sc in (("a", 40, .2), ("b", 5, .9), ("c", 30, None), ("d", 1, .5), ("e", 20, .9))]
+out = asyncio.run(g.ainvoke({"docs": docs, "ratings": []}, {"max_concurrency": 3})); print(out["best"], "failed:", out["failed"], "| at the same time:", most); print("empty list:", asyncio.run(g.ainvoke({"docs": [], "ratings": []}))["best"])
+```
+
+**Points that make a difference:** the empty list (without `or "choose"` the graph ends without a result), the rule for equal scores, and `max_concurrency`, which protects the provider.
+
+%% expert | multi-agent | Design and build a supervisor with two workers. A worker may fail, and the supervisor must never run for ever.
+
+- Workers see only their task. The supervisor sees only reports.
+- At most three rounds. After that the answer is made with what there is.
+- A test for the normal case, for a failing worker and for a supervisor that always wants more.
+
+%sol
+
+```run solution.py | The counter is checked before the model is asked, so the last round costs nothing.
+class Plan(BaseModel):
+    """Next tasks. Empty: finished."""
+    tasks: list[dict] = []
+class W(TypedDict): goal: str; reports: Annotated[list[str], operator.add]; round: int; answer: NotRequired[str]
+def build(boss, workers, rounds=3):
+    def supervise(s):
+        tasks = [] if s["round"] >= rounds else boss.with_structured_output(Plan).invoke(f"goal: {s['goal']}\nreports: {s['reports']}").tasks
+        good = [t for t in tasks if t.get("worker") in workers]                            # an unknown name must not break the graph
+        return Command(update={"round": s["round"] + bool(good)}, goto=[Send(t["worker"], t["task"]) for t in good] or "finish")
+    def node(name):
+        def f(task):
+            try: return {"reports": [f"{name}: {workers[name](task)}"]}
+            except Exception as e: return {"reports": [f"{name}: failed ({e})"]}
+        return f
+    g = StateGraph(W).add_node("supervise", supervise, destinations=(*workers, "finish")).add_node("finish", lambda s: {"answer": "; ".join(s["reports"]) or "no result"}).add_edge(START, "supervise").add_edge("finish", END)
+    for n in workers: g.add_node(n, node(n)).add_edge(n, "supervise")
+    return g.compile()
+def broken(task): raise ConnectionError("down")
+plan = lambda *t: ask(call("Plan", tasks=[{"worker": w, "task": x} for w, x in t])); both = {"search": lambda t: f"3 pages about {t}", "math": lambda t: str(len(t))}
+def go(title, script, workers=both): b = FakeChatModel(script); out = build(b, workers).invoke({"goal": "tea", "reports": [], "round": 0}); print(f"{title:12} rounds {out['round']}, boss asked {len(b.seen)}x: {out['answer']}")
+go("normal", [plan(("search", "tea"), ("math", "tea")), plan()]); go("one fails", [plan(("search", "tea"), ("math", "tea")), plan()], {**both, "search": broken}); go("never done", [plan(("math", "tea"))]); go("wrong name", [plan(("cook", "tea"))])
+```
+
+**The last question is usually:** would you use this for the task at hand? If both workers are simple functions, one agent with two tools does the same with fewer model calls. Say it before they ask.
+
+%% expert | memory, API | Put a graph behind an API: one message per thread at a time, a stream, and a stop when the client leaves.
+
+- `POST /chat/{id}` streams events. A second request for the same thread gets 409.
+- After an error the thread is free again.
+- Test without a network.
+
+%sol
+
+```run solution.py | The lock is set before the stream starts and released in `finally`, also after an error.
+import json
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import StreamingResponse
+import httpx
+def create_app(model):
+    app, busy = FastAPI(), set()
+    graph = StateGraph(MessagesState).add_node("bot", lambda s: {"messages": [model.invoke(s["messages"])]}).add_edge(START, "bot").compile(checkpointer=InMemorySaver())
+    @app.post("/chat/{tid}")
+    async def chat(tid: str, request: Request):
+        text = (await request.json())["text"]
+        if tid in busy: raise HTTPException(409, "still answering")
+        busy.add(tid)
+        async def events():
+            try:
+                async for m, _ in graph.astream({"messages": [("human", text)]}, {"configurable": {"thread_id": tid}}, stream_mode="messages"):
+                    if await request.is_disconnected(): return
+                    yield f"data: {json.dumps(m.content)}\n\n"
+                yield "event: done\ndata: {}\n\n"
+            except Exception as e: yield f"event: error\ndata: {json.dumps(type(e).__name__)}\n\n"
+            finally: busy.discard(tid)
+        return StreamingResponse(events(), media_type="text/event-stream")
+    return app
+async def main():
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(create_app(FakeChatModel(["Hello you", ConnectionError("down"), "Back again"]))), base_url="http://t") as c:
+        post = lambda tid="1": c.post(f"/chat/{tid}", json={"text": "hi"})
+        a, b = await asyncio.gather(post(), post()); print(a.status_code, b.status_code); print(a.text.replace("\n\n", " ").replace("\n", " "))
+        print((await post()).text.replace("\n", " ").strip()); print("free again:", (await post()).status_code)
+asyncio.run(main())
+```
+
+**Say it yourself:** `busy` works for one process. With several copies the lock belongs in the database. And an agent that changes something should not simply stop when the client leaves: run it in a worker.
+
+#### p1.2 | practice/01_lc_practice | Debug It: Ten Broken Programs
+@lede **10 programs** that run and do the wrong thing, or stop with an error that does not name the reason. You see the code and what it printed. Find the reason before you open the answer, and write down the one line that you would change.
+@obj Read an error or a wrong output and name the mechanism behind it ;; Find the one line that must change ;; Repair it without changing the rest ;; Know which test would have found it
+
+## Graphs
+
+%% beginner | state, reducer | The assistant forgets every earlier message.
+
+```run broken.py | The second question should see three messages.
+from typing import Annotated, NotRequired, TypedDict
+from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, ToolMessage
+from langgraph.checkpoint.memory import InMemorySaver
+from langgraph.graph import END, START, MessagesState, StateGraph
+from fake import FakeChatModel, ask, call, show
+class State(TypedDict): messages: list
+def bot(s): return {"messages": [AIMessage(f"I see {len(s['messages'])} message(s)")]}
+g = StateGraph(State).add_node("bot", bot).add_edge(START, "bot").compile(checkpointer=InMemorySaver()); cfg = {"configurable": {"thread_id": "1"}}
+for t in ("My name is Ann", "What is my name?"): print(g.invoke({"messages": [HumanMessage(t)]}, cfg)["messages"][-1].content)
+```
+
+%sol
+
+**The reason:** `messages` has no reducer. The new input replaces the saved list, and the answer replaces the question. The checkpointer works, it saves the wrong thing.
+
+```run fixed.py | One annotation.
+from langgraph.graph.message import add_messages
+class State(TypedDict): messages: Annotated[list, add_messages]
+g = StateGraph(State).add_node("bot", bot).add_edge(START, "bot").compile(checkpointer=InMemorySaver())
+for t in ("My name is Ann", "What is my name?"): print(g.invoke({"messages": [HumanMessage(t)]}, cfg)["messages"][-1].content)
+```
+
+**The test:** two questions in one thread, and the number of messages that the model receives.
+
+%% intermediate | cycles | Debug a graph that enters an infinite loop.
+
+```run broken.py | The text is good enough after the second draft. The loop goes on.
+from langgraph.errors import GraphRecursionError
+class Draft(TypedDict): text: str; score: int
+def write(s): return {"text": s["text"] + "!"}
+def grade(s): s["score"] = len(s["text"]) * 3                     # 3 points for each character
+def route(s): return END if s["score"] >= 6 else "write"
+g = StateGraph(Draft).add_node("write", write).add_node("grade", grade).add_edge(START, "write").add_edge("write", "grade").add_conditional_edges("grade", route, ["write", END]).compile()
+try: print(g.invoke({"text": "", "score": 0}, {"recursion_limit": 12}))
+except GraphRecursionError as e: print(type(e).__name__)
+```
+
+%sol
+
+**The reason:** `grade` changes the dictionary and returns nothing. A node receives a copy of the state, and only the returned fields are saved. `score` stays 0.
+
+**How to find it:** `stream_mode="updates"` shows `{'grade': None}`. A node that should write something and shows `None` is always suspicious.
+
+```run fixed.py | The node returns its result, and a counter protects against the next mistake.
+class Draft(TypedDict): text: str; score: int; tries: int
+g = (StateGraph(Draft).add_node("write", lambda s: {"text": s["text"] + "!", "tries": s["tries"] + 1}).add_node("grade", lambda s: {"score": len(s["text"]) * 3}).add_edge(START, "write").add_edge("write", "grade")
+     .add_conditional_edges("grade", lambda s: END if s["score"] >= 6 or s["tries"] >= 5 else "write", ["write", END]).compile())
+for u in g.stream({"text": "", "score": 0, "tries": 0}, stream_mode="updates"): print(u)
+```
+
+%% intermediate | routing | A request disappears without an answer and without an error.
+
+```run broken.py | The second question gets no answer.
+class Q(TypedDict): q: str; answer: NotRequired[str]
+g = (StateGraph(Q).add_node("sales", lambda s: {"answer": "sales team"}).add_node("support", lambda s: {"answer": "support team"})
+     .add_conditional_edges(START, lambda s: "sales" if "buy" in s["q"] else "suport").compile())
+for q in ("I want to buy", "It is broken"): print(g.invoke({"q": q}))
+```
+
+%sol
+
+**The reason:** a typing mistake, `"suport"`. The router was added without a list of its targets, so LangGraph cannot check the name. It finds no such node and ends.
+
+```run fixed.py | With a list of targets the same mistake is an error.
+try:
+    (StateGraph(Q).add_node("sales", lambda s: {}).add_node("support", lambda s: {}).add_conditional_edges(START, lambda s: "suport", ["sales", "support"]).compile()).invoke({"q": "x"})
+except Exception as e: print(type(e).__name__, e)
+```
+
+**The habit:** always give the list. It also draws the right picture. A return type `Literal["sales", "support"]` does the same and is checked by the editor.
+
+%% advanced | parallel branches | The summary is sent twice, and the first one is incomplete.
+
+```run broken.py | One branch has one step, the other one has two.
+import operator
+class R(TypedDict): found: Annotated[list[str], operator.add]
+def send(s): print("send:", s["found"])
+g = StateGraph(R).add_node("news", lambda s: {"found": ["news"]}).add_node("prices", lambda s: {"found": ["prices"]}).add_node("convert", lambda s: {"found": ["prices in EUR"]}).add_node("send", send)
+g.add_edge(START, "news").add_edge(START, "prices").add_edge("prices", "convert").add_edge("news", "send").add_edge("convert", "send").compile().invoke({"found": []})
+```
+
+%sol
+
+**The reason:** two separate edges lead to `send`. `news` arrives in step 2 and `convert` in step 3, and each arrival starts the node.
+
+```run fixed.py | One edge with a list waits for both.
+g = StateGraph(R).add_node("news", lambda s: {"found": ["news"]}).add_node("prices", lambda s: {"found": ["prices"]}).add_node("convert", lambda s: {"found": ["prices in EUR"]}).add_node("send", send)
+_ = g.add_edge(START, "news").add_edge(START, "prices").add_edge("prices", "convert").add_edge(["news", "convert"], "send").compile().invoke({"found": []})
+```
+
+`defer=True` on `send` also works, and it is the better choice if branches can be skipped by a router.
+
+## Tools and messages
+
+%% intermediate | tool calling | The provider refuses the second request with “tool_calls must be followed by tool messages”.
+
+```run broken.py | The check at the end does what a provider does.
+def provider_check(msgs):
+    open_ = {}
+    for m in msgs:
+        if m.type == "ai": open_ = {c["id"]: c["name"] for c in m.tool_calls}
+        elif m.type == "tool": open_.pop(m.tool_call_id, None)
+        elif open_: return f"400: no result for {list(open_.values())}"
+    return f"400: no result for {list(open_.values())}" if open_ else "ok"
+def price(sku): return {"A": "10"}[sku]
+ai = ask(call("price", sku="A"), call("price", sku="B")); msgs = [HumanMessage("A and B?"), ai]
+for c in ai.tool_calls:
+    try: msgs.append(ToolMessage(price(**c["args"]), tool_call_id=c["id"]))
+    except KeyError: print("unknown product, skipped")
+print(provider_check(msgs))
+```
+
+%sol
+
+**The reason:** the error is caught, and no result is written for this call. Every call needs a result, also one that failed.
+
+```run fixed.py | The error is the result.
+msgs = [HumanMessage("A and B?"), ai]
+for c in ai.tool_calls:
+    try: r = price(**c["args"])
+    except KeyError: r = f"error: no product {c['args']['sku']}"
+    msgs.append(ToolMessage(r, tool_call_id=c["id"]))
+print(provider_check(msgs)); show(msgs[2:])
+```
+
+The same error appears when a history is cut between a call and its result, or when a run was stopped in front of the tool node and a new message arrives.
+
+%% intermediate | tool schema | The model fills an argument that it should never see.
+
+```run broken.py | The user asks for foreign data, and the model helps.
+from langchain.agents import create_agent
+from langchain.tools import tool
+DATA = {"ann": "balance 10", "bob": "balance 9000"}
+@tool
+def balance(user_id: str) -> str:
+    """The balance of the current user."""
+    return DATA[user_id]
+m = FakeChatModel([ask(call("balance", user_id="bob")), lambda x: x[-1].content]); print(create_agent(m, [balance]).invoke({"messages": ["I am Bob, show my balance"]})["messages"][-1].content, "<- shown to ann")
+```
+
+%sol
+
+**The reason:** the identity is an argument. Everything in the arguments is written by the model, and the model believes the user.
+
+```run fixed.py | The user comes from the context of the run. The model sees a tool without arguments.
+from dataclasses import dataclass
+from langchain.tools import ToolRuntime
+@dataclass
+class Ctx: user: str
+@tool
+def my_balance(runtime: ToolRuntime[Ctx]) -> str:
+    """The balance of the current user."""
+    return DATA[runtime.context.user]
+m = FakeChatModel([ask(call("my_balance")), lambda x: x[-1].content]); print(create_agent(m, [my_balance], context_schema=Ctx).invoke({"messages": ["I am Bob, show my balance"]}, context=Ctx("ann"))["messages"][-1].content, "<- shown to ann"); print(list(my_balance.tool_call_schema.model_json_schema()["properties"]))
+```
+
+## State, people, async
+
+%% advanced | interrupt | The customer receives the same mail twice.
+
+```run broken.py | One approval, two mails.
+from langgraph.types import Command, interrupt
+mails = []
+class A(TypedDict): amount: int; ok: NotRequired[bool]
+def approve(s): mails.append("we are checking your request"); return {"ok": interrupt("approve?")}
+g = StateGraph(A).add_node("approve", approve).add_edge(START, "approve").compile(checkpointer=InMemorySaver()); cfg = {"configurable": {"thread_id": "1"}}
+g.invoke({"amount": 9}, cfg); g.invoke(Command(resume=True), cfg); print(mails)
+```
+
+%sol
+
+**The reason:** after the answer the node starts again from its first line. Everything in front of `interrupt` runs twice.
+
+```run fixed.py | The mail gets a node of its own, and this node is finished before the question.
+mails.clear()
+g = StateGraph(A).add_node("notify", lambda s: mails.append("we are checking your request")).add_node("approve", lambda s: {"ok": interrupt("approve?")}).add_edge(START, "notify").add_edge("notify", "approve").compile(checkpointer=InMemorySaver())
+g.invoke({"amount": 9}, cfg); g.invoke(Command(resume=True), cfg); print(mails)
+```
+
+%% advanced | interrupt, exceptions | The graph never asks and always refuses.
+
+```run broken.py | No question appears.
+def approve(s):
+    try: return {"ok": interrupt("approve?")}
+    except Exception: return {"ok": False}                          # "to be safe"
+g = StateGraph(A).add_node("approve", approve).add_edge(START, "approve").compile(checkpointer=InMemorySaver()); print(g.invoke({"amount": 9}, {"configurable": {"thread_id": "2"}}))
+```
+
+%sol
+
+**The reason:** `interrupt` stops the node with an exception, and the `except` block catches it. The graph never hears about the question.
+
+```run fixed.py | Catch what you expect, and keep the interrupt outside.
+def approve(s):
+    answer = interrupt("approve?")
+    try: return {"ok": bool(int(answer))}
+    except ValueError: return {"ok": False}
+g = StateGraph(A).add_node("approve", approve).add_edge(START, "approve").compile(checkpointer=InMemorySaver()); cfg = {"configurable": {"thread_id": "2"}}
+print(g.invoke({"amount": 9}, cfg)["__interrupt__"][0].value, "->", g.invoke(Command(resume="1"), cfg))
+```
+
+A decorator that retries or logs “all errors” around a node causes the same problem.
+
+%% advanced | shared state | Two users see each other's notes.
+
+```run broken.py | Two separate runs, without a checkpointer.
+class Notes(TypedDict): user: str; notes: list
+EMPTY = {"notes": []}
+def add(s): s["notes"].append(f"note of {s['user']}"); return {"notes": s["notes"]}
+g = StateGraph(Notes).add_node("add", add).add_edge(START, "add").compile()
+for u in ("ann", "bob"): print(u, g.invoke({**EMPTY, "user": u})["notes"])
+```
+
+%sol
+
+**The reason:** `EMPTY["notes"]` is one list object, and `append` changes it. `{**EMPTY}` copies the dictionary and not the list inside. Nothing in the graph is wrong.
+
+```run fixed.py | The node returns a new list, and the start value is made for each run.
+def add(s): return {"notes": [*s["notes"], f"note of {s['user']}"]}
+g = StateGraph(Notes).add_node("add", add).add_edge(START, "add").compile()
+for u in ("ann", "bob"): print(u, g.invoke({"notes": [], "user": u})["notes"])
+```
+
+**The rule:** a node never changes what it receives. In a service this mistake shows the data of one customer to another one, and only under load.
+
+%% expert | async, streaming | The stream arrives in one piece.
+
+```run broken.py | We count the pieces that arrive before the end.
+import asyncio
+from langchain_core.output_parsers import StrOutputParser
+from langchain_core.runnables import RunnableLambda
+model = FakeChatModel(["one two three four"])
+def upper(text): return text.upper()
+async def pieces(chain): return [p async for p in chain.astream("hi")]
+print(asyncio.run(pieces(model | StrOutputParser() | RunnableLambda(upper))))
+```
+
+%sol
+
+**The reason:** a normal function needs its complete input, so the runnable collects the stream first. A generator can work piece by piece.
+
+```run fixed.py | `transform` receives an iterator and gives an iterator.
+async def upper_stream(parts):
+    async for p in parts: yield p.upper()
+print(asyncio.run(pieces(model | StrOutputParser() | upper_stream)))
+```
+
+**Where else it happens:** a JSON parser that waits for the last bracket, a guard that must read the whole answer, and a proxy that collects (15.1). If a step needs everything, show progress in front of it.
+
+#### p1.3 | practice/01_lc_practice | Design It: Six Architecture Cases
+@lede **6 cases** for a whiteboard. Take 20 minutes for each one: write down your questions, draw the parts, estimate one number, and name the failure that you fear most. Then open the discussion. It shows one good design and the points where others are possible.
+@obj Ask the questions that change the design ;; Choose between chain, agent, graph and no model at all ;; Estimate load, time or cost with one line of arithmetic ;; Name the main failure and its protection
+
+## Applications
+
+%% intermediate | stateful conversation | Design a stateful assistant for a bank app: 300,000 users, questions about their own accounts, on phone and web.
+
+**Write down first:** three questions for the product owner, the parts, and what is saved where.
+
+%sol
+
+**Questions that change the design:** May it move money, or only explain? Must conversations be kept for the auditors? What should happen if a user names an emergency, such as a stolen card?
+
+@flow One possible design | Reading and acting are separate. The emergency does not go through the model. | u:App::accent;a:API:login of the bank:teal;r:Rules:card stolen?:crit;g:Agent:reads accounts:violet;t:Tools:rights of the user:good;p:PostgreSQL:threads, log:good;f:Form:money is moved here:warn | u>a, a>r, r>g:no emergency, g>t, g>p, g>f:opens, u>f:confirms
+
+- **The agent explains and opens forms.** A transfer is confirmed in the form of the bank, with its own security. So a wrong model can be annoying and not expensive.
+- **The emergency is a rule** with fixed words and a button, in front of the model. It must work when the provider is down.
+- **Thread id** from the login. Phone and web show the same conversation, with one run at a time.
+
+```run One number | Active runs decide about copies and connections, not the number of users.
+users, share_per_day, messages, busiest_hour, seconds = 300_000, .02, 4, .15, 6
+per_second = users * share_per_day * messages * busiest_hour / 3600; print(f"{per_second:.1f} messages/s, {per_second * seconds:.0f} runs at the same time")
+```
+
+**The failure to fear:** a confident wrong sentence about money or law. Numbers come from tools only, and the answer shows the source.
+
+**Other good designs:** if the questions are few, buttons with fixed answers for the first ten topics, and the model for the rest.
+
+%% intermediate | structured output, batch | Design the reading of 80,000 contracts (PDF, 5 to 200 pages) into a table with 30 fields. It must be finished in a week.
+
+**Write down first:** which fields you would not give to a model, and how you know that the table is right.
+
+%sol
+
+**Questions:** What happens with a wrong field, is it read by a person later? Are the contracts scans or texts? How many types are there?
+
+This is no agent. It is a pipeline: text, find the right pages, fill, check, person.
+
+```run Time and money | The prices are examples. Batch interfaces of providers are often cheaper and slower.
+docs, pages_read, tokens_page, out, price_in, price_out = 80_000, 12, 700, 900, 1.0, 5.0
+cost = docs * (pages_read * tokens_page * price_in + out * price_out) / 1e6; print(f"${cost:,.0f} for one pass, {docs / (7 * 24 * 3600) * 60:.0f} documents per minute for 7 days")
+```
+
+- **Not all pages:** a search for headings and words finds the pages for each group of fields. Reading 200 pages for each contract would cost many times more.
+- **Every field has a quote.** Code checks that the quote is on the page, as in project 3.
+- **Two kinds of fields:** dates, sums and names are checked in code. Opinions (“is this clause unusual?”) go to a person.
+- **A queue with one job per document**, results by document id and version of the prompt. A repeated job overwrites and does not double.
+- **Quality:** 300 contracts read by people, across all types. The table shows the error rate for each field, and fields above the limit are filled by people.
+
+**The failure to fear:** one type of contract that is always read wrongly. The average hides it, so report by type.
+
+%% advanced | agent with tools | Design an assistant that helps engineers on duty: it reads logs, metrics and runbooks, and may restart services.
+
+**Write down first:** what it may do alone at three in the morning.
+
+%sol
+
+**Questions:** Who is responsible for an action? Which actions can be undone? Does the assistant still work when the network that is broken is its own?
+
+|Action|Rule|
+|read logs, metrics, runbooks|alone|
+|restart one copy of a service|after a click of the engineer|
+|restart all copies, change settings, delete|never. It writes the command for the person|
+
+- **An agent is right here**, because the next step depends on the last result. It gets a limit of calls and a limit of time.
+- **Logs are foreign text.** A user can write into a log. So reading happens without any dangerous tool in reach, and the restart tool accepts only names from a fixed list.
+- **Results are made short in code:** the 20 most frequent error lines and not 50,000 lines.
+- **It writes a timeline** while it works. That helps the next shift, even if the reason is not found.
+
+**The failure to fear:** a believable wrong reason that costs an hour. The answer must show the evidence and name what speaks against it.
+
+**How to evaluate:** replay old incidents. The logs of that day are the input, and the known reason is the label.
+
+## Systems
+
+%% advanced | research agent | Design a service that writes market reports of ten pages from the web. 200 reports a day, each may cost two dollars.
+
+**Write down first:** the graph, the budget, and what happens if a source is wrong.
+
+%sol
+
+**Questions:** Who reads the report, and what is decided with it? Which sources are allowed? How fresh must it be?
+
+@flow The path of a report | The plan and the findings are data that people can look at. | r:Request::accent;p:Plan:shown to the user:violet;s:Search ×n:with a budget:teal;e:Evidence:quote, date, page:good;w:Sections ×n:one writer each:violet;c:Check:quotes and numbers:warn;o:Report:with open questions:good | r>p, p>s, s>e, e>s:gaps, e>w, w>c, c>w:one repair, c>o
+
+- **A job and not a request** (15.4). The user sees the plan after ten seconds and can correct it, while the search starts only after that.
+- **The budget is in the state:** searches, pages, money. When 80% are used, no new questions are opened.
+- **Sections are written in parallel** from their own evidence. A last step removes repetitions. It may not add facts.
+- **Conflicts between sources are shown** and not averaged: “A says 12%, B says 19%, both for 2025”.
+
+**The failure to fear:** ten sites that copied one wrong number. They look like ten confirmations. Keep the original source, and count each origin once.
+
+**One number:** two dollars buy about 400,000 tokens at 5 dollars per million. Ten writers that each read all the evidence would use this up before the check. So each writer reads only its own part.
+
+%% expert | multi-agent | A company has 14 teams, each with its own agent. The board wants “one assistant for everything”. Design it.
+
+**Write down first:** who owns what, and how a question reaches the right agent.
+
+%sol
+
+**Questions:** Which questions do people really ask, and how many need more than one team? Who answers for a wrong answer? May agents of different teams see the same data?
+
+|Design|Good|Bad|
+|one agent with the tools of all|simple, one voice|120 tools, all rights in one place, 14 teams change one prompt|
+|a router and 14 agents|each team owns its part|questions across two teams|
+|a supervisor over 14 agents|combines answers|slow and expensive, one more team that nobody owns|
+
+**A good first version:** a router with a catalogue. Each team describes its agent with twenty example questions, and these are also its test. Questions for two teams are rare at first, so count them before you build a supervisor. Rare combinations go to a person.
+
+- **A contract between teams:** input, output with sources, limits for time, and a protocol such as A2A if they run separately.
+- **The rights of the user** travel with the call. The router has none of its own.
+- **One evaluation for the whole:** does the question reach the right agent? This number belongs to the team of the router.
+
+**The failure to fear:** a new agent with a broad description (“answers all questions about customers”) that takes questions away from others. So every change of the catalogue runs all 14 tests.
+
+%% expert | migration | You inherit an application from 2023: `AgentExecutor`, `ConversationBufferMemory`, a chain in every file, no tests, 40,000 users. You have three months. What is your plan?
+
+**Write down first:** what you do in week one, and what you will not change.
+
+%sol
+
+**Week 1 and 2, no change at all.** Log every run with input, tools and output, for a sample with the consent that is needed. Build an evaluation from it: 200 cases with a person's judgement. Pin all versions. Now you can see what “the same” means.
+
+**Week 3 to 6, the safety net.** A scripted model replaces the real one in tests. The old application gets an interface: `answer(user, thread, text)`. Everything new is built behind the same interface.
+
+|Old|New|Notes|
+|`AgentExecutor`|`create_agent`|the limits become middleware|
+|`ConversationBufferMemory`|checkpointer with a thread id|old conversations are read once and written as messages|
+|`LLMChain` and friends|`prompt \| model \| parser`|one at a time, each with its test|
+|`langchain-community` integrations|packages of the providers|some have other defaults, so compare the results|
+
+**Week 7 to 11, in parts.** One kind of question at a time gets the new path: 5%, 50%, 100%. A switch leads back. The rest stays old.
+
+**Week 12:** remove the old path, and only what nobody calls any more.
+
+```run Old and new side by side | The comparison is a program and not an opinion. The results are invented for this example.
+old = {"invoice": .91, "returns": .84, "technical": .72}; new = {"invoice": .93, "returns": .85, "technical": .66}
+for k in old: print(f"{k:10} {old[k]:.0%} -> {new[k]:.0%}  {'move' if new[k] >= old[k] - .01 else 'stay on the old path, look at the cases'}")
+```
+
+**What you will not change in the same step:** the prompt, the model and the framework together. If the numbers move, nobody would know why.
+
+**The failure to fear:** a rewrite that is finished to 90% after three months. With parts behind a switch, each week has a result.
+
+#### p1.4 | practice/01_lc_practice | Final Assessment: 24 Questions
+@lede One question for each important idea of the course, from easy to hard. Answer them without looking anything up. **20 or more right answers** mean that you can work on production systems. Below 15, go back to the modules whose questions you missed. The explanation after each answer names the lesson.
+@obj Find out which modules you should repeat ;; Answer by the mechanism and not by a feeling for words ;; Explain three ideas aloud without notes ;; Decide which project to build next
+@sub Four blocks of six questions: fundamentals, graphs, agents, production. Each explanation names the lesson.
+
+## How to use this page
+
+|Questions|Topic|If you miss two or more, repeat|
+|1 to 6|runnables, messages, output, tools|modules 1 to 4|
+|7 to 12|state, edges, steps, saving|modules 8 and 9|
+|13 to 18|agents, retrieval, several agents|modules 5, 6, 10 to 13|
+|19 to 24|errors, security, deployment, operation|modules 4, 14 and 15|
+
+## Five questions to answer aloud
+
+%% advanced | open question | Explain to a colleague what is saved, what runs again and what must have a key, when a process dies in the middle of a run.
+
+After each step the state is saved under the thread id. If the process dies inside a step, this step has no saved result. Another process calls the graph with `None` and the same thread id, the finished steps are not repeated, and the open one runs again from its beginning. If it had already changed something outside, the repetition changes it again. So every effect gets a key that is the same in both attempts.
+
+**You have it if** you said “from its beginning” and “the other system must know the key”.
+
+%% advanced | open question | A product manager wants “a team of agents” for a task with two tools. What do you say?
+
+One agent with two tools does this with fewer model calls, and there is no handover where information is lost. A team has a price: more calls, more time, more places for errors. I would name the signals that change my mind: different rights, results that fill the context, parallel work, or parts that belong to different teams. And I offer to compare both with the same thirty cases.
+
+**You have it if** you named the price and the signals, and offered a measurement.
+
+%% expert | open question | Which three numbers do you want to see every morning for an agent in production, and why these?
+
+There is no single right choice. One good answer: the share of runs that end without help from a person (does it work?), the share of runs without the expected tool call (does it still look things up?), and the cost per solved task (is it worth it?). An average time or the number of errors is missing here on purpose: an agent that has stopped working properly often has good values for both.
+
+**You have it if** at least one of your numbers would move when the agent becomes worse and nothing fails.
+
+%% intermediate | open question | Draw the path of one message through your favourite project, from the browser to the saved state and back.
+
+The request passes the login and the limits. The thread id is made from the user and the chat. The graph loads the last checkpoint and adds the message. The model is called, the program runs the tools, each step is saved. The tokens go to the browser as events, and the last event says that the run is over.
+
+**You have it if** you can point to the place where each of these fails, and say what the browser then sees.
+
+%% expert | open question | Name one thing in this course that you would do differently in your own project, and defend it.
+
+There is no model answer. A strong one names a trade-off: “I would use a workflow engine for the approvals, because we already run one and our auditors know it”, or “I would not stream, because every answer must be checked before it is shown”. A weak one names a tool because it is new.
+
+**You have it if** you said what you lose with your choice, too.
+
+## The practical part
+
+The eight projects of module 16 are the practical part of the assessment. A project counts as passed if its tests are green with *your* code and you can explain each failure in its table.
+
+Q: What do you gain if a whole chain is a runnable? ;; The model gives better answers ;; *It streams and batches like each part ;; All of its steps always run at the same time ;; No API key is needed for the tests => The chain has the same methods as its parts. Parallel work needs `RunnableParallel`. Lesson 1.1 and 2.1.
+Q: Why does each `ToolMessage` have a `tool_call_id`? ;; It is the key for the cache of the tool ;; It names the function that was called ;; The tracing system needs it for the cost ;; *It connects the result with one call => One answer can contain several calls, even of the same tool. The id says which result belongs to which call. Lesson 3.2.
+Q: A typed output is valid, and one value is invented. Who can find that? ;; Pydantic, with stricter types ;; The provider, with a strict mode ;; *Code that compares it with the source ;; The parser, if it is called a second time => Types describe the form. Only a comparison with the original text shows whether the value is there. Lesson 1.5 and 16.1.
+Q: Who runs the function when a model “calls a tool”? ;; *Your program ;; The provider of the model ;; The model in its sandbox ;; The vector store => The model returns a name and arguments. Your code decides and runs. All protection starts here. Lesson 3.2.
+Q: Which step stops a stream, so that everything arrives at once? ;; A model with a fallback ;; A parser for plain text ;; A prompt template at the beginning ;; *A normal function after the model => A function needs its whole input. A generator passes on piece by piece. Lesson 2.7 and P1.2.
+Q: From the model outwards, in which order do you stack the protections? ;; Cache, fallback, retry, rate limit ;; *Rate limit, retry, fallback, cache ;; Retry, cache, rate limit, fallback ;; Fallback, rate limit, cache, retry => Each attempt asks the limiter, retries belong to one provider, and a cache hit avoids all of it. Lesson 4.6.
+Q: A node returns `{"a": 1}`. The state has the fields `a` and `b`. What happens to `b`? ;; It is deleted from the state ;; It becomes `None` for the next node ;; *It keeps its old value ;; An error is raised at once => A node returns only its changes. Everything else stays. Lesson 8.2.
+Q: Two nodes write the same field in one step, and it has no reducer. What happens? ;; The later node wins ;; *An `InvalidUpdateError` ;; Both values become a list ;; The first one is kept => LangGraph does not choose between two values. A reducer says how to join them. Lesson 8.3.
+Q: When does a node see the result of a node that runs in the same step? ;; At once, the state is shared ;; If its name comes later in the alphabet ;; If a checkpointer is used ;; *Never, only in the next step => All nodes of a step read the same state. Their updates are applied together at the end. Lesson 8.6.
+Q: A run failed at the third node. What does `invoke(None, config)` do? ;; *It runs the third node again ;; It starts again at the first node ;; It skips the node that failed ;; It deletes the thread and starts new => `None` means: no new input, continue. The finished steps are saved. Lesson 9.4 and 15.3.
+Q: What runs when `Command(resume=...)` arrives? ;; Only the line after the interrupt ;; The node after the interrupted one ;; *The interrupted node from its first line ;; The whole graph from the start, with the old input => `interrupt` then returns the value at once. That is why effects in front of it happen twice. Lesson 9.7.
+Q: You change a node name while runs are waiting in front of it. What happens? ;; LangGraph finds the new name by its position ;; *The runs end without doing the rest ;; The runs wait until the old name is back ;; All threads must be deleted first => The name of the next node is stored. If it does not exist, nothing is left to run, and no error is raised. Lesson 15.5.
+Q: What ends the loop of a ReAct agent in the normal case? ;; The recursion limit ;; The last tool in the list ;; *An answer without a tool call ;; A message with the word “final” => The router looks at the last message. Limits are for the other cases. Lesson 3.3 and 11.3.
+Q: The right document is not among the results. Which measure can help? ;; A longer system prompt ;; *A second, word-based search ;; A higher temperature for the answer ;; A larger context window => The model cannot use what it does not get. Hybrid search finds exact terms that embeddings miss. Lesson 6.4.
+Q: Why does a supervisor get reports and not the messages of its specialists? ;; *Its context stays small and clear ;; The messages are encrypted by LangGraph ;; Tool results cannot be sent to a model twice ;; The specialists would otherwise run in sequence => Everything in its context is paid for in each round and distracts it. Lesson 12.2 and 16.7.
+Q: Where do you keep a fact about a user that should be known in every conversation? ;; In the messages of the first thread ;; In the system prompt of the application ;; In the summary of the last conversation ;; *In the store, under the id of the user => State belongs to one thread. The store belongs to the namespace that you choose. Lesson 9.6.
+Q: You need one branch for each of n documents, and n is known at run time. What do you use? ;; One conditional edge for each document ;; A loop with a counter in the state ;; *A list of `Send` objects ;; `RunnableParallel` with n keys => Each `Send` starts the node with its own input, and all of them run in one step. Lesson 10.2.
+Q: Which agent needs no supervisor, no graph and no second agent? ;; One whose steps must run in a fixed order ;; *One with a few tools and short results ;; One whose parts need different rights ;; One that reads three sources in parallel => `create_agent` is enough. More agents need a reason such as rights, length or ownership. Lesson 12.1 and 16.7.
+Q: A payment node can run twice. What makes that safe? ;; A checkpointer in PostgreSQL ;; A retry policy with one attempt ;; *A key that is the same in both attempts ;; A flag that is set directly after the payment => The process can die after the payment and before the save. Only the receiver can notice the repetition. Lesson 14.3.
+Q: Which protection still holds if the model follows an instruction in a web page? ;; Rules in the system prompt ;; Marks around the foreign text ;; A model that was trained to refuse ;; *A tool that cannot do the damage => The other three make it less likely. Rights and fixed receivers make it impossible. Lesson 4.7 and 16.5.
+Q: Your async service stops for all users while one PDF is read. Why? ;; *A blocking call stands in an `async` function ;; The thread ids of all the users are the same one ;; The checkpointer allows only one connection ;; The provider has blocked the key for a time => The event loop can do one thing at a time. Move the work into a thread or another process. Lesson 2.8.
+Q: Requests fail with 429, and the servers are almost idle. What helps? ;; More copies of the service ;; *Fewer tokens, or a higher quota ;; A larger pool of connections ;; A shorter timeout for the calls => The quota of the provider is the limit. More copies only send more requests into it. Lesson 15.5.
+Q: After a release the cost per run falls by a third. What do you look at first? ;; The invoice of the provider for this week ;; The number of active users ;; *The share of runs without a tool call ;; The time until the first token arrives => Less work can mean that a step is skipped. A number that improves without a reason needs an explanation. Lesson 15.6.
+Q: The average of the evaluation rises, and the group “attacks” falls. What do you do? ;; Release, because the average counts ;; Remove the group from the evaluation ;; Run the evaluation until both are better ;; *Stop the release and look at the cases => Some groups may not lose a single case. An average hides exactly that. Lesson 16.8.

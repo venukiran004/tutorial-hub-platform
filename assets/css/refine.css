@@ -43,10 +43,10 @@
 
 /* Track switch — a segmented control, sized so the label is the target and
    the count reads as secondary. */
-.track-switch { display: flex; gap: 3px; padding: 3px; margin: 0 0 12px;
+.track-switch { display: flex; flex-wrap: wrap; gap: 3px; padding: 3px; margin: 0 0 12px;
   background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; }
 .tsw {
-  flex: 1 1 0; display: flex; align-items: center; justify-content: center; gap: 7px;
+  flex: 1 1 auto; display: flex; align-items: center; justify-content: center; gap: 7px;
   padding: 7px 8px; border-radius: 7px; font-size: 12.4px; font-weight: 600;
   color: var(--ink-3); text-decoration: none; white-space: nowrap;
   transition: color .16s var(--ease), background-color .16s var(--ease);

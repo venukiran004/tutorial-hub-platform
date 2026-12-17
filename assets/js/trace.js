@@ -38,6 +38,15 @@
    Tones are CSS tokens: accent, good, crit, warn, violet, teal, and dim.
    A graph node or edge toned "hide" is not drawn, for fixed slots that are
    empty in some frames (a tree that grows, shrinks or rotates).
+
+     { t: "trace", kind: "state", graph: { nodes, edges, width, height }, runs: [
+         { label: "refund of 40", frames: [
+             { label: "node name", active: ["node"], done: [...], next: [...],
+               ups: [["node", "what it returned"]],
+               rows: [["key", "before", "after", changed]], note } ] } ] }
+     One LangGraph execution per run, recorded by .build/lc/gtrace.py. The
+     reader picks the input, then steps through the supersteps: which nodes
+     ran, what each returned, and the state before and after.
    ========================================================================= */
 (function (global) {
   "use strict";
@@ -350,9 +359,90 @@
     return s + "</defs>";
   }
 
+  /* ------------------------------------------------------------ state -- */
+  /* A LangGraph execution: the graph on top, then what the running nodes
+     returned, then every state key before and after the step.            */
+  function stateGraph(g, f, id) {
+    var pos = {}, s = "", H = 15;
+    g.nodes.forEach(function (n) { n.w = Math.max(56, textW(n.label, 7) + 22); pos[n.id] = n; });
+    var act = {}, done = {}, next = {};
+    (f.active || []).forEach(function (n) { act[n] = 1; });
+    (f.done || []).forEach(function (n) { done[n] = 1; });
+    (f.next || []).forEach(function (n) { next[n] = 1; });
+    function edge(a, c) { // the point where the line from a to c leaves a's box
+      var dx = c.x - a.x, dy = c.y - a.y, w = a.w / 2 + 3, h = H + 3;
+      var k = Math.min(dx ? w / Math.abs(dx) : 1e9, dy ? h / Math.abs(dy) : 1e9);
+      return [a.x + dx * k, a.y + dy * k];
+    }
+    var pair = {};
+    g.edges.forEach(function (e) { pair[e[0] + ">" + e[1]] = 1; });
+    g.edges.forEach(function (e) {
+      var a = pos[e[0]], c = pos[e[1]];
+      if (!a || !c) return;
+      var on = act[e[0]] && next[e[1]], col = on ? "var(--accent)" : "var(--border-strong)", m = id + "-" + (on ? "accent" : "n");
+      var st = 'fill="none" style="stroke:' + col + '" stroke-width="' + (on ? 2 : 1.3) + '"' + (e[3] ? ' stroke-dasharray="5 4"' : "") + ' marker-end="url(#' + m + ')"';
+      var lx, ly;
+      if (e[0] === e[1]) {
+        s += '<path d="M' + (a.x - 14) + " " + (a.y - H) + " C" + (a.x - 34) + " " + (a.y - H - 32) + " " + (a.x + 34) + " " + (a.y - H - 32) + " " + (a.x + 14) + " " + (a.y - H - 3) + '" ' + st + "/>";
+        lx = a.x; ly = a.y - H - 27;
+      } else {
+        var dx = c.x - a.x, dy = c.y - a.y, d = Math.sqrt(dx * dx + dy * dy) || 1;
+        // Bend a line that has a twin in the other direction or that would run through another node.
+        var hit = g.nodes.some(function (n) {
+          if (n === a || n === c) return false;
+          var t = ((n.x - a.x) * dx + (n.y - a.y) * dy) / (d * d);
+          return t > 0.05 && t < 0.95 && Math.abs(a.y + t * dy - n.y) < H + 5 && Math.abs(a.x + t * dx - n.x) < n.w / 2 + 5;
+        });
+        var bend = hit ? Math.min(70, 34 + d * 0.06) : pair[e[1] + ">" + e[0]] ? 18 : 0;
+        var q = { x: (a.x + c.x) / 2 + dy / d * bend, y: (a.y + c.y) / 2 - dx / d * bend };
+        var p1 = edge(a, bend ? q : c), p2 = edge(c, bend ? q : a);
+        s += '<path d="M' + p1[0].toFixed(1) + " " + p1[1].toFixed(1) + (bend ? " Q" + q.x.toFixed(1) + " " + q.y.toFixed(1) + " " : " L") + p2[0].toFixed(1) + " " + p2[1].toFixed(1) + '" ' + st + "/>";
+        lx = bend ? (p1[0] + 2 * q.x + p2[0]) / 4 : (p1[0] + p2[0]) / 2; ly = (bend ? (p1[1] + 2 * q.y + p2[1]) / 4 : (p1[1] + p2[1]) / 2) - 5;
+      }
+      if (e[2]) s += '<text x="' + lx + '" y="' + ly + '" text-anchor="middle" class="s-sub" style="paint-order:stroke;stroke:var(--surface);stroke-width:4px' + (on ? ";fill:var(--accent)" : "") + '">' + esc(e[2]) + "</text>";
+    });
+    g.nodes.forEach(function (n) {
+      var tone = act[n.id] ? (f.stop ? "--crit" : "--accent") : next[n.id] ? "--warn" : done[n.id] ? "--good" : null;
+      s += '<rect x="' + (n.x - n.w / 2) + '" y="' + (n.y - H) + '" width="' + n.w + '" height="' + 2 * H + '" rx="8" style="fill:' + (act[n.id] ? "color-mix(in srgb, var(" + tone + ") 22%, var(--surface))" : "var(--surface-2)") + ";stroke:" + (tone ? "var(" + tone + ")" : "var(--border-strong)") + '" stroke-width="' + (act[n.id] ? 2.4 : 1.4) + '"' + (next[n.id] && !act[n.id] ? ' stroke-dasharray="4 3"' : "") + "/>";
+      s += '<text x="' + n.x + '" y="' + (n.y + 4) + '" text-anchor="middle" class="s-label">' + esc(n.label) + "</text>";
+    });
+    return s;
+  }
+  function stateTrace(b, id) {
+    var g = b.graph, runs = b.runs || [];
+    var top = Math.min.apply(null, g.nodes.map(function (n) { return n.y; })) < 60 ? 30 : 0;   // room for arcs
+    var head = (b.title ? '<div class="tr-title">' + inl(b.title) + '<span class="tr-hint">' + esc(b.hint || (runs.length > 1 ? "choose an input, then step with ◀ ▶" : "step with ◀ ▶ or the arrow keys")) + "</span></div>" : "");
+    var tabs = runs.length > 1 ? '<div class="st-runs" role="group" aria-label="Input">' + runs.map(function (r, i) {
+      return '<button type="button" class="st-run" data-st="' + i + '" aria-pressed="' + (i === 0) + '">' + esc(r.label) + "</button>"; }).join("") + "</div>" : "";
+    var body = runs.map(function (r, i) {
+      var rid = id + "r" + i;
+      return '<div class="st-panel" data-trace tabindex="0" id="' + rid + '"' + (i ? " hidden" : "") + ">" +
+        '<svg width="0" height="0" style="position:absolute" aria-hidden="true">' + markers(rid) + "</svg>" + controlBar(r.frames.length) +
+        r.frames.map(function (f, k) {
+          return '<div class="tr-frame" data-k="' + k + '"' + (k ? " hidden" : "") + '><div class="viz-scroll"><svg viewBox="0 ' + -top + " " + g.width + " " + (g.height + top) + '" width="100%" style="max-width:' + Math.round(g.width * 1.15) + 'px" role="img" aria-label="' + esc((b.title || "Graph") + ", step " + (k + 1) + ": " + f.label) + '">' + stateGraph(g, f, rid) + "</svg></div>" +
+            (f.note ? '<div class="tr-note"><span class="tr-step">' + esc(f.label) + "</span>" + inl(f.note) + "</div>" : "") +
+            (f.ups || []).map(function (u) { return '<div class="st-up"><b>' + esc(u[0]) + '</b><span>' + (/^(error|pauses)/.test(u[1]) || u[0] === "raises" ? "" : "returns ") + "</span><code>" + esc(u[1]) + "</code></div>"; }).join("") +
+            '<div class="table-scroll"><table class="st-table"><thead><tr><th>state key</th><th>before</th><th>after</th></tr></thead><tbody>' + (f.rows || []).map(function (w) {
+              return "<tr" + (w[3] ? ' class="st-ch"' : "") + "><th>" + esc(w[0]) + "</th><td>" + (w[1] === null ? '<i>not set</i>' : esc(w[1])) + "</td><td>" + (w[2] === null ? '<i>not set</i>' : esc(w[2])) + "</td></tr>"; }).join("") + "</tbody></table></div></div>";
+        }).join("") + "</div>";
+    }).join("");
+    return '<figure class="viz trace st-fig" id="' + id + '">' + head + tabs + body + (b.caption ? "<figcaption>" + inl(b.caption) + "</figcaption>" : "") + "</figure>";
+  }
+  function controlBar(n) {
+    return '<div class="tr-controls">' +
+      '<button type="button" class="tr-btn" data-tr="first" aria-label="First step">⏮</button>' +
+      '<button type="button" class="tr-btn" data-tr="prev" aria-label="Previous step">◀</button>' +
+      '<button type="button" class="tr-btn tr-play" data-tr="play" aria-label="Play">▶ Play</button>' +
+      '<button type="button" class="tr-btn" data-tr="next" aria-label="Next step">▶</button>' +
+      '<button type="button" class="tr-btn" data-tr="last" aria-label="Last step">⏭</button>' +
+      '<input class="tr-range" type="range" min="0" max="' + (n - 1) + '" value="0" aria-label="Step">' +
+      '<span class="tr-count"><b>1</b> / ' + n + "</span></div>";
+  }
+
   var seq = 0;
   EC.trace = function (b) {
     var id = "tr" + (++seq);
+    if (b.kind === "state") return stateTrace(b, id);
     var frames = b.frames || [];
     var draw = b.kind === "grid" ? gridFrame : b.kind === "graph" ? graphFrame : b.kind === "plot" ? plotFrame : arrayFrame;
     var drawn = frames.map(function (f) { return draw(b, f, id); });
@@ -367,14 +457,7 @@
         '<div class="tr-note"><span class="tr-step">' + (f.label ? esc(f.label) : "Step " + (k + 1)) + "</span>" + inl(f.note || "") + "</div></div>";
     }).join("");
     var n = frames.length;
-    var controls = '<div class="tr-controls">' +
-      '<button type="button" class="tr-btn" data-tr="first" aria-label="First step">⏮</button>' +
-      '<button type="button" class="tr-btn" data-tr="prev" aria-label="Previous step">◀</button>' +
-      '<button type="button" class="tr-btn tr-play" data-tr="play" aria-label="Play">▶ Play</button>' +
-      '<button type="button" class="tr-btn" data-tr="next" aria-label="Next step">▶</button>' +
-      '<button type="button" class="tr-btn" data-tr="last" aria-label="Last step">⏭</button>' +
-      '<input class="tr-range" type="range" min="0" max="' + (n - 1) + '" value="0" aria-label="Step">' +
-      '<span class="tr-count"><b>1</b> / ' + n + "</span></div>";
+    var controls = controlBar(n);
     return '<figure class="viz trace" id="' + id + '" data-trace tabindex="0">' +
       (b.title ? '<div class="tr-title">' + inl(b.title) + '<span class="tr-hint">' + (b.hint ? esc(b.hint) : "step with ◀ ▶ or the arrow keys") + "</span></div>" : "") +
       // Arrowheads live outside the frames: a marker defined inside a hidden
@@ -410,6 +493,12 @@
   }
 
   document.addEventListener("click", function (e) {
+    var run = e.target.closest && e.target.closest("[data-st]");
+    if (run) {
+      var box = run.closest(".st-fig"), ps = box.querySelectorAll(".st-panel"), bs = box.querySelectorAll("[data-st]");
+      for (var i = 0; i < ps.length; i++) { stop(ps[i]); ps[i].hidden = i !== +run.getAttribute("data-st"); bs[i].setAttribute("aria-pressed", !ps[i].hidden); }
+      return;
+    }
     var btn = e.target.closest && e.target.closest("[data-tr]");
     if (!btn) return;
     var fig = btn.closest("[data-trace]"), n = fig.querySelectorAll(".tr-frame").length;
