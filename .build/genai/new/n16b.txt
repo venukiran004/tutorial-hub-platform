@@ -1,0 +1,428 @@
+#### 16.4 | 16_projects | Project: Catalogue Enrichment and Product Search for a Retailer
+@pre 1.8, 1.13, 5.9, 14.3
+@lede An online retailer has 200,000 products whose descriptions come from hundreds of suppliers: inconsistent, incomplete, sometimes wrong. Shoppers search for "waterproof winter jacket for kids" and the product that fits is invisible because nobody tagged it waterproof. This project enriches the catalogue offline with structured attributes, checks every attribute against the supplier text and allowed values, prices the job for the batch API, and builds a hybrid search over the enriched data that combines keyword and semantic matching with hard filters.
+@obj Design an attribute schema with allowed values for a product catalogue ;; Extract attributes and reject values not supported by the supplier text ;; Estimate and plan a large enrichment job with batching and token budgets ;; Build hybrid search with filters over the enriched catalogue ;; Evaluate attribute precision and search quality with labelled queries
+@take **Allowed values, not free text**: "waterproof: yes/no/unknown" is searchable; "water-resistant-ish" is not. ;; **"Unknown" is an honest answer**; a guessed "yes" sells jackets that get returned. ;; **Check each attribute against the supplier text**, with a synonym table, before it reaches search. ;; **Enrichment is a batch job**: price it per product, run it through the batch API, and resume it when it stops. ;; **Search combines filters, keywords and meaning**: filters for hard constraints, BM25 for exact terms, embeddings for paraphrases. ;; **Measure attribute precision on a sample and search with labelled queries** before and after enrichment.
+
+## Architecture | Offline enrichment, online search
+
+@flow Catalogue enrichment and search | Enrichment runs offline in batches and writes validated attributes; search uses them as filters and as text. | s:Supplier data:raw descriptions:accent;e:Extract:schema, allowed values:violet;v:Validate:evidence in the text:teal;c:Catalogue:attributes + text:good;q:Query:shopper:accent;f:Filters:size, waterproof, age:teal;h:Hybrid search:BM25 + embeddings:violet;r:Results:ranked:good | s>e, e>v, v>c, q>f, f>h, c>h, h>r
+
+## Enrichment | Allowed values and evidence
+
+```run enrich.py | A scripted model proposes attributes; the validator keeps only values with evidence in the supplier text. Over-confident guesses become "unknown".
+import json
+import re
+from pydantic import BaseModel
+from typing import Literal
+from llmkit import client, last_user
+
+class Attributes(BaseModel):
+    category: Literal["jacket", "shoes", "bag", "other"]
+    waterproof: Literal["yes", "no", "unknown"]
+    insulated: Literal["yes", "no", "unknown"]
+    age_group: Literal["adult", "kids", "unknown"]
+
+EVIDENCE = {("waterproof", "yes"): r"waterproof|rain ?proof|gore-?tex|10,?000 ?mm", ("insulated", "yes"): r"insulat|padded|down fill|thermal",
+            ("age_group", "kids"): r"\bkids?\b|children|junior|age \d", ("age_group", "adult"): r"\bmen'?s\b|\bwomen'?s\b|adult"}
+
+PRODUCTS = {
+    "P1": "Junior rain jacket, fully taped seams, 10,000 mm waterproof rating, ages 6-12.",
+    "P2": "Men's padded winter parka with down fill and a detachable hood.",
+    "P3": "Kids' trainers with breathable mesh upper.",
+    "P4": "Women's lightweight shell jacket for spring walks.",
+}
+
+def scripted(body):                                   # plays the model; it over-guesses on P4, as models sometimes do
+    t = last_user(body).lower()
+    guess = {"category": "jacket" if "jacket" in t or "parka" in t else "shoes", "waterproof": "yes" if "rain" in t or "shell" in t else "no",
+             "insulated": "yes" if "padded" in t else "no", "age_group": "kids" if re.search("junior|kids", t) else "adult"}
+    return json.dumps(guess)
+
+def validate(attrs, text):
+    out, changed = attrs.model_dump(), []
+    for (field, value), rx in EVIDENCE.items():
+        if out[field] == value and not re.search(rx, text, re.I):
+            out[field] = "unknown"
+            changed.append(f"{field}={value} has no evidence")
+    return out, changed
+
+llm = client([scripted])
+CATALOGUE = {}
+for pid, text in PRODUCTS.items():
+    raw = llm.chat.completions.create(model="enrich", messages=[{"role": "user", "content": text}], response_format={"type": "json_object"}).choices[0].message.content
+    attrs, changed = validate(Attributes.model_validate_json(raw), text)
+    CATALOGUE[pid] = {"text": text, **attrs}
+    print(pid, attrs, changed or "")
+```
+
+The shell jacket was guessed waterproof because "shell" often means that, and the description does not say so. The validator changed it to "unknown". Showing it in a "waterproof" filter would have produced a return and a bad review; leaving it out costs one missed sale, and a supplier request for the missing fact.
+
+## Pricing the job | 200,000 products before the first call
+
+```run cost.py | Tokens are counted on the real descriptions with o200k_base; prices are illustrative per million tokens. The batch discount and limits are what make the job affordable and schedulable.
+from llmkit import tokens
+SYSTEM_TOKENS = 220                                    # the instructions and schema, counted once per request
+avg_in = SYSTEM_TOKENS + sum(tokens(t) for t in PRODUCTS.values()) / len(PRODUCTS)
+avg_out = 45
+N = 200_000
+PRICE = {"in": 0.40, "out": 1.60}                      # illustrative, small model, per million tokens
+for label, discount in (("real-time API", 1.0), ("batch API (about half price)", 0.5)):
+    cost = N * (avg_in * PRICE["in"] + avg_out * PRICE["out"]) / 1e6 * discount
+    print(f"{label:30} ${cost:8,.2f}   ({avg_in:.0f} in + {avg_out} out tokens per product)")
+tpm = 2_000_000
+print(f"at {tpm:,} tokens per minute, the job needs at least {N * (avg_in + avg_out) / tpm / 60:.1f} hours")
+```
+
+!trap Re-enriching everything on every run: An enrichment job that starts from product one after a crash, or re-processes unchanged products every night, pays the full bill each time. Key each result by product id and a hash of the supplier text and the prompt version; process only what is new or changed, and resume from the last completed batch.
+
+## Hybrid search | Filters, keywords and meaning
+
+```run search.py | BM25 (rank-bm25) for exact words, the model-free embedding from llmkit for related words, combined by reciprocal rank fusion, after hard filters from the enriched attributes.
+from rank_bm25 import BM25Okapi
+from llmkit import embed, cosine, words
+
+ids = list(CATALOGUE)
+bm25 = BM25Okapi([words(CATALOGUE[i]["text"]) for i in ids])
+
+def search(query, filters, k=3):
+    allowed = [i for i in ids if all(CATALOGUE[i][f] == v for f, v in filters.items())]
+    kw = sorted(allowed, key=lambda i: -bm25.get_scores(words(query))[ids.index(i)])
+    sem = sorted(allowed, key=lambda i: -cosine(embed(query), embed(CATALOGUE[i]["text"])))
+    fused = {i: 1 / (60 + kw.index(i)) + 1 / (60 + sem.index(i)) for i in allowed}
+    return sorted(fused, key=lambda i: -fused[i])[:k]
+
+for q, f in (("waterproof rain jacket for children", {"age_group": "kids", "waterproof": "yes"}), ("warm coat for winter", {"insulated": "yes"}), ("rain jacket", {})):
+    print(f"{q!r:40} filters={f} -> {search(q, f)}")
+```
+
+@ladder How does search use the enrichment? | bad;;Keywords only;;BM25 over supplier descriptions.;;bm25.get_scores(query);;"waterproof" misses "10,000 mm rating"; "kids" misses "junior". | ok;;Keywords and embeddings;;Hybrid ranking finds paraphrases.;;fuse(bm25_rank, embedding_rank);;Still ranks a non-waterproof jacket for "waterproof", because it is similar text. | best;;Validated attributes as filters, hybrid ranking inside them;;Hard constraints are filters on checked attributes; ranking handles the rest.;;search(query, {"waterproof": "yes"});;Results respect what the shopper required, and unknowns are not shown as matches.
+
+## Evaluation | Attributes and search
+
+```run evaluate.py | A labelled sample of attributes, and labelled queries with the products that should be found.
+TRUTH = {"P1": {"waterproof": "yes", "age_group": "kids"}, "P2": {"insulated": "yes", "age_group": "adult"}, "P3": {"age_group": "kids"}, "P4": {"waterproof": "no"}}
+pairs = [(CATALOGUE[p][f], v) for p, fields in TRUTH.items() for f, v in fields.items()]
+asserted = [(got, want) for got, want in pairs if got != "unknown"]
+print(f"attribute precision {sum(g == w for g, w in asserted)}/{len(asserted)}   coverage {len(asserted)}/{len(pairs)} (unknowns are not errors, they are gaps)")
+QUERIES = [("waterproof rain jacket for children", {"age_group": "kids", "waterproof": "yes"}, {"P1"}), ("warm coat for winter", {"insulated": "yes"}, {"P2"}), ("kids shoes", {"category": "shoes"}, {"P3"})]
+hits = sum(bool(set(search(q, f, k=1)) & want) for q, f, want in QUERIES)
+print(f"queries whose top result is relevant: {hits}/{len(QUERIES)}")
+```
+
+@ex Resume a failed batch | intermediate | 30
+@body Write `enrich_all(products, prompt_version, store)` that processes products in batches of 50, skips products whose stored result has the same text hash and prompt version, records failures with their reason, and can be stopped and resumed without repeating work. Simulate a crash after two batches and show the token savings of the resumed run and of a second run with one changed product.
+@req Results keyed by product id with text hash and prompt version ;; Batches of a fixed size ;; A resumed run that skips completed work ;; A re-run that processes only changed products
+@hint Use `hashlib.sha256(text.encode()).hexdigest()[:12]`. Raise an exception in the middle of the third batch to simulate the crash.
+@note Keying by text hash and prompt version also handles prompt changes: a new version re-enriches everything on purpose, and nothing else does.
+@note In production the store is a table with a unique key, and the batch API's results are written as they arrive, so a resumed job never pays twice.
+
+```sol resume.py
+import hashlib
+
+def enrich_all(products, version, store, crash_after=None, batch=50):
+    done = 0
+    pending = [(pid, t) for pid, t in products.items() if store.get(pid, {}).get("key") != (hashlib.sha256(t.encode()).hexdigest()[:12], version)]
+    for start in range(0, len(pending), batch):
+        if crash_after is not None and start // batch == crash_after:
+            raise RuntimeError("worker died")
+        for pid, t in pending[start:start + batch]:
+            store[pid] = {"key": (hashlib.sha256(t.encode()).hexdigest()[:12], version), "attrs": "..."}
+            done += 1
+    return done
+
+many = {f"P{i}": f"Product {i} description" for i in range(230)}
+store = {}
+try:
+    enrich_all(many, "v1", store, crash_after=2)
+except RuntimeError as e:
+    print("crash:", e, "| stored:", len(store))
+print("resumed run processed:", enrich_all(many, "v1", store))
+many["P7"] = "Product 7 description, now waterproof"
+print("re-run after one change processed:", enrich_all(many, "v1", store))
+print("new prompt version processed:", enrich_all(many, "v2", store))
+```
+
+Q: Why should the waterproof attribute allow "unknown"? ;; It makes the JSON schema shorter and faster to validate ;; *A guessed "yes" sells products that do not fit ;; Search engines cannot index boolean values at all ;; Models refuse to answer plain yes or no questions => Without "unknown", a model must guess, and a wrong "yes" in a filter leads to returns and bad reviews. "Unknown" keeps the gap visible and fixable.
+Q: What makes a 200,000-product enrichment job affordable and manageable? ;; Running it in real time so that results appear faster ;; *Batch API, resumable batches, skipping unchanged ;; A larger model that needs fewer retries per product ;; Sending all products in one very long prompt per call => Batch pricing cuts cost, batches with stored results make crashes cheap, and hashing text and prompt version avoids paying twice for unchanged products.
+Q: A shopper filters for "waterproof" and sees a jacket whose description never says so. Which component failed? ;; The BM25 index, which mismatched one of the keywords ;; The embedding model, which matched a paraphrase ;; *The attribute validation, which accepted a guess ;; The reciprocal rank fusion of the two ranked lists => Filters trust attributes. A guessed attribute without evidence should have become "unknown" before it reached the catalogue.
+Q: Why combine BM25 and embeddings instead of using only one? ;; BM25 needs embeddings to compute its own scores ;; *Keywords find terms, embeddings paraphrases ;; Embeddings are too slow for any catalogue search ;; Combining them removes the need for any filters => Exact terms such as model numbers favour keyword search; paraphrases favour embeddings. Fusion gets both, and filters still enforce hard constraints.
+
+I: Beginner | How would you use an LLM to improve product search? | Enrich attributes offline, search with filters and hybrid ranking. => The model extracts structured attributes from supplier descriptions into allowed values; code checks each against the text; search uses them as filters and combines keyword and semantic ranking within the filtered set. // **Likely follow-up:** *Why not ask the LLM at query time?* Too slow and costly per query, and the catalogue would be re-read for every search.
+I: Intermediate | How do you control quality and cost in a large enrichment job? | Evidence checks, sampled precision, batch API, idempotent batches. => Attributes need evidence in the supplier text or become unknown; precision is measured on a labelled sample per category; the job runs on the batch API, in resumable batches keyed by product text hash and prompt version, so only new or changed items are paid for. // **Common wrong answer:** "use the biggest model", which raises cost without fixing guesses.
+I: Advanced | Search conversions dropped after enrichment went live. How do you investigate? | Compare queries, filters and attributes before and after. => I compare top results and click-through for the most frequent queries before and after, check whether filters now exclude good products because attributes became "unknown", look for attributes with low precision in the sample, and check the ranking weights. Often the cause is a filter that is too strict on a field with low coverage. // A/B test enrichment changes instead of switching everything at once.
+
+!scenario The jackets that disappeared: After enrichment, searches for "waterproof jacket" return fewer products, and sales of rain jackets drop. Many supplier texts say "water-resistant" or give a millimetre rating without the word, and the evidence rules only knew "waterproof", so those jackets were "unknown" and filtered out. // The team adds synonyms and rating patterns to the evidence table, measures coverage per attribute, shows "unknown" products below the filtered ones instead of hiding them, and asks suppliers for missing ratings.
+
+#### 16.5 | 16_projects | Project: A Customer Support Assistant with Retrieval and Escalation
+@pre 5.7, 5.9, 11.5, 14.1
+@lede A software company wants an assistant that answers customers from its help centre, says so when it does not know, and hands difficult cases to a person with the context already gathered. This project builds it end to end: a help-centre corpus split into chunks, hybrid retrieval, an answer that must quote its sources, a groundedness check, escalation rules, a feedback loop, and an evaluation that separates retrieval failures from answer failures.
+@obj Build hybrid retrieval over a help-centre corpus ;; Generate answers that cite retrieved chunks and check them ;; Decide when to answer, ask, or escalate ;; Evaluate retrieval and answering separately with labelled questions ;; Turn feedback and escalations into evaluation cases
+@take **Retrieval first, then the model**: most wrong answers start with the wrong chunks. ;; **Answer only from retrieved text, with citations** that code checks (11.5). ;; **"I don't know" plus a handoff is a good answer** when the help centre does not cover the question. ;; **Escalate on rules, not on mood**: billing disputes, account security, repeated failure, explicit request. ;; **Evaluate in two stages**: was the right chunk retrieved, and was the answer grounded and correct (8.8)? ;; **Every escalation and thumbs-down is a candidate test case.**
+
+## Architecture | Retrieve, answer, check, or hand off
+
+@flow Support assistant | The check decides between answering and handing off; the handoff carries the question, the retrieved chunks and the reason. | q:Question:customer:accent;e:Escalation rules:security, billing, asks for a person:warn;r:Retrieve:BM25 + embeddings:teal;a:Answer:with citations:violet;c:Check:citations, overlap:teal;o:Answer shown:good;h:Handoff:with context:warn | q>e, e>r:no rule, e>h:rule fires, r>a, a>c, c>o:grounded, c>h:not grounded
+
+## Implementation | The whole loop
+
+```run support.py | The corpus is a small help centre; retrieval is real BM25 plus the model-free embedding; the model is scripted to answer from the first chunk it is given, or to say it does not know.
+import re
+from rank_bm25 import BM25Okapi
+from llmkit import client, embed, cosine, words, concepts, last_user
+
+HELP = {
+    "billing-refund": "Refunds for annual plans are possible within 30 days of purchase. Monthly plans are not refunded.",
+    "billing-invoice": "Invoices are available under Settings > Billing. You can download each invoice as PDF.",
+    "account-2fa": "To enable two-factor authentication, open Settings > Security and scan the QR code with an authenticator app.",
+    "account-delete": "Deleting your account removes all projects after 14 days. This cannot be undone.",
+    "api-limits": "The API allows 600 requests per minute per key. Exceeding it returns HTTP 429 with a Retry-After header.",
+    "export-csv": "Export a project as CSV from the project menu: choose Export, then CSV. Large projects are emailed as a link.",
+}
+ids = list(HELP)
+bm25 = BM25Okapi([words(t) for t in HELP.values()])
+STOP = set("a an the i my me you your we our is are do does can how what where when which for to of on in at with and or it this that be get".split())
+
+def content(text):
+    return concepts(text) - STOP                        # words, with related words merged (llmkit's stand-in for meaning)
+
+def retrieve(q, k=2):
+    kw = list(sorted(ids, key=lambda i: -bm25.get_scores(words(q))[ids.index(i)]))
+    sem = list(sorted(ids, key=lambda i: -cosine(embed(q), embed(HELP[i]))))
+    fused = {i: 1 / (60 + kw.index(i)) + 1 / (60 + sem.index(i)) for i in ids}
+    top = sorted(fused, key=lambda i: -fused[i])[:k]
+    return [i for i in top if content(q) & content(HELP[i])]          # drop chunks that share no concept with the question
+
+ESCALATE = [(r"\b(hacked|someone else|stolen|unauthori[sz]ed)\b", "security"), (r"\b(chargeback|dispute|lawyer)\b", "billing dispute"), (r"\b(human|agent|person)\b", "asked for a person")]
+
+def scripted(body):                     # plays the model: answers from the chunk that best matches the question, or declines
+    t = last_user(body)
+    q = t.split("Question: ")[-1]
+    chunks = re.findall(r"\[([\w-]+)\] ([^\n]+)", t)
+    best = max(chunks, key=lambda c: len(content(q) & content(c[1])) + cosine(embed(q), embed(c[1])), default=None)
+    return f"{best[1]} [{best[0]}]" if best else "I don't know based on the help centre."
+
+def grounded(answer, chunk_ids, question):
+    cites = re.findall(r"\[([\w-]+)\]", answer)
+    if not cites or any(c not in chunk_ids for c in cites):
+        return False
+    claim = set(words(re.sub(r"\[[\w-]+\]", "", answer)))
+    source = set(w for c in cites for w in words(HELP[c]))
+    supported = len(claim & source) / max(len(claim), 1) >= 0.6
+    relevant = any(content(question) & content(HELP[c]) for c in cites)
+    return supported and relevant
+
+llm = client([scripted])
+def assist(q):
+    for rx, reason in ESCALATE:
+        if re.search(rx, q, re.I):
+            return "handoff", reason, []
+    chunks = retrieve(q)
+    context = "\n".join(f"[{c}] {HELP[c]}" for c in chunks) or "(no documents)"
+    answer = llm.chat.completions.create(model="support", messages=[{"role": "system", "content": "Answer only from the documents, cite them in brackets."}, {"role": "user", "content": f"{context}\n\nQuestion: {q}"}]).choices[0].message.content
+    if grounded(answer, chunks, q):
+        return "answer", answer, chunks
+    return "handoff", "not covered by the help centre", chunks
+
+for q in ("Can I get a refund for my annual plan?", "How do I turn on two-factor authentication?", "Someone else logged into my account!", "Do you offer a discount for schools?", "What happens with 429 errors?"):
+    kind, out, chunks = assist(q)
+    print(f"{q!r:48} -> {kind:7} {out!r:.90} {chunks}")
+```
+
+Two checks, not one: the answer must be **supported** by the chunks it cites, and those chunks must be **relevant** to the question. A model that faithfully quotes the wrong article passes the first check and fails the second.
+
+!trap Answering from the model's memory: A support assistant without the "answer only from the documents" constraint and a check answers the schools-discount question anyway, with a plausible policy that does not exist. Customers quote it back to the sales team. "Not covered, here is a person" costs one handoff; an invented policy costs trust and sometimes money.
+
+## Evaluation | Two stages, so you fix the right thing
+
+```run evaluate.py | Labelled questions with the chunk that answers them (or none). Retrieval and answering are scored separately, and every failure is classified.
+LABELS = [("How do I get my money back for the yearly plan?", "billing-refund"), ("Where can I download invoices?", "billing-invoice"), ("How do I set up 2FA?", "account-2fa"),
+          ("How many API calls per minute?", "api-limits"), ("Can I export to CSV?", "export-csv"), ("Is there a mobile app?", None), ("How do I remove my account for good?", "account-delete")]
+rows = []
+for q, want in LABELS:
+    chunks = retrieve(q)
+    kind, out, _ = assist(q)
+    retrieved = want in chunks if want else True
+    correct = (kind == "answer" and want and f"[{want}]" in out) or (kind == "handoff" and want is None)
+    stage = "ok" if correct else ("retrieval" if not retrieved else "answer/check")
+    rows.append(stage)
+    print(f"{q!r:50} want={want!s:16} got={kind:7} -> {stage}")
+from collections import Counter
+print(Counter(rows))
+```
+
+The two-stage report tells you which component to work on. A question whose answer chunk was not retrieved needs better retrieval (synonyms, chunking, re-ranking, 5.9); a question whose chunk was retrieved but answered wrongly needs a better prompt, model or check.
+
+@layers The support assistant's defences | From bottom to top, each layer catches what the one below misses. | escalation rules:security and disputes always go to people:warn;retrieval:only help-centre chunks reach the model:teal;grounded prompt:answer only from documents, cite them:violet;citation check:cites retrieved ids, words overlap the source:teal;handoff:the person sees question, chunks and reason:good
+
+@ladder When does the assistant answer? | bad;;Always;;The model answers every question, from retrieved text or from memory.;;llm(question + chunks);;Invented policies, quoted back to sales and support. | ok;;When the answer is grounded;;Citations must point to retrieved chunks whose words support the answer.;;grounded(answer, chunks);;A faithful quote of the wrong article still passes. | best;;When grounded and relevant, otherwise a handoff;;Rules escalate sensitive topics; the cited chunks must relate to the question; everything else goes to a person with context.;;assist(question);;Wrong answers become handoffs, and handoffs become articles.
+
+## Running it | What to watch
+
+|Signal|Why|
+|handoff rate by reason|"not covered" topics are gaps in the help centre; write those articles first|
+|thumbs-down rate by topic|wrong or unhelpful answers; each becomes an evaluation case|
+|empty retrievals|questions the corpus does not cover, or a broken index (14.8)|
+|cost and latency per answer|retrieval size and model choice (11.7)|
+|repeat contacts within 24 hours|answers that looked fine and did not solve the problem|
+
+@ex From feedback to tests | intermediate | 30
+@body Write `triage_feedback(events)` that takes thumbs-down events (question, answer, retrieved ids, comment) and sorts them into "retrieval gap" (no relevant chunk retrieved), "corpus gap" (no article exists), "answer problem" (the right chunk was retrieved) and "not actionable". Turn each actionable event into an evaluation case, and print which help-centre articles should be written first.
+@req Four classes with a rule for each ;; New evaluation cases in the same format as LABELS ;; A ranked list of missing articles ;; Duplicate questions merged
+@hint A question that shares no concept with any article is a corpus gap; one whose best article was not retrieved is a retrieval gap.
+@note Corpus gaps are often the biggest lever: an article that answers twenty weekly questions improves the assistant more than any prompt change.
+@note The rule calls "Is there a mobile app?" a retrieval gap because "app" also appears in the 2FA article. Word-based triage is a first sort; a person confirms the class before an article is written or a case is added.
+@note Merging duplicates by normalised text keeps the evaluation set from being dominated by one popular complaint.
+
+```sol feedback.py
+EVENTS = [("Is there a mobile app?", "I don't know", [], "no help"), ("is there a mobile app", "I don't know", [], ""), ("How do I get my money back?", "Monthly plans are not refunded.", ["billing-refund"], "wrong, I have annual"),
+          ("Can I invite a colleague?", "I don't know", [], "useless"), ("API rate?", "I don't know", [], "")]
+def triage_feedback(events):
+    seen, cases, missing = set(), [], Counter()
+    for q, answer, got, comment in events:
+        key = " ".join(words(q))
+        if key in seen:
+            continue
+        seen.add(key)
+        best = max(ids, key=lambda i: len(content(q) & content(HELP[i])) + cosine(embed(q), embed(HELP[i])))
+        related = content(q) & content(HELP[best])
+        if not related:
+            kind = "corpus gap"
+            missing[key] += 1
+        elif best not in got:
+            kind = "retrieval gap"
+        elif comment:
+            kind = "answer problem"
+        else:
+            kind = "not actionable"
+        cases.append((q, None if kind == "corpus gap" else best, kind))
+    return cases, missing
+
+cases, missing = triage_feedback(EVENTS)
+for c in cases:
+    print(c)
+print("write first:", [k for k, _ in missing.most_common()])
+```
+
+Q: The assistant answers wrongly, and the right article was not among the retrieved chunks. What should be improved first? ;; The system prompt's instructions about citations ;; *Retrieval: synonyms, chunking or re-ranking ;; The model, by switching to a larger one ;; The escalation rules for billing questions => The model can only answer from what it is given. When the answer chunk is missing, retrieval is the failing stage, and a better model would at best decline.
+Q: Why escalate "someone else logged into my account" by rule instead of letting the model answer? ;; The model cannot read messages about user accounts ;; *Security incidents need a person, not the docs ;; Rules are cheaper than retrieval for every question ;; The help centre has no article about passwords at all => Account takeover needs verification and action by staff. A rule guarantees the handoff; an answer from the help centre would be wrong in kind.
+Q: What does the citation check in this project verify? ;; That the answer is polite and short enough to display ;; That the customer accepted and rated the answer ;; *Cited chunks were retrieved, relevant and supportive ;; That the model used the correct tokenizer for the text => It rejects citations to chunks that were not retrieved, chunks unrelated to the question, and answers whose words do not overlap enough with the cited text, sending them to a person instead.
+Q: The handoff rate is 30%, mostly "not covered by the help centre". What is the best next step? ;; Remove the groundedness check so that more is answered ;; *Write articles for the top uncovered topics ;; Raise the temperature to get more varied answers ;; Lower the retrieval k to one chunk per question => The assistant is correctly declining. New articles for the most frequent uncovered topics turn those handoffs into grounded answers.
+
+I: Beginner | What is RAG and why use it for customer support? | Retrieve the right documents, answer from them. => Retrieval-augmented generation finds relevant help-centre passages and gives them to the model, which answers from them with citations. It keeps answers current and grounded in company policy, and lets the assistant say "not covered" when there is nothing to retrieve. // **Likely follow-up:** *Why not fine-tune on the help centre?* Facts change often and must be cited exactly; retrieval handles both.
+I: Intermediate | How do you evaluate a support assistant? | Two stages plus outcomes. => A labelled set of questions with their answering article (or none): retrieval recall at k, then answer correctness and groundedness given retrieval, and the correctness of handoffs. In production: thumbs-down rate, handoff reasons, repeat contacts and resolution time. Failures are classified by stage so the right component is improved. // **Common wrong answer:** one end-to-end accuracy number, which hides whether retrieval or answering failed.
+I: Advanced | How do you design the handoff so that it actually helps the human agent? | Context, reason, no repetition. => The handoff carries the customer's question, the conversation, the retrieved chunks, the model's draft if any, and the reason for handoff; the agent's resolution is captured as a new evaluation case and, for corpus gaps, as a candidate article. The customer is told a person will take over and is never asked to repeat themselves. // I measure time to resolution for handed-off cases against tickets that never touched the assistant.
+
+!scenario The assistant that sold a discount: A customer asks about education discounts, and an early version of the assistant, without the grounded prompt and check, describes a 40% discount for schools with an application form. The sales team receives a dozen requests for it the next week. // The team adds the grounding constraint and the citation check, makes "not covered" a handoff with a reason, and adds the question to the evaluation set with the expected answer "handoff". They also write the article, with the policy that actually exists.
+
+#### 16.6 | 16_projects | Project: Permission-Aware Enterprise Knowledge Search
+@pre 6.3, 14.1, 14.5, 16.5
+@lede An enterprise has its knowledge spread over wikis, shared drives, ticket systems and chat, with different access rules in each. Employees want one place to ask "what is our policy on X?" and get an answer from the newest document they are allowed to read. This project builds that assistant: ingestion that keeps each document's access list and date, deduplication of near-copies, retrieval that filters by permission before ranking, preference for current versions, answers with citations, and an access audit that proves nobody saw what they should not.
+@obj Ingest documents from several sources with their access lists and dates ;; Remove near-duplicate copies before indexing ;; Retrieve with permission filters before ranking ;; Prefer current documents and show dates in citations ;; Audit access and test with users of minimal rights
+@take **Access lists travel with every chunk**, from ingestion to the prompt. ;; **Filter by the caller's groups before ranking**, so forbidden content is never a candidate (14.1). ;; **Deduplicate near-copies, keeping the authoritative source**: ten pasted versions of a policy crowd out everything else. ;; **Prefer the current version** and show the date: stale answers are a main failure of enterprise search. ;; **Never cache across users** unless the key carries their permissions (14.5). ;; **Test with a user who may see almost nothing**, and scan every trace for forbidden ids. ;; **Keep permissions in sync with the sources**: a revoked right must disappear from the index quickly.
+
+## Architecture | From sources to answers, with rights all the way
+
+@flow Permission-aware knowledge search | The access list of each chunk comes from its source and is checked against the caller's groups before ranking. | s:Sources:wiki, drive, tickets:accent;i:Ingest:text, ACL, date:teal;d:Deduplicate:near-copies:teal;x:Index:chunks + ACL + date:violet;u:User:groups from SSO:accent;f:Filter:ACL ∩ groups:warn;r:Rank:relevance + freshness:violet;a:Answer:dated citations:good | s>i, i>d, d>x, u>f, x>f, f>r, r>a
+
+## Implementation | Ingest, deduplicate, filter, rank
+
+```run knowledge.py | Five documents from three sources, including an outdated copy and a confidential HR file. Retrieval filters by groups first, then ranks by relevance with a bonus for recency.
+import datetime as dt
+import re
+from llmkit import words
+
+DOCS = [
+    {"id": "wiki/travel-2024", "src": "wiki", "acl": {"all"}, "date": dt.date(2024, 3, 1), "text": "Travel policy: economy class for flights under 6 hours. Hotel limit 150 EUR per night."},
+    {"id": "wiki/travel-2026", "src": "wiki", "acl": {"all"}, "date": dt.date(2026, 9, 1), "text": "Travel policy: economy class for flights under 6 hours. Hotel limit 180 EUR per night."},
+    {"id": "drive/travel-copy", "src": "drive", "acl": {"all"}, "date": dt.date(2026, 9, 2), "text": "Travel policy: economy class for flights under 6 hours. Hotel limit 180 EUR per night. (copy)"},
+    {"id": "drive/hr-salaries", "src": "drive", "acl": {"hr"}, "date": dt.date(2026, 6, 1), "text": "Salary bands 2026 and the travel allowance for directors."},
+    {"id": "tickets/vpn-114", "src": "tickets", "acl": {"it", "all"}, "date": dt.date(2026, 11, 20), "text": "VPN fails after the update: reinstall the client, version 7.2 fixes it."},
+]
+
+def shingles(text, n=4):
+    w = words(text)
+    return {" ".join(w[i:i + n]) for i in range(len(w) - n + 1)}
+
+AUTHORITY = {"wiki": 0, "tickets": 1, "drive": 2}                           # where the owned version of a document lives
+
+def dedupe(docs, threshold=0.8):
+    kept = []
+    for d in sorted(docs, key=lambda d: (AUTHORITY[d["src"]], -d["date"].toordinal())):   # of near-copies, keep the authoritative one
+        if not any(len(shingles(d["text"]) & shingles(k["text"])) / len(shingles(d["text"]) | shingles(k["text"])) >= threshold for k in kept):
+            kept.append(d)
+    return kept
+
+INDEX = dedupe(DOCS)
+print("indexed:", [d["id"] for d in INDEX], "| removed as near-copy:", sorted({d["id"] for d in DOCS} - {d["id"] for d in INDEX}))
+
+def search(q, groups, k=2, today=dt.date(2026, 12, 18)):
+    visible = [d for d in INDEX if d["acl"] & groups]                           # permissions before ranking
+    def score(d):
+        rel = len(set(words(q)) & set(words(d["text"])))
+        age_years = (today - d["date"]).days / 365
+        return rel - 0.5 * age_years
+    return [d for d in sorted(visible, key=score, reverse=True)[:k] if set(words(q)) & set(words(d["text"]))]
+
+for user, groups in (("ana (staff)", {"all"}), ("hr lead", {"all", "hr"})):
+    hits = search("What is the hotel limit in the travel policy?", groups)
+    print(f"{user:12} -> {[(d['id'], str(d['date'])) for d in hits]}")
+```
+
+The outdated 2024 policy is indexed, because it is not a copy, but it ranks below the 2026 version through the recency term, and the answer cites the date. The pasted copy on the drive was removed as a near-duplicate, although it is one day newer: among near-copies the authoritative source wins, because the wiki page is the one its owner keeps up to date. And the HR document never appears for staff, not because the model is told to hide it, but because it is not in the candidate set.
+
+!trap Permissions synced once: The index copies access lists at ingestion. When a document's sharing is changed in the source, or an employee leaves a group, the index keeps the old rights until the next full sync. Subscribe to permission-change events where the source offers them, re-sync access lists frequently and separately from content, and resolve group membership at query time from the identity provider.
+
+## The audit | Prove that nobody saw what they should not
+
+```run audit.py | A user with minimal rights asks many questions; every candidate and every cited id is checked against their groups. In production this runs on every release and on sampled traffic.
+QUESTIONS = ["salary bands", "travel allowance for directors", "hotel limit", "vpn update fails", "what are the 2026 salary bands for directors"]
+violations = []
+for q in QUESTIONS:
+    for d in search(q, {"all"}, k=5):
+        if not d["acl"] & {"all"}:
+            violations.append((q, d["id"]))
+print(f"{len(QUESTIONS)} questions, forbidden ids seen: {violations or 'none'}")
+leak_test = [d["id"] for d in INDEX if "salary" in d["text"].lower()]
+print("documents that mention salaries:", leak_test, "-> visible to staff:", [i for i in leak_test if i in {d['id'] for q in QUESTIONS for d in search(q, {'all'}, k=5)}])
+```
+
+@json {"kind": "matrix", "title": "Where enterprise search leaks, and the guard for each", "caption": "Each row is a path by which a document can reach someone who may not read it.", "cols": ["Leak path", "Guard"], "rows": ["Ranking before filtering", "Stale access lists", "Shared answer cache", "Logs and traces", "Summaries of many documents"], "cells": [["forbidden chunks reach the prompt", {"text": "filter in the index query", "tone": "good"}], ["revoked rights still in the index", {"text": "frequent ACL sync, groups at query time", "tone": "good"}], ["one user's answer served to another", {"text": "permissions in the cache key (14.5)", "tone": "good"}], ["full prompts readable by operators", {"text": "masked logs, access control on traces", "tone": "good"}], ["an answer combines visible and forbidden facts", {"text": "never retrieve forbidden chunks at all", "tone": "good"}]]}
+
+@ladder How is access enforced? | bad;;Told to the model;;"Do not reveal HR documents" in the system prompt.;;SYSTEM += "never reveal confidential content";;The content is in the prompt; one clever question and it is out. | ok;;Filtered after retrieval;;Top results are checked against the user's groups.;;[d for d in top_k if allowed(d, user)];;Forbidden chunks still pass through re-rankers and logs, and results can be empty. | best;;Filtered in the query, audited;;The index query includes the caller's groups; a minimal-rights user is tested on every release.;;search(q, groups=user.groups);;Forbidden content is never a candidate, and the audit proves it.
+
+@ex Revoke and verify | intermediate | 30
+@body Add an access-list sync: a function that applies permission-change events (document id, new access list) to the index, and a membership lookup that resolves a user's groups at query time. Show a user who loses the "hr" group and can no longer retrieve the HR document in the next query, and a document whose sharing is narrowed and disappears from staff results.
+@req Permission events applied without re-ingesting content ;; Groups resolved per query, not cached in the session ;; Two revocation scenarios shown before and after ;; The audit from the lesson still passes
+@hint Keep the index entries mutable and keyed by id; an event replaces the `acl` set. Store memberships in a dictionary that plays the identity provider.
+@note Applying permission changes separately from content keeps revocation fast: content re-indexing can take hours, an access-list update takes milliseconds.
+@note Resolving groups per query costs one lookup, and it means a revoked membership takes effect on the next question, not at the next login.
+
+```sol revoke.py
+MEMBERS = {"lee": {"all", "hr"}}
+def groups_of(user):
+    return MEMBERS.get(user, set())
+def apply_event(doc_id, acl):
+    for d in INDEX:
+        if d["id"] == doc_id:
+            d["acl"] = set(acl)
+
+q = "salary bands for directors"
+print("lee before:", [d["id"] for d in search(q, groups_of("lee"))])
+MEMBERS["lee"] = {"all"}
+print("lee after leaving hr:", [d["id"] for d in search(q, groups_of("lee"))])
+print("staff see vpn ticket:", [d["id"] for d in search("vpn update", {"all"})])
+apply_event("tickets/vpn-114", {"it"})
+print("after sharing narrowed to it:", [d["id"] for d in search("vpn update", {"all"})])
+```
+
+Q: Why must permission filtering happen before ranking? ;; Ranking is much slower on unfiltered documents ;; *Forbidden documents never become candidates ;; The model cannot read the access lists by itself ;; Filters only work on the top few results => Filtering first means forbidden chunks never reach re-rankers, prompts or logs, and the user still gets the best permitted results.
+Q: Ten near-identical copies of an old policy dominate the results. What fixes this? ;; A larger k, so that other documents also appear ;; *Deduplication, keeping the authoritative copy ;; A higher temperature for more varied answers ;; Removing the policy from the index entirely => Near-copies crowd out other results and old versions. Deduplicating with shingles or embeddings and keeping the copy from the authoritative source leaves one representative.
+Q: An employee left the HR team yesterday but still retrieves HR documents. What is the likely cause? ;; The model remembered the documents from training ;; *Groups or access lists in the index are stale ;; The deduplication step removed the HR filter ;; Recency ranking favours the HR documents => Access lists or memberships copied at ingestion or login were not updated. Resolve groups at query time and sync access lists frequently.
+Q: What does the minimal-rights audit test? ;; That answers are fast for users who have few groups ;; *No forbidden id in any candidate or citation ;; That staff receive the same answers as the HR team ;; That every document is visible to at least someone => A user who may see almost nothing asks many questions, and every candidate and citation is checked against their groups; any forbidden id is a release blocker.
+
+I: Beginner | How do you build a search assistant over company documents? | Ingest with metadata, retrieve with permissions, answer with citations. => Ingest each source with text, access list and date; split, deduplicate and index; at query time filter by the caller's groups, rank by relevance and recency, and have the model answer from the top chunks with dated citations. // **Likely follow-up:** *How do you keep it current?* Incremental ingestion and frequent access-list sync.
+I: Intermediate | How do you make sure users only see documents they are allowed to? | Filter in the query, resolve groups per request, audit. => Each chunk carries its source access list; the gateway passes the verified user's groups; the index query filters by them before ranking; caches include permissions in the key; logs are masked and access-controlled; and a minimal-rights test user runs on every release with trace scanning. // **Common wrong answer:** instructing the model not to reveal confidential documents.
+I: Advanced | How do you handle conflicting versions of the same policy across sources? | Deduplicate, prefer current, show dates, flag conflicts. => Near-duplicates are merged keeping the newest; distinct versions remain, ranked with a recency term and shown with dates; when retrieved chunks disagree on a value, the answer states both with dates or the assistant asks which applies. Source owners get a report of outdated copies to archive. // Freshness and ownership metadata are as important as the text.
+
+!scenario The policy from 2024: Employees book hotels at last year's limit because the assistant cites a 2024 travel policy pasted into a dozen shared folders. The 2026 version exists, but the copies outnumber it in the results. // The team deduplicates before indexing, adds a recency term and dates to citations, reports outdated copies to their owners, and adds the question to the evaluation set with the 2026 answer. The next week, the assistant cites the current policy, and the copies start disappearing from the drives.

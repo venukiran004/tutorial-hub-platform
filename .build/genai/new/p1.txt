@@ -1,0 +1,624 @@
+#### p1.1 | practice/01_genai_practice | Build It: Eight Tasks from the Coding Round
+@lede **8 tasks** of the kind interviewers give for 20 to 40 minutes, from easy to hard. Each has requirements and a check that must pass. Write your version first, with `llmkit.py` from lesson 0.7 as the model server, then open the solution: it was executed, and its output is shown.
+@obj Build common GenAI components from a short description ;; Work against a check that says when you are finished ;; Handle limits, errors and edge cases without being asked ;; Explain your solution in two sentences
+
+## Foundations
+
+%% beginner | sampling, numpy | Implement temperature and top-p sampling over a vector of logits.
+
+- `sample(logits, temperature, top_p, rng)` returns an index.
+- Temperature 0 means greedy. Top-p keeps the smallest set whose probabilities reach `top_p`.
+- Check: with `top_p=0.5` and one dominant logit, 1,000 draws return only that index.
+
+%sol
+
+```run sample.py | Sorting once, keeping the prefix of the cumulative sum, renormalising: the standard implementation.
+import numpy as np
+
+def sample(logits, temperature=1.0, top_p=1.0, rng=np.random.default_rng(0)):
+    logits = np.asarray(logits, dtype=float)
+    if temperature == 0:
+        return int(np.argmax(logits))
+    p = np.exp((logits - logits.max()) / temperature)
+    p /= p.sum()
+    order = np.argsort(-p)
+    keep = order[: int(np.searchsorted(np.cumsum(p[order]), top_p) + 1)]
+    q = np.zeros_like(p)
+    q[keep] = p[keep]
+    return int(rng.choice(len(p), p=q / q.sum()))
+
+logits = [4.0, 1.0, 0.5, 0.0]
+draws = [sample(logits, 1.0, 0.5) for _ in range(1000)]
+assert set(draws) == {0}
+print("top_p=0.5:", set(draws), "| top_p=1.0:", sorted(set(sample(logits, 1.0, 1.0) for _ in range(1000))), "| greedy:", sample(logits, 0))
+```
+
+Interviewers look for: subtracting the max before `exp`, the inclusive cut-off of the cumulative sum, and the greedy special case.
+
+%% beginner | tokens, budgeting | Write a function that fits a conversation into a token budget.
+
+- Input: a system prompt, a list of messages (oldest first), a budget, and the tokens reserved for the answer.
+- Keep the system prompt and the newest messages; drop the oldest first; never split a message.
+- Count with `o200k_base`, plus 4 tokens of overhead per message.
+- Check: the result fits, and the last user message is always kept.
+
+%sol
+
+```run fit.py | Walk backwards from the newest message and stop at the first one that does not fit.
+import tiktoken
+enc = tiktoken.get_encoding("o200k_base")
+cost = lambda m: len(enc.encode(m["content"])) + 4
+
+def fit(system, messages, budget, reserve):
+    left = budget - reserve - cost(system)
+    kept = []
+    for m in reversed(messages):
+        if cost(m) > left:
+            break
+        kept.append(m)
+        left -= cost(m)
+    if not kept or kept[0] is not messages[-1]:
+        raise ValueError("the last message alone does not fit")
+    return [system] + kept[::-1]
+
+system = {"role": "system", "content": "You are a helpful assistant."}
+history = [{"role": "user" if i % 2 == 0 else "assistant", "content": f"message {i} " + "word " * 30} for i in range(12)]
+out = fit(system, history, budget=400, reserve=100)
+print(len(out) - 1, "of", len(history), "messages kept; tokens:", sum(map(cost, out)), "<= 300")
+assert out[-1] is history[-1] and sum(map(cost, out)) <= 300
+```
+
+## LLM calls
+
+%% intermediate | structured output, validation | Extract an invoice into a typed object, and refuse a result whose numbers do not add up.
+
+- Fields: vendor, invoice number, line items (description, amount), total.
+- Use the scripted server; repair once with the validation error.
+- Reject results whose line items do not sum to the total (to the cent), or whose total does not appear in the text.
+
+%sol
+
+```run invoice.py | Schema, then arithmetic, then the source. The first scripted answer has a wrong total; the repair fixes it.
+import json
+from pydantic import BaseModel, ValidationError
+from llmkit import client
+
+class Item(BaseModel):
+    description: str
+    amount: float
+class Invoice(BaseModel):
+    vendor: str
+    number: str
+    items: list[Item]
+    total: float
+
+TEXT = "Invoice INV-77 from Acme GmbH. Consulting 1,200.00. Travel 310.50. Total due 1,510.50 EUR."
+bad = {"vendor": "Acme GmbH", "number": "INV-77", "items": [{"description": "Consulting", "amount": 1200.0}, {"description": "Travel", "amount": 310.5}], "total": 1500.0}
+good = {**bad, "total": 1510.5}
+
+def check(inv, text):
+    if round(sum(i.amount for i in inv.items), 2) != round(inv.total, 2):
+        return f"items sum to {sum(i.amount for i in inv.items):.2f}, total is {inv.total:.2f}"
+    if f"{inv.total:,.2f}" not in text:
+        return f"total {inv.total:,.2f} not in the text"
+    return ""
+
+def extract(llm, text, attempts=2):
+    messages = [{"role": "user", "content": f"Extract the invoice as JSON.\n{text}"}]
+    for n in range(attempts):
+        raw = llm.chat.completions.create(model="m", messages=messages, response_format={"type": "json_object"}).choices[0].message.content
+        try:
+            inv = Invoice.model_validate_json(raw)
+            problem = check(inv, text)
+        except ValidationError as e:
+            problem = str(e.errors()[0]["msg"])
+        if not problem:
+            return inv, n + 1
+        messages += [{"role": "assistant", "content": raw}, {"role": "user", "content": f"{problem}. Correct the JSON."}]
+    raise ValueError(problem)
+
+inv, attempts = extract(client([json.dumps(bad), json.dumps(good)]), TEXT)
+print(inv.total, "after", attempts, "attempts")
+```
+
+%% intermediate | concurrency | Run 100 requests through the async client with at most 8 in flight and a total deadline.
+
+- Use `llmkit.async_client` with a server delay of 50 ms.
+- Requests that do not finish within the deadline are cancelled and reported.
+- Check: never more than 8 requests in flight, measured inside the server.
+
+%sol
+
+```run concurrency.py | A semaphore bounds the calls in flight; asyncio.wait with a timeout bounds the whole batch.
+import asyncio
+from llmkit import Server, async_client
+
+class Counting(Server):
+    def __init__(self):
+        super().__init__(["ok"], delay=0.05)
+        self.now, self.peak = 0, 0
+    async def handle_async(self, request):
+        self.now += 1
+        self.peak = max(self.peak, self.now)
+        try:
+            return await super().handle_async(request)
+        finally:
+            self.now -= 1
+
+async def main(n=100, limit=8, deadline=0.5):
+    server = Counting()
+    llm, sem = async_client(server), asyncio.Semaphore(limit)
+    async def one(i):
+        async with sem:
+            await llm.chat.completions.create(model="m", messages=[{"role": "user", "content": str(i)}])
+    tasks = [asyncio.create_task(one(i)) for i in range(n)]
+    done, pending = await asyncio.wait(tasks, timeout=deadline)
+    for t in pending:
+        t.cancel()
+    await asyncio.gather(*pending, return_exceptions=True)
+    return len(done), len(pending), server.peak
+
+done, cancelled, peak = asyncio.run(main())
+print(f"done {done}, cancelled {cancelled}, peak in flight {peak}")
+assert peak <= 8
+```
+
+%% intermediate | retrieval | Build hybrid retrieval with reciprocal rank fusion and measure recall@3.
+
+- Six short documents and six labelled questions.
+- BM25 (`rank_bm25`) plus `llmkit.embed`; fuse with `1 / (60 + rank)`.
+- Report recall@3 for BM25 alone, embeddings alone and the fusion.
+
+%sol
+
+```run hybrid.py | Measured, not assumed: here the stand-in embedding already knows the synonyms and finds everything, and fusing it with a weaker keyword ranking loses two hits. Fusion pays when each ranker finds documents the other misses (exact codes, rare names); check that on your own labelled questions, and weight the rankers if one is clearly better.
+from rank_bm25 import BM25Okapi
+from llmkit import embed, cosine, words
+
+DOCS = {"d1": "Refunds for annual plans within 30 days.", "d2": "Error code E-4041 means the token expired.", "d3": "Cancel a subscription in account settings.",
+        "d4": "Delivery takes three to five business days.", "d5": "Reset your password from the login page.", "d6": "Invoices can be downloaded as PDF."}
+QS = [("How do I get my money back?", "d1"), ("what is E-4041", "d2"), ("stop my subscription", "d3"), ("when will my parcel arrive", "d4"), ("forgot my password", "d5"), ("download a bill", "d6")]
+ids = list(DOCS)
+bm25 = BM25Okapi([words(t) for t in DOCS.values()])
+def by_bm25(q):
+    s = bm25.get_scores(words(q))
+    return sorted(ids, key=lambda i: -s[ids.index(i)])
+def by_embed(q):
+    return sorted(ids, key=lambda i: -cosine(embed(q), embed(DOCS[i])))
+def fused(q):
+    a, b = by_bm25(q), by_embed(q)
+    return sorted(ids, key=lambda i: -(1 / (60 + a.index(i)) + 1 / (60 + b.index(i))))
+for name, f in (("bm25", by_bm25), ("embeddings", by_embed), ("fusion", fused)):
+    print(f"{name:10} recall@3 = {sum(want in f(q)[:3] for q, want in QS)}/{len(QS)}")
+```
+
+## Systems
+
+%% advanced | reliability | Implement a model call with timeout, retry with backoff and jitter, and fallback to a second endpoint.
+
+- Retry only 429 and 5xx, at most twice, honouring `Retry-After`.
+- Fall back to the second endpoint when the first is exhausted.
+- Check with scripted servers: 429 then success; 500 twice then fallback; 400 fails at once.
+
+%sol
+
+```run resilient.py | The SDK's own retries are switched off so that the policy is visible and testable in one place.
+import random
+import time
+import openai
+from llmkit import client, Server, error
+
+RETRY = (openai.RateLimitError, openai.InternalServerError, openai.APITimeoutError, openai.APIConnectionError)
+
+def call(endpoints, messages, retries=2, base=0.01):
+    for name, llm in endpoints:
+        for attempt in range(retries + 1):
+            try:
+                return llm.chat.completions.create(model="m", messages=messages, timeout=5).choices[0].message.content, name, attempt
+            except openai.BadRequestError:
+                raise
+            except RETRY as e:
+                if attempt == retries:
+                    break
+                wait = float(e.response.headers.get("retry-after", 0)) if getattr(e, "response", None) is not None else 0
+                time.sleep(wait or base * 2 ** attempt * (0.75 + random.random() * 0.25))
+    raise RuntimeError("all endpoints failed")
+
+msg = [{"role": "user", "content": "hi"}]
+mk = lambda *script: client(list(script), max_retries=0)
+print(call([("a", mk(error(429, retry_after=0.01), "ok from a")), ("b", mk("ok from b"))], msg))
+print(call([("a", mk(error(500), error(500), error(500))), ("b", mk("ok from b"))], msg))
+try:
+    call([("a", mk(error(400, "bad parameter"))), ("b", mk("never"))], msg)
+except openai.BadRequestError as e:
+    print("400 is not retried:", e.status_code)
+```
+
+%% advanced | guardrails | Write an input guard that pseudonymises emails and card numbers, and an output guard that restores them only for the requesting user.
+
+- Card numbers must pass the Luhn check.
+- The mapping is stored per conversation; another conversation cannot restore it.
+- Check: no real value in what the scripted server receives.
+
+%sol
+
+```run guards.py | The model sees tokens; only the owning conversation can turn them back into values.
+import re
+from llmkit import client, last_user
+
+def luhn(d):
+    s = 0
+    for i, x in enumerate(int(c) for c in reversed(d)):
+        s += x if i % 2 == 0 else (x * 2 - 9 if x * 2 > 9 else x * 2)
+    return s % 10 == 0
+
+VAULTS = {}
+def mask(conv, text):
+    v = VAULTS.setdefault(conv, {})
+    def sub(kind, value):
+        token = next((t for t, val in v.items() if val == value), None) or f"[{kind}_{sum(t.startswith('[' + kind) for t in v) + 1}]"
+        v[token] = value
+        return token
+    text = re.sub(r"\b[\w.+-]+@[\w-]+\.[\w.]+\b", lambda m: sub("EMAIL", m.group()), text)
+    return re.sub(r"\b(?:\d[ -]?){12,18}\d\b", lambda m: sub("CARD", m.group()) if luhn(re.sub(r"\D", "", m.group())) else m.group(), text)
+
+def unmask(conv, text):
+    for t, val in VAULTS.get(conv, {}).items():
+        text = text.replace(t, val)
+    return text
+
+llm = client([lambda body: "We will email [EMAIL_1] about card [CARD_1]."])
+masked = mask("c1", "I am a@b.io, card 4111 1111 1111 1111, order 1234 5678 9012 3456.")
+answer = llm.chat.completions.create(model="m", messages=[{"role": "user", "content": masked}]).choices[0].message.content
+print(masked)
+print("c1 sees:", unmask("c1", answer))
+print("c2 sees:", unmask("c2", answer))
+assert "4111" not in str(llm.server.requests) and "a@b.io" not in str(llm.server.requests)
+```
+
+#### p1.2 | practice/01_genai_practice | Debug It: Eight Broken Programs
+@lede **8 programs** that run and are wrong, each based on a mistake that reaches production often. Read the code and the output, find the bug before you open the explanation, then compare with the repair. All programs were executed.
+@obj Find bugs from their symptoms ;; Explain the mechanism behind each failure ;; Repair them with the smallest correct change ;; Add the test that keeps each bug from returning
+
+## Calls and parsing
+
+%% beginner | parsing, finish_reason | Long documents produce broken JSON, short ones never do.
+
+```run broken.py | The parser assumes the model always finishes.
+import json
+from llmkit import client
+long_answer = json.dumps({"summary": "word " * 200})
+llm = client([long_answer])
+r = llm.chat.completions.create(model="m", messages=[{"role": "user", "content": "summarise"}], max_completion_tokens=50, response_format={"type": "json_object"})
+try:
+    json.loads(r.choices[0].message.content)
+except json.JSONDecodeError as e:
+    print("JSONDecodeError:", e.msg)
+```
+
+%sol
+
+**Bug:** the output hit `max_completion_tokens`, so the JSON was cut off. The code never looked at `finish_reason`.
+
+```run fixed.py | Check the finish reason first; treat "length" as its own failure with its own remedy.
+c = r.choices[0]
+print("finish_reason:", c.finish_reason)
+if c.finish_reason == "length":
+    print("-> retry with a higher limit or ask for a shorter answer; never parse")
+```
+
+**Test:** a scripted answer longer than the limit must produce the "length" path, not a parse error (14.7).
+
+%% intermediate | tokens, cost | Cost estimates are 40% too low for German customers.
+
+```run broken.py | Cost estimated from characters.
+text = "Die Lieferung kam zu spät, daher möchte ich eine Rückerstattung für meine Bestellung."
+estimate = len(text) / 4
+print("estimated tokens:", estimate)
+```
+
+%sol
+
+**Bug:** four characters per token is an English rule of thumb. Count with the model's tokenizer.
+
+```run fixed.py | The real count for this sentence with o200k_base and with GPT-2's tokenizer.
+import tiktoken
+from transformers import AutoTokenizer
+print("o200k_base:", len(tiktoken.get_encoding("o200k_base").encode(text)), "| gpt2:", len(AutoTokenizer.from_pretrained("gpt2").tokenize(text)))
+```
+
+**Test:** a budget test per supported language, with real counts (0.2).
+
+%% intermediate | retrieval, normalisation | Search always returns the same three long documents.
+
+```run broken.py | Inner product on vectors that were never normalised.
+import numpy as np
+docs = np.array([[0.9, 0.1], [0.1, 0.9], [6.0, 5.0]])            # the third is a long, generic document
+q = np.array([0.1, 1.0])
+print("ranking by inner product:", np.argsort(-(docs @ q)).tolist())
+```
+
+%sol
+
+**Bug:** inner product rewards long vectors. Normalise documents and queries (or use cosine).
+
+```run fixed.py | After normalising, the relevant document ranks first.
+n = lambda m: m / np.linalg.norm(m, axis=-1, keepdims=True)
+print("ranking after normalising:", np.argsort(-(n(docs) @ n(q))).tolist())
+```
+
+**Test:** a labelled query whose answer is a short document, with recall@1 asserted (0.3).
+
+%% intermediate | caching | Users sometimes see another user's invoice.
+
+```run broken.py | A response cache keyed on the question only.
+cache = {}
+def answer(user, question):
+    if question in cache:
+        return cache[question]
+    cache[question] = f"invoice of {user}"
+    return cache[question]
+print(answer("ana", "show my last invoice"), "|", answer("bob", "show my last invoice"))
+```
+
+%sol
+
+**Bug:** the cache key lacks the user scope.
+
+```run fixed.py | The scope is part of the key.
+cache = {}
+def answer(user, question):
+    key = (user, question)
+    if key not in cache:
+        cache[key] = f"invoice of {user}"
+    return cache[key]
+print(answer("ana", "show my last invoice"), "|", answer("bob", "show my last invoice"))
+```
+
+**Test:** two users, same question, different answers (14.5).
+
+## Agents and systems
+
+%% advanced | tools, idempotency | A customer is charged twice after a timeout.
+
+```run broken.py | The payment tool has no idempotency key; the step is retried after a timeout that happened after the charge.
+CHARGES = []
+def charge(order, amount):
+    CHARGES.append((order, amount))
+    return "charged"
+charge("A-1", 40)
+charge("A-1", 40)              # the retry
+print(CHARGES)
+```
+
+%sol
+
+**Bug:** a retried write without an idempotency key repeats the effect.
+
+```run fixed.py | The key is derived from the order and the action, so the retry is a no-op.
+CHARGES, DONE = [], set()
+def charge(order, amount, key):
+    if key in DONE:
+        return "already charged"
+    DONE.add(key)
+    CHARGES.append((order, amount))
+    return "charged"
+print(charge("A-1", 40, "A-1:charge"), charge("A-1", 40, "A-1:charge"), CHARGES)
+```
+
+**Test:** replay a step after a simulated timeout and assert one effect (16.3).
+
+%% advanced | agents, loops | The agent bill for one conversation was 300 dollars.
+
+```run broken.py | The loop stops only when the model stops calling tools.
+from llmkit import client, tool
+llm = client([tool("search", q="x")])            # a model that keeps calling the tool
+steps = 0
+while steps < 1000:                              # stands in for "while True" so this example ends
+    m = llm.chat.completions.create(model="m", messages=[{"role": "user", "content": "find x"}], tools=[{"type": "function", "function": {"name": "search", "parameters": {"type": "object", "properties": {"q": {"type": "string"}}}}}]).choices[0].message
+    if not m.tool_calls:
+        break
+    steps += 1
+print("model calls:", llm.server.calls)
+```
+
+%sol
+
+**Bug:** no step budget. Real loops also grow the context every step, so cost grows faster than linearly.
+
+```run fixed.py | A budget on steps (and in production on tokens and money), reported when it ends the loop.
+llm, MAX = client([tool("search", q="x")]), 6
+for step in range(MAX):
+    m = llm.chat.completions.create(model="m", messages=[{"role": "user", "content": "find x"}], tools=[{"type": "function", "function": {"name": "search", "parameters": {"type": "object", "properties": {"q": {"type": "string"}}}}}]).choices[0].message
+    if not m.tool_calls:
+        break
+else:
+    print(f"stopped after {MAX} steps; handed to a person")
+print("model calls:", llm.server.calls)
+```
+
+**Test:** a scripted model that never stops must end at the budget (14.7).
+
+%% advanced | security, retrieval | An employee sees salary data they may not read.
+
+```run broken.py | Permissions are applied after ranking, and the prompt is built before the filter.
+DOCS = [{"id": "hr", "acl": {"hr"}, "text": "salary bands"}, {"id": "wiki", "acl": {"all"}, "text": "travel policy"}]
+def search(q, groups):
+    top = [d for d in DOCS if q in d["text"]]
+    prompt = " ".join(d["text"] for d in top)               # built from everything
+    visible = [d for d in top if d["acl"] & groups]
+    return prompt, visible
+print(search("salary", {"all"}))
+```
+
+%sol
+
+**Bug:** the forbidden document reached the prompt before the filter ran.
+
+```run fixed.py | Filter first; build the prompt only from permitted documents.
+def search(q, groups):
+    allowed = [d for d in DOCS if d["acl"] & groups]
+    top = [d for d in allowed if q in d["text"]]
+    return " ".join(d["text"] for d in top), top
+print(search("salary", {"all"}))
+```
+
+**Test:** a minimal-rights user and a scan of every prompt and trace for forbidden ids (16.6).
+
+%% expert | concurrency, rate limits | Every Monday at nine the assistant fails for twenty minutes.
+
+```run broken.py | A batch job and the assistant share a deployment; each process retries on its own, at the same moment.
+import asyncio
+async def burst(n, limit=10):
+    sent = n
+    rejected = max(0, sent - limit)
+    retries = rejected                          # everyone retries after exactly one second
+    return sent, rejected, retries
+print("batch of 500 at 09:00:", asyncio.run(burst(500)))
+```
+
+%sol
+
+**Bug:** a burst far above the limit, retried in lockstep, with no priority for interactive traffic.
+
+**Repair:** move the job to the batch API or spread it with a shared token bucket, give interactive requests priority and a reserved share, and add jitter to retries (14.3). The program above is a model of the arithmetic; lesson 14.3 runs the full version against a limited server.
+
+**Test:** a load test with the batch and interactive traffic together, asserting that interactive requests stay under their latency target.
+
+#### p1.3 | practice/01_genai_practice | Design It: Five Architecture Cases
+@lede **5 cases** of about 20 minutes each, the format of a system-design round for GenAI roles. Sketch your design first: requirements, components, data flow, failure modes, evaluation, cost. Then open the reference design. There is more than one good answer; the reference shows the decisions an interviewer will probe.
+@obj Turn vague requirements into questions and numbers ;; Choose components and justify each ;; Name failure modes and how you would detect them ;; Estimate cost and plan evaluation
+
+## Cases
+
+%% intermediate | RAG, enterprise | Design an internal assistant that answers employees' questions from 200,000 policy and wiki pages, for 20,000 employees in five countries.
+
+%sol
+
+**Questions first:** which sources, how often they change, access rules per country and department, languages, expected questions per day, latency target, what happens when the answer is not found.
+
+|Component|Decision|
+|ingestion|connectors per source, incremental, parsing, heading-aware chunks, dedup keeping the authoritative copy|
+|metadata|ACL, country, language, date, owner|
+|index|hybrid (BM25 + vectors) with ACL and country filters in the query|
+|answering|top 30 → re-rank → top 5; grounded prompt; citations with dates|
+|checks|citation and overlap check; "not covered" handoff to the policy owner|
+|security|SSO groups per request; masked logs; minimal-rights audit|
+|evaluation|300 labelled questions per country and role; recall@5 and groundedness per release|
+
+**Failure modes:** stale copies (dedup and recency), permission drift (event sync), languages (multilingual embeddings, per-language evaluation). **Cost:** embeddings once per chunk; most cost is input tokens per answer, so keep k small and cache the system prompt.
+
+%% advanced | extraction, batch | Extract 30 fields from 80,000 supplier contracts (5 to 200 pages) within two weeks, for a procurement team.
+
+%sol
+
+**Questions first:** field definitions with examples, required accuracy per field, who reviews, data residency, budget.
+
+- **Pipeline:** parse PDFs with layout; find candidate sections per field by retrieval inside each contract; extract with structured output per section group; validate (dates, amounts, parties present in the text); confidence and evidence span per field.
+- **Throughput:** batch API, resumable batches keyed by document hash and prompt version (16.4); token budget estimated from a 200-contract sample.
+- **Quality:** a labelled set of 150 contracts; accuracy per field; review queue for low-confidence and failed validation; reviewers' corrections become test cases.
+- **Cost:** sending whole 200-page contracts per field is the trap; section retrieval cuts input tokens by an order of magnitude.
+
+%% advanced | agent, operations | Design an assistant for on-call engineers that reads logs, metrics and runbooks and may restart services.
+
+%sol
+
+**Key decisions:** read tools are free; restart is a write tool with limits (service allow-list, one restart per service per 15 minutes), approval by the engineer in the chat, idempotency, and a full audit trail. The agent proposes; the engineer decides for anything that changes production.
+
+- **Context:** retrieve the runbook for the alerting service; summarise logs before adding them (large tool outputs); time-bounded metric queries.
+- **Safety:** untrusted log lines are data (injection via logs is real); the restart tool checks the allow-list whatever the model asks.
+- **Evaluation:** replay past incidents as scenarios; check that the right runbook was retrieved and no forbidden action proposed; shadow mode for a month.
+- **Failure modes:** wrong service named (confirm with the alert's labels), stale runbooks (owner and date shown).
+
+%% expert | voice, latency | Design a voice assistant for a bank's phone line that handles balance questions, card blocking and transfers to staff.
+
+%sol
+
+**Architecture:** cascaded ASR → LLM → TTS with streaming at every stage, because the bank needs text for logging, guardrails and confirmation of amounts (15.3, module 13).
+
+- **Latency:** endpointing tuned on real calls; streaming partial transcripts; first sentence from a fast model; total budget under about a second to first audio (13.3).
+- **Security:** caller authentication before any account data; card blocking is a tool with confirmation ("I will block the card ending 4821. Shall I go ahead?"); transfers to staff carry the transcript and the reason.
+- **Errors:** ASR mistakes on numbers are confirmed back; silence and noise do not trigger actions.
+- **Evaluation:** recorded test calls with accents and noise; task success, interruption handling, wrong-action rate (must be zero); per-minute cost (13.14).
+
+%% expert | platform | Twelve teams in a company each built their own LLM feature with their own provider keys. Design the platform that replaces this.
+
+%sol
+
+**Goal:** shared policy and cost control without slowing teams down.
+
+- **Gateway:** one endpoint compatible with the OpenAI API; SSO identity per application; provider keys only in the gateway; routing by logical model names; quotas and budgets per team (14.1, 14.2).
+- **Shared services:** PII pseudonymisation, prompt registry with versions, evaluation runner, tracing with cost per request, response cache with scopes.
+- **Governance:** approved providers and regions per data class; retention defaults; model deprecation calendar with migration support (12.4).
+- **Adoption:** a migration guide (change base URL and key), dashboards per team, office hours; the platform must be easier than the old way.
+- **Risks:** single point of failure (multi-region gateway, fail-open policy decided per class), latency added (measure; keep it to milliseconds).
+
+#### p1.4 | practice/01_genai_practice | Final Assessment: 24 Questions
+@lede One question for each important idea of the course, from foundations to production. Answer without looking anything up. **20 or more right answers** mean you can work on production GenAI systems. Below 15, go back to the modules named in the explanations of the questions you missed.
+@obj Find out which modules to repeat ;; Answer by mechanism, not by familiar words ;; Explain three ideas aloud without notes ;; Decide what to build next
+@sub Four blocks of six questions: foundations, adaptation and retrieval, evaluation and safety, production. Each explanation names the lesson.
+
+## How to use this page
+
+|Questions|Topic|If you miss two or more, repeat|
+|1 to 6|tokens, attention, transformers, sampling, training stages|modules 0 and 1|
+|7 to 12|prompting, LoRA, retrieval, alignment|modules 2, 4, 5, 6, 7|
+|13 to 18|evaluation, metrics, hallucination, guardrails|modules 8 to 11|
+|19 to 24|serving, cost, reliability, privacy, operations|modules 3, 12, 14|
+
+## Three questions to answer aloud
+
+%% advanced | open question | Explain to a new colleague what happens between sending a prompt and seeing the first streamed word.
+
+The messages are formatted with the chat template and tokenised; the model runs once over all prompt tokens (prefill), filling the KV cache and producing the logits of the first token; sampling picks it; it is detokenised and sent. Time to first token is mostly prefill, so it grows with the prompt.
+
+**You have it if** you said "prefill", "KV cache" and why long prompts delay the first word.
+
+%% advanced | open question | A stakeholder wants to fine-tune a model "so it knows our products". What do you say?
+
+Fine-tuning teaches style and behaviour; product facts change and must be exact, so they belong in retrieval with citations. I would offer retrieval first, measure on real questions, and fine-tune only for a measured gap in format or tone.
+
+**You have it if** you separated knowledge from behaviour and proposed a measurement.
+
+%% expert | open question | Which three numbers would you look at every morning for an LLM feature in production?
+
+One good answer: the share of answers that pass the groundedness or validation checks, the handoff or thumbs-down rate by reason, and the cost per successful task. Each moves when quality falls even if nothing errors.
+
+**You have it if** at least one of your numbers would change when answers get worse without any error.
+
+%% advanced | open question | Your team's evaluation average rose after a prompt change, but one group of 20 cases fell. Do you release?
+
+Not yet. Averages hide regressions in groups that matter: if the group is "attacks", "urgent" or a key customer, a single lost case can outweigh many gains. I would read the failing cases, decide whether the group is release-blocking, and fix or accept with a named owner.
+
+**You have it if** you looked at the cases before deciding, and said which groups may not lose a single case.
+
+%% expert | open question | A colleague says "we can drop retrieval now that the model has a million-token context". What do you measure before agreeing?
+
+Recall of specific facts at our document lengths and positions, cost and time to first token per request at that size, and quality on our evaluation set against the retrieval pipeline. Usually retrieval stays for most requests, and the long context serves the few that need many documents at once.
+
+**You have it if** you named recall, cost and latency, and proposed a comparison on your own data.
+
+Q: About how many tokens is a 13-word English sentence with a modern tokenizer? ;; About 3, one for every four words ;; *About 15, a bit over one per word ;; About 50, roughly one per syllable ;; About 60, one for each character => Modern tokenizers average a little over one token per English word; other languages and numbers cost more. Lesson 0.2.
+Q: Why are attention scores divided by √d? ;; To normalise the length of the output vectors ;; To make the cost of attention linear in length ;; *To keep the softmax from saturating ;; To remove the need for a causal mask => Dot products grow with √d; scaling keeps scores in a range where the softmax has useful gradients. Lesson 0.4.
+Q: Which part of a transformer block holds most of its parameters? ;; The attention score matrix ;; *The feed-forward network ;; The layer normalisations ;; The residual connections => About two thirds of a block's weights are in the FFN; scores and residuals have none. Lesson 0.5.
+Q: What does top-p = 0.9 keep? ;; The 90 most likely tokens, always ;; Tokens whose probability is above 0.9 ;; *The fewest tokens covering 90% ;; 90% of the vocabulary, chosen at random => Nucleus sampling keeps the smallest set of top tokens whose probabilities sum to p. Lesson 1.3.
+Q: What does finish_reason "length" mean? ;; The model ended its turn normally ;; A stop sequence matched in the output ;; *The output limit cut the answer ;; The prompt was longer than the window => The output hit max tokens and may be incomplete. Lessons 0.7 and 1.5.
+Q: Which stage turns a base model into an assistant that follows instructions? ;; More pre-training on web text ;; *Instruction and preference tuning ;; Quantisation of the weights to 4 bits ;; A longer context window of 128k tokens => SFT teaches the answer format; preference tuning refines it. Lessons 0.9 and 7.3.
+Q: Two vectors point the same way; one is three times longer. Which measure calls them identical? ;; The dot product of the two ;; The Euclidean distance ;; *Cosine similarity ;; None of these three measures => Cosine divides by both lengths, so only direction matters. Lesson 0.3.
+Q: A RAG answer is wrong. What do you check before changing the prompt? ;; The temperature used for the generation ;; *Whether the right chunk was retrieved ;; The length of the system prompt in tokens ;; Which tokenizer the model happens to use => Evaluate retrieval and answering separately; the model cannot use a chunk it never received. Lessons 8.8 and 16.5.
+Q: Few-shot examples help most when ;; the model is very large and capable ;; *the format is hard to describe ;; the prompt must stay very short ;; the temperature is set very high => Examples show formats and edge cases that instructions describe poorly. Lesson 2.2.
+Q: LoRA trains ;; all the weights, at a low precision ;; *a low-rank update to some matrices ;; only the token embedding table ;; a separate, much smaller model => The base is frozen; ΔW = B·A with small rank is trained and can be merged. Lesson 4.3.
+Q: The right document is never retrieved for questions with product codes. What helps first? ;; A larger model to generate answers ;; *Adding keyword (BM25) search ;; A higher sampling temperature ;; A longer and stricter system prompt => Embeddings blur rare exact strings; keyword search finds them. Lesson 5.9.
+Q: Why re-rank after vector search? ;; It reduces the size of the index ;; *A cross-encoder scores pairs better ;; It removes the need to chunk documents ;; It makes the embedding vectors smaller => Re-rankers read query and document together: too slow for the whole corpus, accurate on a shortlist. Lesson 5.9.
+Q: What does DPO remove compared with RLHF with PPO? ;; The human preference data entirely ;; *The reward model and the RL loop ;; The pretrained base model itself ;; The need for any training data => DPO optimises the policy directly on preference pairs. Lesson 7.6.
+Q: In GRPO, the advantage of an answer is ;; its absolute reward from the checker ;; *its reward relative to its group ;; the value network's estimate of it ;; the length of the answer in tokens => Each answer is compared with the other answers to the same prompt, so no value network is needed. Lesson 7.8.
+Q: BLEU is a poor metric for an assistant's answers because ;; it is far too slow to compute at scale ;; *word overlap misses correctness ;; it needs a GPU to run at all ;; it only works for English texts => Correct answers can share few words with a reference and wrong ones many. Lesson 9.3.
+Q: pass@k measures ;; the average length of the generated answers ;; *the chance one of k samples passes ;; how many tests a model can write ;; the tokens generated per second => It is the standard metric for sampled code generation. Lesson 9.7.
+Q: The most reliable way to catch an invented dose in a summary is ;; a disclaimer under the summary ;; a larger and newer model ;; *per-sentence citations checked by code ;; a temperature of exactly zero for the summary => Code compares names and numbers with the cited source lines. Lessons 16.2 and 11.5.
+Q: Which guard protects against indirect prompt injection in retrieved documents? ;; Telling the model to ignore them ;; *Least privilege and limits in tools ;; A higher sampling temperature ;; A longer context window for the documents => Assume injected text will sometimes be followed, and make the damage impossible. Lessons 2.16 and 16.3.
+Q: What limits how many long requests a GPU can serve at once? ;; The size of the weights ;; *The KV cache ;; The tokenizer's speed ;; The sampling temperature => The cache grows with tokens in flight; the weights are fixed. Lesson 3.2.
+Q: What does speculative decoding change in the output distribution? ;; It makes the output greedier ;; *Nothing; the target model decides ;; It adds noise to rare tokens ;; It removes tokens below a threshold => Verification by the large model preserves its distribution. Lesson 3.6.
+Q: Requests fail with 429 while your servers are idle. What helps? ;; More replicas of the service ;; *A shared limiter or more quota ;; Shorter timeouts on every call ;; More retries in every single layer => The provider's limit is the bottleneck. Lesson 14.3.
+Q: Which part of a response-cache key prevents leaks between users? ;; The sampling temperature used ;; The name of the model called ;; *The user or permission scope ;; The length of the prompt in tokens => Without scope, personalised answers are served to others. Lesson 14.5.
+Q: A redacted prompt went to the provider, yet personal data leaked. Where, most likely? ;; Into the model's weights ;; *Into logs of the raw request ;; Into the tokenizer vocabulary ;; Into the HTTP request headers => Logs are kept longest and read by many. Lesson 14.6.
+Q: Quality fell overnight with no deploy. What do you check first? ;; Rewrite and redeploy the system prompt ;; *Model and versions in responses ;; Increase the sampling temperature ;; Restart the whole service at once => A moved alias or another external change is likely. Lessons 14.8 and 12.4.

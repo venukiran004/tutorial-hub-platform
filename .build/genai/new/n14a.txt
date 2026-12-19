@@ -1,0 +1,784 @@
+#### 14.1 | 14_engineering | The Architecture of an Enterprise LLM Application
+@pre 0.7, 1.16, 5.7, 10.4
+@lede A demo is one function: prompt in, text out. A production application is the same call surrounded by a dozen components, each of which exists because a demo once failed without it: a gateway that knows who is asking and how much they may spend, guardrails before and after the model, retrieval with permissions, a model layer that survives a provider outage, and traces that let you explain any answer a month later. This lesson draws the reference architecture, builds a minimal version of every layer around a scripted model, and follows one request through it.
+@obj Name the layers of a production LLM application and what each is responsible for ;; Trace one request through gateway, guardrails, retrieval, model and checks ;; Decide which layers a given application needs ;; Separate concerns so that each layer can be tested on its own ;; Recognise the failure that each layer exists to prevent
+@take **The model call is one box of about ten.** The others decide whether the call is allowed, safe, grounded, affordable and explainable. ;; **The gateway owns identity, quotas and routing**, so application code never holds provider keys. ;; **Guardrails run on both sides**: input checks before the model, output checks before the user. ;; **Retrieval applies permissions before ranking**, not after. ;; **The model layer hides providers** behind one interface with timeouts, retries and fallbacks (14.2 to 14.4). ;; **Every request gets a trace id** that links gateway, retrieval, model and checks (module 10). ;; **Feedback and evaluation close the loop**: production traffic becomes test cases (12.1). ;; **Build the layers your risks need**, not all of them on day one.
+
+## The reference architecture | Ten boxes, one request
+
+@flow A production LLM application | Solid arrows are the request path; the dashed path back from checks to the model is one repair attempt. Observability spans every box. | u:Client:app, chat, API:accent;g:Gateway:auth, quota, routing:violet;i:Input guard:PII, injection, policy:warn;r:Retrieval:permission-filtered:teal;p:Prompt:versioned template:teal;m:Model layer:providers, fallback:violet;o:Output guard:schema, facts, policy:warn;a:Answer:with sources:good;h:Person:when checks fail:crit | u>g, g>i, i>r, r>p, p>m, m>o, o>m:one repair, o>a:ok, o>h:fails twice
+
+|Layer|Responsibility|The failure it prevents|Lessons|
+|gateway|identity, tenant, quotas, budgets, routing, provider keys|one user spends the monthly budget; keys leak into client code|14.3, 11.11|
+|input guard|PII, prompt injection, policy, size limits|personal data sent to a provider; instructions hidden in input|14.6, 11.13, 2.16|
+|retrieval|find the right, permitted documents|answers from documents the user may not see|5.7, 6.3|
+|prompt|versioned template with the context|an untested prompt change in production|12.2|
+|model layer|one interface, timeouts, retries, fallback, routing|a provider outage becomes your outage|14.2, 14.4|
+|output guard|schema, groundedness, policy, PII|invented facts, broken JSON, leaked data|11.14, 11.5|
+|observability|trace, cost, latency, quality signals per request|"why did it say that?" has no answer|module 10|
+|evaluation and feedback|offline suites, online checks, user feedback|quality drifts and nobody notices|8.10, 12.1|
+
+## A minimal version of every layer | Small enough to read in one sitting
+
+Each layer below is a plain function with one job. The model is the real OpenAI client talking to the scripted server from 0.7, so the request and response are real, and the answer is fixed by the script.
+
+```run app.py | Every layer is a function with one job, so each can be tested on its own. The trace records what each layer decided.
+import re
+import time
+import uuid
+from llmkit import client, last_user
+
+DOCS = [
+    {"id": "hr-12", "acl": {"staff"}, "text": "Staff get 25 days of paid leave per year."},
+    {"id": "hr-40", "acl": {"hr"}, "text": "Salary bands for 2026 are confidential."},
+    {"id": "it-03", "acl": {"staff"}, "text": "VPN access requires a hardware token."},
+]
+USERS = {"tok-ana": {"user": "ana", "tenant": "acme", "groups": {"staff"}, "budget_left": 0.50}}
+
+class Refused(Exception):
+    pass
+
+def gateway(token, trace):
+    user = USERS.get(token)
+    if not user:
+        raise Refused("unknown caller")
+    if user["budget_left"] <= 0:
+        raise Refused("budget exhausted")
+    trace.append(("gateway", f"user={user['user']} tenant={user['tenant']}"))
+    return user
+
+def input_guard(text, trace):
+    if len(text) > 2_000:
+        raise Refused("input too long")
+    clean = re.sub(r"\b\d{4}[ -]?\d{4}[ -]?\d{4}[ -]?\d{4}\b", "[CARD]", text)
+    trace.append(("input_guard", "redacted card number" if clean != text else "clean"))
+    return clean
+
+def retrieve(question, user, trace, k=2):
+    allowed = [d for d in DOCS if d["acl"] & user["groups"]]               # permissions before ranking
+    words = set(re.findall(r"\w+", question.lower()))
+    ranked = sorted(allowed, key=lambda d: -len(words & set(re.findall(r"\w+", d["text"].lower()))))
+    hits = [d for d in ranked[:k] if words & set(re.findall(r"\w+", d["text"].lower()))]
+    trace.append(("retrieve", f"{len(allowed)} of {len(DOCS)} docs allowed, used {[d['id'] for d in hits]}"))
+    return hits
+
+PROMPT_V = "support-v7"
+def build_prompt(question, docs):
+    context = "\n".join(f"[{d['id']}] {d['text']}" for d in docs) or "(no documents)"
+    return [{"role": "system", "content": "Answer only from the documents and cite their ids in brackets. If they do not contain the answer, say you do not know."},
+            {"role": "user", "content": f"Documents:\n{context}\n\nQuestion: {question}"}]
+
+def model_layer(llm, messages, trace):
+    t = time.perf_counter()
+    r = llm.chat.completions.create(model="chat-default", messages=messages, timeout=20, max_completion_tokens=300)
+    trace.append(("model", f"{r.usage.prompt_tokens}+{r.usage.completion_tokens} tokens, {1000 * (time.perf_counter() - t):.0f} ms"))
+    return r.choices[0].message.content
+
+def output_guard(answer, docs, trace):
+    cited = set(re.findall(r"\[([\w-]+)\]", answer))
+    ok = cited and cited <= {d["id"] for d in docs}
+    trace.append(("output_guard", f"cited={sorted(cited)} ok={bool(ok)}"))
+    return bool(ok)
+
+def handle(token, question, llm):
+    trace = [("request", str(uuid.uuid4())[:8])]
+    try:
+        user = gateway(token, trace)
+        q = input_guard(question, trace)
+        docs = retrieve(q, user, trace)
+        answer = model_layer(llm, build_prompt(q, docs), trace)
+        if not output_guard(answer, docs, trace):
+            answer = "I could not find a reliable answer. A colleague will follow up."
+            trace.append(("handoff", "queued for a person"))
+    except Refused as e:
+        answer = f"Request refused: {e}"
+        trace.append(("refused", str(e)))
+    return answer, trace
+
+def scripted(body):                                    # plays the model: answers from the first document it is given
+    text = last_user(body)
+    m = re.search(r"\[([\w-]+)\] ([^\n]+)", text)
+    return f"{m.group(2)} [{m.group(1)}]" if m else "I do not know."
+
+llm = client([scripted])
+for token, q in (("tok-ana", "How many days of leave do I get?"), ("tok-ana", "What are the salary bands?"), ("tok-bob", "Hi")):
+    answer, trace = handle(token, q, llm)
+    print(f"\nQ: {q}\nA: {answer}")
+    for step, info in trace:
+        print(f"   {step:13} {info}")
+```
+
+Read the second question. The salary document exists, and a retriever without permissions would have found it and handed it to the model. Here it was filtered before ranking, so the model never saw it, said it did not know, and the output guard turned that into a handoff. Each layer did one small thing, and together they turned a data leak into a polite refusal.
+
+!trap Filtering after retrieval: A common shortcut retrieves the top 5 documents and then removes the ones the user may not see. If all five were forbidden, the user gets no answer although permitted documents existed further down; worse, some pipelines pass the unfiltered list to a re-ranker or a log. Apply permissions in the query (a filter on the index, 6.3), so forbidden documents are never candidates.
+
+## Which layers do you need? | Start from the risks
+
+@ladder How much architecture? | bad;;One function;;Prompt in, text out, key in the code.;;openai.chat.completions.create(...);;No limits, no checks, no trace: the first incident has no explanation. | ok;;Model layer and observability;;Timeouts, retries, a trace per request, cost logged.;;model_layer(llm, messages, trace);;Enough for an internal tool with trusted users and no sensitive data. | best;;Layers chosen by risk;;Gateway, guards and permission-aware retrieval where users, data or money are at stake.;;handle(token, question, llm);;Every layer is tested alone and has an owner.
+
+|If your application…|…it needs at least|
+|has external users|gateway with auth and quotas, input and output guards|
+|handles personal or regulated data|PII handling (14.6), data residency, retention rules, audit trail|
+|answers from company documents|retrieval with permissions, citations, an output check (11.5)|
+|takes actions (refunds, emails, tickets)|human approval or strict limits on tools (2.16), idempotency|
+|matters to revenue|fallback providers (14.4), budgets (11.11), alerts (10.12)|
+|will change prompts or models|versioned prompts (12.2), an evaluation gate (12.1)|
+
+!insight The gateway is where policy lives: Putting identity, quotas, budgets, routing and provider keys in one gateway (an in-house service or a product such as an LLM proxy) means every application gets them for free, and a new rule such as "no data to region X" is one change instead of twenty. It is the most reused layer in a company with several LLM applications.
+
+@ex Add a cost budget to the gateway | intermediate | 30
+@body Extend `handle` so that the gateway subtracts the real cost of every model call from the user's budget, computed from the usage the model layer returns and a price table, and refuses requests once the budget is spent. Run ten questions with a small budget and show where the refusals start.
+@req The model layer returns usage, not only text ;; Cost computed from input and output tokens separately ;; The budget is checked before the call and charged after it ;; A refusal is recorded in the trace
+@hint Return `(text, usage)` from the model layer. Prices per million tokens are inputs; use illustrative numbers and say so.
+@note Charging after the call means one request can overshoot the budget. If that matters, reserve an estimate before the call and settle the difference afterwards, as card payments do.
+@note Budgets belong in the gateway and not in each application, so a user cannot escape one by switching to another tool of the same company (11.11).
+
+```sol budget.py
+PRICE = {"in": 2.50, "out": 10.00}          # illustrative USD per million tokens
+
+def model_layer2(llm, messages, trace):
+    r = llm.chat.completions.create(model="chat-default", messages=messages, max_completion_tokens=300)
+    cost = (r.usage.prompt_tokens * PRICE["in"] + r.usage.completion_tokens * PRICE["out"]) / 1e6
+    trace.append(("model", f"cost ${cost:.6f}"))
+    return r.choices[0].message.content, cost
+
+def handle2(token, question, llm):
+    trace = []
+    try:
+        user = gateway(token, trace)
+        docs = retrieve(input_guard(question, trace), user, trace)
+        answer, cost = model_layer2(llm, build_prompt(question, docs), trace)
+        user["budget_left"] -= cost
+        return answer, trace
+    except Refused as e:
+        return f"Request refused: {e}", trace
+
+USERS["tok-ana"]["budget_left"] = 0.0012
+for i in range(10):
+    answer, trace = handle2("tok-ana", "How many days of leave do I get?", llm)
+    print(f"{i + 1:2} budget left ${USERS['tok-ana']['budget_left']:.6f}  {answer[:40]}")
+```
+
+Q: Why should permissions be applied before ranking in retrieval? ;; Ranking is much faster on a smaller set of documents ;; *Forbidden documents never become candidates at all ;; The re-ranker cannot read the access lists by itself ;; Permissions change more often than the document texts => Filtering after ranking can leave no permitted results and lets forbidden documents reach re-rankers, prompts or logs. Filtering in the query keeps them out of the pipeline entirely.
+Q: Which layer is the natural place for provider keys, quotas and routing? ;; Each application's own configuration file ;; The output guard, after the model has answered ;; *A gateway shared by all LLM applications ;; The prompt template, as a hidden variable => A gateway centralises identity, limits, routing and keys, so applications never hold secrets and policies change in one place.
+Q: The output guard finds that an answer cites a document that was not retrieved. What should the application do? ;; Show the answer anyway, because the model is usually right ;; Retry with a higher temperature until the check passes ;; *Repair once with the reason, then hand off to a person ;; Remove the citation and show the rest of the answer as is => A citation to an unseen document means the claim is not grounded. One repair attempt with the reason is cheap; if it fails again, a person should answer.
+Q: An internal tool for ten engineers summarises public release notes. Which layers are essential first? ;; All ten layers, in place before the first user arrives ;; *Model layer with timeouts and a trace per request ;; A gateway with per-user budgets, quotas and tenants ;; Permission-aware retrieval with access control lists => With trusted users and public data, the main risks are outages and not being able to debug answers. Heavier layers can come when the risks change.
+
+I: Beginner | What components does a production LLM application need beyond the model call? | Gateway, guards, retrieval, model layer, observability, evaluation. => A gateway for identity, limits and routing; input guards for PII and injection; retrieval with permissions for grounding; a versioned prompt; a model layer with timeouts, retries and fallback; output guards for format and facts; tracing for every request; and evaluation with feedback. // **Likely follow-up:** *Which first?* The ones that match the risks: external users need the gateway and guards, documents need permission-aware retrieval.
+I: Intermediate | How would you design an enterprise-grade LLM application? | Start from requirements, then layer by risk. => I clarify users, data sensitivity, actions, quality bar, latency and cost targets. Then I draw the request path: gateway with SSO and quotas, input guard, retrieval with permission filters and citations, a versioned prompt, a model layer behind one interface with fallback, output checks with one repair and a human handoff, and tracing with cost per request. Offline evaluation gates releases; online checks and feedback catch drift. // I keep each layer a separate, testable unit, so a model or vector store can change without touching the rest.
+I: Advanced | Where do you enforce data access in a RAG system, and why there? | In the retrieval query, by the caller's identity from the gateway. => The gateway authenticates and passes a verified identity; retrieval translates it into a filter on the index, so forbidden documents are never candidates, never in prompts, never in logs. Post-filtering is wrong because it leaks into re-rankers and logs and can starve results. The model is never trusted to enforce access. // I test it with a user who must see nothing and assert that no forbidden id appears anywhere in the trace.
+
+!scenario The assistant that knew the salaries: An HR assistant answers a junior employee's question about pay with the confidential salary bands. Retrieval ranked all documents and the application removed forbidden ones only before display, but the prompt had already included them, and the model quoted them. // The fix moved the access check into the index query, added a test user with minimal rights whose traces are scanned for forbidden ids on every release, and stopped logging full prompts for that tenant.
+
+#### 14.2 | 14_engineering | One Client for Every Provider: OpenAI, Azure OpenAI and Local Models
+@pre 14.1, 1.15
+@lede Most providers and serving engines now speak the same protocol: OpenAI's chat completions API. That is a gift, because one client can talk to OpenAI, to Azure OpenAI, to a vLLM server on your own GPUs and to Ollama on a laptop. It is also a trap, because "compatible" hides differences in URLs, authentication, model names, parameters and errors. This lesson runs the real SDK against each kind of endpoint, shows exactly what goes over the wire, and builds a provider layer that switches by configuration.
+@obj Configure the OpenAI SDK for OpenAI, Azure OpenAI and OpenAI-compatible local servers ;; Explain how Azure differs: deployments, API versions and authentication ;; Build a provider layer selected by configuration ;; Map provider errors to retry, fallback or fail ;; Recognise the parameters that are not portable between providers
+@take **One protocol, many endpoints**: OpenAI, Azure OpenAI, vLLM, Ollama and many gateways accept chat completions. ;; **Azure's classic API puts the deployment name in the URL** and needs an `api-version`; the newer v1 path works with the plain OpenAI client. ;; **Prefer Microsoft Entra ID tokens over API keys on Azure** in production. ;; **Local servers ignore the key but the SDK requires one.** ;; **"model" means different things**: a model id, an Azure deployment name, or whatever the local server loaded. ;; **Not every parameter is supported everywhere**: reasoning models reject some sampling settings, and local servers vary. ;; **Keep provider choice in configuration**, and test each configured endpoint with a smoke test.
+
+## The same request, four endpoints | What actually changes
+
+```run endpoints.py | Real SDK clients, scripted servers. Only the transport is replaced, so the URLs and headers are exactly what each client sends.
+import openai
+import httpx
+from llmkit import Server, client, azure_client
+
+def sent(c):
+    rq = c.server.requests[-1]
+    auth = {k: (v[:12] + "…") for k, v in rq["headers"].items() if k in ("authorization", "api-key")}
+    return rq["url"], auth, rq["body"]["model"]
+
+msg = [{"role": "user", "content": "Hello"}]
+endpoints = {
+    "OpenAI": client(["hi"], base_url="https://api.openai.com/v1", api_key="sk-proj-EXAMPLE"),
+    "Azure (classic)": azure_client(["hi"], endpoint="https://contoso-eu.openai.azure.com", api_version="2024-10-21", api_key="azure-key-EXAMPLE"),
+    "Azure (v1 path)": client(["hi"], base_url="https://contoso-eu.openai.azure.com/openai/v1/", api_key="azure-key-EXAMPLE"),
+    "vLLM (self-hosted)": client(["hi"], base_url="http://gpu-node-3:8000/v1", api_key="unused"),
+    "Ollama (laptop)": client(["hi"], base_url="http://localhost:11434/v1", api_key="ollama"),
+}
+models = {"OpenAI": "gpt-model-id", "Azure (classic)": "support-prod", "Azure (v1 path)": "support-prod", "vLLM (self-hosted)": "Qwen/Qwen2.5-7B-Instruct", "Ollama (laptop)": "qwen2.5:7b"}
+for name, c in endpoints.items():
+    c.chat.completions.create(model=models[name], messages=msg)
+    url, auth, model = sent(c)
+    print(f"{name:19} {url}\n{'':19} auth {auth}  model={model!r}")
+```
+
+|Endpoint|`base_url`|Authentication|What `model` names|
+|OpenAI|`https://api.openai.com/v1`|`Authorization: Bearer sk-…`|a model id, such as a dated snapshot|
+|Azure OpenAI, classic|`https://<resource>.openai.azure.com` + `api-version`|`api-key` header, or an Entra ID bearer token|**your deployment name**, which points at a model version you chose|
+|Azure OpenAI, v1 path|`https://<resource>.openai.azure.com/openai/v1/`|key or Entra ID token, with the plain `OpenAI` client|your deployment name|
+|vLLM|`http://host:8000/v1`|none by default; add one with `--api-key`|the model the server was started with|
+|Ollama|`http://localhost:11434/v1`|ignored, but the SDK needs a non-empty key|a local model tag|
+
+Azure's deployment name is the detail that trips people up. In Azure you create a *deployment* of a specific model version and give it a name; requests name the deployment, not the model. That is useful: a new model version is a new deployment, and switching is a configuration change your team controls, not a provider-side alias that moves (12.4).
+
+```show azure_entra.py | Not executed here (needs an Azure tenant and the azure-identity package). Keyless authentication with Microsoft Entra ID: the SDK asks the provider for a fresh token before each request.
+from azure.identity import DefaultAzureCredential, get_bearer_token_provider
+from openai import AzureOpenAI
+
+token_provider = get_bearer_token_provider(DefaultAzureCredential(), "https://cognitiveservices.azure.com/.default")
+llm = AzureOpenAI(
+    azure_endpoint="https://contoso-eu.openai.azure.com",
+    azure_ad_token_provider=token_provider,     # no key in configuration or code
+    api_version="2024-10-21",
+)
+reply = llm.chat.completions.create(model="support-prod", messages=[{"role": "user", "content": "Hello"}])
+```
+
+@ladder Where does the provider choice live? | bad;;In the code;;A client and a model id at every call site.;;OpenAI(api_key="sk-...").chat.completions.create(model="gpt-...", ...);;Changing provider or rotating a key is a code change in twenty places. | ok;;In configuration;;A logical name maps to endpoint, model and capabilities.;;complete("chat-default", messages);;One place to change, but every application still holds keys. | best;;In a gateway;;Applications send logical names to one gateway that holds keys, limits and routing.;;client(base_url="https://llm-gateway.internal/v1");;Policies, budgets and fallbacks change once for every application.
+
+!trap Keys in code, keys in images: An Azure or OpenAI key committed to a repository or baked into a container image is a key on the internet. Use managed identity or Entra ID on Azure, a secret manager elsewhere, and a gateway (14.1) so that application code never sees provider keys at all.
+
+## A provider layer | Configuration chooses, code stays the same
+
+```run providers.py | One function builds the right client from a configuration entry. Application code asks for a logical model ("chat-default") and never names a provider.
+from dataclasses import dataclass
+
+@dataclass(frozen=True)
+class Endpoint:
+    kind: str            # "openai", "azure" or "compatible"
+    base_url: str
+    model: str           # model id, Azure deployment name, or local model tag
+    key_env: str = ""
+    api_version: str = ""
+
+CONFIG = {
+    "chat-default": Endpoint("azure", "https://contoso-eu.openai.azure.com", "support-prod", "AZURE_KEY", "2024-10-21"),
+    "chat-cheap": Endpoint("compatible", "http://gpu-node-3:8000/v1", "Qwen/Qwen2.5-7B-Instruct"),
+    "chat-dev": Endpoint("compatible", "http://localhost:11434/v1", "qwen2.5:7b"),
+}
+
+def make_client(ep, server):
+    if ep.kind == "azure":
+        return azure_client(server, endpoint=ep.base_url, api_version=ep.api_version)
+    return client(server, base_url=ep.base_url, api_key="unused")
+
+def complete(logical, messages, server, **params):
+    ep = CONFIG[logical]
+    c = make_client(ep, server)
+    r = c.chat.completions.create(model=ep.model, messages=messages, **params)
+    return r.choices[0].message.content, c.server.requests[-1]["url"]
+
+for name in CONFIG:
+    text, url = complete(name, msg, Server([f"answer from {name}"]), max_completion_tokens=50)
+    print(f"{name:13} -> {url:80} {text}")
+```
+
+## Errors: retry, fall back, or fail | The SDK raises typed exceptions
+
+The OpenAI SDK raises the same exception classes for every compatible endpoint, because it maps HTTP status codes to classes. That makes one error policy possible.
+
+```run errors.py | Each scripted failure, the exception the real SDK raises, and how many HTTP requests it made (retries included, max_retries=1).
+from llmkit import error
+
+CASES = {"400 bad request": error(400, "unsupported parameter"), "401 bad key": error(401, "invalid key"), "404 deployment": error(404, "deployment not found"),
+         "429 rate limit": error(429, "slow down", retry_after=1), "500 server": error(500, "internal"), "503 overloaded": error(503, "overloaded")}
+for label, failure in CASES.items():
+    s = Server([failure])
+    try:
+        client(s, max_retries=1).chat.completions.create(model="m", messages=msg)
+    except openai.APIStatusError as e:
+        print(f"{label:16} -> {type(e).__name__:24} status {e.status_code}  requests made: {s.calls}")
+```
+
+|Exception|Status|Policy|
+|`BadRequestError`|400|fail and fix the request; often a parameter this endpoint does not support|
+|`AuthenticationError`, `PermissionDeniedError`|401, 403|fail and alert; never retry|
+|`NotFoundError`|404|fail: wrong model or deployment name in configuration|
+|`RateLimitError`|429|retried by the SDK; then slow down or fall back (14.3, 14.4)|
+|`InternalServerError`|500+|retried by the SDK; then fall back|
+|`APITimeoutError`, `APIConnectionError`|no response|retried by the SDK; then fall back|
+
+The SDK retries 408, 409, 429, 5xx and connection errors by itself (`max_retries=2` by default), honours a `Retry-After` header of up to 120 seconds, and otherwise waits 0.5, 1, 2… seconds up to 8, minus up to 25% random jitter. That was read from the installed SDK (version 3.72), and the request counts above show it.
+
+## What is not portable | Parameters that differ
+
+|Parameter|Watch out for|
+|`max_tokens` vs `max_completion_tokens`|reasoning models on OpenAI and Azure need `max_completion_tokens`; some compatible servers know only `max_tokens`|
+|`temperature`, `top_p`|reasoning models may reject or ignore them (1.10)|
+|`response_format` with a JSON schema|supported by OpenAI and Azure; local servers vary (vLLM supports guided decoding, 3.13)|
+|`tools` and `tool_choice`|supported widely, but small local models call tools unreliably|
+|`seed`, `logprobs`, `logit_bias`|optional features; some endpoints ignore them silently|
+|Azure content filtering|Azure can block prompts or answers and returns its own error or finish reason; handle it as a policy refusal|
+
+!insight Smoke-test every endpoint you configure: A configuration entry is an untested promise. A tiny test that sends one request per configured endpoint, with the exact parameters production uses, catches a wrong deployment name, an unsupported parameter or an expired key before users do. Run it on deploy and every few minutes as a synthetic check (10.12).
+
+@ex A portable request | intermediate | 30
+@body Write `portable_params(endpoint, params)` that adapts one set of parameters to an endpoint's capabilities: rename `max_completion_tokens` for servers that only know `max_tokens`, drop sampling parameters for reasoning deployments, and raise a clear error if structured output is requested from an endpoint that does not support it. Then write a smoke test that runs one request per configured endpoint and prints a table of status, latency and the parameters actually sent.
+@req A capability table per endpoint ;; Renamed, dropped and refused parameters ;; A smoke test over every configured endpoint ;; The parameters actually sent appear in the output
+@hint Add a `caps` dictionary to each configuration entry, such as `{"max_param": "max_tokens", "sampling": True, "json_schema": False}`.
+@note Dropping a parameter silently is a decision; log it, because "temperature 0.2" that was never applied explains a lot of non-reproducible behaviour.
+@note The smoke test asserts that a request succeeds and records what was sent. It is not an evaluation of quality.
+
+```sol portable.py
+import time
+
+CAPS = {"chat-default": {"max_param": "max_completion_tokens", "sampling": False, "json_schema": True},
+        "chat-cheap": {"max_param": "max_tokens", "sampling": True, "json_schema": True},
+        "chat-dev": {"max_param": "max_tokens", "sampling": True, "json_schema": False}}
+
+def portable_params(logical, params):
+    caps, out, dropped = CAPS[logical], dict(params), []
+    if "max_completion_tokens" in out and caps["max_param"] != "max_completion_tokens":
+        out[caps["max_param"]] = out.pop("max_completion_tokens")
+    if not caps["sampling"]:
+        for k in ("temperature", "top_p"):
+            if k in out:
+                dropped.append(k)
+                out.pop(k)
+    if "response_format" in out and not caps["json_schema"]:
+        raise ValueError(f"{logical} cannot enforce a JSON schema")
+    return out, dropped
+
+wanted = {"max_completion_tokens": 200, "temperature": 0.2, "response_format": {"type": "json_object"}}
+for name in CONFIG:
+    try:
+        params, dropped = portable_params(name, wanted)
+        s = Server(["{}"])
+        t = time.perf_counter()
+        make_client(CONFIG[name], s).chat.completions.create(model=CONFIG[name].model, messages=msg, **params)
+        sent_keys = sorted(k for k in s.requests[-1]["body"] if k not in ("model", "messages"))
+        print(f"{name:13} ok   {1000 * (time.perf_counter() - t):4.0f} ms  sent={sent_keys} dropped={dropped}")
+    except ValueError as e:
+        print(f"{name:13} refused: {e}")
+```
+
+Q: What does the `model` field name when you call a classic Azure OpenAI endpoint? ;; The public model id, exactly as OpenAI publishes it ;; *The name of a deployment you created in your resource ;; The Azure region where the resource was first created ;; The API version that the request should be served with => In Azure you deploy a model version under a name of your choice, and requests address that deployment. Switching model versions means pointing configuration at another deployment.
+Q: Why does code for a local Ollama server still pass an API key? ;; Ollama checks the key against a file in its home folder ;; *The SDK requires a key; the server simply ignores it ;; The key selects which of the local models is loaded ;; Without a key the SDK refuses to stream any response => The OpenAI client insists on a key value. Local servers such as Ollama accept any value; vLLM checks one only if started with --api-key.
+Q: A request fails with BadRequestError only on one configured endpoint. What is the most likely cause? ;; The provider behind that endpoint is temporarily overloaded ;; The SDK did not retry the failed request often enough ;; *A parameter that this endpoint does not support ;; The rate limit of the account has been reached for today => 400 means the request itself is wrong for this endpoint, typically an unsupported parameter or a schema the server cannot enforce. Retrying cannot help; adapting the parameters can.
+Q: Which statement about the OpenAI SDK's built-in retries is correct? ;; It retries every error, including 400 and 401 responses ;; *It retries 429 and 5xx, honouring Retry-After ;; It never retries unless you wrap it in a separate library ;; It retries forever, until the request finally succeeds => The SDK retries 408, 409, 429, server errors and connection failures, twice by default, using Retry-After when present (up to 120 s) and exponential backoff with jitter otherwise.
+
+I: Beginner | How do you call Azure OpenAI from Python? | The OpenAI SDK with the Azure endpoint and a deployment name. => I use `AzureOpenAI` with the resource endpoint, an API version and either Entra ID through `azure_ad_token_provider` or a key, and pass my deployment name as `model`. With the v1 path I can use the plain `OpenAI` client with `base_url` set to the resource's `/openai/v1/`. // **Likely follow-up:** *Key or Entra ID?* Entra ID or managed identity in production, so no secret is stored.
+I: Intermediate | How would you make an application independent of its LLM provider? | One interface, configuration, capability adaptation, smoke tests. => I put all calls behind a provider layer that takes a logical model name and builds the client from configuration: base URL, auth, model or deployment, and capabilities. Parameters are adapted per endpoint, errors are mapped to one policy, and a smoke test checks every configured endpoint. Prompts are evaluated per model, because compatible APIs do not mean equivalent behaviour. // **Common wrong answer:** "use the OpenAI-compatible API and you can switch freely", which ignores prompt, quality and parameter differences.
+I: Advanced | Your production calls to Azure start failing with 404 after a routine deployment. What do you check? | Deployment name, API version, region, resource. => A 404 from Azure usually means the deployment name in configuration does not exist in that resource, or the API version path does not support the operation. I compare the configured endpoint and deployment with the resource, check whether the deployment was renamed or deleted, and run the smoke test against each environment. The SDK does not retry 404, so this fails fast, which is correct. // I add the smoke test to the deploy pipeline so the same mistake is caught before traffic moves.
+
+!scenario The weekend on the laptop model: A team develops against Ollama and ships against Azure. In production, JSON output fails for a third of requests: the local server had silently ignored the `response_format` parameter, and the prompts had been tuned to produce JSON by instruction alone, with formatting quirks the production model does not share. // They add capability flags per endpoint, refuse structured-output requests on endpoints that cannot enforce a schema, run the evaluation suite against the production deployment before release, and keep the laptop setup for development only.
+
+#### 14.3 | 14_engineering | Concurrency, Rate Limits and Backpressure
+@pre 14.2, 1.16
+@lede A provider allows you a number of requests per minute and a number of tokens per minute. Send more and you get 429 errors; retry them all at once and you get more 429 errors. This lesson runs a simulated provider with real limits against the real async client, measures what happens with no control, with a concurrency limit and with a token bucket that respects both limits, and turns the result into the backpressure rule every LLM service needs: slow down before the provider makes you.
+@obj Explain requests-per-minute and tokens-per-minute limits and how they interact ;; Run concurrent requests with asyncio and the async OpenAI client ;; Limit concurrency with a semaphore and measure its effect ;; Implement a token bucket for requests and tokens ;; Design backpressure: queue, shed or degrade when demand exceeds capacity
+@take **Providers limit requests and tokens per minute**, per model and per deployment; either limit can trip first. ;; **Unbounded concurrency turns a burst into a wall of 429s**, and the SDK's retries add load at the worst moment. ;; **A semaphore caps requests in flight**: simple, and it bounds latency spikes, but it does not count tokens. ;; **A token bucket spends budget before each call** for both requests and estimated tokens, so you stay under the limit instead of discovering it. ;; **Retries need jitter and a ceiling**, or every client retries at the same moment. ;; **When demand exceeds capacity, choose**: queue with a deadline, shed low-priority work, or degrade to a cheaper model. ;; **Measure tokens per request**, because the token limit is usually the binding one for long prompts.
+
+## The limits | Two buckets, one provider
+
+|Limit|Counts|Typical consequence|
+|requests per minute (RPM)|calls|many short calls hit it first|
+|tokens per minute (TPM)|prompt tokens + max output tokens, estimated by the provider|a few long prompts hit it first|
+|concurrent requests|calls in flight|some deployments and local servers cap these|
+
+Both limits apply at once, per model and often per deployment or region. When either is exceeded, the provider returns **429** with a `Retry-After` header. A provisioned or reserved deployment changes the numbers, not the shape.
+
+## A provider with limits | Simulated, but the client is real
+
+```run limited.py | A scripted server that enforces a requests-per-second and a tokens-per-second limit, like a provider's per-minute limits on a faster clock. Every request takes 50 ms to answer.
+import asyncio
+import time
+from llmkit import Server, async_client, tokens
+
+class LimitedServer(Server):
+    """Accepts at most rps requests and tps tokens in any rolling second; otherwise 429 with Retry-After."""
+
+    def __init__(self, rps, tps, latency=0.05):
+        super().__init__(["ok"], delay=latency)
+        self.rps, self.tps, self.window, self.rejected = rps, tps, [], 0
+
+    async def handle_async(self, request):
+        import json
+        now = time.monotonic()
+        self.window = [(t, n) for t, n in self.window if now - t < 1.0]
+        body = json.loads(request.content)
+        cost = sum(tokens(m["content"]) for m in body["messages"]) + body.get("max_completion_tokens", 0)
+        if len(self.window) + 1 > self.rps or sum(n for _, n in self.window) + cost > self.tps:
+            self.rejected += 1
+            import httpx
+            return httpx.Response(429, headers={"retry-after": "1"}, json={"error": {"message": "rate limit"}})
+        self.window.append((now, cost))
+        return await super().handle_async(request)
+
+PROMPT = [{"role": "user", "content": "Classify this support ticket: the invoice total is wrong. " * 4}]
+async def one(llm):
+    t = time.perf_counter()
+    try:
+        await llm.chat.completions.create(model="m", messages=PROMPT, max_completion_tokens=50)
+        return time.perf_counter() - t, True
+    except Exception:
+        return time.perf_counter() - t, False
+
+print("tokens per request (prompt + max output):", tokens(PROMPT[0]["content"]) + 50)
+```
+
+## Three strategies, measured | No control, a semaphore, a token bucket
+
+Forty requests arrive at once. The provider allows 10 requests and 1,200 tokens per second. Each strategy runs against a fresh provider.
+
+```run strategies.py | The same burst, three ways. Retries are switched off in the client so that each 429 is visible; the next section turns them back on.
+class TokenBucket:
+    """Spends request and token budget before each call; waits when either bucket is empty."""
+
+    def __init__(self, rps, tps, burst=1):
+        self.rate = {"req": rps, "tok": tps}
+        self.cap = {"req": burst, "tok": tps * burst / rps}       # how much may be spent at once
+        self.level = dict(self.cap)
+        self.t = time.monotonic()
+        self.lock = asyncio.Lock()
+
+    async def take(self, n_tokens):
+        async with self.lock:
+            while True:
+                now = time.monotonic()
+                for k in self.level:
+                    self.level[k] = min(self.cap[k], self.level[k] + (now - self.t) * self.rate[k])
+                self.t = now
+                if self.level["req"] >= 1 and self.level["tok"] >= n_tokens:
+                    self.level["req"] -= 1
+                    self.level["tok"] -= n_tokens
+                    return
+                need = max((1 - self.level["req"]) / self.rate["req"], (n_tokens - self.level["tok"]) / self.rate["tok"], 0.001)
+                await asyncio.sleep(need)
+
+COST = tokens(PROMPT[0]["content"]) + 50
+
+async def run(strategy, n=40):
+    server = LimitedServer(rps=10, tps=1_200)
+    llm = async_client(server, max_retries=0)
+    sem, bucket = asyncio.Semaphore(4), TokenBucket(rps=9, tps=1_100)        # a margin below the limits
+
+    async def task():
+        if strategy == "semaphore":
+            async with sem:
+                return await one(llm)
+        if strategy == "token bucket":
+            await bucket.take(COST)
+        return await one(llm)
+
+    t = time.perf_counter()
+    results = await asyncio.gather(*[task() for _ in range(n)])
+    ok = sum(r[1] for r in results)
+    return f"{strategy:13} ok {ok:2}/{n}  429s {server.rejected:3}  wall {time.perf_counter() - t:4.1f} s"
+
+for s in ("none", "semaphore", "token bucket"):
+    print(asyncio.run(run(s)))
+
+async def burst_test(burst, n=40):
+    server, bucket = LimitedServer(rps=10, tps=1_200), TokenBucket(rps=9, tps=1_100, burst=burst)
+    llm = async_client(server, max_retries=0)
+    async def task():
+        await bucket.take(COST)
+        return await one(llm)
+    await asyncio.gather(*[task() for _ in range(n)])
+    return server.rejected
+print("token bucket that may spend 9 requests at once: 429s =", asyncio.run(burst_test(9)))
+```
+
+With no control, three quarters of the burst is refused in the first fraction of a second. The semaphore does no better here: it limits calls *in flight*, and with answers taking 50 ms, four in flight is still 80 requests per second. A semaphore protects your own resources, not the provider's rate limit. The token bucket meters the rate itself, for requests and tokens, so nothing is refused and the burst finishes in about as long as the limits allow.
+
+The last line is the classic mistake with token buckets: a bucket that may spend nine requests at once, plus the nine it refills during the next second, sends up to eighteen within the provider's rolling second. Keep the burst small, or set the rate low enough that burst plus rate stay under the provider's window.
+
+```trace The token bucket, second by second | Requests sent per 0.25 s in the token-bucket run, against the provider's limit of 10 per second. Recomputed from send times.
+async def send_times(n=40):
+    server = LimitedServer(rps=10, tps=1_200)
+    llm, bucket, stamps = async_client(server, max_retries=0), TokenBucket(rps=9, tps=1_100), []
+    t0 = time.perf_counter()
+    async def task():
+        await bucket.take(COST)
+        stamps.append(time.perf_counter() - t0)
+        await one(llm)
+    await asyncio.gather(*[task() for _ in range(n)])
+    return stamps
+
+stamps = asyncio.run(send_times())
+bins = [sum(1 for s in stamps if i * 0.25 <= s < (i + 1) * 0.25) for i in range(int(max(stamps) / 0.25) + 1)]
+bars = [{"x0": i * 0.25, "x1": (i + 1) * 0.25, "y": b * 4, "tone": "teal"} for i, b in enumerate(bins)]
+print(json.dumps({"kind": "plot", "xlim": [0, len(bins) * 0.25], "ylim": [0, 40], "width": 560, "height": 260, "frames": [{"label": "requests per second (in 0.25 s bins)", "bars": bars, "hlines": [{"y": 10, "tone": "crit", "label": "provider limit 10/s"}], "note": "With a burst of one, the rate stays just under the limit from the first second."}]}))
+```
+
+## Retries make it worse, unless they are polite | Jitter and a ceiling
+
+When 40 clients hit a 429 at the same moment and all retry after exactly one second, the provider sees the same wall again one second later. The SDK's backoff includes random jitter (14.2), and it honours `Retry-After`. That helps a single client; across many processes you also need a shared limiter, because each process's retries are invisible to the others.
+
+```run retries.py | The unbounded burst again, now with the SDK's own retries (max_retries=3). Most requests succeed eventually, but the provider received far more requests than there were tasks.
+async def run_with_retries(n=40):
+    server = LimitedServer(rps=10, tps=1_200)
+    llm = async_client(server, max_retries=3)
+    t = time.perf_counter()
+    results = await asyncio.gather(*[one(llm) for _ in range(n)])
+    return sum(r[1] for r in results), server.rejected, max(r[0] for r in results), time.perf_counter() - t
+
+ok, rejected, slowest, wall = asyncio.run(run_with_retries())
+print(f"ok {ok}/40, 429s {rejected}, requests the provider saw {ok + rejected}, slowest request {slowest:.1f} s, wall {wall:.1f} s")
+```
+
+!trap Retries inside retries: A web framework retries, a queue retries, the SDK retries, and your own wrapper retries. One failed call can become 3 × 3 × 3 = 27 attempts, and during an outage that multiplies load by 27. Choose one layer that retries (usually the SDK, with a small `max_retries`), make the others fail fast, and cap the total time with a deadline.
+
+## Backpressure | What to do when demand exceeds the limit
+
+@json {"kind": "matrix", "title": "When requests arrive faster than the limit allows", "caption": "Pick by request type. Interactive chat cannot wait minutes; a nightly batch can. Most services use all three, by priority.", "cols": ["How it works", "Good for", "Risk"], "rows": ["Queue with a deadline", "Shed low priority", "Degrade"], "cells": [["wait, with a deadline", "short interactive peaks", {"text": "queue grows if it lasts", "tone": "warn"}], ["refuse background work first", "batch jobs, analytics", {"text": "work must be retried later", "tone": "warn"}], ["route to a smaller model", "simple requests", {"text": "quality drops; measure it", "tone": "crit"}]]}
+
+```run backpressure.py | A limiter with priorities and deadlines: interactive requests wait up to 2 s, background requests are shed as soon as the queue is busy.
+async def submit(bucket, priority, deadline, queue_depth):
+    if priority == "background" and queue_depth() > 5:
+        return "shed"
+    try:
+        await asyncio.wait_for(bucket.take(COST), timeout=deadline)
+        return "sent"
+    except asyncio.TimeoutError:
+        return "timeout"
+
+async def mixed(n_interactive=30, n_background=30):
+    bucket, waiting = TokenBucket(rps=9, tps=1_100), [0]
+    async def job(p):
+        waiting[0] += 1
+        r = await submit(bucket, p, 2.0 if p == "interactive" else 10.0, lambda: waiting[0])
+        waiting[0] -= 1
+        return p, r
+    res = await asyncio.gather(*[job("interactive") for _ in range(n_interactive)], *[job("background") for _ in range(n_background)])
+    from collections import Counter
+    return Counter(res)
+
+for (p, r), n in sorted(asyncio.run(mixed()).items()):
+    print(f"{p:12} {r:8} {n}")
+```
+
+@ex A limiter shared by several workers | advanced | 40
+@body In production, several processes call the same deployment, and each one's local token bucket cannot see the others. Simulate three workers in one event loop that each have their own bucket set to the full limit, measure the 429s, then give them one shared bucket and measure again. Finally, make each worker adapt: halve its rate after a 429 and recover slowly after successes (additive increase, multiplicative decrease).
+@req Three workers with private buckets ;; The same workers with one shared bucket ;; An adaptive rate per worker driven by 429s ;; A table of ok, 429s and wall time for the three set-ups
+@hint In a real deployment the shared bucket lives in Redis or in the gateway (14.1). In one process, one `TokenBucket` instance shared by all tasks plays that role.
+@note Private buckets each believe they own the full limit, so together they send three times too much. Sharing the bucket fixes it exactly; adapting to 429s fixes it approximately, without coordination, which is how TCP congestion control works.
+@note The gateway is the natural place for the shared limiter: it sees every application's traffic to a deployment.
+
+```sol shared.py
+class Adaptive:
+    def __init__(self, rps):
+        self.rps, self.max = rps, rps
+    def ok(self):
+        self.rps = min(self.max, self.rps + 0.5)
+    def hit(self):
+        self.rps = max(1.0, self.rps / 2)
+
+async def workers(mode, per_worker=20):
+    server = LimitedServer(rps=10, tps=1_200)
+    llm = async_client(server, max_retries=0)
+    shared = TokenBucket(rps=9, tps=1_100)
+    async def worker():
+        bucket = shared if mode == "shared" else TokenBucket(rps=9, tps=1_100)
+        rate, ok = Adaptive(9), 0
+        for _ in range(per_worker):
+            if mode == "adaptive":
+                await asyncio.sleep(1 / rate.rps)
+            else:
+                await bucket.take(COST)
+            _, success = await one(llm)
+            ok += success
+            rate.ok() if success else rate.hit()
+        return ok
+    t = time.perf_counter()
+    oks = await asyncio.gather(*[worker() for _ in range(3)])
+    return f"{mode:9} ok {sum(oks):2}/60  429s {server.rejected:3}  wall {time.perf_counter() - t:4.1f} s"
+
+for m in ("private", "shared", "adaptive"):
+    print(asyncio.run(workers(m)))
+```
+
+Q: A service sends few requests, each with a 60,000-token document, and gets 429s although its request rate is far below the limit. Why? ;; The provider counts every retry twice ;; *The tokens-per-minute limit is exceeded first ;; Long requests are always rejected by providers ;; The semaphore in the client is set too high => Long prompts consume the token budget long before the request budget. Plan with both limits and estimate tokens per request.
+Q: What does a token bucket add over a semaphore? ;; It makes each single request faster at the provider ;; It removes the need to handle any 429 errors at all ;; *It spends request and token budget before each call ;; It retries the failed calls with exponential backoff => A semaphore bounds calls in flight; a token bucket meters the rate of requests and tokens against the provider's limits, so the client stays under them by construction.
+Q: Why can enabling retries at every layer make an outage worse? ;; Retries disable the provider's own rate limiting rules ;; Each retry is billed at a higher price per token used ;; *Attempts multiply and add load during the failure ;; Retries change the model's output for the same prompt => Three layers with three attempts each turn one call into up to 27. Retry in one layer, with jitter and a deadline, and let the others fail fast.
+Q: Background summarisation and interactive chat share one deployment that is at its limit. What is the best first policy? ;; Treat all requests the same and queue them in arrival order ;; Raise the client's max_retries so that everything succeeds ;; *Shed or delay background work so chat keeps its budget ;; Switch every request to a model that has a higher limit => Interactive requests have tight deadlines; background work can wait. Priorities with shedding protect the user-facing path during peaks.
+
+I: Beginner | What is a 429 and how should a client react? | Too many requests; wait and retry with backoff. => A 429 means the provider's rate limit was exceeded, for requests or tokens. The client should wait, ideally the time in `Retry-After`, then retry with exponential backoff and jitter, and limit total attempts. Better still, it should limit its own rate so that 429s are rare. // **Likely follow-up:** *Does the OpenAI SDK do this?* Yes, two retries by default with Retry-After and jittered backoff.
+I: Intermediate | How do you run many LLM calls concurrently without hitting rate limits? | Async client, shared limiter for requests and tokens, priorities. => I use the async client with a limiter that meters both requests and estimated tokens, set a margin below the provider's limits, and share the limiter across processes through the gateway or a store such as Redis. Requests carry priorities and deadlines, so background work yields to interactive work. I log 429s and limiter waits to size the quota. // **Common wrong answer:** "use asyncio.gather on everything", which turns a batch into a burst of 429s.
+I: Advanced | Your batch job processes 1 million documents overnight and keeps hitting token limits. Options? | Batch API, smaller prompts, more quota, scheduling. => First, the provider's batch API, which has separate, larger limits and a lower price, if the deadline allows hours (1.13). Then cut tokens per request: shorter prompts, cached prefixes, extraction from relevant sections only. Spread the job across the night with a token bucket sized to the TPM, and request more quota or a provisioned deployment if the volume is permanent. // I would also check that max output tokens is not set far above what the answers need, since some providers count it against TPM.
+
+!scenario The Monday morning wall: Every Monday at 09:00 a reporting job and the support assistant share a deployment, and the assistant becomes unusable for twenty minutes: users see errors, then slow answers. The job sends thousands of requests at once and every process retries on its own. // The team moves the job to the batch API, puts a shared limiter in the gateway with priorities, gives the assistant a reserved share of the token budget, and adds an alert on 429 rate per application. The next Monday the report finishes twenty minutes later and nobody notices.
+
+#### 14.4 | 14_engineering | Fallbacks, Circuit Breakers and Model Routing
+@pre 14.2, 14.3
+@lede Every provider has outages, slow hours and regional incidents, and every model has requests it handles badly. A production model layer therefore needs three behaviours: **fallback** to another model when one fails, a **circuit breaker** that stops calling a provider that keeps failing, and **routing** that sends each request to the cheapest model that can handle it. This lesson builds all three around the real client, runs them through a scripted outage, and measures what each one costs and saves.
+@obj Implement a fallback chain with per-attempt timeouts and a total deadline ;; Build a circuit breaker and trace its states through an outage ;; Route requests by difficulty and measure the cost saved ;; Decide which errors should trigger a fallback ;; Explain the quality risks of falling back and how to monitor them
+@take **A fallback chain tries the next model when one fails**, within a total deadline the user can accept. ;; **Fall back on outages, timeouts and overload, not on bad requests**: a 400 will fail on the next model too. ;; **A circuit breaker opens after repeated failures**, skips the broken provider for a while, then lets one probe through. ;; **Without a breaker, every request pays the timeout of the dead provider first.** ;; **Routing sends easy requests to cheap models**, and only the hard ones to the expensive model. ;; **Fallback and routing change quality**: log which model answered, and evaluate every model in the chain. ;; **Prefer a second region or deployment of the same model before a different model**, because it keeps behaviour the same.
+
+## A fallback chain | Try, then try the next
+
+@flow A fallback chain with a breaker | The breaker skips a provider that is known to be down, so a request does not wait for its timeout. | q:Request:with deadline:accent;b:Breaker:closed, open, half-open:warn;p:Primary:main model, region A:violet;s:Secondary:same model, region B:teal;t:Tertiary:other provider:teal;a:Answer:with the model that answered:good;f:Fail:after the deadline:crit | q>b, b>p:closed, b>s:open, p>s:fails, s>t:fails, p>a, s>a, t>a, t>f:fails
+
+```run fallback.py | Three endpoints with scripted behaviour. The primary is down for the first requests; a per-attempt timeout and a total deadline bound the wait.
+import time
+import openai
+from llmkit import Server, client, error
+
+class SlowServer(Server):
+    """Times out (sleeps past the client's timeout) for the first `down` requests, then answers."""
+    def __init__(self, name, down=0, sleep=0.5):
+        super().__init__([f"answer from {name}"])
+        self.down, self.sleep = down, sleep
+    def __call__(self, request):
+        if self.calls < self.down:
+            self.calls += 1
+            time.sleep(self.sleep)
+            return __import__("httpx").Response(503, json={"error": {"message": "overloaded"}})
+        return super().__call__(request)
+
+FALLBACK_ON = (openai.APITimeoutError, openai.APIConnectionError, openai.RateLimitError, openai.InternalServerError)
+
+def call_chain(chain, messages, deadline=1.5):
+    start, tried = time.perf_counter(), []
+    for name, llm in chain:
+        left = deadline - (time.perf_counter() - start)
+        if left <= 0:
+            break
+        try:
+            r = llm.chat.completions.create(model="m", messages=messages, timeout=min(0.3, left))
+            return r.choices[0].message.content, tried + [name], time.perf_counter() - start
+        except FALLBACK_ON as e:
+            tried.append(f"{name}:{type(e).__name__}")
+    return None, tried, time.perf_counter() - start
+
+msg = [{"role": "user", "content": "Hello"}]
+chain = [("primary", client(SlowServer("primary", down=3), max_retries=0)),
+         ("secondary", client(SlowServer("secondary"), max_retries=0)),
+         ("tertiary", client(SlowServer("tertiary"), max_retries=0))]
+for i in range(5):
+    text, tried, took = call_chain(chain, msg)
+    print(f"request {i + 1}: {text!r:28} path={tried}  {took:.2f} s")
+```
+
+The first three requests each wait half a second for the primary to fail before the secondary answers. With a real timeout of 10 to 30 seconds, that wait is paid by every user during an outage, which is what the breaker removes.
+
+## The circuit breaker | Stop calling what is broken
+
+```run breaker.py | Closed: calls pass. After 3 failures in a row: open, calls are skipped for 2 s. Then half-open: one probe; success closes, failure opens again.
+class Breaker:
+    def __init__(self, failures=3, cooldown=2.0):
+        self.state, self.fails, self.failures, self.cooldown, self.opened = "closed", 0, failures, cooldown, 0.0
+        self.log = []
+    def allow(self):
+        if self.state == "open" and time.monotonic() - self.opened >= self.cooldown:
+            self.set("half-open")
+        return self.state != "open"
+    def success(self):
+        self.fails = 0
+        if self.state != "closed":
+            self.set("closed")
+    def failure(self):
+        self.fails += 1
+        if self.state == "half-open" or self.fails >= self.failures:
+            self.opened = time.monotonic()
+            self.set("open")
+    def set(self, s):
+        self.log.append((round(time.monotonic() - T0, 2), self.state, s))
+        self.state = s
+
+def call_with_breakers(chain, breakers, messages):
+    start, tried = time.perf_counter(), []
+    for name, llm in chain:
+        b = breakers[name]
+        if not b.allow():
+            tried.append(f"{name}:skipped")
+            continue
+        try:
+            r = llm.chat.completions.create(model="m", messages=messages, timeout=0.3)
+            b.success()
+            return r.choices[0].message.content, tried + [name], time.perf_counter() - start
+        except FALLBACK_ON:
+            b.failure()
+            tried.append(f"{name}:failed")
+    return None, tried, time.perf_counter() - start
+
+T0 = time.monotonic()
+chain = [("primary", client(SlowServer("primary", down=3), max_retries=0)), ("secondary", client(SlowServer("secondary"), max_retries=0))]
+breakers = {n: Breaker() for n, _ in chain}
+total = 0.0
+for i in range(14):
+    text, tried, took = call_with_breakers(chain, breakers, msg)
+    total += took
+    print(f"t={time.monotonic() - T0:4.2f}s request {i + 1:2}: {breakers['primary'].state:9} {took:.2f} s  {tried}")
+    time.sleep(0.25)
+print("primary breaker transitions:", breakers["primary"].log)
+```
+
+```trace The breaker through the outage | The state of the primary's breaker before each request, recomputed from the run above.
+states = ["closed"]
+for t, a, b in breakers["primary"].log:
+    states.append(b)
+nodes = [{"id": "closed", "x": 90, "y": 70}, {"id": "open", "x": 300, "y": 70}, {"id": "half-open", "x": 195, "y": 190}]
+edges = [["closed", "open", ""], ["open", "half-open", ""], ["half-open", "closed", ""], ["half-open", "open", ""]]
+notes = {"closed": "Calls pass. Failures are counted.", "open": "Calls are skipped: requests go straight to the secondary, without waiting for a timeout.", "half-open": "Cooldown over: one probe request is allowed through."}
+frames = [{"nodes": {s: "accent"}, "labels": {s: f"step {i + 1}"}, "note": notes[s]} for i, s in enumerate(states)]
+print(json.dumps({"kind": "graph", "directed": True, "width": 400, "height": 250, "nodes": nodes, "edges": edges, "frames": frames}))
+```
+
+!trap A breaker per process, an outage for everyone: Each process with its own breaker must discover the outage on its own, paying three timeouts per process. With fifty pods that is 150 slow requests before everyone has adapted. Share breaker state through the gateway or a fast store, or keep the per-process threshold low and the timeout short.
+
+## Routing | The cheapest model that can do the job
+
+A router sends each request to a model chosen by the request: short factual questions to a small model, long reasoning to a large one, code to a code-strong model. The router itself must be cheap: rules, a small classifier, or a cheap model.
+
+```run router.py | A rule-based router over a scripted traffic mix. Prices are illustrative, per million tokens of input and output.
+PRICES = {"small": (0.15, 0.60), "large": (2.50, 10.00)}
+TRAFFIC = [("What are your opening hours?", 20, 40)] * 60 + [("Compare these two contracts and list every difference in liability.", 3_000, 600)] * 15 + [("Reset my password", 10, 60)] * 25
+
+def route(text, n_in):
+    hard = n_in > 1_000 or any(w in text.lower() for w in ("compare", "analyse", "why", "plan"))
+    return "large" if hard else "small"
+
+def cost(model, n_in, n_out):
+    p_in, p_out = PRICES[model]
+    return (n_in * p_in + n_out * p_out) / 1e6
+
+all_large = sum(cost("large", i, o) for _, i, o in TRAFFIC)
+routed = sum(cost(route(t, i), i, o) for t, i, o in TRAFFIC)
+share = sum(route(t, i) == "small" for t, i, _ in TRAFFIC) / len(TRAFFIC)
+print(f"all to large: ${all_large:.4f}   routed: ${routed:.4f}   saving {1 - routed / all_large:.0%}   small model handles {share:.0%} of requests")
+```
+
+Most requests are easy, but the expensive ones dominate the bill, so routing saves less than the share of easy requests suggests. Whether routing is worth it depends on that mix, which is why 11.9 measures cascades and routers on real traffic shapes. The risk is quality: a misrouted hard request gets a weak answer. Log the route of every request and evaluate both paths.
+
+@json {"kind": "matrix", "title": "Which failure should trigger which reaction", "caption": "Fallback is for failures of the provider, not of the request.", "cols": ["Retry same", "Fall back", "Fail fast"], "rows": ["Timeout, connection error", "429 rate limit", "500, 503", "400 bad request", "401, 403", "Content filter refusal"], "cells": [[{"text": "once", "tone": "good"}, {"text": "yes", "tone": "good"}, "-"], [{"text": "after Retry-After", "tone": "good"}, {"text": "yes, if urgent", "tone": "good"}, "-"], [{"text": "once", "tone": "good"}, {"text": "yes", "tone": "good"}, "-"], ["-", {"text": "no: same error", "tone": "crit"}, {"text": "yes", "tone": "good"}], ["-", "-", {"text": "yes, and alert", "tone": "good"}], ["-", {"text": "only by policy", "tone": "warn"}, {"text": "usually", "tone": "good"}]]}
+
+@ex A router with a safety net | intermediate | 35
+@body Combine routing and fallback: route each request to "small" or "large", and if the small model's answer fails a cheap check (empty, too short, or contains "I don't know" for a question that has an answer), escalate the same request to the large model. Measure on a scripted traffic mix how many requests escalate and what the total cost is compared with sending everything to the large model.
+@req A router and a quality check ;; Escalation records both calls and both costs ;; A traffic mix where the small model sometimes fails ;; Total cost and escalation rate compared with all-large
+@hint Script the small model's server with a function that returns "I don't know." for some questions. Charge both calls for escalated requests.
+@note Escalation costs the small call plus the large one, so it only pays when the small model succeeds most of the time. The break-even escalation rate follows from the price ratio.
+@note The check must be cheap and reliable. A length test is weak; a schema or a grounding check (11.5) is better when the task allows one.
+
+```sol cascade.py
+from llmkit import last_user
+
+def small_model(body):
+    q = last_user(body)
+    return "I don't know." if "contract" in q.lower() or "warranty" in q.lower() else f"Short answer to: {q[:30]}"
+
+def large_model(body):
+    return f"Detailed answer to: {last_user(body)[:30]}"
+
+small, large = client([small_model]), client([large_model])
+MIX = [("What are your opening hours?", 20, 40)] * 50 + [("What does the warranty cover?", 30, 80)] * 20 + [("Compare the two contracts.", 3_000, 600)] * 10
+
+def answer(text, n_in, n_out):
+    m = route(text, n_in)
+    llm = small if m == "small" else large
+    out = llm.chat.completions.create(model=m, messages=[{"role": "user", "content": text}]).choices[0].message.content
+    spent = cost(m, n_in, n_out)
+    if m == "small" and ("don't know" in out or len(out) < 10):
+        out = large.chat.completions.create(model="large", messages=[{"role": "user", "content": text}]).choices[0].message.content
+        return out, spent + cost("large", n_in, n_out), True
+    return out, spent, False
+
+results = [answer(*r) for r in MIX]
+escalated = sum(e for _, _, e in results)
+total = sum(c for _, c, _ in results)
+everything_large = sum(cost("large", i, o) for _, i, o in MIX)
+print(f"escalated {escalated}/{len(MIX)}  cost ${total:.4f} vs all-large ${everything_large:.4f}  saving {1 - total / everything_large:.0%}")
+```
+
+Q: Which error should not trigger a fallback to another model? ;; A timeout while waiting for the first byte of the response ;; A 503 because the provider is overloaded at the moment ;; *A 400 because the request has an invalid parameter ;; A 429 rate limit when the request is urgent for the user => A 400 describes the request, so the next model will usually reject it too. Fallback is for failures of the provider: timeouts, overload, outages.
+Q: What does a circuit breaker save during an outage? ;; The cost of the failed requests billed by the provider ;; *The wait that every request would otherwise pay first ;; The retries that the SDK makes on every server error ;; The tokens of the prompt that had already been sent => Once open, the breaker skips the failing provider immediately, so requests go to the fallback without first waiting for a timeout.
+Q: Why prefer a second region of the same model as the first fallback? ;; It is always cheaper than any other model would be ;; It never has an outage at the same time as the first ;; *Its behaviour matches, so prompts and parsers work ;; It does not count against the account's rate limits => The same model in another region keeps outputs, formats and quality the same, so the fallback is invisible to users and downstream code.
+Q: A router sends 85% of requests to a small model, but the bill drops only 16%. What is the likely reason? ;; The small model costs more per token than the large one does ;; *The few hard requests carry most tokens and stay large ;; The router itself uses most of the budget on classification ;; Routing doubles the number of tokens used for every request => Cost follows tokens, not requests. Long, hard requests dominate the bill, so moving the many short requests saves less than their share suggests.
+
+I: Beginner | What is a fallback strategy for LLM calls? | Another model or region when the first fails. => If the primary model times out, is overloaded or errors on the server side, the request is sent to a secondary: ideally the same model in another region, otherwise a different model. Each attempt has a timeout and the whole chain has a deadline, and the response records which model answered. // **Likely follow-up:** *Which errors?* Timeouts, connection errors, 429 and 5xx; not 400 or 401.
+I: Intermediate | Explain a circuit breaker and why LLM services need one. | Closed, open, half-open; stop paying timeouts. => The breaker counts failures for a provider. After a threshold it opens and calls are skipped for a cooldown, so requests go straight to the fallback instead of waiting for a timeout. After the cooldown one probe is allowed (half-open): success closes it, failure opens it again. LLM calls have long timeouts, so without a breaker an outage adds seconds to every request. // State should be shared across instances, or each one rediscovers the outage.
+I: Advanced | How would you implement model routing for cost, and how do you know it does not hurt quality? | Cheap router, logged decisions, evaluation per route. => A rule or small classifier decides per request; a cascade can try the small model first and escalate on a failed check. I log the route and the outcome of every request, evaluate both models on a sample of each route, and watch escalation rate and user feedback per route. If the escalation rate rises, the small model is being asked to do too much. // Savings follow tokens, so I estimate them on the real token distribution before building anything.
+
+!scenario The outage that doubled latency for an hour: A provider's region degrades for an hour. The fallback chain works, and every request succeeds, but each one first waits 30 seconds for the primary's timeout, so users see answers after half a minute and abandon them. // The team lowers the per-attempt timeout to what a healthy response needs at the 99th percentile, adds a circuit breaker with shared state in the gateway, and adds a dashboard of which model answered. In the next incident the breaker opens after a few seconds, and latency rises by only the fallback's difference.

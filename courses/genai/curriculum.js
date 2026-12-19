@@ -1,36 +1,88 @@
 /* ============================================================================
    GENERATIVE AI AND LLMS — CURRICULUM
    ----------------------------------------------------------------------------
-   Where a claim can be checked without a key it is checked: sampling,
-   penalties, token counting and cost arithmetic are run locally on GPT-2
-   logits and on tiktoken, and the printed output beneath a program is what
-   it printed here. Where a number can only come from a provider, the lesson
-   says whose number it is and when it was quoted.
+   M0 how an LLM works | M1-M2 controlling a model | M3-M4 serving, LoRA
+   M5-M6 retrieval | M7 training and alignment | M8-M10 evaluation, metrics,
+   observability | M11-M14 production | M15 beyond text | M16 projects
+   Tracks: interview (I1), practice (P1)
+
+   HOW THE CODE IS VERIFIED
+   New programs run on the environment in .build/genai/README.md. No model
+   runs: tokenizers and configs are real files, the API client is the real
+   openai SDK talking to a scripted server (llmkit, lesson 0.7), and numbers
+   that need a model are either computed from published facts or marked as
+   recorded earlier. Older lessons that measured on GPT-2 logits say so.
+   Where a number can only come from a provider, the lesson says whose
+   number it is and when it was quoted.
    ========================================================================= */
 (function () {
   EC.defineCourse({
     id: "genai",
     title: "Generative AI and LLMs",
     short: "GenAI",
-    blurb: "The controls on a large model and what each one does to the distribution, prompting as an engineering discipline, serving and inference economics, LoRA and QLoRA, retrieval from chunking to GraphRAG, the post-training stack from SFT to GRPO, evaluation and the metrics that judge it, observability, the production failure modes, and voice agents.",
+    blurb: "How a large language model works, from tokens and attention to the model families; the controls on a model and what each does to the distribution; prompting as an engineering discipline; serving and inference economics; LoRA and the PEFT family; retrieval from chunking to GraphRAG; the post-training stack from SFT to GRPO; evaluation, metrics and observability; hallucination, cost and guardrails; operations and voice; production engineering with Azure, OpenAI-compatible and local models; images, audio and video; six enterprise projects; practice tasks and interview questions.",
 
-    trackLabels: { learn: "GenAI and LLMs", practice: "Scenarios", interview: "Interview" },
+    trackLabels: { learn: "GenAI and LLMs", practice: "Practice", interview: "Interview" },
     trackBlurbs: {
-      learn: "The usual treatment, section by section — every parameter demonstrated on real logits, every cost carried through on numbers.",
-      practice: "The GenAI scenario challenges and production situations, answers folded away.",
-      interview: "The Glassdoor banks, the topic bank and the systems notes, answers hidden until you ask."
+      learn: "17 modules from tokens to production systems. New programs run without a model, against real tokenizers, real configs and the real API client with a scripted server.",
+      practice: "Coding tasks, broken programs, architecture cases and a final assessment. Solutions stay folded until you ask.",
+      interview: "Questions on four levels, each with a short answer, the detail, a scenario, the likely follow-up and a common wrong answer."
     },
 
-    published: ["1.1", "1.2", "1.3", "1.4", "1.5", "1.6", "1.7", "1.8", "1.9", "1.10", "1.11", "1.12", "1.13", "1.14", "1.15", "1.16", "2.1", "2.2", "2.3", "2.4", "2.5", "2.6", "2.7", "2.8", "2.9", "2.10", "2.11", "2.12", "2.13", "2.14", "2.15", "2.16", "2.17", "2.18", "2.19", "3.1", "3.2", "3.3", "3.4", "3.5", "3.6", "3.7", "3.8", "3.9", "3.10", "3.11", "3.12", "3.13", "3.14", "4.1", "4.2", "4.3", "4.4", "4.5", "4.6", "4.7", "4.8", "5.1", "5.2", "5.3", "5.4", "5.5", "5.6", "5.7", "5.8", "5.9", "5.10", "5.11", "5.12", "5.13", "6.1", "6.2", "6.3", "6.4", "6.5", "6.6", "6.7", "6.8", "7.1", "7.2", "7.3", "7.4", "7.5", "7.6", "7.7", "7.8", "7.9", "7.10", "7.11", "7.12", "7.13", "7.14", "7.15", "8.1", "8.2", "8.3", "8.4", "8.5", "8.6", "8.7", "8.8", "8.9", "8.10", "8.11", "8.12", "8.13", "9.1", "9.2", "9.3", "9.4", "9.5", "9.6", "9.7", "9.8", "9.9", "9.10", "9.11", "9.12", "9.13", "9.14", "9.15", "9.16", "9.17", "10.1", "10.2", "10.3", "10.4", "10.5", "10.6", "10.7", "10.8", "10.9", "10.10", "10.11", "10.12", "10.13", "10.14", "11.1", "11.2", "11.3", "11.4", "11.5", "11.6", "11.7", "11.8", "11.9", "11.10", "11.11", "11.12", "11.13", "11.14", "11.15", "11.16", "11.17", "12.1", "12.2", "12.3", "12.4", "12.5", "12.6", "12.7", "12.8", "13.1", "13.2", "13.3", "13.4", "13.5", "13.6", "13.7", "13.8", "13.9", "13.10", "13.11", "13.12", "13.13", "13.14", "13.15"],
+    published: ["0.1", "0.2", "0.3", "0.4", "0.5", "0.6", "0.7", "0.8", "0.9", "1.1", "1.2", "1.3", "1.4", "1.5", "1.6", "1.7", "1.8", "1.9", "1.10", "1.11", "1.12", "1.13", "1.14", "1.15", "1.16", "2.1", "2.2", "2.3", "2.4", "2.5", "2.6", "2.7", "2.8", "2.9", "2.10", "2.11", "2.12", "2.13", "2.14", "2.15", "2.16", "2.17", "2.18", "2.19", "3.1", "3.2", "3.3", "3.4", "3.5", "3.6", "3.7", "3.8", "3.9", "3.10", "3.11", "3.12", "3.13", "3.14", "4.1", "4.2", "4.3", "4.4", "4.5", "4.6", "4.7", "4.8", "4.9", "5.1", "5.2", "5.3", "5.4", "5.5", "5.6", "5.7", "5.8", "5.9", "5.10", "5.11", "5.12", "5.13", "6.1", "6.2", "6.3", "6.4", "6.5", "6.6", "6.7", "6.8", "7.1", "7.2", "7.3", "7.4", "7.5", "7.6", "7.7", "7.8", "7.9", "7.10", "7.11", "7.12", "7.13", "7.14", "7.15", "8.1", "8.2", "8.3", "8.4", "8.5", "8.6", "8.7", "8.8", "8.9", "8.10", "8.11", "8.12", "8.13", "9.1", "9.2", "9.3", "9.4", "9.5", "9.6", "9.7", "9.8", "9.9", "9.10", "9.11", "9.12", "9.13", "9.14", "9.15", "9.16", "9.17", "10.1", "10.2", "10.3", "10.4", "10.5", "10.6", "10.7", "10.8", "10.9", "10.10", "10.11", "10.12", "10.13", "10.14", "11.1", "11.2", "11.3", "11.4", "11.5", "11.6", "11.7", "11.8", "11.9", "11.10", "11.11", "11.12", "11.13", "11.14", "11.15", "11.16", "11.17", "12.1", "12.2", "12.3", "12.4", "12.5", "12.6", "12.7", "12.8", "13.1", "13.2", "13.3", "13.4", "13.5", "13.6", "13.7", "13.8", "13.9", "13.10", "13.11", "13.12", "13.13", "13.14", "13.15", "14.1", "14.2", "14.3", "14.4", "14.5", "14.6", "14.7", "14.8", "15.1", "15.2", "15.3", "15.4", "15.5", "16.1", "16.2", "16.3", "16.4", "16.5", "16.6", "i1.1", "i1.2", "i1.3", "i1.4", "p1.1", "p1.2", "p1.3", "p1.4"],
 
     modules: [
 
       /* ================================================================
-  M1 ·  §1–16
+  M0
+         ================================================================ */
+      {
+        id: "foundations",
+        short: "M0",
+        numFrom: 0,
+        dir: "00_foundations",
+        phase: "Phase 0 · How an LLM works",
+        title: "How a Large Language Model Works",
+        blurb: "What a generative model is and how the field got here, tokens and embeddings, attention computed by hand, the transformer in its three shapes, why it replaced recurrent networks, the path of one prompt through the model, the model families and how to choose between open and proprietary ones, and the stages that turn raw text into an assistant. No model is run: real tokenizers and configuration files, numbers you can follow, and a decode loop with scripted scores.",
+        outcome: "You can explain what happens between a prompt and an answer, compute attention and parameter counts by hand, and read a model's configuration to decide whether and where it can run.",
+        lessons: [
+          { id: "0.1", title: "Generative AI: What It Is and How We Got Here", difficulty: "foundation", minutes: 30, tier: "must",
+            summary: "Generative versus discriminative, language as a chain of next-token probabilities, a count-based model built and broken, and seventy years of ideas on one timeline.",
+            keywords: ["generative ai", "language model", "n-gram", "history", "chain rule", "hallucination"] },
+          { id: "0.2", title: "Tokens: How Text Becomes Numbers", difficulty: "foundation", minutes: 35, tier: "must",
+            summary: "Byte-pair encoding from scratch, five real tokenizers on the same texts, tokens per word by language, numbers and code, and the special tokens you did not type.",
+            keywords: ["tokenization", "bpe", "wordpiece", "sentencepiece", "tiktoken", "special tokens"] },
+          { id: "0.3", title: "Embeddings: Meaning as Vectors", difficulty: "foundation", minutes: 30, tier: "must",
+            summary: "One-hot versus dense, the lookup as a matrix product, dot product, cosine and distance, the size of real embedding tables, and three things called an embedding.",
+            keywords: ["embeddings", "vectors", "cosine similarity", "one-hot", "vector space"] },
+          { id: "0.4", title: "Attention, Step by Step", difficulty: "core", minutes: 40, tier: "must",
+            summary: "Queries, keys and values on four tokens by hand, why scores are divided by the square root of d, the causal mask, multi-head attention with its shapes, and the memory of long contexts.",
+            keywords: ["attention", "self-attention", "multi-head", "causal mask", "softmax", "scaled dot product"] },
+          { id: "0.5", title: "The Transformer: Encoder, Decoder and Encoder-Decoder", difficulty: "core", minutes: 40, tier: "must",
+            summary: "One block assembled, attention's blindness to order, sinusoidal and rotary positions, the three shapes of transformer, and parameter counts from the config to the exact published number.",
+            keywords: ["transformer", "encoder", "decoder", "rope", "positional encoding", "parameters"] },
+          { id: "0.6", title: "Why Transformers Replaced RNNs", difficulty: "core", minutes: 30, tier: "must",
+            summary: "Sequential steps, vanishing gradients and the single-vector bottleneck measured, the KV cache as the price, and why state-space and hybrid models bring recurrence back.",
+            keywords: ["rnn", "lstm", "vanishing gradient", "parallelism", "mamba", "state space"] },
+          { id: "0.7", title: "What Happens When an LLM Receives a Prompt", difficulty: "core", minutes: 40, tier: "must",
+            summary: "The request on the wire, the chat template and its tokens, prefill, a decode loop with sampling and stop conditions, finish_reason, and where latency comes from.",
+            keywords: ["inference", "prefill", "decode", "chat template", "kv cache", "finish_reason", "latency"] },
+          { id: "0.8", title: "Model Families: BERT, GPT, T5, LLaMA and the Frontier", difficulty: "core", minutes: 40, tier: "must",
+            summary: "The families and what they were built for, architecture read from real configs, dense versus mixture-of-experts, memory per precision, and open weights versus proprietary APIs.",
+            keywords: ["bert", "gpt", "t5", "llama", "qwen", "mixture of experts", "open source", "proprietary"] },
+          { id: "0.9", title: "The Life of a Model: Pre-training, Fine-tuning, Alignment and Inference", difficulty: "core", minutes: 35, tier: "must",
+            summary: "What each training stage changes, 6·N·D and 2·N, Chinchilla and why models train past it, the data format of each stage, and the levers an engineer can actually pull.",
+            keywords: ["pre-training", "fine-tuning", "rlhf", "chinchilla", "scaling laws", "compute"] }
+        ]
+      },
+
+      /* ================================================================
+  M1
          ================================================================ */
       {
         id: "parameters",
         short: "M1",
+        numFrom: 1,
         dir: "01_parameters",
         phase: "Phase 1 · Controlling a model",
         title: "The Controls on a Model",
@@ -89,11 +141,12 @@
       },
 
       /* ================================================================
-  M2 ·  §1–19
+  M2
          ================================================================ */
       {
         id: "prompting",
         short: "M2",
+        numFrom: 2,
         dir: "02_prompting",
         phase: "Phase 1 · Controlling a model",
         title: "Prompt Engineering",
@@ -142,11 +195,12 @@
       },
 
       /* ================================================================
-  M3 ·  §1–14
+  M3
          ================================================================ */
       {
         id: "inference",
         short: "M3",
+        numFrom: 3,
         dir: "03_inference",
         phase: "Phase 2 · Running a model",
         title: "Serving and Inference",
@@ -185,11 +239,12 @@
       },
 
       /* ================================================================
-  M4 ·  §1–9
+  M4
          ================================================================ */
       {
         id: "finetuning",
         short: "M4",
+        numFrom: 4,
         dir: "04_finetuning",
         phase: "Phase 2 · Running a model",
         title: "Adapting a Model with LoRA",
@@ -211,16 +266,20 @@
           { id: "4.7", title: "One Complete Example", difficulty: "core", minutes: 36, tier: "must",
             summary: "The worked QLoRA run end to end — data, train, test, merge.", keywords: ["worked example", "dataset", "peft", "trl", "merge", "inference"] },
           { id: "4.8", title: "The Settings That Matter", difficulty: "core", minutes: 28, tier: "must",
-            summary: "The handful of hyperparameters worth touching, sensible defaults, and the FAQ.", keywords: ["rank", "alpha", "learning rate", "epochs", "target modules", "faq"] }
+            summary: "The handful of hyperparameters worth touching, sensible defaults, and the FAQ.", keywords: ["rank", "alpha", "learning rate", "epochs", "target modules", "faq"] },
+          { id: "4.9", title: "Beyond LoRA: the PEFT Family, Memory and Serving Many Adapters", difficulty: "advanced", minutes: 40, tier: "should",
+            summary: "Adapters, prefix and prompt tuning, IA³ and DoRA counted from a real config, training memory for full fine-tuning, LoRA and QLoRA, and many adapters on one base.",
+            keywords: ["peft", "dora", "ia3", "prompt tuning", "adapters", "multi-lora"] }
         ]
       },
 
       /* ================================================================
-  M5 ·  §1–13.5
+  M5
          ================================================================ */
       {
         id: "rag",
         short: "M5",
+        numFrom: 5,
         dir: "05_rag",
         phase: "Phase 3 · Giving it something to read",
         title: "Retrieval-Augmented Generation",
@@ -257,11 +316,12 @@
       },
 
       /* ================================================================
-  M6 ·  §14–22
+  M6
          ================================================================ */
       {
         id: "rag_production",
         short: "M6",
+        numFrom: 6,
         dir: "06_rag_production",
         phase: "Phase 3 · Giving it something to read",
         title: "Retrieval in Production",
@@ -288,11 +348,12 @@
       },
 
       /* ================================================================
-  M7 ·  §0–14
+  M7
          ================================================================ */
       {
         id: "alignment",
         short: "M7",
+        numFrom: 7,
         dir: "07_alignment",
         phase: "Phase 4 · How it learnt to answer",
         title: "Training and Alignment",
@@ -333,11 +394,12 @@
       },
 
       /* ================================================================
-  M8 ·
+  M8
          ================================================================ */
       {
         id: "evaluation",
         short: "M8",
+        numFrom: 8,
         dir: "08_evaluation",
         phase: "Phase 5 · Knowing whether it works",
         title: "Evaluating Models and Applications",
@@ -374,11 +436,12 @@
       },
 
       /* ================================================================
-  M9 ·  §1–18
+  M9
          ================================================================ */
       {
         id: "metrics",
         short: "M9",
+        numFrom: 9,
         dir: "09_metrics",
         phase: "Phase 5 · Knowing whether it works",
         title: "Metrics and the Judge",
@@ -423,11 +486,12 @@
       },
 
       /* ================================================================
-  M10 ·  §1–15
+  M10
          ================================================================ */
       {
         id: "observability",
         short: "M10",
+        numFrom: 10,
         dir: "10_observability",
         phase: "Phase 5 · Knowing whether it works",
         title: "Observability and Tracing",
@@ -471,6 +535,7 @@
       {
         id: "failure_modes",
         short: "M11",
+        numFrom: 11,
         dir: "11_failure_modes",
         phase: "Phase 6 · Production",
         title: "Hallucination, Cost and Guardrails",
@@ -520,6 +585,7 @@
       {
         id: "model_ops",
         short: "M12",
+        numFrom: 12,
         dir: "12_model_ops",
         phase: "Phase 6 · Production",
         title: "Prompt, Eval and Model Operations",
@@ -546,11 +612,12 @@
       },
 
       /* ================================================================
-  M13 ·  §1–16
+  M13
          ================================================================ */
       {
         id: "voice",
         short: "M13",
+        numFrom: 13,
         dir: "13_voice",
         phase: "Phase 6 · Production",
         title: "Voice Agents and Real Time",
@@ -587,6 +654,167 @@
             summary: "ASR, LLM and TTS priced per minute of conversation, carried through.", keywords: ["cost", "per minute", "asr", "tts", "tokens", "call"] },
           { id: "13.15", title: "Telephony, In-Car and On-Device", difficulty: "core", minutes: 26, tier: "should",
             summary: "The deployment targets that change the constraints, and the pitfalls list.", keywords: ["telephony", "sip", "in-car", "on-device", "codec", "pitfalls"] }
+        ]
+      },
+
+      /* ================================================================
+  M14
+         ================================================================ */
+      {
+        id: "engineering",
+        short: "M14",
+        numFrom: 14,
+        dir: "14_engineering",
+        phase: "Phase 6 · Production",
+        title: "Production LLM Engineering",
+        blurb: "The engineering around the model call: the reference architecture of an enterprise application, one client for OpenAI, Azure OpenAI and local servers, concurrency and rate limits, fallbacks, circuit breakers and routing, caching and deduplication, personal data and governance, testing without a model, and the incidents that recur in production. Every program uses the real openai SDK against a scripted server, so retries, errors, streaming and Azure paths behave as they do in production.",
+        outcome: "You can design, build and operate the layers around an LLM call, and find the cause of a production incident from its symptoms.",
+        lessons: [
+          { id: "14.1", title: "The Architecture of an Enterprise LLM Application", difficulty: "core", minutes: 40, tier: "must",
+            summary: "Gateway, guards, permission-aware retrieval, model layer, output checks and tracing, each built as a small function, and one request followed through all of them.",
+            keywords: ["architecture", "gateway", "guardrails", "enterprise", "system design"] },
+          { id: "14.2", title: "One Client for Every Provider: OpenAI, Azure OpenAI and Local Models", difficulty: "core", minutes: 40, tier: "must",
+            summary: "What goes over the wire for OpenAI, Azure (classic and v1), vLLM and Ollama, a provider layer chosen by configuration, typed errors and the SDK's retry rules.",
+            keywords: ["azure openai", "openai", "vllm", "ollama", "openai-compatible", "errors"] },
+          { id: "14.3", title: "Concurrency, Rate Limits and Backpressure", difficulty: "advanced", minutes: 45, tier: "must",
+            summary: "A simulated provider with request and token limits against the real async client: no control, a semaphore, a token bucket, retries, and priorities when demand exceeds capacity.",
+            keywords: ["rate limit", "429", "asyncio", "token bucket", "backpressure", "concurrency"] },
+          { id: "14.4", title: "Fallbacks, Circuit Breakers and Model Routing", difficulty: "advanced", minutes: 40, tier: "must",
+            summary: "A fallback chain with deadlines, a circuit breaker traced through an outage, a cost router, and the errors that should and should not trigger each.",
+            keywords: ["fallback", "circuit breaker", "routing", "cascade", "reliability"] },
+          { id: "14.5", title: "Caching, Batching and Deduplication", difficulty: "core", minutes: 35, tier: "must",
+            summary: "Exact caches and their keys, semantic caches and their false hits, coalescing of identical requests, and when prompt caching or the batch API is the better tool.",
+            keywords: ["caching", "semantic cache", "coalescing", "batch api", "cost"] },
+          { id: "14.6", title: "Protecting Personal Data: Redaction, Pseudonymisation and Governance", difficulty: "advanced", minutes: 40, tier: "must",
+            summary: "Detection with checksums, reversible pseudonymisation around the model call, logs that leak, and governance rules for providers, regions and retention.",
+            keywords: ["pii", "privacy", "pseudonymisation", "redaction", "governance", "gdpr"] },
+          { id: "14.7", title: "Testing an LLM Application Without a Model", difficulty: "core", minutes: 35, tier: "must",
+            summary: "The test pyramid: unit tests, contract tests with a scripted server for every failure, golden tests for prompts, and where evaluation with a real model belongs.",
+            keywords: ["testing", "contract tests", "golden tests", "ci", "mocking"] },
+          { id: "14.8", title: "When Production Breaks: Ten Incidents and How to Find Them", difficulty: "advanced", minutes: 40, tier: "must",
+            summary: "Ten recurring failures with their signals, three reproduced with a scripted server, and the triage order that finds most causes in minutes.",
+            keywords: ["incidents", "troubleshooting", "debugging", "monitoring", "runbook"] }
+        ]
+      },
+
+      /* ================================================================
+  M15
+         ================================================================ */
+      {
+        id: "multimodal",
+        short: "M15",
+        numFrom: 15,
+        dir: "15_multimodal",
+        phase: "Phase 7 · Beyond text",
+        title: "Images, Audio, Video and What Comes Next",
+        blurb: "Diffusion run with the real sampler on a distribution whose noise predictor is known exactly, text-to-image pipelines and their costs, speech recognition, synthesis and audio tokens from a spectrogram computed by hand, vision-language models and video with documented token rules, and the architectures and trends that have held up, each with a computation instead of a forecast.",
+        outcome: "You can explain how images, audio and video are generated and understood, estimate their cost, and judge a new model or technique with a fixed set of questions.",
+        lessons: [
+          { id: "15.1", title: "Diffusion: How Images Are Generated from Noise", difficulty: "core", minutes: 40, tier: "must",
+            summary: "The forward process, the noise-prediction objective, DDPM sampling from pure noise to data, classifier-free guidance measured, and fewer steps.",
+            keywords: ["diffusion", "ddpm", "score", "guidance", "image generation"] },
+          { id: "15.2", title: "Text-to-Image Systems: Latents, Text Encoders and the Pipeline", difficulty: "core", minutes: 35, tier: "should",
+            summary: "Text encoder, denoiser and decoder; latent compression; cross-attention; cost from steps and resolution; safety, provenance and evaluation of images.",
+            keywords: ["stable diffusion", "latent diffusion", "cross-attention", "clip", "text-to-image"] },
+          { id: "15.3", title: "Speech and Audio: Recognition, Synthesis and Audio Tokens", difficulty: "core", minutes: 35, tier: "should",
+            summary: "A log-mel spectrogram from scratch, Whisper-style recognition and its failures, neural codec tokens, and cascaded versus native audio models.",
+            keywords: ["speech recognition", "whisper", "tts", "spectrogram", "audio tokens"] },
+          { id: "15.4", title: "Vision-Language Models and Video", difficulty: "core", minutes: 35, tier: "should",
+            summary: "Images as patch tokens, a documented tiling rule for image cost, video budgets, video generation with space-time patches, and where VLMs fail.",
+            keywords: ["vision language model", "vlm", "patches", "video", "multimodal"] },
+          { id: "15.5", title: "Where the Field Is Going: Architectures and Trends", difficulty: "advanced", minutes: 35, tier: "should",
+            summary: "Test-time compute and majority voting computed, mixture-of-experts routing balance, long context, small models, hybrids, agents and tool protocols, and five questions for any new thing.",
+            keywords: ["trends", "reasoning models", "mixture of experts", "test-time compute", "agents", "mcp"] }
+        ]
+      },
+
+      /* ================================================================
+  M16
+         ================================================================ */
+      {
+        id: "projects",
+        short: "M16",
+        numFrom: 16,
+        dir: "16_projects",
+        phase: "Phase 8 · Enterprise projects",
+        title: "Six Enterprise Projects",
+        blurb: "Six complete systems from regulated and high-volume industries: complaint handling at a bank, clinical summaries with checked citations, a logistics agent that takes actions, catalogue enrichment and search for a retailer, a support assistant with escalation, and permission-aware knowledge search. Each has requirements, architecture, implementation, failure cases, evaluation and operations, and every program runs against a scripted server.",
+        outcome: "You can design and explain an LLM system for a real business problem: what the model decides, what code decides, what people decide, and how you know it works.",
+        lessons: [
+          { id: "16.1", title: "Project: Complaint Handling at a Bank", difficulty: "advanced", minutes: 60, tier: "must",
+            summary: "Pseudonymised extraction, validation against the text, deadlines in code, review queues for urgent and uncertain cases, and an evaluation that reports missed urgent complaints first.",
+            keywords: ["banking", "extraction", "compliance", "pii", "human review"] },
+          { id: "16.2", title: "Project: A Clinical Summary That Cites Its Sources", difficulty: "advanced", minutes: 60, tier: "must",
+            summary: "Per-sentence citations to numbered note lines, doses and drug names checked by code, completeness checks, and a clinician's sign-off.",
+            keywords: ["healthcare", "summarisation", "citations", "faithfulness", "verification"] },
+          { id: "16.3", title: "Project: A Shipment Exception Agent", difficulty: "advanced", minutes: 60, tier: "must",
+            summary: "Tools that enforce limits, idempotent actions, proposals above a cost threshold, a step budget, an injected instruction that fails, and trajectory evaluation.",
+            keywords: ["logistics", "agents", "tool calling", "idempotency", "prompt injection"] },
+          { id: "16.4", title: "Project: Catalogue Enrichment and Product Search for a Retailer", difficulty: "advanced", minutes: 60, tier: "must",
+            summary: "Attributes with allowed values and evidence, the cost of a 200,000-product job, resumable batches, and hybrid search with filters.",
+            keywords: ["retail", "e-commerce", "enrichment", "batch", "hybrid search"] },
+          { id: "16.5", title: "Project: A Customer Support Assistant with Retrieval and Escalation", difficulty: "advanced", minutes: 60, tier: "must",
+            summary: "Hybrid retrieval, answers that must be grounded and relevant, rules for escalation, a two-stage evaluation, and feedback that becomes articles and tests.",
+            keywords: ["customer support", "rag", "escalation", "groundedness", "feedback"] },
+          { id: "16.6", title: "Project: Permission-Aware Enterprise Knowledge Search", difficulty: "expert", minutes: 60, tier: "must",
+            summary: "Access lists from ingestion to prompt, deduplication that keeps the authoritative copy, recency, revocation, and an audit with a minimal-rights user.",
+            keywords: ["knowledge management", "enterprise search", "permissions", "acl", "deduplication"] }
+        ]
+      },
+
+      /* ================================================================
+  P1
+         ================================================================ */
+      {
+        id: "genai_practice",
+        short: "P1",
+        track: "practice", numPrefix: "P",
+        dir: "01_genai_practice",
+        phase: "Practice · Build, debug, design",
+        title: "Practice and Final Assessment",
+        blurb: "Eight coding tasks with checks, eight broken programs, five architecture cases for a whiteboard, and 24 questions over the whole course. Solutions are folded away, and all of their code was executed.",
+        outcome: "You can build common GenAI components quickly, find the usual bugs by their symptoms, and lead a design discussion.",
+        lessons: [
+          { id: "p1.1", title: "Build It: Eight Tasks from the Coding Round", difficulty: "advanced", minutes: 60, tier: "must",
+            summary: "Sampling, token budgets, validated extraction, bounded concurrency, hybrid retrieval, resilient calls and PII guards, each with a check and an executed solution.",
+            keywords: ["coding", "exercises", "sampling", "retrieval", "reliability"] },
+          { id: "p1.2", title: "Debug It: Eight Broken Programs", difficulty: "advanced", minutes: 50, tier: "must",
+            summary: "Cut-off JSON, wrong token estimates, unnormalised vectors, leaking caches, double charges, endless agents, permission leaks and Monday bursts: code, symptom, cause, repair, test.",
+            keywords: ["debugging", "finish_reason", "cache", "idempotency", "permissions"] },
+          { id: "p1.3", title: "Design It: Five Architecture Cases", difficulty: "expert", minutes: 60, tier: "should",
+            summary: "An enterprise policy assistant, contract extraction at scale, an on-call agent, a bank's voice line, and an LLM platform for twelve teams.",
+            keywords: ["system design", "architecture", "case study", "platform"] },
+          { id: "p1.4", title: "Final Assessment: 24 Questions", difficulty: "core", minutes: 40, tier: "must",
+            summary: "One question for each important idea, from tokens to incidents, with the lesson to repeat for each one.",
+            keywords: ["assessment", "quiz", "review"] }
+        ]
+      },
+
+      /* ================================================================
+  I1
+         ================================================================ */
+      {
+        id: "iv_genai",
+        short: "I1",
+        track: "interview", numPrefix: "I",
+        dir: "01_iv_genai",
+        phase: "Interview · Question bank",
+        title: "GenAI and LLM Interview",
+        blurb: "40 questions on four levels, from tokens and sampling to system design and incident diagnosis. Each answer starts with the short version you would say aloud, then the detail, code with its real output or a diagram where it helps, a scenario, the likely follow-up and a common wrong answer.",
+        outcome: "You can explain the mechanisms behind LLM systems, defend a design with numbers, and recognise answers that sound good and are wrong.",
+        lessons: [
+          { id: "i1.1", title: "Beginner: What the Parts Are", difficulty: "foundation", minutes: 40, tier: "must",
+            summary: "10 questions: LLMs, tokens, embeddings, training stages, sampling, context windows, prompting, RAG, hallucination, open versus proprietary models.",
+            keywords: ["interview", "beginner", "tokens", "rag", "hallucination"] },
+          { id: "i1.2", title: "Intermediate: How It Works Inside", difficulty: "core", minutes: 45, tier: "must",
+            summary: "10 questions: the transformer, attention mathematically, transformers versus RNNs, a prompt's path, LoRA and QLoRA, context limits, structured output, evaluation, retrieval design, quantisation.",
+            keywords: ["interview", "intermediate", "transformer", "attention", "lora"] },
+          { id: "i1.3", title: "Advanced: Production Mechanisms", difficulty: "advanced", minutes: 50, tier: "must",
+            summary: "10 questions: hallucination in production, latency, RLHF versus DPO versus GRPO, the KV cache, prompt injection, cost, judge bias, reliability, compression, multimodal inputs.",
+            keywords: ["interview", "advanced", "latency", "kv cache", "rlhf"] },
+          { id: "i1.4", title: "Expert: Design and Diagnosis", difficulty: "expert", minutes: 55, tier: "must",
+            summary: "10 questions: enterprise design, RAG at scale with permissions, quality and cost incidents, migrations, fine-tune versus RAG, multi-tenant adapters, healthcare guardrails, agent safety, build versus buy.",
+            keywords: ["interview", "expert", "system design", "incident", "cost"] }
         ]
       }
     ]

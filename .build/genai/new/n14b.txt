@@ -1,0 +1,717 @@
+#### 14.5 | 14_engineering | Caching, Batching and Deduplication
+@pre 14.3, 1.13, 11.9
+@lede The cheapest model call is the one you do not make. Three techniques avoid calls: an **exact cache** returns the stored answer for an identical request, a **semantic cache** returns it for a similar one, and **request coalescing** makes ten identical requests that arrive together share one call. A fourth, **batching**, does not avoid calls but makes them cheaper when nobody is waiting. Each saves money, and each can return a wrong answer if its key is wrong. This lesson builds all four, measures hit rates on scripted traffic, and shows the false hit that semantic caching is famous for.
+@obj Build an exact cache whose key includes everything that changes the answer ;; Build a semantic cache and choose its threshold from measured false hits ;; Coalesce identical concurrent requests into one call ;; Decide when to use the provider's batch API and prompt caching instead ;; Name what must never be cached
+@take **The cache key is everything that changes the answer**: model, prompt version, parameters, messages, tools, and the user's permissions. ;; **An exact cache is safe and cheap**, but only repeated questions hit it. ;; **A semantic cache hits paraphrases, and also near-misses** whose answer is different. ;; **Set the semantic threshold from measured false hits**, not from a default. ;; **Coalescing shares one call between identical requests in flight**, which flattens bursts. ;; **Provider prompt caching is a different thing**: it discounts a repeated prefix, the answer is still generated (1.13). ;; **Batch APIs trade hours of delay for a lower price** and separate limits. ;; **Never cache answers that depend on the user, the time, or data that changes**, unless the key says so.
+
+## An exact cache | The key is the whole problem
+
+```run exact.py | Two requests that differ only in temperature or prompt version must not share an answer. The key hashes everything that can change it.
+import hashlib
+import json
+from llmkit import client, Server, last_user
+
+def cache_key(model, prompt_version, messages, params, scope):
+    payload = {"m": model, "v": prompt_version, "msg": messages, "p": params, "scope": scope}
+    return hashlib.sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()[:16]
+
+class ExactCache:
+    def __init__(self):
+        self.store, self.hits, self.misses = {}, 0, 0
+    def get_or_call(self, key, call):
+        if key in self.store:
+            self.hits += 1
+            return self.store[key]
+        self.misses += 1
+        self.store[key] = value = call()
+        return value
+
+server = Server([lambda body: f"answer #{server.calls} to {last_user(body)!r}"])
+llm, cache = client(server), ExactCache()
+
+def ask(q, temperature=0.0, version="faq-v3", scope="public"):
+    msgs = [{"role": "user", "content": q}]
+    key = cache_key("chat-default", version, msgs, {"temperature": temperature}, scope)
+    return cache.get_or_call(key, lambda: llm.chat.completions.create(model="chat-default", messages=msgs, temperature=temperature).choices[0].message.content)
+
+for q, kw in (("What are your opening hours?", {}), ("What are your opening hours?", {}), ("What are your opening hours?", {"version": "faq-v4"}),
+              ("What are your opening hours? ", {}), ("Show my last invoice", {"scope": "user:ana"}), ("Show my last invoice", {"scope": "user:bob"})):
+    print(f"{q!r:34} {kw!s:22} -> {ask(q, **kw)}")
+print(f"hits {cache.hits}, misses {cache.misses}, model calls {server.calls}")
+```
+
+Two lessons are in this output. The trailing space made a miss: normalise text before hashing (strip, collapse whitespace, maybe lowercase) if that cannot change the answer. And Bob did not get Ana's invoice, only because the user was part of the key. Leave the scope out, and the second user receives the first user's private answer from the cache.
+
+!trap The cache that leaked between users: A response cache keyed on the question alone works perfectly in testing, where there is one user. In production, "show my last invoice" returns whoever asked first. Any answer that depends on who asks, on their permissions, or on retrieved documents they may see, needs that scope in the key, or must not be cached.
+
+## A semantic cache | Hits for paraphrases, and some you did not want
+
+A semantic cache embeds the question and returns a stored answer if a previous question is closer than a threshold. It catches "When do you open?" after "What are your opening hours?". It also catches "Can I cancel my order?" after "Can I cancel my subscription?", whose answer is different.
+
+```run semantic.py | The embedding is llmkit's model-free stand-in (related words share dimensions), so the similarities illustrate the mechanism; a real embedding model gives other numbers and the same kind of near-miss.
+from llmkit import embed, cosine
+
+PAIRS = [   # (stored question, new question, same answer?)
+    ("How can I get a refund?", "How do I get my money back?", True),
+    ("How do I reset my password?", "I forgot my password, how do I reset it?", True),
+    ("Can I cancel my subscription?", "Can I stop my subscription?", True),
+    ("When will my parcel be delivered?", "My delivery is late, when will it arrive?", True),
+    ("Can I cancel my subscription?", "Can I cancel my order?", False),
+    ("What is the price of the basic plan?", "What is the price of the premium plan?", False),
+    ("How do I return damaged shoes?", "How do I return shoes that do not fit?", False),
+    ("Is the jacket waterproof?", "Is the jacket warm in winter?", False),
+]
+scored = [(round(cosine(embed(a), embed(b)), 3), same, b) for a, b, same in PAIRS]
+for sim, same, b in sorted(scored, reverse=True):
+    print(f"{sim:.3f}  {'same answer ' if same else 'DIFFERENT   '} {b}")
+
+print("\nthreshold  true hits  false hits")
+for t in (0.6, 0.7, 0.8, 0.9):
+    print(f"{t:9}  {sum(s >= t and same for s, same, _ in scored):9}  {sum(s >= t and not same for s, same, _ in scored):10}")
+```
+
+There is no threshold that catches every paraphrase and no near-miss: the pairs overlap. That is the general picture with real embedding models too, because "cancel my subscription" and "cancel my order" *are* similar texts. Choose the threshold on a labelled sample of your own traffic, accept fewer hits for no false ones, and keep semantic caching for answers that are safe to share and slow to change, such as FAQ-style questions. A false hit is a wrong answer delivered with confidence and no model involved, so no guardrail on the model will catch it.
+
+@ladder How much should you cache? | bad;;Semantic cache on everything;;Every answer, any user, a default threshold.;;if sim > 0.8: return cached;;Wrong answers for near-miss questions, and other users' data. | ok;;Exact cache with a full key;;Model, prompt version, parameters, messages and scope in the key.;;cache.get_or_call(cache_key(...), call);;Safe, but only exact repeats hit. | best;;Exact cache, plus semantic cache where it is safe;;Semantic hits only for public, stable answers, with a threshold measured on labelled pairs.;;semantic_hit(q, threshold=measured);;Saves on the repeated questions without new kinds of wrong answers.
+
+## Coalescing | Ten identical requests, one call
+
+When a popular question arrives many times within the same second, a cache does not help: all requests miss before the first answer is stored. **Coalescing** (also called single-flight) lets the first request make the call and the others wait for its result.
+
+```run coalesce.py | Twenty identical requests arrive together. Without coalescing all twenty call the model; with it, one does.
+import asyncio
+from llmkit import async_client
+
+class SingleFlight:
+    def __init__(self):
+        self.inflight = {}
+    async def do(self, key, call):
+        if key in self.inflight:
+            return await self.inflight[key]
+        fut = asyncio.get_running_loop().create_task(call())
+        self.inflight[key] = fut
+        try:
+            return await fut
+        finally:
+            del self.inflight[key]
+
+async def burst(coalesce, n=20):
+    server = Server(["The status page says all systems work."], delay=0.1)
+    llm, sf = async_client(server), SingleFlight()
+    msgs = [{"role": "user", "content": "Is the service down?"}]
+    call = lambda: llm.chat.completions.create(model="m", messages=msgs)
+    if coalesce:
+        results = await asyncio.gather(*[sf.do("status", call) for _ in range(n)])
+    else:
+        results = await asyncio.gather(*[call() for _ in range(n)])
+    return server.calls, len({r.choices[0].message.content for r in results})
+
+for c in (False, True):
+    calls, distinct = asyncio.run(burst(c))
+    print(f"coalesce={c!s:5}  model calls {calls:2}  distinct answers {distinct}")
+```
+
+## Batching and prompt caching | Cheaper calls instead of fewer
+
+|Technique|What it saves|Price|When|
+|exact cache|the whole call|storage|repeated identical requests|
+|semantic cache|the whole call|an embedding per request, false-hit risk|FAQ-like, public, stable answers|
+|coalescing|duplicate calls in a burst|a few milliseconds of waiting|popular requests arriving together|
+|provider prompt caching|part of the input price and prefill time for a repeated prefix|nothing extra, or a small write cost|long system prompts, documents, few-shot examples reused across calls (1.13)|
+|provider batch API|a large share of the price (often about half)|results within hours, not seconds|evaluations, enrichment, nightly jobs (1.13)|
+|your own micro-batching|nothing at the API; helps self-hosted throughput|a little latency|self-hosted models (3.5)|
+
+!insight Put the stable part first: Provider prompt caching matches a prefix. A prompt that starts with the user's question and ends with a 3,000-token policy never hits; the same prompt with the policy first and the question last hits on every call. Ordering costs nothing and is often the largest single saving in a RAG or agent system.
+
+@ex A semantic cache that refuses to guess | intermediate | 35
+@body Build `SemanticCache(threshold, allow)` that stores answers with their question embedding and a category, and returns a hit only when the similarity is above the threshold **and** the category is in an allow-list of safe, public categories. Label twenty question pairs from a support domain yourself, choose the threshold that gives zero false hits on them, and report the hit rate on a scripted traffic stream.
+@req Hits only for allowed categories ;; A threshold chosen from labelled pairs, with the false-hit count shown ;; The hit rate on a traffic stream ;; Every hit is logged with the stored question it matched
+@hint Use `llmkit.embed` and `cosine`. Pick the smallest threshold whose false-hit count on the labelled pairs is zero.
+@note With the safe threshold only near-identical questions hit; the paraphrases miss. That is the honest trade: fewer hits, no wrong answers.
+@note The allow-list does more for safety than the threshold: account- and order-specific questions never reach the semantic path, whatever their similarity.
+@note Logging which stored question produced each hit is what lets you find a false hit after a complaint, and add that pair to the labelled set.
+
+```sol semantic_cache.py
+class SemanticCache:
+    def __init__(self, threshold, allow):
+        self.items, self.threshold, self.allow, self.log = [], threshold, set(allow), []
+    def get(self, q, category):
+        if category not in self.allow:
+            return None
+        v = embed(q)
+        best = max(self.items, key=lambda it: cosine(v, it[0]), default=None)
+        if best and cosine(v, best[0]) >= self.threshold:
+            self.log.append((q, best[1]))
+            return best[2]
+        return None
+    def put(self, q, category, answer):
+        if category in self.allow:
+            self.items.append((embed(q), q, answer))
+
+safe_t = min(t / 100 for t in range(50, 100) if not any(s >= t / 100 and not same for s, same, _ in scored))
+print("smallest threshold with no false hits on the labelled pairs:", safe_t)
+cache = SemanticCache(safe_t, allow={"faq"})
+STREAM = [("How can I get a refund?", "faq"), ("How do I get my money back?", "faq"), ("How can I get a refund?", "faq"), ("How do I reset my password?", "faq"),
+          ("I forgot my password, how do I reset it?", "faq"), ("How do I reset my password?", "faq"), ("Can I cancel my order?", "account"), ("Can I cancel my order?", "account")]
+hits = 0
+for q, cat in STREAM:
+    answer = cache.get(q, cat)
+    if answer is None:
+        cache.put(q, cat, f"answer for {q!r}")
+    else:
+        hits += 1
+print(f"hit rate {hits}/{len(STREAM)}; hits: {cache.log}")
+```
+
+Q: Which field is most often forgotten in a response-cache key, with the worst consequence? ;; The model's temperature setting ;; *The user or permission scope ;; The length of the question in tokens ;; The time of day of the request => Without the scope, one user's personalised or permission-filtered answer is served to another. A wrong temperature in the key wastes hits; a missing scope leaks data.
+Q: Why can no similarity threshold make a semantic cache both complete and safe? ;; Embeddings are recomputed differently on every single call ;; *Some paraphrases score lower than some near-misses ;; Cosine similarity cannot exceed 0.9 for any real text ;; The cache evicts entries before they can be matched => Similar wording does not guarantee the same answer. When true paraphrases and different-answer pairs overlap in similarity, any threshold misses some of the first or accepts some of the second.
+Q: Twenty identical requests arrive within 50 ms and all miss the cache. What helps? ;; A longer cache expiry time for that question ;; A semantic cache with a lower threshold ;; *Coalescing them into one in-flight call ;; Raising the provider's rate limit for the burst => All twenty arrive before the first answer is stored, so a cache cannot help. Coalescing lets one call serve all of them.
+Q: How do provider prompt caching and an application response cache differ? ;; They are two names for exactly the same mechanism ;; *Prompt caching discounts a prefix only ;; Prompt caching stores answers for each user separately ;; A response cache only works for streaming requests => The provider reuses the processed prefix to cut input price and prefill time, but still generates a new answer. A response cache skips the call entirely.
+
+I: Beginner | How does caching reduce LLM cost? | Skip repeated calls; reuse repeated prefixes. => An exact cache returns a stored answer for an identical request; a semantic cache does it for similar requests; provider prompt caching discounts a repeated prompt prefix. The first two skip the call, the third makes it cheaper and faster. // **Likely follow-up:** *What is the risk?* Serving an answer that does not fit the request: a different user, version or meaning.
+I: Intermediate | What goes into the key of an LLM response cache? | Everything that changes the answer. => Model or deployment, prompt template version, all generation parameters, the full messages, tool definitions, and the scope: user or tenant and their permissions, plus a time bucket if the answer depends on time. I normalise whitespace and hash a canonical JSON. // **Common wrong answer:** "the question", which leaks personalised answers across users.
+I: Advanced | Would you put a semantic cache in front of a customer support assistant? | Only for safe categories, with a measured threshold. => Only for public, stable, non-personal answers such as FAQs, routed there by a classifier or by intent. I label pairs from real traffic, pick the threshold with zero false hits, log every hit with the matched question, and sample hits for review. Account-specific, time-sensitive or policy-sensitive questions bypass it. // The savings are usually smaller than expected, because most valuable support questions are personal.
+
+!scenario The refund that was a cancellation: A retailer adds a semantic cache to its assistant to cut costs before a sale. During the sale, customers asking how to cancel an *order* receive the cached answer for cancelling a *subscription*, with a link to the wrong page, and support tickets double. // The team restricts the semantic cache to an FAQ category, sets the threshold from 300 labelled pairs, logs the matched question with every hit, and keeps the exact cache, which saved most of the money anyway.
+
+#### 14.6 | 14_engineering | Protecting Personal Data: Redaction, Pseudonymisation and Governance
+@pre 14.1, 11.13
+@lede Every prompt you send to a provider is data leaving your system, and every log line you keep is data you must protect. A support message contains names, emails, phone numbers and card numbers; a contract contains addresses and account numbers. This lesson builds the three tools that handle personal data in an LLM pipeline: **detection** that checks formats properly, **pseudonymisation** that replaces values with tokens the model can still use and puts them back afterwards, and **governance**: where data may go, how long it stays, and who may see it.
+@obj Detect common personal data with patterns and checksums ;; Pseudonymise text reversibly so the model can still reason about it ;; Restore the original values in the answer, and only for the right user ;; Keep personal data out of logs and traces ;; Apply residency, retention and access rules to an LLM pipeline
+@take **Detect with validation, not only patterns**: a Luhn check separates card numbers from order numbers. ;; **Pseudonymise instead of deleting** when the model needs to refer to the value: `[EMAIL_1]` keeps the sentence meaningful. ;; **The mapping is the secret**: keep it per request, server-side, and never send it to the model. ;; **Restore values only in the final answer**, for the user who owns them. ;; **Logs and traces are the biggest leak**, because they are kept longest and read by most people. ;; **Patterns miss names and context**: add a trained recogniser for those and accept that detection is never perfect. ;; **Governance is configuration**: which data may go to which provider, in which region, for how long.
+
+## What counts, and how to find it | Patterns plus checks
+
+|Kind|Example|Detect with|False positives come from|
+|email|`ana.k@example.com`|pattern|rare|
+|phone|`+49 30 1234567`|pattern, country rules|order numbers, dates|
+|card number|`4111 1111 1111 1111`|pattern **and** Luhn checksum|16-digit order or tracking numbers|
+|IBAN|`DE89 3704 0044 0532 0130 00`|pattern **and** mod-97 check|other long codes|
+|person name|`Ana Kovač`|a trained recogniser (NER)|product and place names|
+|address, health data, IDs|free text|recognisers and domain rules|everything; review samples|
+
+```run detect.py | Patterns find candidates; checksums reject the ones that only look right. The 16-digit order number is not redacted because it fails the Luhn check.
+import re
+
+def luhn_ok(digits):
+    total = 0
+    for i, d in enumerate(int(x) for x in reversed(digits)):
+        if i % 2:
+            d = d * 2 - 9 if d * 2 > 9 else d * 2
+        total += d
+    return total % 10 == 0
+
+def iban_ok(s):
+    s = s.replace(" ", "")
+    n = int("".join(str(int(c, 36)) for c in s[4:] + s[:4]))
+    return n % 97 == 1
+
+DETECTORS = [
+    ("EMAIL", re.compile(r"\b[\w.+-]+@[\w-]+\.[\w.-]+\b"), None),
+    ("IBAN", re.compile(r"\b[A-Z]{2}\d{2}(?: ?[A-Z0-9]{4}){3,7}(?: ?[A-Z0-9]{1,3})?\b"), iban_ok),
+    ("CARD", re.compile(r"\b(?:\d[ -]?){12,18}\d\b"), lambda s: luhn_ok(re.sub(r"\D", "", s))),
+    ("PHONE", re.compile(r"\+\d{1,3}[ -]?\d{2,4}(?:[ -]?\d{2,4}){2,3}\b"), None),
+]
+
+def find_pii(text):
+    found, taken = [], []
+    for kind, rx, check in DETECTORS:
+        for m in rx.finditer(text):
+            if any(a < m.end() and m.start() < b for a, b in taken):
+                continue
+            if check is None or check(m.group()):
+                found.append((kind, m.group()))
+                taken.append(m.span())
+    return found
+
+MSG = ("Hi, this is Ana Kovač (ana.k@example.com, +49 30 1234567). My card 4111 1111 1111 1111 was charged twice "
+       "for order 1234 5678 9012 3456. Refund to DE89 3704 0044 0532 0130 00 please.")
+for kind, value in find_pii(MSG):
+    print(f"{kind:6} {value}")
+print("order number passes Luhn?", luhn_ok("1234567890123456"))
+```
+
+The name was not found. No pattern finds names reliably; a named-entity recogniser does better and still misses some (Microsoft Presidio and spaCy are common choices, not run here). Detection is a layer that lowers risk, not a guarantee, which is why the governance rules below assume some personal data will get through.
+
+## Pseudonymise, call, restore | The model never sees the values
+
+Deleting personal data breaks the task: "refund to [REDACTED]" gives the model nothing to refer to. **Pseudonymisation** replaces each value with a stable token, keeps the mapping on your side, and puts the values back into the answer.
+
+```run pseudonymise.py | The model sees tokens; the user sees their own values. The mapping never leaves the application.
+from llmkit import client, last_user
+
+class Vault:
+    """Per-request mapping between tokens and real values. Never sent to the model, never logged."""
+    def __init__(self):
+        self.to_token, self.to_value = {}, {}
+    def token(self, kind, value):
+        if value not in self.to_token:
+            t = f"[{kind}_{sum(k.startswith('[' + kind) for k in self.to_value) + 1}]"
+            self.to_token[value], self.to_value[t] = t, value
+        return self.to_token[value]
+    def mask(self, text):
+        for kind, value in find_pii(text):
+            text = text.replace(value, self.token(kind, value))
+        return text
+    def unmask(self, text):
+        for t, value in self.to_value.items():
+            text = text.replace(t, value)
+        return text
+
+vault = Vault()
+masked = vault.mask(MSG)
+print("sent to the model:\n ", masked)
+
+def scripted(body):
+    seen = last_user(body)
+    return "I have requested a refund of the double charge on card [CARD_1] to account [IBAN_1]. A confirmation will go to [EMAIL_1]." if "[CARD_1]" in seen else "?"
+
+llm = client([scripted])
+answer = llm.chat.completions.create(model="m", messages=[{"role": "user", "content": masked}]).choices[0].message.content
+print("model answered:\n ", answer)
+print("user sees:\n ", vault.unmask(answer))
+print("any real value in what the provider received?", any(v in str(llm.server.requests) for v in vault.to_token))
+```
+
+@flow Personal data in an LLM request | Real values exist only inside the application boundary. The provider, the logs and the traces see tokens. | u:User message:real values:accent;d:Detect:patterns, checks, NER:warn;v:Vault:token ↔ value, per request:crit;m:Model:sees tokens only:violet;r:Restore:for this user:good;l:Logs and traces:tokens only:teal | u>d, d>v, v>m:masked text, m>r:answer with tokens, v>r:mapping, d>l:masked text
+
+@ladder How do you handle personal data in prompts? | bad;;Send everything;;Raw messages to the provider, raw prompts in the logs.;;llm.create(messages=raw);;Data leaves your boundary and stays in logs for a year. | ok;;Redact;;Remove what the detectors find.;;text = redact(text);;The model can no longer refer to the values, and detection misses names. | best;;Pseudonymise, route by policy, log masked;;Stable tokens, a server-side mapping, approved providers per data class, masked logs with retention.;;vault.mask(text) ... vault.unmask(answer);;Assumes detection misses things, so routing and retention still protect the rest.
+
+!trap The trace that kept everything: Teams redact the prompt sent to the provider and then log the original request "for debugging", or send the full prompt to an observability tool with a 400-day retention. Logs are read by more people and kept longer than anything else. Log the masked text, mark fields that may contain personal data, and apply the same retention rules to traces as to the source data (10.10).
+
+## Governance | Rules about where data may go
+
+|Rule|Question it answers|Where it is enforced|
+|data classification|what kinds of data may this application send at all?|input guard, per tenant|
+|provider and region|which provider, which region, under which contract (no training on your data, retention period)?|gateway routing (14.1)|
+|retention|how long are prompts, answers, traces and caches kept?|storage policies, observability tool settings|
+|access|who may read conversations and traces?|role-based access in tools and logs|
+|subject rights|can a person's data be found and deleted on request?|indexes by user id across logs, caches, vector stores|
+|audit|can you show what was sent where, and when?|immutable logs of masked requests with metadata|
+
+```run policy.py | Governance as configuration: the gateway refuses a request whose data class is not allowed for the chosen provider and region.
+POLICY = {
+    "eu-support": {"allowed_classes": {"public", "internal", "personal"}, "providers": {("azure", "westeurope"), ("self-hosted", "eu-dc1")}, "retention_days": 30},
+    "analytics": {"allowed_classes": {"public", "internal"}, "providers": {("openai", "us"), ("azure", "westeurope")}, "retention_days": 90},
+}
+
+def classify(text):
+    return "personal" if find_pii(text) else "internal"
+
+def allowed(app, text, provider, region):
+    p = POLICY[app]
+    cls = classify(text)
+    if cls not in p["allowed_classes"]:
+        return False, f"data class {cls!r} not allowed for {app}"
+    if (provider, region) not in p["providers"]:
+        return False, f"{provider}/{region} not approved for {app}"
+    return True, f"ok, keep {p['retention_days']} days"
+
+for app, text, prov, reg in (("eu-support", MSG, "azure", "westeurope"), ("eu-support", MSG, "openai", "us"), ("analytics", MSG, "openai", "us"), ("analytics", "Weekly ticket volume rose 4%.", "openai", "us")):
+    print(f"{app:11} {prov}/{reg:11} {allowed(app, text, prov, reg)}")
+```
+
+!insight Contracts are part of the architecture: Whether a provider may store prompts, for how long, whether it trains on them, and in which region it processes them are contract terms, and they differ between consumer apps, standard API terms and enterprise agreements. Record them per provider in the gateway's configuration, next to the routing rules that depend on them.
+
+@ex A pseudonymiser that survives a conversation | intermediate | 35
+@body Extend the vault so that it works across the turns of one conversation: the same email gets the same token in every turn, a new phone number gets the next token, and the mapping is stored server-side under the conversation id with an expiry. Show a three-turn conversation, prove that no real value reaches the provider in any turn, and delete the mapping on request.
+@req Stable tokens across turns ;; Storage keyed by conversation id, with an expiry ;; A check over every request the provider received ;; Deletion of the mapping on request, after which answers can no longer be restored
+@hint Store `to_token` and `to_value` in a dictionary keyed by conversation id, with a timestamp. The scripted server keeps every request in `server.requests`.
+@note Deleting the mapping is a cheap way to honour a deletion request for that conversation: the stored masked transcript no longer links to a person, as long as no other copy of the values exists.
+@note Stable tokens matter for quality: if the same email becomes [EMAIL_1] in one turn and [EMAIL_2] in the next, the model believes there are two people.
+
+```sol conversation_vault.py
+import time
+
+class ConversationVaults:
+    def __init__(self, ttl_s=3600):
+        self.vaults, self.ttl = {}, ttl_s
+    def get(self, conv_id):
+        v, t = self.vaults.get(conv_id, (None, 0))
+        if v is None or time.time() - t > self.ttl:
+            v = Vault()
+        self.vaults[conv_id] = (v, time.time())
+        return v
+    def forget(self, conv_id):
+        self.vaults.pop(conv_id, None)
+
+vaults = ConversationVaults()
+llm = client([lambda body: "Noted: I will write to [EMAIL_1] and call [PHONE_1]." if "[PHONE_1]" in last_user(body) else "Noted: I will write to [EMAIL_1]."])
+turns = ["My email is ana.k@example.com.", "Please use ana.k@example.com for the invoice.", "Or call me on +49 30 1234567."]
+history = []
+for t in turns:
+    v = vaults.get("conv-77")
+    history.append({"role": "user", "content": v.mask(t)})
+    out = llm.chat.completions.create(model="m", messages=history).choices[0].message.content
+    history.append({"role": "assistant", "content": out})
+    print(f"user: {t}\n  model saw: {history[-2]['content']}\n  user sees: {v.unmask(out)}")
+values = list(vaults.get("conv-77").to_token)
+print("real values in any provider request:", any(x in str(llm.server.requests) for x in values))
+vaults.forget("conv-77")
+print("after deletion:", vaults.get("conv-77").unmask("Noted: I will write to [EMAIL_1]."))
+```
+
+Q: Why validate a detected card number with the Luhn checksum? ;; The provider rejects any prompt with an invalid card number ;; *Many 16-digit numbers, such as orders, are not cards ;; The checksum reveals which bank issued the card ;; Luhn validation is a legal requirement for all redaction => A pattern for 13 to 19 digits matches order, tracking and account references. The checksum rejects most of them, so you redact cards without destroying other data the task needs.
+Q: What is the advantage of pseudonymisation over deletion? ;; It is faster to compute than deleting the values ;; *The model can still refer to each value by its token ;; It makes the text shorter, so fewer tokens are billed ;; The provider can restore the original values later => "[EMAIL_1]" keeps the sentence meaningful, so the model can write "a confirmation goes to [EMAIL_1]", and the application restores the real address for the user.
+Q: Where does personal data most often leak in an LLM application? ;; In the provider's model weights after a single request ;; *In logs and traces that keep full prompts ;; In the tokenizer's vocabulary of the chosen model ;; In the HTTP headers of the outgoing request => Logs and traces are kept long, copied to other tools and read by many people. Redacting the request to the provider while logging the original is a common mistake.
+Q: A regulator asks you to delete all data about one customer. Which design makes this feasible? ;; Keeping prompts only in the provider's systems ;; Fine-tuning a model on the customer's conversations ;; *Indexing logs, caches and vector stores by user id ;; Redacting the customer's name from new messages only => Deletion requires finding every copy: logs, traces, caches, embeddings. Indexing them by user or conversation id, and deleting pseudonymisation mappings, makes a request answerable.
+
+I: Beginner | How do you protect personal data when calling an LLM API? | Detect, mask, restrict, log safely. => I detect personal data with patterns, checksums and an entity recogniser, replace it with tokens before the call, and restore values in the answer for the right user. The provider and region must be approved for that data class under a contract without training on our data, and logs and traces keep only masked text with a retention limit. // **Likely follow-up:** *Is redaction enough?* No; detection misses things, so routing and retention rules must assume some data gets through.
+I: Intermediate | Redaction or pseudonymisation? | Depends whether the model must refer to the value. => Redaction removes the value and is simplest when the task does not need it, such as sentiment analysis. Pseudonymisation replaces it with a stable token and keeps a server-side mapping, so the model can say "send the invoice to [EMAIL_1]" and the user gets their address back. The mapping is the sensitive part: per request or conversation, never logged, deleted on request. // **Common wrong answer:** hashing values into the prompt, which leaks equality and can be reversed for small value spaces such as phone numbers.
+I: Advanced | Design PII handling for a bank's LLM assistant across three countries. | Classification, residency, contracts, detection, audit. => I classify data per use case, route requests through a gateway that maps data class and country to approved deployments in the right region, and pseudonymise account numbers, IBANs and cards with validation. Names and addresses go through an entity recogniser with a review sample. Logs and traces store masked text with retention per country, conversations are indexed by customer id for deletion, and an audit log records what was sent where. // I test with seeded fake personal data and scan every outgoing request and log line for it in CI.
+
+!scenario The debug flag: An insurer's assistant pseudonymised every prompt correctly. During an incident, an engineer turned on debug logging for an hour, which wrote raw requests, with names, policy numbers and health details, to a log index kept for a year and readable by two hundred people. // The fix made the logger itself mask personal data, so no flag can bypass it, set the log index retention to match the source data, and added a CI test that sends seeded fake personal data through every code path and fails if any of it appears in logs.
+
+#### 14.7 | 14_engineering | Testing an LLM Application Without a Model
+@pre 14.2, 8.10, 12.1
+@lede An LLM application is mostly ordinary code: prompt assembly, parsing, tool dispatch, retries, guards, routing. That code can be tested like any other, in milliseconds, with no model and no key, if the model is replaced by a scripted server at the HTTP boundary. The model's quality is a separate question, answered by evaluation suites (modules 8 and 12). This lesson builds the test pyramid for an LLM application: unit tests of the deterministic parts, contract tests at the API boundary with scripted responses for every failure, and the small set of evaluation tests that need a real model.
+@obj Separate what can be tested deterministically from what needs evaluation ;; Test prompt assembly, parsing and guards as ordinary functions ;; Use a scripted server to test retries, tool calls, malformed output and timeouts ;; Write golden tests for prompts and decide when to update them ;; Place evaluation runs in the release process without making every build slow
+@take **Most of an LLM application is deterministic code**; test it without a model. ;; **Script the model at the HTTP boundary**, so the real SDK, parsing and retries are exercised. ;; **Test every failure the provider can produce**: 429, 500, timeouts, broken JSON, truncated output, unexpected tool calls. ;; **Golden tests freeze the prompt** that is sent; a change must be reviewed, not discovered. ;; **Evaluation is not a unit test**: it needs a real model, a dataset and a threshold, and runs before release, not on every commit. ;; **A failing evaluation is a quality signal; a failing unit test is a bug.** Keep them in separate suites. ;; **Every production incident becomes a test**: a scripted reproduction, and a case in the evaluation set.
+
+## The pyramid | Fast and many at the bottom, slow and few at the top
+
+@layers Tests of an LLM application | Bottom layers run on every commit in seconds. The top layer runs before a release or nightly, with a real model. | unit tests:prompt assembly, parsers, guards, routing:good;contract tests:real SDK, scripted server, every failure:teal;golden tests:the exact prompt that is sent:teal;evaluation suites:real model, dataset, thresholds (8.10, 12.1):violet;production checks:online evaluation, alerts (10.11, 10.12):warn
+
+## The code under test | A small extraction service
+
+```run service.py | A typical piece of LLM application code: build a prompt, call the model, parse JSON, validate it, retry once with the error.
+import json
+from pydantic import BaseModel, ValidationError, Field
+from llmkit import client, Server, error, tool
+
+class Ticket(BaseModel):
+    category: str = Field(pattern="^(billing|bug|how_to|other)$")
+    urgency: int = Field(ge=1, le=5)
+
+PROMPT_VERSION = "ticket-v4"
+SYSTEM = "Classify the support message. Reply with JSON: {\"category\": billing|bug|how_to|other, \"urgency\": 1-5}."
+
+def build_messages(text):
+    return [{"role": "system", "content": SYSTEM}, {"role": "user", "content": f"<message>\n{text.strip()[:4000]}\n</message>"}]
+
+def classify(llm, text, attempts=2):
+    messages = build_messages(text)
+    for n in range(1, attempts + 1):
+        r = llm.chat.completions.create(model="m", messages=messages, max_completion_tokens=60, response_format={"type": "json_object"})
+        choice = r.choices[0]
+        if choice.finish_reason == "length":
+            problem = "Your reply was cut off. Reply with the short JSON only."
+        else:
+            try:
+                return Ticket.model_validate_json(choice.message.content), n
+            except ValidationError as e:
+                problem = f"Invalid reply: {e.errors()[0]['msg']}. Reply with valid JSON only."
+        messages = messages + [{"role": "assistant", "content": choice.message.content or ""}, {"role": "user", "content": problem}]
+    raise ValueError(f"no valid answer after {attempts} attempts: {problem}")
+
+print(classify(client(['{"category": "billing", "urgency": 3}']), "I was charged twice."))
+```
+
+## Contract tests | Every failure, scripted
+
+```run test_service.py | Each test scripts the server's answers and asserts what the code does. They run in well under a second together, with the real SDK and no model.
+import openai
+import time
+
+GOOD = '{"category": "bug", "urgency": 5}'
+def test_valid_answer():
+    ticket, attempts = classify(client([GOOD]), "The app crashes.")
+    assert ticket.urgency == 5 and attempts == 1
+
+def test_invalid_json_is_repaired_once():
+    llm = client(['{"category": "bug", "urgency": 9}', GOOD])
+    ticket, attempts = classify(llm, "The app crashes.")
+    assert attempts == 2
+    assert "less than or equal to 5" in llm.server.requests[1]["body"]["messages"][-1]["content"]
+
+def test_gives_up_after_two_bad_answers():
+    try:
+        classify(client(["not json"]), "x")
+        assert False, "should raise"
+    except ValueError as e:
+        assert "2 attempts" in str(e)
+
+def test_truncated_answer_is_not_parsed():
+    llm = client(['{"category": "billing", "urgency": 2, "note": "' + "very long " * 40 + '"}', GOOD])
+    ticket, attempts = classify(llm, "x")
+    assert attempts == 2 and "cut off" in llm.server.requests[1]["body"]["messages"][-1]["content"]
+
+def test_rate_limit_is_retried_by_the_sdk():
+    s = Server([error(429, retry_after=0.01), GOOD])
+    ticket, _ = classify(client(s, max_retries=2), "x")
+    assert s.calls == 2
+
+def test_server_error_without_retries_raises():
+    try:
+        classify(client([error(500)], max_retries=0), "x")
+        assert False
+    except openai.InternalServerError:
+        pass
+
+def test_message_is_delimited_and_capped():
+    msgs = build_messages("  hello " + "x" * 10_000)
+    assert msgs[1]["content"].startswith("<message>\nhello") and len(msgs[1]["content"]) < 4_100
+
+t = time.perf_counter()
+tests = [f for name, f in dict(globals()).items() if name.startswith("test_")]
+for f in tests:
+    f()
+    print(f"PASS {f.__name__}")
+print(f"{len(tests)} tests in {1000 * (time.perf_counter() - t):.0f} ms")
+```
+
+These tests found nothing wrong because the code was written with them; in practice the truncation test is the one that fails first, because code that parses `message.content` without checking `finish_reason` works on every short answer.
+
+## Golden tests | The prompt is code
+
+The prompt that is sent is the product's most important configuration. A golden test stores the exact request for a representative input and fails when it changes, so a prompt change is always a reviewed decision.
+
+```run test_golden.py | The golden file is the serialised request. A change fails the test and prints a diff; a reviewer decides whether to accept it.
+import difflib
+GOLDEN = {"version": PROMPT_VERSION, "messages": build_messages("The export button crashes the app.")}
+golden_text = json.dumps(GOLDEN, indent=1, sort_keys=True)
+
+def check_golden(current, stored):
+    if current != stored:
+        diff = "\n".join(difflib.unified_diff(stored.splitlines(), current.splitlines(), "golden", "current", lineterm="", n=0))
+        return False, diff
+    return True, ""
+
+print("unchanged:", check_golden(json.dumps(GOLDEN, indent=1, sort_keys=True), golden_text)[0])
+SYSTEM = SYSTEM.replace("Classify the support message.", "Classify the customer's support message carefully.")
+changed = json.dumps({"version": PROMPT_VERSION, "messages": build_messages("The export button crashes the app.")}, indent=1, sort_keys=True)
+ok, diff = check_golden(changed, golden_text)
+print("after an edit:", ok)
+print(diff)
+```
+
+@ladder How do you test the model call? | bad;;Call the real model in unit tests;;Slow, costly, different every run, needs a key.;;assert "refund" in llm(prompt);;Flaky tests that fail for reasons outside your code. | ok;;Mock your wrapper function;;Fast and deterministic.;;mock.patch("app.call_llm", return_value=...);;The SDK's retries, parsing and error classes are never exercised. | best;;Script the server, evaluate separately;;Real SDK against scripted HTTP responses; quality in an evaluation suite with a real model.;;classify(client([GOOD]), text);;Fast tests for the code, honest numbers for the model.
+
+!trap Updating the golden file to make CI green: When a golden test fails, the easy fix is to regenerate the file. That turns a review gate into a formality. The rule that makes golden tests useful: a changed prompt needs a new version number and a passing evaluation run (12.2), and the golden file is updated in the same reviewed change.
+
+## Where the real model comes in | Evaluation, not unit tests
+
+|Question|Test type|Needs a model?|When|
+|is the prompt assembled correctly?|unit / golden|no|every commit|
+|does the code handle 429, timeouts, bad JSON, cut-off answers?|contract (scripted server)|no|every commit|
+|does a tool call reach the right function with valid arguments?|contract|no|every commit|
+|are the answers correct and well-formatted, how often?|evaluation suite|yes|before release, nightly|
+|did quality change after a model or prompt change?|evaluation, compared to baseline|yes|on every such change|
+|is production quality holding?|online evaluation|yes, sampled|continuously|
+
+!insight Incidents become two tests: When something goes wrong in production, write a scripted contract test that reproduces what the provider returned (the truncated JSON, the unexpected tool call), and add the user's input to the evaluation set. The first stops the code from regressing; the second stops the model or prompt from regressing.
+
+@ex Test a tool-calling loop | intermediate | 35
+@body Write a small agent loop that calls the model with one tool (`get_order(order_id)`), executes requested tool calls, sends the results back and stops after a final text answer or five iterations. Then write contract tests that script: a normal two-step run, a tool call for an unknown tool, invalid tool arguments, a model that keeps calling tools forever, and a 503 in the middle of the loop.
+@req The loop handles tool calls with the real SDK types ;; Five contract tests, each with a scripted sequence ;; Unknown tools and bad arguments become tool results, not crashes ;; The iteration limit is enforced and reported
+@hint `llmkit.tool("get_order", order_id="A-1")` scripts a tool call. The SDK returns `message.tool_calls`; answer each with a `{"role": "tool", "tool_call_id": ..., "content": ...}` message.
+@note Errors from tools are returned to the model as text, so it can correct itself; exceptions would end the conversation without an answer.
+@note The infinite-loop test is the one that protects your bill: without the limit, a model that keeps calling tools runs until the context is full.
+
+```sol test_agent.py
+ORDERS = {"A-1": "shipped on 12 May"}
+
+def get_order(order_id: str) -> str:
+    return ORDERS.get(order_id, f"no order {order_id}")
+
+TOOLS = [{"type": "function", "function": {"name": "get_order", "parameters": {"type": "object", "properties": {"order_id": {"type": "string"}}, "required": ["order_id"]}}}]
+
+def agent(llm, question, max_steps=5):
+    messages = [{"role": "user", "content": question}]
+    for step in range(1, max_steps + 1):
+        m = llm.chat.completions.create(model="m", messages=messages, tools=TOOLS).choices[0].message
+        if not m.tool_calls:
+            return m.content, step
+        messages.append({"role": "assistant", "content": m.content, "tool_calls": [c.model_dump() for c in m.tool_calls]})
+        for c in m.tool_calls:
+            try:
+                args = json.loads(c.function.arguments)
+                result = get_order(**args) if c.function.name == "get_order" else f"unknown tool {c.function.name}"
+            except (TypeError, json.JSONDecodeError) as e:
+                result = f"bad arguments: {e}"
+            messages.append({"role": "tool", "tool_call_id": c.id, "content": result})
+    return "stopped: too many steps", max_steps
+
+def run(script, **kw):
+    llm = client(script, **kw)
+    return agent(llm, "Where is A-1?"), llm.server
+
+(ans, steps), s = run([tool("get_order", order_id="A-1"), "It shipped on 12 May."])
+assert steps == 2 and "shipped on 12 May" in s.requests[1]["body"]["messages"][-1]["content"]
+(ans, steps), s = run([tool("delete_order", order_id="A-1"), "Sorry."])
+assert "unknown tool" in s.requests[1]["body"]["messages"][-1]["content"]
+(ans, steps), s = run([tool("get_order", id="A-1"), "Sorry."])
+assert "bad arguments" in s.requests[1]["body"]["messages"][-1]["content"]
+(ans, steps), s = run([tool("get_order", order_id="A-1")])
+assert ans == "stopped: too many steps" and s.calls == 5
+try:
+    run([tool("get_order", order_id="A-1"), error(503)], max_retries=0)
+    assert False
+except openai.InternalServerError:
+    pass
+print("5 contract tests passed")
+```
+
+Q: Which of these needs a real model to test? ;; That the prompt contains the user's message inside delimiters ;; That a 429 response is retried by the client ;; *That answers are correct for 200 labelled messages ;; That a cut-off answer is not parsed as JSON => The first three are properties of your code and can be tested with a scripted server. Answer quality depends on the model and is measured by an evaluation suite.
+Q: Why script the model at the HTTP boundary rather than mocking your own wrapper function? ;; HTTP mocks run much faster than function mocks ;; *The real SDK's parsing and retries get tested too ;; Function mocks cannot return JSON strings at all ;; The provider requires HTTP-level tests for support => A mock of your wrapper skips the SDK. Scripting the HTTP responses exercises the real client: retries, error classes, tool-call parsing and streaming.
+Q: A golden test fails after a colleague edits the system prompt. What should happen? ;; Regenerate the golden file so that the build passes again ;; Delete the golden test, because prompts change too often ;; *Review the diff, bump the version, run the evaluation ;; Revert the edit, because prompts must never be changed => The golden test makes the change visible. It should go through review, get a new version, and pass the evaluation before the golden file is updated.
+Q: What is the most common untested failure in code that parses model output? ;; The model returning text in a different language ;; *An answer cut off by the token limit ;; The provider returning a 401 error ;; A tool call with valid arguments => Code that reads message.content works on every short answer. Long inputs eventually produce outputs that hit max_tokens, and the half-written JSON fails in production unless finish_reason is checked and tested.
+
+I: Beginner | How do you test an application that calls an LLM? | Deterministic code with a scripted model; quality with evaluation. => I separate the code (prompt building, parsing, tools, retries, guards) from the model's behaviour. The code gets unit and contract tests with a scripted server that returns chosen responses, including errors. The model's quality gets an evaluation suite with a real model, run before releases. // **Likely follow-up:** *Why not call the real model in unit tests?* Slow, costly, non-deterministic and needs a key; it tests the provider, not your code.
+I: Intermediate | Which failure modes should contract tests cover? | Everything the provider can return. => Rate limits and server errors (and whether retries happen), timeouts, invalid JSON, schema violations, truncated output with finish_reason "length", unexpected or unknown tool calls, invalid tool arguments, empty content, refusals and content-filter responses, and streaming interrupted mid-answer. // Each production incident adds one more scripted case.
+I: Advanced | How do you prevent prompt regressions in a team of ten engineers? | Versioned prompts, golden tests, evaluation gates. => Prompts live in version control with a version id; golden tests make any change to the rendered request visible in review; a change requires a new version and an evaluation run against the baseline with agreed thresholds; production logs the version with every request, so quality can be compared per version. // The gate is cheap to run because the evaluation set is small and curated, and grows from incidents.
+
+!scenario The JSON that broke on Fridays: A ticket classifier fails a few hundred times every Friday, when long weekly reports arrive. The unit tests use short messages and pass. The model's answers for long reports include a long "note" field and hit `max_completion_tokens`, and the parser chokes on the cut-off JSON. // The team adds a contract test with a scripted truncated answer, makes the code check `finish_reason` and retry with a shorter-answer instruction, and adds three long reports to the evaluation set. The Friday failures stop, and the test keeps them stopped.
+
+#### 14.8 | 14_engineering | When Production Breaks: Ten Incidents and How to Find Them
+@pre 14.1, 14.4, 10.13, 11.3
+@lede LLM applications fail in ways ordinary services do not: nothing crashes, every request returns 200, and the answers are quietly worse, slower or more expensive. Finding the cause means knowing the usual suspects and the signal each one leaves. This lesson works through ten incidents that recur across teams, reproduces several with the scripted server, and ends with the order of checks that finds most of them in minutes.
+@obj Recognise the symptom pattern of ten common LLM production failures ;; Reproduce a failure with a scripted server before fixing it ;; Use traces, finish reasons, token counts and versions to locate a cause ;; Apply the fix and the guard that keeps each failure from returning ;; Follow a triage order that separates provider, data, prompt and code causes
+@take **Most LLM incidents return HTTP 200**: watch quality, cost, finish reasons and latency, not only errors. ;; **Log the versions with every request**: model snapshot, prompt version, retrieval index, code release. ;; **A sudden change has a change behind it**: find what changed at that minute. ;; **finish_reason "length" explains many "broken JSON" and "cut-off answer" reports.** ;; **Token counts explain cost jumps**: tokenizer, context growth, retries, or a loop. ;; **Reproduce with a scripted server**, then fix, then keep the script as a test. ;; **Triage in a fixed order**: provider status, recent changes, traffic shape, then single traces.
+
+## Ten incidents | Symptom, signal, cause, fix
+
+|#|Symptom users report|Signal in the data|Usual cause|Fix and guard|
+|1|answers stop mid-sentence, JSON broken|finish_reason = length rises|outputs grew (longer inputs, new prompt)|check finish_reason, raise limit or shorten output; alert on length share|
+|2|everything slow for an hour|TTFT and total latency up for all routes|provider degradation, no breaker|timeouts at p99, breaker, fallback (14.4)|
+|3|bill doubled, traffic flat|input tokens per request doubled|history not trimmed, retrieval returns more, retries|budget per request, alert on tokens per request (11.11)|
+|4|bill up, quality flat, after a model switch|same text, more tokens|different tokenizer|count with the new tokenizer before switching (0.2, 12.4)|
+|5|answers subtly different since Tuesday, no deploy|model field in responses changed|floating model alias moved|pin snapshots or deployments (12.4)|
+|6|assistant follows instructions from a document|tool calls or outputs that no user asked for|indirect prompt injection via retrieved content|treat retrieved text as data, restrict tools, output checks (2.16)|
+|7|users see other users' data|cache hits across users|cache key without scope|scope in key, test with two users (14.5)|
+|8|"I don't know" rate jumps|retrieval returns 0 documents|index rebuilt empty, filter bug, embedding model changed|alert on empty retrievals, index versioning|
+|9|errors only for some users|429s for one tenant or region|quota exhausted, burst from a batch job|shared limiter, priorities (14.3)|
+|10|personal data in the logs|log scanner hits|debug logging of raw prompts|mask in the logger itself (14.6)|
+
+## Reproduce before you fix | Three incidents, scripted
+
+```run incident_1_and_3.py | Incident 1 and 3 reproduced: the same code on short and long inputs. The signals are in the response metadata, which is why it must be logged.
+from collections import Counter
+from llmkit import client, Server, last_user, tokens
+
+def answer(body):
+    n = len(last_user(body).split())
+    return "Summary: " + "detail " * (n // 2)          # the output grows with the input, as summaries do
+
+llm = client([answer])
+def run(texts, max_out=60, history=()):
+    reasons, prompt_tokens = Counter(), []
+    for t in texts:
+        r = llm.chat.completions.create(model="m", messages=[*history, {"role": "user", "content": t}], max_completion_tokens=max_out)
+        reasons[r.choices[0].finish_reason] += 1
+        prompt_tokens.append(r.usage.prompt_tokens)
+    return dict(reasons), sum(prompt_tokens) // len(prompt_tokens)
+
+short = ["word " * 40] * 20
+mixed = ["word " * 40] * 14 + ["word " * 400] * 6
+print("incident 1, before:", run(short))
+print("incident 1, after :", run(mixed), "<- 'length' appears: the answers are cut")
+history = [{"role": "user" if i % 2 == 0 else "assistant", "content": "earlier turn " * 30} for i in range(20)]
+print("incident 3, before:", run(short))
+print("incident 3, after :", run(short, history=history), "<- same questions, almost thirty times the input tokens: history is not trimmed")
+```
+
+```run incident_5_and_8.py | Incident 5: the response's model field reveals that an alias moved. Incident 8: retrieval silently returns nothing, and the model politely says it does not know.
+moved = Server(["answer"])
+def model_field(alias, snapshot):
+    moved.model_name = snapshot                         # what the provider reports in the response
+    r = client(moved).chat.completions.create(model=alias, messages=[{"role": "user", "content": "hi"}])
+    return r.model
+print("monday :", model_field("chat-latest", "chat-2026-09-01"))
+print("tuesday:", model_field("chat-latest", "chat-2026-12-01"), "<- same alias, new snapshot")
+
+INDEX = {"refund": ["Refunds take 10 days."], "cancel": ["Cancel in Settings."]}
+def retrieve(q, index):
+    return [d for k, docs in index.items() if k in q.lower() for d in docs]
+rag = client([lambda body: "Based on the documents: " + last_user(body).split("Docs: ")[1] if "Docs: (none)" not in last_user(body) else "I don't know."])
+for name, index in (("healthy index", INDEX), ("index rebuilt empty", {})):
+    outs = []
+    for q in ("How long does a refund take?", "How do I cancel?"):
+        docs = retrieve(q, index)
+        outs.append(rag.chat.completions.create(model="m", messages=[{"role": "user", "content": f"Q: {q} Docs: {' '.join(docs) or '(none)'}"}]).choices[0].message.content)
+    print(f"{name:20} empty retrievals {sum(not retrieve(q, index) for q in ('refund', 'cancel'))}/2  answers: {outs}")
+```
+
+!trap Fixing the prompt first: When answers get worse, the reflex is to edit the prompt. Most quality incidents are not prompt problems: the model changed, retrieval broke, inputs changed shape, or a limit started cutting answers. Editing the prompt during an incident adds a second change and makes the first harder to find. Look at what changed before touching anything.
+
+## The triage order | Five checks, usually in this order
+
+@flow Triage for an LLM incident | Each step either finds the cause or narrows it. Most incidents are found by step 3. | s:1. Provider status:status page, error rates by provider:accent;c:2. What changed?:deploys, prompt and model versions, index builds:violet;t:3. Traffic shape:volume, input size, tenants, languages:teal;m:4. Metadata:finish reasons, tokens, retrievals, cache hits:teal;r:5. Single traces:read twenty bad examples end to end:good | s>c, c>t, t>m, m>r
+
+```run triage.py | The "what changed?" step as code: given per-request logs with versions, find the attribute whose value changed when the quality signal dropped.
+import json
+import random
+random.seed(4)
+logs = []
+for minute in range(120):
+    model = "chat-2026-09-01" if minute < 70 else "chat-2026-12-01"          # an alias moved at minute 70
+    prompt = "support-v7"
+    index = "idx-0412" if minute < 30 else "idx-0413"                       # a routine index rebuild at minute 30
+    for _ in range(10):
+        good = random.random() < (0.92 if model.endswith("09-01") else 0.78)
+        logs.append({"minute": minute, "model": model, "prompt": prompt, "index": index, "good": good})
+
+def quality(rows):
+    return sum(r["good"] for r in rows) / len(rows)
+
+print(f"quality, first hour {quality([r for r in logs if r['minute'] < 60]):.2f}, second hour {quality([r for r in logs if r['minute'] >= 60]):.2f}")
+for attr in ("model", "prompt", "index"):
+    groups = {}
+    for r in logs:
+        groups.setdefault(r[attr], []).append(r)
+    if len(groups) > 1:
+        print(attr, {k: f"{quality(v):.2f} (n={len(v)}, from minute {v[0]['minute']})" for k, v in groups.items()})
+for idx in ("idx-0412", "idx-0413"):
+    rows = [r for r in logs if r["index"] == idx and r["model"] == "chat-2026-09-01"]
+    print(f"{idx} with the old model only: {quality(rows):.2f} (n={len(rows)})")
+```
+
+Grouped naively, the index looks guilty too: the new index scores lower overall, but only because it was live during the hours of the new model. Compared within the old model, the two indexes are about the same. The model snapshot that appeared at minute 70 is the change that matters. That comparison takes a minute when every request carries its versions, and is impossible when it does not.
+
+```trace Quality per ten minutes, with the changes marked | Recomputed from the logs above. The drop lines up with the model change, not with the index rebuild.
+pts = [[m + 5, quality([r for r in logs if m <= r["minute"] < m + 10])] for m in range(0, 120, 10)]
+print(json.dumps({"kind": "plot", "xlim": [0, 120], "ylim": [0.6, 1.0], "width": 560, "height": 260, "frames": [{"label": "share of good answers", "series": [{"pts": pts, "tone": "accent", "label": "quality"}], "vlines": [{"x": 30, "tone": "teal", "label": "index rebuilt"}, {"x": 70, "tone": "crit", "label": "alias moved"}], "note": "Annotate dashboards with every change: deploys, prompt and model versions, index builds."}]}))
+```
+
+@ex Write a runbook entry | intermediate | 30
+@body Pick three of the ten incidents. For each, write a function `detect_<name>(window)` that takes a list of per-request log records (finish_reason, prompt_tokens, completion_tokens, model, retrieved_count, tenant, status) and returns an alert message or None. Generate one healthy and one broken window per incident with a script, and show that each detector fires only on its broken window.
+@req Three detectors with explicit thresholds ;; Synthetic healthy and broken windows ;; Each detector fires on its own broken window only ;; The alert message names the likely cause and the first check
+@hint Compare the window with a baseline: share of "length" finishes, mean prompt tokens, number of distinct model values, share of zero retrievals.
+@note Thresholds relative to a baseline (twice the usual share) survive traffic growth better than absolute ones.
+@note An alert that names the likely cause and the first check turns a page at 03:00 into a five-minute task instead of an hour of searching.
+
+```sol detectors.py
+def window(n=200, length_share=0.01, tokens=800, models=("chat-2026-09-01",), empty_share=0.02, seed=0):
+    rng = random.Random(seed)
+    return [{"finish_reason": "length" if rng.random() < length_share else "stop", "prompt_tokens": int(rng.gauss(tokens, 80)),
+             "model": rng.choice(models), "retrieved_count": 0 if rng.random() < empty_share else 4} for _ in range(n)]
+
+def detect_truncation(w, base=0.01):
+    s = sum(r["finish_reason"] == "length" for r in w) / len(w)
+    return f"truncation: {s:.0%} of answers cut (base {base:.0%}); check output length and max tokens" if s > 3 * base + 0.01 else None
+
+def detect_token_growth(w, base=800):
+    m = sum(r["prompt_tokens"] for r in w) / len(w)
+    return f"input tokens {m:.0f} vs {base}; check history trimming and retrieval size" if m > 1.5 * base else None
+
+def detect_model_change(w):
+    ms = {r["model"] for r in w}
+    return f"several model snapshots in one window: {sorted(ms)}; check for a moved alias" if len(ms) > 1 else None
+
+DETECTORS = [detect_truncation, detect_token_growth, detect_model_change]
+CASES = {"healthy": window(), "truncation": window(length_share=0.12), "token growth": window(tokens=2_000), "model change": window(models=("chat-2026-09-01", "chat-2026-12-01"))}
+for name, w in CASES.items():
+    fired = [d.__name__ for d in DETECTORS if d(w)]
+    print(f"{name:13} fired: {fired}")
+```
+
+Q: An assistant's answers got worse on Tuesday, error rate is zero, and nobody deployed. What do you check first? ;; Rewrite the system prompt to be more explicit ;; *The model field and versions in Tuesday's responses ;; Increase the temperature to get more varied answers ;; Restart the service to clear any bad state => With no deploy, an external change is likely: a moved model alias, a rebuilt index, a change in traffic. The response's model field and the logged versions show it in minutes.
+Q: The bill doubled while traffic stayed flat. Which metric locates the cause fastest? ;; The number of requests per minute for each route ;; The error rate of the provider over the same period ;; *Input and output tokens per request, by route ;; The average latency of the model calls by hour => Cost is tokens times price. Tokens per request by route shows whether history, retrieval, retries or a loop added input, or whether outputs grew.
+Q: Users report broken JSON only for long documents. What is the most likely signal? ;; The model returns 500 errors for long inputs ;; *finish_reason "length" for those requests ;; The tokenizer fails on documents above 10 pages ;; The JSON schema is rejected by the provider => Long inputs produce long outputs that hit the output limit, so the JSON is cut off. The finish reason says so directly.
+Q: Why reproduce an incident with a scripted server before fixing it? ;; Scripted servers are required for every incident report ;; It avoids paying for tokens during the incident itself ;; *It proves the cause, and the script becomes a test ;; The provider's logs are never available afterwards => A reproduction confirms that the suspected response causes the failure, shows that the fix works, and stays in the test suite so the failure cannot return unnoticed.
+
+I: Beginner | What metrics would you monitor for an LLM application in production? | Errors, latency, tokens, finish reasons, quality signals. => Error rates and 429s by provider, TTFT and total latency percentiles, input and output tokens and cost per request, the share of finish reasons, retrieval counts, cache hit rate, and quality signals such as evaluation scores on sampled traffic and user feedback, all tagged with model, prompt and index versions. // **Likely follow-up:** *Why versions?* So any change in a metric can be attributed to what changed.
+I: Intermediate | Accuracy fell from 92% to 78% overnight. Walk me through your investigation. | Provider, changes, traffic, metadata, traces. => I check the provider's status and error rates, then everything that changed: model snapshot in responses, prompt and code deploys, index builds, feature flags. Then the traffic shape: new tenants, languages, longer inputs. Then metadata: finish reasons, empty retrievals, token counts. Finally I read twenty failing traces end to end. I compare quality grouped by each version attribute to find the one whose change coincides with the drop. // **Common wrong answer:** starting by editing the prompt.
+I: Advanced | How do you design an LLM system so that incidents are quick to diagnose? | Versions on every request, metadata, reproduction. => Every request logs model snapshot, prompt version, index version, code release, route, token counts, finish reason, retrieval ids and cache status under a trace id. Dashboards break quality and cost down by these attributes. Alerts fire on relative changes in finish-reason shares, tokens per request, empty retrievals and model-field changes. And the test suite can replay any logged request against a scripted server. // That turns most incidents into a lookup instead of an investigation (10.13).
+
+!scenario The quiet Tuesday: A legal assistant's acceptance rate falls from 91% to 80% over one day. No errors, no deploys, no change in traffic. The on-call engineer starts editing the prompt. A colleague runs the grouping query instead: every bad response carries a model snapshot that first appeared that morning; the team had used a floating alias. // They pin the previous snapshot within the hour, open a migration ticket to evaluate the new snapshot properly (12.6), and add an alert that fires whenever a new value appears in the responses' model field.

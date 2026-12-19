@@ -1,9 +1,11 @@
 """new.py batch.txt [id ...]: builds complete lessons from a compact text format (see README.md). Programs are executed, like in mk.py."""
+import json
+import os
 import re
 import sys
 from pathlib import Path
 
-from mk import CALLOUT, Cells, DIAGRAM, EX, H2, H3, IQ, N, P, Q, STATE, TABLE, TRACE, UL, emit, lesson
+from mk import COURSE, CALLOUT, Cells, DIAGRAM, EX, H2, H3, IQ, N, P, Q, STATE, TABLE, TRACE, UL, emit, lesson
 import lessonkit  # noqa: E402  (mk.py puts its folder on the path)
 
 cut = lambda s, sep=";;": [x.strip() for x in s.split(sep) if x.strip()]
@@ -25,6 +27,10 @@ def build(head, text):
                 if (lang := arg[2] if len(arg) > 2 else "python") == "python":
                     compile(src, arg[0], "exec", flags=0x2000)
                 blocks.append({"t": "code", "lang": lang, "title": arg[0], "code": src, **({"caption": cap} if cap else {})})
+            elif kind == "trace":                                 # the program prints the whole trace: {"kind": ..., "frames": [...], ...}
+                C.data(f"d{len(todo)}", src)
+                blocks.append(None)
+                todo.append((blocks, len(blocks) - 1, kind, f"d{len(todo)}", arg))
             elif kind in ("state", "grid"):
                 C.data(f"d{len(todo)}", "import gtrace\nfrom gtrace import record, dump\n" + src if kind == "state" else src)
                 blocks.append(None)
@@ -54,8 +60,14 @@ def build(head, text):
                     a, _, b = l[3:].partition(" => ")
                     blocks.append(P(f"**{ {'F': 'Likely follow-up', 'W': 'Common wrong answer', 'S': 'Scenario'}[l[0]]}:** " + (f"*{a}* {b}" if b else a)))
                 continue
-            if first == "@KIT":
-                blocks.append({"t": "code", "lang": "python", "title": "fake.py", "code": (Path(__file__).parent / "fake.py").read_text(encoding="utf8").strip(), "caption": "Save this file. Every program of the course imports it."})
+            if first.startswith("@KIT"):                         # @KIT or @KIT file.py: the helper file the programs import
+                kit = first[5:].strip() or os.environ.get("KIT", "fake.py")
+                src = next(d / kit for d in (Path(__file__).parent, Path(__file__).parents[1] / COURSE) if (d / kit).exists())
+                blocks.append({"t": "code", "lang": "python", "title": kit, "code": src.read_text(encoding="utf8").strip(), "caption": "Save this file. Every program of the course imports it."})
+                continue
+            if first.startswith("@json "):                    # any diagram block, as JSON on one line
+                for l in lines:
+                    b = json.loads(l[6:]); b.setdefault("t", "diagram"); blocks.append(b)
                 continue
             if first.startswith("@"):
                 for l in lines:
@@ -113,6 +125,8 @@ def build(head, text):
                 blocks.append(P(" ".join(lines)))
     C.run()
     for where, i, kind, name, arg in todo:
+        if kind == "trace":
+            d = dict(C[name]); where[i] = TRACE(d.pop("kind"), arg[0], arg[1], d.pop("frames"), **d); continue
         where[i] = STATE(arg[0], arg[1], C[name], arg[2] if len(arg) > 2 else None) if kind == "state" else TRACE("grid", arg[0], arg[1], C[name])
     blocks = top
     for i, b in enumerate(blocks):
@@ -127,11 +141,11 @@ def build(head, text):
         L = {"id": id_, "lede": meta["lede"], "objectives": cut(meta["obj"]), "prerequisites": cut(meta.get("pre", ""), ","), "blocks": blocks, "takeaways": cut(meta.get("take", "")),
              "quiz": {"title": "Check yourself", "sub": meta.get("sub", ""), "questions": quiz} if quiz else None, "interview": None}
         lessonkit.check = lambda *_, **__: None
-        emit(L, f"courses/langchain/lessons/{folder}/{id_}.js", title)
+        emit(L, f"courses/{COURSE}/lessons/{folder}/{id_}.js", title)
         return
     L = lesson(id_, lede=meta["lede"], objectives=cut(meta["obj"]), prerequisites=cut(meta.get("pre", ""), ","), blocks=blocks, takeaways=cut(meta["take"]), quiz=quiz, interview=ivs,
                interview_sub=meta.get("sub", "Say what can go wrong, and what your design does about it."))
-    emit(L, f"courses/langchain/lessons/{folder}/{id_}.js", title)
+    emit(L, f"courses/{COURSE}/lessons/{folder}/{id_}.js", title)
 
 
 if __name__ == "__main__":

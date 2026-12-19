@@ -1,0 +1,596 @@
+#### 15.1 | 15_multimodal | Diffusion: How Images Are Generated from Noise
+@pre 0.1, 0.9
+@lede Image, video and much audio generation is not done token by token but by **diffusion**: start from pure noise and remove a little of it, step by step, until a sample appears. The idea is easier to see than to read. This lesson runs the real DDPM forward and reverse processes on a two-dimensional dataset whose density is known exactly, so the "network" that predicts the noise can be replaced by the exact formula. Everything else, the schedule, the sampler and classifier-free guidance, is the same arithmetic that runs inside Stable Diffusion and its successors.
+@obj Describe the forward process that adds noise and its closed form ;; Explain what a diffusion model is trained to predict ;; Run the reverse process and watch noise turn into data ;; Apply classifier-free guidance and measure its effect ;; Compare diffusion with autoregressive generation
+@take **The forward process adds Gaussian noise in many small steps**; any step can be reached directly: x_t = √ᾱ_t·x_0 + √(1−ᾱ_t)·ε. ;; **The network is trained to predict the noise ε** in a noisy sample, with a plain mean-squared error. ;; **Predicting the noise is the same as knowing the score**, the direction towards more likely data. ;; **Sampling runs the process backwards**: start from noise and subtract the predicted noise a step at a time. ;; **Classifier-free guidance pushes samples towards the condition** by extrapolating from the unconditional prediction; too much reduces variety. ;; **Steps cost time**: every step is a full network pass, which is why fast samplers and distillation matter. ;; **Diffusion generates all parts of the output together**, where a language model generates left to right.
+
+## Destroying data on purpose | The forward process
+
+Take a data point `x₀` (an image, here a point in 2-D). At each of `T` steps, shrink it a little and add a little noise: `x_t = √(1−β_t)·x_{t−1} + √β_t·ε`. After a thousand steps nothing of the data is left: the result is standard Gaussian noise. With `ᾱ_t = ∏(1−β_s)`, any step can be sampled in one go: **`x_t = √ᾱ_t·x₀ + √(1−ᾱ_t)·ε`**.
+
+```run forward.py | A dataset of points around four centres (it stands in for "images"), and the linear noise schedule used in the original DDPM paper.
+import numpy as np
+
+rng = np.random.default_rng(0)
+CENTRES = np.array([[2.0, 2.0], [-2.0, 2.0], [-2.0, -2.0], [2.0, -2.0]])
+SPREAD = 0.25
+
+def sample_data(n):
+    k = rng.integers(0, 4, n)
+    return CENTRES[k] + SPREAD * rng.normal(size=(n, 2)), k
+
+T = 1000
+beta = np.linspace(1e-4, 0.02, T)
+alpha_bar = np.cumprod(1 - beta)
+
+x0, labels = sample_data(2000)
+for t in (0, 100, 300, 600, 999):
+    xt = np.sqrt(alpha_bar[t]) * x0 + np.sqrt(1 - alpha_bar[t]) * rng.normal(size=x0.shape)
+    print(f"t={t:4}  signal kept √ᾱ={np.sqrt(alpha_bar[t]):.3f}  std of points {xt.std():.2f}  mean distance to nearest centre {np.min(np.linalg.norm(xt[:, None] - CENTRES * np.sqrt(alpha_bar[t]), axis=2), axis=1).mean():.2f}")
+```
+
+## What the network learns | The noise, and why that is enough
+
+Training is simple: take a data point, pick a random step `t`, add noise `ε` to get `x_t`, and train a network `ε_θ(x_t, t)` to predict `ε`, with a mean-squared error. That is the whole objective of DDPM.
+
+Why is predicting noise useful? Because the best possible prediction of the noise points away from where the data is. Formally `ε*(x_t, t) = −√(1−ᾱ_t)·∇log p_t(x_t)`: the ideal noise prediction is the **score** (the gradient of the log-density), scaled. For our four-centre dataset, `p_t` is a mixture of four Gaussians, so the score has a closed form, and we can use the perfect prediction directly. A real model learns an approximation of it from millions of images; everything below is otherwise identical.
+
+```run score.py | The exact noise prediction for the known distribution. A trained network would approximate this function.
+def eps_star(x, t, centres=CENTRES, weights=None):
+    a = alpha_bar[t]
+    mu = np.sqrt(a) * centres                              # where each centre has moved to at step t
+    var = a * SPREAD ** 2 + (1 - a)                        # and how wide it has become
+    d2 = ((x[:, None, :] - mu[None]) ** 2).sum(-1)
+    logw = -d2 / (2 * var) + (np.log(weights) if weights is not None else 0)
+    r = np.exp(logw - logw.max(1, keepdims=True))
+    r /= r.sum(1, keepdims=True)                           # responsibility of each centre for each point
+    score = (r[:, :, None] * (mu[None] - x[:, None, :])).sum(1) / var
+    return -np.sqrt(1 - a) * score
+
+eps = rng.normal(size=x0.shape)
+t = 500
+xt = np.sqrt(alpha_bar[t]) * x0 + np.sqrt(1 - alpha_bar[t]) * eps
+print("mean squared error of the perfect predictor at t=500:", round(float(((eps_star(xt, t) - eps) ** 2).mean()), 3))
+print("mean squared error of predicting zero noise      :", round(float((eps ** 2).mean()), 3))
+```
+
+The perfect predictor still has an error, because the true noise cannot be known exactly from a noisy point: several data points could have produced it. The network's job is to reach this floor, not zero.
+
+## Running it backwards | From noise to data
+
+The DDPM sampler starts from pure noise and, for `t = T−1 … 0`, removes the predicted noise and adds back a little fresh noise:
+
+`x_{t−1} = (x_t − β_t/√(1−ᾱ_t) · ε̂) / √(1−β_t) + √β_t · z`
+
+```run sample.py | One thousand reverse steps, 2,000 points, the exact noise predictor. The points end up around the four centres, in roughly equal numbers.
+def ddpm_sample(n, predictor, seed=1, keep=(999, 750, 500, 250, 100, 0)):
+    g = np.random.default_rng(seed)
+    x = g.normal(size=(n, 2))
+    snaps = {}
+    for t in range(T - 1, -1, -1):
+        e = predictor(x, t)
+        x = (x - beta[t] / np.sqrt(1 - alpha_bar[t]) * e) / np.sqrt(1 - beta[t])
+        if t > 0:
+            x = x + np.sqrt(beta[t]) * g.normal(size=x.shape)
+        if t in keep:
+            snaps[t] = x.copy()
+    return x, snaps
+
+samples, snaps = ddpm_sample(2000, eps_star)
+nearest = np.argmin(np.linalg.norm(samples[:, None] - CENTRES, axis=2), axis=1)
+print("points per centre:", np.bincount(nearest, minlength=4))
+print("mean distance to nearest centre:", round(float(np.min(np.linalg.norm(samples[:, None] - CENTRES, axis=2), axis=1).mean()), 3), "(data itself:", round(float(SPREAD * np.sqrt(np.pi / 2)), 3), ")")
+```
+
+```trace From noise to data, step by step | The same 250 points at six moments of the reverse process. At first they are a cloud; the structure appears late, in the last few hundred steps.
+frames = []
+for t in (999, 750, 500, 250, 100, 0):
+    pts = [{"x": round(float(a), 2), "y": round(float(b), 2), "tone": "accent"} for a, b in snaps[t][:250]]
+    frames.append({"label": f"t = {t}", "points": pts, "note": "Pure noise." if t == 999 else ("Samples of the data distribution." if t == 0 else f"After {999 - t} reverse steps.")})
+print(json.dumps({"kind": "plot", "xlim": [-4, 4], "ylim": [-4, 4], "width": 420, "height": 420, "frames": frames}))
+```
+
+## Guidance | Asking for one kind of output
+
+A text-to-image model is **conditional**: it predicts the noise given a prompt. **Classifier-free guidance (CFG)** makes the condition count more. The model is trained to predict noise both with the prompt and without it (the prompt is randomly dropped during training), and sampling extrapolates: `ε̂ = ε(x, ∅) + w·(ε(x, c) − ε(x, ∅))`. With `w = 1` it is the plain conditional model; larger `w` pushes harder towards the condition. Here the "prompt" is one of the four centres.
+
+```run guidance.py | Condition: "the top-right centre". Like a real model, the conditional predictor has only partly learned the condition: it puts 55% of its mass on that centre. Larger w moves more samples there.
+cond = lambda x, t: eps_star(x, t, weights=np.array([0.55, 0.15, 0.15, 0.15]))
+uncond = eps_star
+for w in (0.0, 1.0, 3.0, 7.0):
+    guided = lambda x, t, w=w: uncond(x, t) + w * (cond(x, t) - uncond(x, t))
+    s, _ = ddpm_sample(1500, guided, seed=3, keep=())
+    on_target = (np.argmin(np.linalg.norm(s[:, None] - CENTRES, axis=2), axis=1) == 0).mean()
+    print(f"w={w:3}: on the requested centre {on_target:5.1%}   spread around it {s[np.argmin(np.linalg.norm(s[:, None] - CENTRES, axis=2), axis=1) == 0].std(0).mean():.3f}   (data spread {SPREAD})")
+```
+
+Guidance trades variety for fidelity to the prompt: at `w = 0` a quarter of the samples land on the requested centre, at `w = 3` almost all do, and the other three kinds of output disappear. Within the centre the spread stays at the data's, because there the two predictions agree. In an image model they also disagree *inside* the distribution, so high `w` narrows each mode as well, which shows up as over-saturated colours and repetitive compositions. Image tools expose `w` as the "guidance scale", typically somewhere between about 3 and 10.
+
+!trap Equating steps with quality: More sampling steps do not keep improving an image. Beyond the point where the sampler's error is small, extra steps cost time and change little. Modern samplers (DDIM, DPM-Solver and others) and distilled models reach good results in 1 to 30 steps instead of 1,000. Measure quality against steps for your model before paying for the slow setting.
+
+@json {"kind": "compare", "title": "Autoregressive versus diffusion generation", "caption": "Both learn a distribution and sample from it. They differ in what one step produces.", "columns": [{"title": "Autoregressive (LLMs)", "tone": "accent", "items": ["one token per step", "left to right, cannot revise", "steps = output length", "exact likelihood", "text, code, audio tokens"]}, {"title": "Diffusion", "tone": "violet", "items": ["whole output refined per step", "every part can change each step", "steps = sampler setting, not size", "trained on a denoising bound", "images, video, audio, some text research"]}]}
+
+@ex Fewer steps | intermediate | 30
+@body Run the reverse process with fewer steps by striding through the schedule: use only every k-th step, and compute the step's β from the ᾱ values you keep, `β = 1 − ᾱ_t / ᾱ_{t−k}`. For k = 1, 10, 50 and 200, measure the mean distance of samples to the nearest centre and the time taken, and say where quality starts to drop.
+@req A strided sampler that keeps the same ᾱ endpoints ;; Distance to the nearest centre for four step counts ;; Time per run ;; A sentence on the trade-off
+@hint Build the list of kept steps `ts = list(range(T - 1, -1, -k))`, and for each consecutive pair (t, s) use β = 1 − ᾱ_t/ᾱ_s; the last step goes to s with ᾱ = 1.
+@note Compare with the data's own distance of 0.313. At 100 steps the samples are slightly too tight, at 20 clearly too concentrated (variety lost), and at 5 too spread out: naive striding gets the noise variance wrong in both directions. Real samplers (DDIM, DPM-Solver) are built to get it right in few steps.
+@note Time is linear in the number of steps, because each step is one evaluation of the predictor; for a real image model each evaluation is a full network pass.
+
+```sol strided.py
+import time
+
+def strided_sample(n, k, seed=5):
+    g = np.random.default_rng(seed)
+    ts = list(range(T - 1, -1, -k)) + [-1]
+    x = g.normal(size=(n, 2))
+    for t, s in zip(ts, ts[1:]):
+        a_t, a_s = alpha_bar[t], (alpha_bar[s] if s >= 0 else 1.0)
+        b = 1 - a_t / a_s
+        e = eps_star(x, t)
+        x = (x - b / np.sqrt(1 - a_t) * e) / np.sqrt(1 - b)
+        if s >= 0:
+            x = x + np.sqrt(b * (1 - a_s) / (1 - a_t)) * g.normal(size=x.shape)
+    return x
+
+for k in (1, 10, 50, 200):
+    t0 = time.perf_counter()
+    s = strided_sample(1500, k)
+    d = np.min(np.linalg.norm(s[:, None] - CENTRES, axis=2), axis=1).mean()
+    print(f"every {k:3}th step ({len(range(T - 1, -1, -k)):4} steps): distance {d:.3f}   {time.perf_counter() - t0:.2f} s")
+```
+
+Q: What is a DDPM network trained to predict? ;; The clean image directly, one pixel at a time ;; *The noise that was added to a noisy sample ;; The text prompt that originally produced the image ;; The number of steps that sampling will need => The training objective is a mean-squared error between the true noise and the predicted noise at a random step. That prediction is equivalent to the score of the noisy data distribution.
+Q: Why can any noisy step x_t be sampled without running all earlier steps? ;; Because the network caches the earlier steps ;; *Gaussian steps compose into one Gaussian ;; Because the schedule is linear in t ;; Because x_t only depends on x_(t−1) => Repeatedly scaling and adding independent Gaussian noise gives one Gaussian with mean √ᾱ_t·x₀ and variance 1−ᾱ_t, which makes training efficient.
+Q: What happens as the classifier-free guidance scale w grows? ;; Samples become more varied and less aligned with the prompt ;; Sampling needs proportionally fewer denoising steps ;; *Samples follow the prompt more and vary less ;; The model stops needing an unconditional prediction => Guidance extrapolates from the unconditional towards the conditional prediction. More guidance means stronger adherence and less diversity, which at high values looks over-saturated.
+Q: Why is diffusion sampling slow compared with one forward pass? ;; Each step must be trained separately before it is used ;; *Every sampling step is a full network evaluation ;; The noise has to be generated on the CPU, not the GPU ;; Diffusion models are always larger than language models => A sampler with 30 steps evaluates the network 30 times for one image, which is why fewer-step samplers and distilled models matter for latency and cost.
+
+I: Beginner | How does a diffusion model generate an image? | Start from noise, remove predicted noise step by step. => It starts with random noise and repeatedly applies a network that predicts the noise in the current image; subtracting part of that prediction (and adding a little fresh noise) moves the image towards realistic data. After tens of steps, an image remains. Text conditioning and guidance steer what kind of image appears. // **Likely follow-up:** *How is it trained?* By adding known noise to real images and training the network to predict that noise.
+I: Intermediate | Explain classifier-free guidance. | One model, two predictions, extrapolate. => During training the condition is dropped some of the time, so the same network learns conditional and unconditional noise predictions. At sampling time both are computed and combined as ε(∅) + w·(ε(c) − ε(∅)). w > 1 strengthens the condition at the cost of diversity, and it doubles the network evaluations per step unless batched. // **Common wrong answer:** "it uses a separate classifier", which is the older classifier guidance.
+I: Advanced | Why do image models run diffusion in a latent space? | Compute: fewer values per step. => A 512×512 RGB image has about 786k values; an autoencoder compresses it to a 64×64×4 latent of about 16k values, roughly 48 times fewer, so every one of the many denoising steps is far cheaper. The decoder turns the final latent into pixels once. Quality depends on the autoencoder, which is why its artefacts (small text, faces) are typical failure modes. // 15.2 follows the full text-to-image pipeline.
+
+!scenario The guidance slider: A marketing team complains that generated product images all look alike, with glossy, over-saturated colours. The tool's guidance scale had been set to its maximum because early users wanted images that "follow the prompt". // Measuring prompt adherence and variety at several scales, as in the guidance program, shows that a moderate scale keeps almost all the adherence and much more variety. The team lowers the default and exposes the slider with a sensible range.
+
+#### 15.2 | 15_multimodal | Text-to-Image Systems: Latents, Text Encoders and the Pipeline
+@pre 15.1, 0.3
+@lede A text-to-image model is a pipeline of three networks: a **text encoder** turns the prompt into vectors, a **denoiser** (a U-Net or, in newer models, a transformer) runs diffusion in a compressed **latent space** while attending to those vectors, and a **decoder** turns the final latent into pixels. This lesson walks through the pipeline with real numbers for each stage, shows where cross-attention connects text and image, and covers what an engineer decides when putting image generation into a product: steps, guidance, size, safety and provenance.
+@obj Describe the three networks of a latent diffusion pipeline ;; Compute the compression a latent space buys ;; Explain how cross-attention conditions the image on the text ;; Estimate cost and latency from steps, resolution and batch ;; Plan safety filtering, provenance and evaluation for generated images
+@take **Text encoder, denoiser, decoder**: three networks, run in that order. ;; **The latent is about 48 times smaller than the image**, so every denoising step is cheaper. ;; **Cross-attention lets image positions attend to prompt tokens**: queries from the image, keys and values from the text. ;; **Latency ≈ steps × denoiser time (twice with guidance) + decode.** ;; **Resolution costs more than linearly**, because attention over latent positions grows with their square. ;; **Evaluate with prompt adherence and human preference**, not only automatic scores. ;; **Filter prompts and images, and label outputs** with provenance metadata (12.8).
+
+## The pipeline | Three networks
+
+@flow A latent text-to-image pipeline | The text encoder and the decoder run once; the denoiser runs once per step, twice with classifier-free guidance. | p:Prompt:text:accent;e:Text encoder:CLIP or T5-style:teal;n:Noise:latent 64×64×4:dim;d:Denoiser:U-Net or transformer, N steps:violet;l:Latent:clean:violet;v:Decoder:VAE, to pixels:teal;i:Image:512×512×3:good | p>e, e>d:cross-attention, n>d, d>l, l>v, v>i
+
+```run latent.py | Why diffusion runs in a latent space: the arithmetic for a Stable-Diffusion-style autoencoder that downsamples by 8 and keeps 4 channels.
+for side in (512, 1024):
+    pixels = side * side * 3
+    latent_side = side // 8
+    latent = latent_side * latent_side * 4
+    print(f"{side}x{side} image: {pixels:>9,} values  ->  latent {latent_side}x{latent_side}x4 = {latent:>7,} values ({pixels / latent:.0f}x smaller), {latent_side * latent_side:,} positions for attention")
+```
+
+## Cross-attention | Where the words meet the pixels
+
+Inside the denoiser, each latent position produces a query, and the prompt's token vectors from the text encoder provide keys and values (0.4). So each region of the image takes a weighted mix of the prompt's meaning, and different regions attend to different words. That is how "a red cube on a blue sphere" can colour two objects differently, and also why it sometimes swaps them: the attention maps that bind words to regions are learned, not guaranteed.
+
+```run cross_attention.py | Hand-made vectors (not a model): four image regions, three prompt words. Each region attends mostly to the word whose vector matches it.
+import numpy as np
+words = ["red", "cube", "sphere"]
+text = np.array([[1.0, 0.0, 0.2], [0.1, 1.0, 0.0], [0.0, 0.1, 1.0]])            # keys and values from the text encoder
+regions = {"top-left": [0.9, 0.8, 0.0], "top-right": [0.1, 0.2, 0.1], "bottom-left": [0.0, 0.1, 0.9], "bottom-right": [0.2, 0.0, 0.8]}
+for name, q in regions.items():
+    s = text @ np.array(q) / np.sqrt(3)
+    w = np.exp(s - s.max())
+    w /= w.sum()
+    print(f"{name:13} attends to " + ", ".join(f"{t} {x:.2f}" for t, x in zip(words, w)))
+```
+
+## What it costs | Steps, guidance, resolution
+
+```run cost.py | Illustrative timings (assumed, not measured): they show how the knobs combine. Measure your own model and hardware before quoting numbers.
+DENOISE_MS_512 = 45          # assumed time of one denoiser pass at 512x512 on one GPU
+DECODE_MS_512 = 60           # assumed decoder time
+TEXT_MS = 10
+
+def latency_ms(steps, guidance=True, side=512, batch=1):
+    scale = (side / 512) ** 2 * (1 + 0.3 * ((side / 512) ** 2 - 1))     # positions grow with side², attention a bit faster
+    per_step = DENOISE_MS_512 * scale * (2 if guidance else 1) * batch
+    return TEXT_MS + steps * per_step + DECODE_MS_512 * (side / 512) ** 2 * batch
+
+for steps, g, side in ((50, True, 512), (25, True, 512), (25, True, 1024), (4, False, 1024)):
+    print(f"{steps:3} steps, guidance={g!s:5}, {side:4}px: {latency_ms(steps, g, side) / 1000:5.2f} s")
+```
+
+The last row is a distilled few-step model, which many services now use for interactive generation: fewer steps and no guidance pass. The quality difference must be measured for your use.
+
+```show generate.py | Not executed here (needs a GPU and model weights). The diffusers library's pipeline: the three networks, the scheduler, steps and guidance as arguments.
+import torch
+from diffusers import AutoPipelineForText2Image
+
+pipe = AutoPipelineForText2Image.from_pretrained("stabilityai/stable-diffusion-xl-base-1.0", torch_dtype=torch.float16).to("cuda")
+image = pipe(
+    prompt="a red ceramic mug on a wooden desk, morning light",
+    negative_prompt="text, watermark, blurry",
+    num_inference_steps=30,
+    guidance_scale=6.0,
+    height=1024,
+    width=1024,
+    generator=torch.Generator("cuda").manual_seed(42),     # reproducible for this model and hardware
+).images[0]
+image.save("mug.png")
+```
+
+!insight Negative prompts are guidance too: A negative prompt replaces the unconditional prediction in classifier-free guidance with a prediction conditioned on what you do not want, so sampling moves away from it. That is why it works without any special training, and why a long negative prompt can also dull the image.
+
+## Putting it in a product | The decisions besides the model
+
+|Decision|Options|Watch|
+|hosted API or self-hosted|image APIs from the large providers; open models on your GPUs|data terms, cost per image, licence of open weights|
+|steps and sampler|20 to 50 for quality, 1 to 8 with distilled models|latency per image, quality per step (15.1)|
+|guidance scale|moderate default, adjustable|over-saturation and sameness at high values|
+|safety|prompt filter, image classifier on outputs|false positives on harmless prompts (11.16)|
+|provenance|C2PA metadata, invisible watermarks|metadata is stripped by re-encoding (12.8)|
+|evaluation|prompt adherence (automatic, e.g. CLIP-based scores, or a VLM judge), human preference, FID for distribution-level comparisons|automatic scores miss text rendering, hands, counting|
+
+@ladder How do you evaluate generated images? | bad;;One automatic score;;A CLIP-based similarity averaged over prompts.;;score = clip_similarity(images, prompts).mean();;Blind to counts, text, hands and spatial relations. | ok;;Automatic scores plus a look;;Similarity and FID for trends, and someone browses outputs.;;report(clip, fid, sample_grid);;Browsing finds problems but does not measure them. | best;;Checkable prompts and human preference;;Prompts with counts, colours, text and positions that are checked per image, plus pairwise human ratings for each release.;;check(prompt.expected, image);;Each failure type has a number that can improve or regress.
+
+!trap Trusting one automatic score: CLIP-based similarity rewards images that contain the prompt's words, not images that are good. FID compares distributions and needs thousands of images. Neither notices that "three apples" shows four. Keep a small set of prompts with checkable details (counts, colours, text, spatial relations) and look at the outputs.
+
+@ex A cost and latency planner | beginner | 25
+@body Write `plan(requests_per_hour, steps, guidance, side, gpu_ms_per_pass)` that returns the GPU-seconds per image, the GPUs needed for the load at 70% utilisation, and the p50 latency for a single image. Compare a 30-step guided 1024px setting with a 4-step distilled one at 2,000 images per hour.
+@req Per-image GPU time from steps, guidance, resolution and decoder ;; GPUs needed at a target utilisation ;; A comparison of two settings ;; Assumptions labelled
+@hint Reuse `latency_ms` from the lesson for per-image time; GPUs = images per second × seconds per image / utilisation.
+@note The distilled setting needs several times fewer GPUs for the same traffic, which often decides the choice for interactive products, provided its quality passes your evaluation.
+@note Batching several images per pass raises throughput but also each request's latency; interactive and bulk generation usually run on separate pools.
+
+```sol plan_images.py
+import math
+
+def plan(per_hour, steps, guidance, side, utilisation=0.7):
+    seconds = latency_ms(steps, guidance, side) / 1000
+    gpus = per_hour / 3600 * seconds / utilisation
+    return seconds, math.ceil(gpus)
+
+for label, (steps, g) in {"30 steps, guided": (30, True), "4 steps, distilled": (4, False)}.items():
+    s, n = plan(2_000, steps, g, 1024)
+    print(f"{label:20} {s:5.2f} s per image -> {n} GPUs for 2,000 images per hour (assumed timings)")
+```
+
+Q: Which network runs once per sampling step in a latent diffusion pipeline? ;; The text encoder that reads the prompt ;; *The denoiser (a U-Net or a transformer) ;; The decoder that produces the final pixels ;; The safety classifier on the output => The text encoder runs once per prompt and the decoder once per image; the denoiser runs at every step, twice per step with classifier-free guidance.
+Q: How large is the latent of a 512×512 image in a Stable-Diffusion-style model? ;; 512×512×4, the same size with more channels ;; *64×64×4, about 48 times fewer values ;; 8×8×512, a few large patches ;; 256×256×3, half the side length => The autoencoder downsamples by 8 in each direction and keeps 4 channels, so denoising works on about 16k values instead of 786k.
+Q: In cross-attention inside the denoiser, where do the keys and values come from? ;; From the noise that was sampled at the start ;; From the previous image generated by the model ;; *From the text encoder's vectors for the prompt ;; From the decoder's output pixels => Image positions provide queries; the prompt's token vectors provide keys and values, so each region mixes in the meaning of the words it attends to.
+Q: Why do generated images sometimes show the wrong number of objects although the CLIP score is high? ;; The decoder removes objects during the final upscaling ;; *CLIP-style scores reward content, not exact counts ;; The guidance scale was set to zero by default ;; Diffusion models cannot generate more than two objects => Similarity scores measure whether an image matches the prompt's general meaning; they are weak on counts, text and spatial details, which need targeted checks.
+
+I: Beginner | What are the parts of a text-to-image model like Stable Diffusion? | Text encoder, denoiser in latent space, decoder. => A text encoder turns the prompt into vectors; a denoiser, conditioned on them by cross-attention, turns random latent noise into a clean latent over many steps; an autoencoder's decoder turns the latent into an image. A scheduler controls the steps. // **Likely follow-up:** *Why a latent space?* It is about 48 times smaller, so each step is much cheaper.
+I: Intermediate | How would you reduce the latency of image generation? | Fewer steps, distillation, no or cheaper guidance, smaller resolution, batching. => A better sampler or a distilled model cuts steps from about 30 to a few; distilled models often skip classifier-free guidance, halving passes; generating at lower resolution and upscaling is cheaper than generating large; and compiled, half-precision inference on a suitable GPU helps. I measure quality at each setting on a fixed prompt set. // **Common wrong answer:** "use a smaller text encoder", which is a small part of the time.
+I: Advanced | What would you put around an image generation feature in a product? | Policy, filters, provenance, evaluation, cost controls. => A prompt filter and an output classifier for disallowed content, with measured false-positive rates; C2PA metadata and a watermark on outputs; rate limits and budgets per user; logging of prompts with retention rules; and an evaluation set of prompts with checkable details reviewed per release. If using open weights, check the licence's use restrictions. // Over-refusal is a real cost, so I review blocked prompts as well as allowed ones.
+
+!scenario The banner with the wrong text: A team generates marketing banners with embedded slogans. Half come back with misspelled words, and nobody notices until print, because the evaluation used an automatic similarity score that is blind to spelling. // They render text separately and composite it onto the generated image, add a check that runs OCR on outputs for any remaining text, and keep diffusion for what it is good at: the image.
+
+#### 15.3 | 15_multimodal | Speech and Audio: Recognition, Synthesis and Audio Tokens
+@pre 0.2, 15.1
+@lede Speech recognition turns a waveform into text, speech synthesis turns text into a waveform, and a new generation of models treats audio as tokens that a language model can read and write directly. All three start from the same question: how do you turn sixteen thousand numbers per second into something a network can use? This lesson computes a log-mel spectrogram from scratch, follows the numbers into a Whisper-style recogniser, counts the tokens of a neural audio codec, and connects them to the voice agents of module 13.
+@obj Turn a waveform into a log-mel spectrogram and explain each step ;; Count the frames and tokens a speech model processes per second of audio ;; Describe encoder-decoder speech recognition and its failure modes ;; Explain neural audio codecs and audio tokens ;; Choose between a cascaded pipeline and a native audio model
+@take **Audio is sampled thousands of times per second**: 16 kHz for speech models, 24 to 48 kHz for music and high-quality speech. ;; **A log-mel spectrogram is the usual input**: short overlapping windows, a Fourier transform, a mel filter bank, a logarithm. ;; **Whisper-style recognisers are encoder-decoders**: an encoder reads 30-second spectrogram chunks, a decoder writes text tokens. ;; **Recognisers hallucinate too**, especially on silence and noise. ;; **Neural codecs turn audio into tokens**, so language models can generate speech. ;; **Native audio models skip the text step**, which cuts latency and keeps tone, at the cost of control and observability. ;; **Speech output is judged by ear**: intelligibility, naturalness, latency and pronunciation of names and numbers.
+
+## From waveform to spectrogram | Four steps
+
+```run melspec.py | A synthetic one-second signal (a rising tone and a burst of noise), turned into a log-mel spectrogram with numpy only. These are the settings Whisper documents: 16 kHz, 25 ms windows, 10 ms hop, 80 mel bands.
+import numpy as np
+
+SR = 16_000
+t = np.arange(SR) / SR
+signal = 0.5 * np.sin(2 * np.pi * (300 + 900 * t) * t)                  # a tone rising from 300 Hz
+signal[int(0.6 * SR):int(0.7 * SR)] += 0.3 * np.random.default_rng(0).normal(size=int(0.1 * SR))
+
+WIN, HOP, N_FFT, N_MELS = int(0.025 * SR), int(0.010 * SR), 512, 80
+frames = np.stack([signal[i:i + WIN] * np.hanning(WIN) for i in range(0, len(signal) - WIN + 1, HOP)])
+power = np.abs(np.fft.rfft(frames, n=N_FFT)) ** 2                       # energy per frequency, per frame
+
+def mel(f):
+    return 2595 * np.log10(1 + f / 700)
+def mel_inv(m):
+    return 700 * (10 ** (m / 2595) - 1)
+
+edges = mel_inv(np.linspace(mel(0), mel(SR / 2), N_MELS + 2))
+bins = np.floor((N_FFT + 1) * edges / SR).astype(int)
+fb = np.zeros((N_MELS, N_FFT // 2 + 1))
+for m in range(1, N_MELS + 1):
+    l, c, r = bins[m - 1], bins[m], bins[m + 1]
+    fb[m - 1, l:c] = (np.arange(l, c) - l) / max(c - l, 1)
+    fb[m - 1, c:r] = (r - np.arange(c, r)) / max(r - c, 1)
+logmel = np.log10(np.maximum(power @ fb.T, 1e-10))
+
+print("samples:", len(signal), "-> frames x frequencies:", power.shape, "-> frames x mel bands:", logmel.shape)
+print("frames per second:", round(len(frames) / 1.0), "| a 30 s chunk would be", 30 * SR // HOP, "frames")
+loud = logmel.mean(1)
+print("loudest band at 0.1 s:", int(logmel[10].argmax()), "| at 0.9 s:", int(logmel[90].argmax()), "(the tone rises, so the band rises)")
+print("noise burst: mean level at 0.65 s vs 0.5 s:", round(float(loud[65] - loud[50]), 2))
+```
+
+```trace The spectrogram, frame by frame | Mel bands (rows, low at the bottom) for every tenth frame; brighter cells carry more energy. The rising line is the tone, the wide column is the noise.
+step = 10
+cols = list(range(0, logmel.shape[0], step))
+sub = logmel[cols][:, ::8].T[::-1]
+lo, hi = float(sub.min()), float(sub.max())
+cells = [[f"{(v - lo) / (hi - lo) * 9:.0f}" for v in row] for row in sub]
+hot = [[r, c] for r in range(len(cells)) for c in range(len(cells[0])) if int(cells[r][c]) >= 7]
+print(json.dumps({"kind": "grid", "rowLabels": [f"mel {i}" for i in range(79, -1, -8)], "colLabels": [f"{c / 100:.1f}s" for c in cols], "frames": [{"cells": cells, "good": hot, "note": "Energy on a 0 to 9 scale. Speech models read this picture, not the waveform."}]}))
+```
+
+## Recognition | An encoder-decoder on spectrograms
+
+A Whisper-style recogniser is the encoder-decoder transformer of 0.5. The encoder reads a 30-second log-mel chunk (3,000 frames, halved to 1,500 positions by a convolution); the decoder writes text tokens, attending to the encoder through cross-attention, like a translation model translating sound into text. Special tokens in the decoder's prompt select the language and the task (transcribe or translate) and timestamps.
+
+|Failure|Why it happens|Mitigation|
+|text during silence ("Thank you for watching")|the decoder is a language model; with nothing to transcribe it produces likely text|voice activity detection before recognition, drop segments with low confidence|
+|repeated phrases|decoding loops on long or noisy chunks|chunking with overlap, repetition checks, temperature fallback|
+|wrong names, numbers, product terms|rare words in training data|a vocabulary prompt, post-correction against known names (13.9)|
+|wrong language|short or mixed-language audio|fix the language when known|
+
+!trap Treating a transcript as ground truth: A speech recogniser can produce fluent sentences that nobody said, especially over silence and noise. In a pipeline where the transcript drives actions (a bank transfer, a medication name), confirm critical values back to the user and keep the audio, so a disputed transcript can be checked (13.9).
+
+## Audio as tokens | Neural codecs
+
+To let a language model *generate* audio, audio must become tokens. A **neural codec** (such as EnCodec or SoundStream) compresses audio into a sequence of frames, and each frame into several discrete codes from codebooks (residual vector quantisation: each codebook encodes what the previous ones missed).
+
+```run codec.py | Token counts for audio, using EnCodec's documented 24 kHz settings (75 frames per second; the number of codebooks sets the bitrate). Compare with text tokens for the same speech.
+FRAMES_PER_S = 75
+for kbps, books in ((1.5, 2), (6.0, 8), (12.0, 16)):
+    print(f"{kbps:>4} kbps: {books:2} codebooks x {FRAMES_PER_S} frames = {books * FRAMES_PER_S:>5} tokens per second of audio")
+words_per_s = 2.5                                      # conversational speech, roughly
+print(f"the same speech as text: about {words_per_s * 1.3:.1f} tokens per second")
+```
+
+Audio tokens are tens to hundreds of times more numerous than text tokens for the same speech, which is why speech-generating models use tricks such as predicting the coarse codebooks first and the fine ones in parallel. It also explains the cost structure of native audio APIs: audio input and output are billed per token or per second at higher rates than text (13.14).
+
+## Cascaded or native | Two architectures for a voice product
+
+@json {"kind": "compare", "title": "Cascaded pipeline versus native audio model", "caption": "Module 13 builds the cascaded pipeline in detail. The choice is mostly about latency, control and what you need to log.", "columns": [{"title": "Cascaded: ASR → LLM → TTS", "tone": "teal", "items": ["text in the middle: easy to log, filter, test", "any LLM, any voice", "latency adds up across three stages", "tone of voice is lost in the transcript"]}, {"title": "Native audio model", "tone": "violet", "items": ["audio in, audio out, one model", "lower latency, natural turn-taking", "hears tone, emotion, hesitation", "harder to guard and audit: no text to check unless you transcribe"]}]}
+
+@ex Count what a meeting costs | beginner | 20
+@body Write `audio_budget(minutes, speakers_talk_share, kbps)` that returns the number of spectrogram frames a recogniser processes, the number of codec tokens for the audio, and the number of text tokens of the transcript, for a one-hour meeting. Use the lesson's frame rate and codec numbers, and 150 spoken words per minute when people talk.
+@req Frames at 100 per second ;; Codec tokens at the chosen bitrate ;; Text tokens from words ;; The ratio of audio to text tokens
+@hint Text tokens ≈ words × 1.3 for English. Only the talking share of the time produces words; the recogniser still processes the silence unless voice activity detection removes it.
+@note Voice activity detection matters for cost and for quality: silence is processed for nothing, and silence is where recognisers hallucinate.
+@note The audio-to-text token ratio is why summarising meetings from transcripts is far cheaper than feeding raw audio to a native audio model.
+
+```sol meeting.py
+def audio_budget(minutes, talk_share=0.7, kbps=6.0, words_per_min=150):
+    seconds = minutes * 60
+    books = {1.5: 2, 6.0: 8, 12.0: 16}[kbps]
+    frames = seconds * 100
+    codec_tokens = seconds * 75 * books
+    text_tokens = int(minutes * talk_share * words_per_min * 1.3)
+    return frames, codec_tokens, text_tokens
+
+f, c, t = audio_budget(60)
+print(f"frames {f:,}  codec tokens {c:,}  transcript tokens {t:,}  audio/text ratio {c / t:.0f}x")
+```
+
+Q: What is a log-mel spectrogram? ;; The raw waveform downsampled to 100 values per second ;; *Energy per mel band per short window, on a log scale ;; A list of the phonemes detected in each second ;; The text tokens of a transcript, embedded => Short overlapping windows are Fourier-transformed, the energy is pooled into mel-spaced bands that follow human pitch perception, and the logarithm compresses the range.
+Q: Why does a Whisper-style recogniser sometimes write sentences during silence? ;; The microphone adds hidden speech below the range of hearing ;; *Its decoder is a language model writing likely text ;; The spectrogram of silence equals the spectrogram of speech ;; Silence is encoded as a special transcription token => With nothing to transcribe, the decoder still produces probable text from its training data. Voice activity detection and confidence filtering prevent most of it.
+Q: Roughly how many codec tokens does one second of audio take at 6 kbps with EnCodec at 24 kHz? ;; About 3, the same as the text of the speech ;; About 75, one token for each frame ;; *About 600: eight codebooks per frame ;; About 24,000, one token for every sample => 75 frames per second times 8 codebooks is 600 tokens, around a hundred times more than the text tokens of the same speech.
+Q: What is the main advantage of a native audio model over an ASR → LLM → TTS cascade? ;; It is easier to log and filter because of the text ;; It works with any text LLM you already use ;; *Lower latency, and it hears tone and hesitation ;; It never needs voice activity detection => One model avoids three stages of latency and keeps paralinguistic information. The cascade keeps text in the middle, which is better for logging, guardrails and control.
+
+I: Beginner | How does speech recognition work in modern models? | Spectrogram, encoder, decoder. => The audio is turned into a log-mel spectrogram; a transformer encoder reads it; a decoder generates the text tokens with cross-attention to the encoder, like translation from sound to text. Special tokens choose language, task and timestamps. // **Likely follow-up:** *What goes wrong?* Hallucinated text on silence, rare names, and repetition on long noisy audio.
+I: Intermediate | How do language models generate speech? | Audio tokens from a neural codec. => A neural codec compresses audio into frames of discrete codes from several codebooks. A model generates these codes like text tokens, often coarse codebooks first, and the codec's decoder turns them back into a waveform. Because audio needs hundreds of tokens per second, models use hierarchical or parallel decoding. // Native audio APIs bill audio tokens at higher rates than text for this reason.
+I: Advanced | Cascaded or native audio for a bank's phone assistant? | Cascaded for control, unless latency rules it out. => A bank needs to log, filter and audit what was said and decided, confirm amounts and account numbers, and apply guardrails, all of which are easier with text in the middle. I would start cascaded with streaming at every stage to keep latency acceptable (13.7), and consider a native model for parts where tone matters, with a transcript produced in parallel for logging. // The decision rests on measured latency against the turn-taking budget (13.3).
+
+!scenario The silent minutes: A meeting-notes product sends whole recordings to a speech recogniser. Notes for long meetings contain sentences nobody said, usually during breaks. The recogniser filled long silences with plausible text. // Adding voice activity detection before recognition removes the silences, cuts the audio processed by a third, and eliminates the invented sentences; the remaining errors are rare names, which a vocabulary prompt with attendee names fixes.
+
+#### 15.4 | 15_multimodal | Vision-Language Models and Video
+@pre 0.4, 15.2
+@lede A model that answers questions about a photo or a chart turns the image into tokens, the same way text becomes tokens, and then lets the language model attend to them. How many tokens an image becomes decides what it costs and how much detail the model can see. This lesson cuts a real image array into patches, counts tokens for common resolutions and for a documented tiling rule, extends the arithmetic to video, and lists what vision-language models still get wrong.
+@obj Explain how a vision encoder turns an image into a sequence of patch tokens ;; Compute patch counts for different resolutions and patch sizes ;; Estimate image and video token costs from a documented tiling rule ;; Describe how video generation extends diffusion to space and time ;; Recognise the typical failures of vision-language models
+@take **An image becomes patches**: a 224×224 image in 16×16 patches is 196 tokens. ;; **A projector maps vision features into the LLM's embedding space**, so image tokens and text tokens share one sequence. ;; **Resolution is a cost decision**: more pixels, more tokens, more detail. ;; **Providers tile large images and bill per tile**; read their current rule and count before you send. ;; **Video is frames × tokens per frame**, so frame rate and resolution decide the budget. ;; **Video generation runs diffusion on space-time patches** with transformers. ;; **VLMs are weak at counting, small text, precise positions and charts with many values**: test those explicitly.
+
+## Patches | An image as a sequence
+
+```run patches.py | A synthetic 224×224 RGB image cut into 16×16 patches. Each patch is flattened to 768 numbers; a learned projection turns each into one token vector.
+import numpy as np
+img = np.zeros((224, 224, 3))
+img[40:120, 30:150] = [0.9, 0.1, 0.1]                     # a red rectangle
+img[140:200, 120:200] = [0.1, 0.3, 0.9]                   # a blue one
+P = 16
+patches = img.reshape(224 // P, P, 224 // P, P, 3).transpose(0, 2, 1, 3, 4).reshape(-1, P * P * 3)
+print("image", img.shape, "->", patches.shape[0], "patches of", patches.shape[1], "values")
+red = (patches.reshape(-1, P * P, 3)[:, :, 0].mean(1) > 0.5).sum()
+print("patches that are mostly red:", int(red))
+for side, p in ((224, 16), (336, 14), (448, 14), (896, 14)):
+    print(f"{side}x{side} with {p}x{p} patches: {(side // p) ** 2:5} tokens")
+```
+
+@flow A vision-language model | The image tokens are placed in the same sequence as the text tokens; the language model attends to both. | i:Image:pixels:accent;v:Vision encoder:ViT, patches:teal;j:Projector:to the LLM's space:violet;t:Text tokens:the question:accent;l:LLM:one sequence:violet;a:Answer:text:good | i>v, v>j, j>l, t>l, l>a
+
+## What an image costs | A documented tiling rule
+
+Providers resize large images and cut them into tiles, and bill a fixed number of tokens per tile plus a base. The program below implements the rule OpenAI documented for its GPT-4o-class models with high detail (scale to fit 2048×2048, then the short side to 768, then 170 tokens per 512-pixel tile plus 85). Other providers and newer models use other rules; check the current documentation for the model you call.
+
+```run image_tokens.py | A documented rule, implemented. The point is the shape: tokens grow with the number of tiles, and very large images are scaled down first.
+import math
+
+def tokens_high_detail(w, h):
+    s = min(1.0, 2048 / max(w, h))
+    w, h = w * s, h * s
+    s = 768 / min(w, h)
+    w, h = w * s, h * s
+    tiles = math.ceil(w / 512) * math.ceil(h / 512)
+    return 85 + 170 * tiles, tiles
+
+for w, h in ((512, 512), (1024, 1024), (1920, 1080), (4000, 3000), (1000, 4000)):
+    t, n = tokens_high_detail(w, h)
+    print(f"{w}x{h}: {n} tiles -> {t} tokens")
+```
+
+@ladder How do you send an image? | bad;;The photo as taken;;Twelve megapixels, whatever the question.;;send(photo);;The provider scales it down; small text becomes unreadable and the upload is slow. | ok;;Resized to the provider's limits;;Scaled so the long side fits the documented limit.;;send(resize(photo, 2048));;No wasted upload, but the region that matters is still small. | best;;Cropped to the question;;The region that holds the answer, shaped to the tiling rule, with the full image only when context is needed.;;send(square_crop(photo, box));;Readable details at a known token cost.
+
+!trap Sending photos at camera resolution: A 12-megapixel phone photo is scaled down by the provider anyway, so the extra pixels cost upload time and nothing else, while a screenshot with small text may need a crop to stay readable after scaling. Resize or crop deliberately: crop to the region that matters, and keep small text large enough after the provider's scaling.
+
+## Video | Frames times tokens
+
+A video is a sequence of images, and a model that reads video samples frames (often one or a few per second), turns each into tokens, and usually adds the audio track as tokens too.
+
+```run video.py | Assumptions are written in the code; they show how the budget scales. Providers publish their own per-frame and per-second numbers.
+TOKENS_PER_FRAME = 258              # assumed, for a modest resolution
+AUDIO_TOKENS_PER_S = 32             # assumed
+for minutes, fps in ((1, 1), (10, 1), (10, 0.2), (60, 1)):
+    frames = minutes * 60 * fps
+    total = frames * TOKENS_PER_FRAME + minutes * 60 * AUDIO_TOKENS_PER_S
+    print(f"{minutes:3} min at {fps} fps: {frames:6.0f} frames -> {total:>10,.0f} tokens")
+```
+
+An hour of video at one frame per second is close to a million tokens. For long videos the usual design is retrieval over the video: detect scenes, describe or embed each, and send only relevant segments to the model (6.5).
+
+**Video generation** extends 15.1 and 15.2: the latent is a space-time block (frames × height × width), it is cut into space-time patches, and a diffusion transformer denoises all of them together, so motion stays consistent across frames. That is why video generation is far more expensive than images: many more latent positions per sample, each step attending across time.
+
+## Where VLMs fail | Test these explicitly
+
+|Task|Typical failure|Mitigation|
+|counting objects|off by one or two beyond small numbers|ask for a list of items with positions; use a detector for exact counts|
+|reading small or rotated text|misread characters|crop and enlarge; use OCR and give the text to the model|
+|charts with many values|invented or interpolated numbers|ask for the data source; extract with a chart-specific tool; verify totals|
+|spatial relations (left of, inside)|confused relations|ask for coordinates; check with simple geometry|
+|documents with tables|merged cells read wrong|layout-aware parsing (6.3) before the model|
+
+@ex Choose a crop | intermediate | 25
+@body A product sends photos of shelf labels to a VLM to read prices. Using the tiling rule, compare three options for a 4000×3000 photo with the label at (1800, 1400, 2300, 1600): the full image, a tight crop of the label with 40% margin, and a square crop around the label. Report tokens and the size of a 12-pixel-high character after the provider's scaling, and recommend one.
+@req Token counts for three options ;; Character height after scaling ;; A recommendation with its reason ;; Uses the rule implemented above
+@hint After the rule's two scalings, a length in the original image is multiplied by both scale factors. Compute them explicitly.
+@note The full photo shrinks a 12-pixel character to about 3 pixels, which no model reads reliably. Any crop fixes that.
+@note The thin crop costs more tokens than the full photo, because the rule scales its short side up to 768 pixels and the long side then spans several tiles. A square crop keeps the token count of the full image and still makes characters several times larger: read the rule before assuming that smaller images are cheaper.
+
+```sol crop.py
+def scales(w, h):
+    s1 = min(1.0, 2048 / max(w, h))
+    s2 = 768 / min(w * s1, h * s1)
+    return s1 * s2
+
+def option(w, h, char_px=12):
+    t, _ = tokens_high_detail(w, h)
+    return t, char_px * scales(w, h)
+
+W, H = 4000, 3000
+box = (1800, 1400, 2300, 1600)
+bw, bh = (box[2] - box[0]) * 1.4, (box[3] - box[1]) * 1.4
+side = max(bw, bh)
+for name, (w, h) in {"full image": (W, H), "thin crop": (bw, bh), "square crop": (side, side)}.items():
+    t, c = option(w, h)
+    print(f"{name:12} {w:.0f}x{h:.0f}: {t:5} tokens, a 12 px character becomes {c:5.1f} px")
+```
+
+Q: How many patch tokens does a 224×224 image produce with 16×16 patches? ;; 16, one per row of patches ;; 224, one per row of pixels ;; *196, a 14 by 14 grid ;; 50,176, one per pixel => 224/16 = 14 patches per side, so 14×14 = 196 patch tokens, often plus a class token.
+Q: What does the projector in a vision-language model do? ;; It compresses the image file before it is uploaded ;; It draws bounding boxes around the detected objects ;; *It maps vision features into the LLM's space ;; It converts the model's answer back into an image => The vision encoder's outputs live in a different space; a learned projection turns them into vectors the language model can attend to like token embeddings.
+Q: A 4000×3000 photo and a 1920×1080 screenshot are sent at high detail. Why may they cost similar tokens? ;; Providers charge a flat price per image ;; *Both are scaled down before tiling ;; Compression makes large photos smaller ;; The model ignores pixels beyond 1080p => Tiling rules scale large images to fixed limits first, so tokens depend on the scaled size and aspect ratio, not on the original megapixels.
+Q: Why is video generation much more expensive than image generation? ;; Video models use an entirely different training objective ;; *Many more space-time latent positions per sample ;; Each frame needs its own pass through the text encoder ;; Video must always be generated at a higher resolution => The latent spans frames as well as height and width, and attention across time ties them together, so each denoising step processes far more positions.
+
+I: Beginner | How does a model "see" an image? | Patches become tokens in the same sequence as text. => A vision encoder splits the image into patches, embeds each, and a projector maps them into the language model's embedding space. The LLM then attends to image tokens and text tokens together and generates text. // **Likely follow-up:** *What decides the cost?* The number of image tokens, which follows resolution and the provider's tiling rule.
+I: Intermediate | How would you build a system that answers questions about hour-long videos? | Index segments; send only relevant ones. => Sending every frame is around a million tokens per hour. I detect scenes, sample frames per scene, transcribe the audio, and store descriptions and embeddings per segment. A question retrieves the relevant segments, whose frames and transcript go to the VLM with timestamps for citations. // Evaluate with questions whose answers are at known timestamps.
+I: Advanced | A VLM extracts invoice totals with 94% accuracy, but finance needs near 100%. What do you do? | Structure first, model second, checks always. => Parse the layout and OCR the text with a document tool, give the model the extracted text and the image, require structured output with the line items, and verify arithmetic: items must sum to the total, tax rates must match. Disagreements go to a person. Measure per field on labelled invoices. // The model becomes one source of evidence, and arithmetic checks catch most of its misreadings.
+
+!scenario The chart that summed to 104%: An analytics assistant reads uploaded charts and reports values. A pie chart's slices come back summing to 104%, and nobody notices until a board slide. The model interpolated labels it could not read at the uploaded resolution. // The team adds a check that shares sum to 100% and totals match, asks users for the underlying data when available, crops and enlarges labels before sending, and marks values read from images as approximate in the interface.
+
+#### 15.5 | 15_multimodal | Where the Field Is Going: Architectures and Trends
+@pre 0.6, 0.8, 7.10
+@lede The last few years changed what "a large language model" means several times: reasoning models that think before answering, mixture-of-experts at the frontier, context windows of a million tokens, small models that run on a phone, and agents that use tools on their own. This lesson takes the trends that have held up, explains each with a small computation instead of a forecast, and gives the questions to ask when the next one arrives. Facts here are dated to the time of writing, late 2026; the reasoning will outlast them.
+@obj Explain test-time compute and why sampling several answers can raise accuracy ;; Compute how mixture-of-experts routing spreads tokens and why balance matters ;; Explain the trade-offs of long context, small models and hybrid architectures ;; Describe how agents and tool protocols change application design ;; Evaluate a new model or technique with a fixed set of questions
+@take **Test-time compute buys accuracy with tokens**: thinking longer or sampling more answers, then choosing. ;; **Majority voting helps only when single answers are right more often than any wrong answer.** ;; **Mixture-of-experts is now common at the frontier and in open models**; routing balance decides its efficiency. ;; **Long context is a capability, not a strategy**: measure recall and cost before replacing retrieval. ;; **Small models trained long and distilled handle many tasks** at a fraction of the cost. ;; **Agents and tool protocols (such as MCP) move work from prompts to systems**: permissions, state, evaluation of trajectories. ;; **Ask the same five questions of every new thing**: what it costs, what it improves on your task, what it breaks, how to measure it, how to roll it back.
+
+## Thinking longer | Test-time compute
+
+Reasoning models (1.10, 7.9, 7.10) generate hidden reasoning tokens before the answer; they were trained with reinforcement learning to make that reasoning useful. A simpler form of test-time compute works with any model: sample several answers and take the most common one (**self-consistency**, 2.4). The arithmetic shows when it helps.
+
+```run voting.py | Probability that the majority of n independent samples is correct, if each is correct with probability p and wrong answers are spread over several alternatives. Exact binomial computation for the two-alternative worst case.
+from math import comb
+
+def majority_correct(p, n):
+    return sum(comb(n, k) * p ** k * (1 - p) ** (n - k) for k in range(n // 2 + 1, n + 1))
+
+import json
+print("p \\ n  " + "".join(f"{n:>8}" for n in (1, 5, 15, 41)))
+for p in (0.3, 0.45, 0.55, 0.7, 0.85):
+    print(f"{p:<7}" + "".join(f"{majority_correct(p, n):8.3f}" for n in (1, 5, 15, 41)))
+```
+
+```trace Accuracy of a majority vote as samples grow | The same computation, drawn. Each line is one single-sample accuracy p.
+series = []
+for p, tone in ((0.3, "crit"), (0.45, "warn"), (0.55, "teal"), (0.7, "accent"), (0.85, "good")):
+    series.append({"pts": [[n, majority_correct(p, n)] for n in range(1, 42, 2)], "tone": tone, "label": f"p = {p}"})
+print(json.dumps({"kind": "plot", "xlim": [1, 41], "ylim": [0, 1], "width": 560, "height": 300, "frames": [{"label": "accuracy of the majority vs number of samples n", "series": series, "hlines": [{"y": 0.5, "tone": "dim", "label": "0.5"}], "note": "Lines above 0.5 rise towards 1; lines below it fall towards 0."}]}))
+```
+
+Above one half, voting pushes accuracy up quickly; below it, voting makes things worse, because the majority converges on the wrong answer. (With wrong answers spread over many alternatives, the threshold is lower, which is why voting works on maths problems with many possible wrong numbers.) Cost grows linearly with n. That is the trade every test-time method makes: more tokens for more accuracy, worth it only on tasks where single answers are already more often right than wrong in a consistent way.
+
+## Mixture-of-experts | Routing and balance
+
+```run moe_routing.py | A router with random weights (an illustration, not a trained model) sends 4,096 token vectors to the top 2 of 8 experts. The busiest expert sets the pace, so imbalance wastes the others.
+import numpy as np
+rng = np.random.default_rng(0)
+tokens, d, experts, k = 4096, 64, 8, 2
+X = rng.normal(size=(tokens, d))
+W = rng.normal(size=(d, experts)) * 0.1
+for name, bias in (("router favouring 3 experts", np.array([2.0, 1.5, 1.0, 0, 0, 0, 0, 0])), ("balanced router", np.zeros(experts))):
+    logits = X @ W + bias
+    top = np.argsort(-logits, axis=1)[:, :k]
+    load = np.bincount(top.ravel(), minlength=experts)
+    efficiency = load.mean() / load.max()
+    print(f"{name:18} tokens per expert {load.tolist()}  ->  hardware used {efficiency:.0%} (mean load / max load)")
+```
+
+Training adds a load-balancing objective (or bias terms on the router) so that experts receive similar numbers of tokens; without it, a few experts take most tokens, learn most, and the rest of the hardware idles. For serving, MoE means all experts in memory (0.8) and expert parallelism across GPUs.
+
+## The other trends | One table, with the question each raises
+
+|Trend|What changed|Question to ask|
+|reasoning models|trained to think in hidden tokens before answering; strong on maths, code, planning|does the extra latency and output cost pay on my task (1.10)?|
+|mixture-of-experts|many open and closed frontier models are sparse|can I host all the experts, and at what batch size is it efficient?|
+|long context (up to about a million tokens in some models)|whole codebases and document sets fit in one prompt|is recall reliable at my lengths, and is it cheaper than retrieval (5.2)?|
+|small and distilled models|1B to 10B models trained on trillions of tokens, distilled from larger ones|does a small model pass my evaluation? (0.9, 7.13)|
+|hybrid architectures|attention mixed with state-space or linear layers|does long-context recall hold up on my data (0.6)?|
+|native multimodality|one model reads and writes text, images and audio|do I need audio or image output, or only input (15.3, 15.4)?|
+|agents and tool protocols|models call tools in loops; MCP and similar protocols standardise tool access|which permissions, budgets and evaluations does an autonomous loop need (2.15, 8.9)?|
+|on-device models|quantised small models on phones and laptops|which tasks can stay on the device for latency and privacy (3.3)?|
+|diffusion for text (research)|generating text by denoising whole sequences in parallel|is it faster for my output lengths at acceptable quality?|
+
+!insight The stable layer: Through all of these changes, the engineering in this course stayed the same: count tokens, measure on your own data, version what you ship, log what each request did, keep a person in the loop where mistakes are expensive. New capabilities change which model you call and what you can ask of it; they rarely change how you should run it.
+
+## Evaluating the next new thing | Five questions
+
+@json {"kind": "steps", "title": "Five questions for any new model or technique", "caption": "The same questions, in this order, before a migration or a rewrite.", "items": [{"label": "What does it cost?", "desc": "Per request, at your token distribution: input, output, hidden reasoning, latency."}, {"label": "What does it improve on my task?", "desc": "The evaluation set you already have (8.10), not the announcement's benchmarks."}, {"label": "What does it break?", "desc": "Formats, tool calling, refusals, languages, parameters that are no longer supported."}, {"label": "How will I measure it in production?", "desc": "Online checks and dashboards by version (10.11)."}, {"label": "How do I roll back?", "desc": "Pinned versions, a configuration switch, a fallback (12.6, 14.4)."}]}
+
+!trap Rewriting for every announcement: Each new capability invites a rewrite: "we no longer need retrieval", "agents can do the whole workflow". Many of these claims are true for the demo and false for your data, cost or risk. Run the five questions first; most new things enter a system as a configuration change behind an evaluation, not as a rewrite.
+
+@ex When does voting pay? | intermediate | 25
+@body Extend `majority_correct` to wrong answers spread over m alternatives with equal probability (a plurality vote among 1 + m possible answers), by simulation. For p = 0.35 and m = 1, 3 and 20, compute the accuracy of plurality voting with n = 1, 5 and 15 samples, and the cost multiplier. Say for which case voting is worth fifteen times the cost.
+@req A simulation with a fixed seed and at least 20,000 trials per cell ;; Ties broken at random ;; A table of accuracy by m and n ;; A recommendation that weighs accuracy against the cost multiplier
+@hint Draw n answers per trial: correct with probability p, otherwise one of m wrong answers uniformly. The plurality wins; break ties with a random choice.
+@note With many possible wrong answers, a correct answer that appears only 35% of the time still wins the plurality vote most of the time, because the wrong answers split their votes.
+@note With one dominant wrong answer (m = 1), voting at p = 0.35 makes things worse. The structure of the errors, not only p, decides whether test-time compute helps.
+
+```sol voting_sim.py
+def plurality(p, m, n, trials=20_000, seed=0):
+    g = np.random.default_rng(seed)
+    wins = 0
+    for _ in range(trials):
+        correct = g.random(n) < p
+        wrong = g.integers(0, m, n)
+        counts = np.bincount(np.where(correct, m, wrong), minlength=m + 1)
+        best = np.flatnonzero(counts == counts.max())
+        wins += g.choice(best) == m
+    return wins / trials
+
+for m in (1, 3, 20):
+    row = "  ".join(f"n={n:2}: {plurality(0.35, m, n):.3f}" for n in (1, 5, 15))
+    print(f"m={m:2} wrong alternatives  {row}")
+```
+
+Q: When does majority voting over several samples reduce accuracy? ;; Whenever the model samples with a temperature above zero ;; *When one wrong answer is likelier than the right one ;; When more than five samples are taken for each question ;; When the answers are long, free-form texts with no format => If the most frequent single answer is wrong, more samples make the majority converge on it. Voting helps when the correct answer is the most likely single answer.
+Q: Why do mixture-of-experts models need load balancing during training? ;; To make every expert learn the same function ;; To reduce the number of experts kept in memory ;; *Busy experts pace the step while others idle ;; To let the router pick experts at random => With uneven routing a few experts process most tokens, limiting throughput and leaving capacity unused; balancing losses or router biases spread the load.
+Q: A vendor claims its million-token context makes your retrieval pipeline unnecessary. What do you check first? ;; Whether the model supports structured output ;; *Recall and cost at your document lengths ;; The model's rank on a public leaderboard ;; Whether the vendor also offers fine-tuning => Long context must be measured: recall of specific facts at your lengths and the cost and latency of sending everything per request, against retrieval of the relevant parts.
+Q: What is the first question to ask about any new model or technique? ;; How quickly can the whole system be rewritten around it ;; *What does it cost per request at your traffic ;; Which benchmark shows the largest improvement ;; Whether competitors have already adopted it => Cost at your token distribution decides whether a gain is affordable; then measure the gain on your evaluation, what breaks, how to monitor it, and how to roll back.
+
+I: Beginner | What are reasoning models? | Models trained to think before answering. => They generate hidden reasoning tokens before the final answer and were trained, largely with reinforcement learning on checkable problems, to make that reasoning lead to correct answers. They are stronger on maths, code and planning, slower, and the reasoning tokens are billed. // **Likely follow-up:** *When not to use one?* Simple extraction or chat where latency matters more than depth.
+I: Intermediate | What is test-time compute and when is it worth it? | More tokens at inference for more accuracy. => Thinking longer, sampling several answers and voting, or searching over steps with a verifier all spend inference compute to improve answers. It pays when single answers are right more often than any particular wrong answer and when a verifier or vote can pick the good one; it is wasteful on easy tasks or when errors are systematic. // I measure accuracy against cost multiplier on my own evaluation set.
+I: Advanced | How do you decide whether to adopt a new model generation? | Five questions, an evaluation, a reversible rollout. => I check cost per request at our token distribution including hidden reasoning, run our evaluation suite to see what improves and what regresses (formats, tool calls, refusals, languages), plan monitoring by model version, and roll out behind configuration with a canary and a rollback path. If it wins clearly on cost-adjusted quality, it becomes the default; otherwise it becomes an option for the routes where it wins. // **Common wrong answer:** adopting by benchmark headline.
+
+!scenario The rewrite that was not needed: After a long-context model is announced, a team proposes dropping its retrieval pipeline and sending all 3,000 policy documents with every question. A one-day measurement on their own questions shows each request would cost a large multiple of today's, take tens of seconds to start answering, and miss facts in the middle of the context more often than retrieval does. // They keep retrieval, use the long context for the cases that need many documents at once, such as comparisons, and add the new model as a route for those requests.

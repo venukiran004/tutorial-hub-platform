@@ -37,7 +37,8 @@ def emit(L, *a, **k):
     return _emit(L, *a, **k)
 
 
-BASE = "69a59cc8"          # the last commit before this pass: patches always start from it
+COURSE = os.environ.get("COURSE", "langchain")
+BASE = os.environ.get("PATCH_BASE", "69a59cc8")   # the last commit before a pass: patches always start from it
 
 
 def STATE(title, caption, data, hint=None):
@@ -48,15 +49,15 @@ def STATE(title, caption, data, hint=None):
 
 
 def ids():
-    js = "global.EC={defineCourse:c=>{const o={};for(const m of c.modules)for(const l of m.lessons)o[l.id]=m.dir;console.log(JSON.stringify(o))}};require('./courses/langchain/curriculum.js')"
-    return json.loads(subprocess.run(["node", "-e", js], capture_output=True, text=True, encoding="utf8", cwd=ROOT, check=True).stdout)
+    js = "global.EC={defineCourse:c=>{const o={};for(const m of c.modules)for(const l of m.lessons)o[l.id]=m.dir;console.log(JSON.stringify(o))}};require('./courses/'+process.env.COURSE+'/curriculum.js')"
+    return json.loads(subprocess.run(["node", "-e", js], capture_output=True, text=True, encoding="utf8", cwd=ROOT, check=True, env={**os.environ, "COURSE": COURSE}).stdout)
 
 
 class Patch:
     """p = Patch("8.3"); p.code(old_title, new_title, src); p.sol(title, src, notes); p.sub(old, new); p.save()"""
 
     def __init__(self, id_):
-        self.rel = f"courses/langchain/lessons/{ids()[id_]}/{id_}.js"
+        self.rel = f"courses/{COURSE}/lessons/{ids()[id_]}/{id_}.js"
         src = subprocess.run(["git", "show", f"{BASE}:{self.rel}"], capture_output=True, text=True, encoding="utf8", cwd=ROOT, check=True).stdout
         self.head = src[: src.index("EC.receiveLesson(")]
         js = "global.EC={receiveLesson:x=>process.stdout.write(JSON.stringify(x))};eval(require('fs').readFileSync(0,'utf8'))"

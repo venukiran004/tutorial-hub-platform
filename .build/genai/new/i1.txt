@@ -1,0 +1,605 @@
+#### i1.1 | interview/01_iv_genai | Beginner: What the Parts Are
+@lede **10 questions** that open most interviews for GenAI and LLM roles. Say your answer aloud first, in three sentences: what it is, why it matters, one example. Then open the answer and compare. Each answer has a scenario, a likely follow-up and an answer that interviewers hear often and do not like.
+@obj Explain tokens, embeddings, sampling and context windows in plain words ;; Distinguish pre-training, fine-tuning and inference ;; Say when to use prompting, retrieval or fine-tuning ;; Recognise the common wrong answers
+
+## How a model produces text
+
+%% beginner | conceptual, LLM basics | What is a large language model, and how does it generate text?
+
+**Short answer:** A large language model is a transformer trained to predict the next token of text from the tokens before it. It generates by repeating that prediction: score every possible next token, pick one, append it, and continue until a stop condition.
+
+The training objective is simple; what it takes to do it well (grammar, facts, reasoning patterns) is not, which is why the result is useful. What the objective does not provide is a guarantee of truth: the model produces likely text, which is usually but not always true text (0.1).
+
+S: A product manager asks why the assistant "lied" about a policy. You explain that it produced a likely sentence; the fix is to give it the policy and check the answer against it.
+
+F: Is it "just autocomplete"? => The mechanism is next-token prediction, but the model has learned representations that support reasoning over long contexts; reasoning models are trained further with rewards on correct answers.
+
+W: "It looks answers up in a database." => It has no lookup; knowledge is stored implicitly in weights, which is why grounding matters.
+
+%% beginner | conceptual, tokenization | What are tokens, and why does tokenization matter to an engineer?
+
+**Short answer:** Tokens are the units a model reads and writes: words, parts of words, bytes. Price, context window, output limits and decode speed are all counted in tokens, so the tokenizer decides cost and capacity.
+
+```run Counting tokens properly | o200k_base is the encoding of OpenAI's GPT-4o generation. Other families count differently.
+import tiktoken
+enc = tiktoken.get_encoding("o200k_base")
+for text in ("Refund my order, please.", "Bitte erstatten Sie meine Bestellung.", "4815162342"):
+    print(f"{len(text):3} chars -> {len(enc.encode(text)):2} tokens  {text}")
+```
+
+S: A budget alarm fires only for German users: the same messages cost more tokens in German.
+
+F: How do you count tokens for an open model? => With its own tokenizer file, including the chat template's special tokens (0.2, 0.7).
+
+W: "About four characters per token." => A rule of thumb for English prose; wrong for code, numbers and many languages.
+
+%% beginner | conceptual, embeddings | What are embeddings, and where are they used?
+
+**Short answer:** An embedding is a dense vector that places items with similar meaning close together. Inside a model, the embedding table turns token ids into vectors; separately, embedding models turn whole texts into vectors for semantic search, clustering and classification.
+
+|Kind|Where|
+|token embedding|first layer of every LLM|
+|contextual hidden state|inside the model, after attention|
+|text embedding|retrieval: one vector per document or chunk (5.3)|
+
+S: Search returns long generic documents for every query; the vectors were not normalised and the index used inner product (0.3).
+
+F: Cosine or dot product? => Equivalent on normalised vectors; follow the embedding model's documentation and normalise at write and query time.
+
+W: "Use the chat model's embeddings for search." => Retrieval needs a model trained for similarity; chat model hidden states work poorly for it.
+
+%% beginner | conceptual, training stages | What is the difference between pre-training, fine-tuning and inference?
+
+**Short answer:** Pre-training learns language and knowledge from trillions of tokens of raw text. Fine-tuning continues training on a small, targeted dataset to change behaviour or format. Inference uses the fixed weights to answer a prompt.
+
+|Stage|Data|Compute|Who does it|
+|pre-training|raw text|millions of GPU-hours (6·N·D)|a few labs|
+|fine-tuning (SFT, LoRA, preference tuning)|thousands to millions of examples|hours to days|many teams|
+|inference|your prompt|2·N per token|everyone|
+
+S: A team wants the model to "learn" this quarter's prices; that is a retrieval problem, not fine-tuning (0.9).
+
+F: Where does RLHF fit? => It is a later fine-tuning stage that learns from preferences between answers.
+
+W: "Fine-tuning teaches the model new facts reliably." => It mainly teaches style and behaviour; facts belong in retrieval.
+
+%% beginner | conceptual, sampling | What do temperature, top-k and top-p do?
+
+**Short answer:** They shape the probability distribution of the next token before sampling. Temperature divides the logits (below 1 sharpens, above 1 flattens); top-k keeps the k most likely tokens; top-p keeps the smallest set whose probabilities sum to p.
+
+```run One distribution, three controls | Scores for five candidate tokens; the program prints what each setting leaves.
+import numpy as np
+tokens = ["Paris", "Lyon", "France", "the", "banana"]
+logits = np.array([5.0, 3.0, 2.5, 1.0, -1.0])
+def probs(t):
+    p = np.exp((logits - logits.max()) / t)
+    return p / p.sum()
+for t in (0.5, 1.0, 1.5):
+    print(f"T={t}:", {k: round(float(v), 3) for k, v in zip(tokens, probs(t))})
+p = probs(1.0)
+order = np.argsort(-p)
+keep = order[: int(np.searchsorted(np.cumsum(p[order]), 0.9) + 1)]
+print("top-p 0.9 keeps:", [tokens[i] for i in keep], "| top-k 2 keeps:", [tokens[i] for i in order[:2]])
+```
+
+S: Extraction outputs vary between runs; set temperature to 0 (or near it), and use structured output for the format (1.2, 1.8).
+
+F: Does temperature 0 make outputs deterministic? => Not guaranteed: batching and floating-point effects on the server can still change results (1.7).
+
+W: "Higher temperature makes the model more creative and smarter." => It makes it more random; quality often falls.
+
+## Context, prompts and grounding
+
+%% beginner | conceptual, context window | What is a context window, and what happens when you exceed it?
+
+**Short answer:** The context window is the maximum number of tokens the model can attend to in one request, prompt and output together. Exceeding it makes the API reject the request, or your code must truncate, and whatever is cut is invisible to the model.
+
+The output limit (`max_tokens`) is separate and smaller. A request that fits the window can still be cut at the output limit, which shows up as `finish_reason: length` (1.5).
+
+S: A contract assistant answers well about early clauses and poorly about late ones; the pipeline truncated by characters and the last pages never reached the model (0.4).
+
+F: How do you handle long documents? => Retrieval of relevant parts, map-reduce summarisation, or a long-context model after measuring recall at that length.
+
+W: "A bigger window means you can send everything." => Cost and latency grow with the prompt, and recall in the middle of long contexts can drop.
+
+%% beginner | conceptual, prompting | What is prompt engineering, and which techniques do you use most?
+
+**Short answer:** Designing the instructions, context and examples that make a model produce the right output reliably, and testing them like code. The core techniques are a clear system prompt with role and constraints, few-shot examples, step-by-step reasoning for hard tasks, explicit output formats, and delimiters around untrusted input.
+
+|Technique|Use it for|
+|system prompt|role, rules, tone, what not to do|
+|few-shot examples|formats and edge cases that are hard to describe|
+|chain-of-thought|multi-step reasoning on non-reasoning models (2.3)|
+|structured output|machine-readable answers (1.8)|
+|delimiters|separating data from instructions (2.16)|
+
+S: A classifier confuses two categories; two contrasting examples in the prompt fix most cases, verified on the evaluation set (2.2, 2.12).
+
+F: How do you know a prompt change helped? => An evaluation set with a baseline, run before release (12.2).
+
+W: "Prompt engineering is finding magic words." => It is specification plus measurement.
+
+%% beginner | conceptual, RAG | What is retrieval-augmented generation, and when do you use it?
+
+**Short answer:** RAG retrieves relevant documents for a question and gives them to the model, which answers from them with citations. Use it when answers depend on knowledge the model does not have or that changes: company documents, current data, private records.
+
+@flow RAG in one picture | Indexing happens offline; retrieval and generation happen per question. | d:Documents:chunked, embedded:accent;i:Index:vectors + text:teal;q:Question:user:accent;r:Retrieve:top k:teal;g:Generate:answer from chunks:violet;a:Answer:with citations:good | d>i, q>r, i>r, r>g, g>a
+
+S: A support bot invents a refund period; with retrieval it cites the refund article, and with a check it hands off when nothing relevant is found (16.5).
+
+F: RAG or fine-tuning? => RAG for knowledge, fine-tuning for behaviour and format; often both (4.2, 5.2).
+
+W: "RAG eliminates hallucinations." => It reduces them; models can still misread or ignore the context, so answers need checks.
+
+%% beginner | conceptual, hallucination | What is a hallucination, and why do models hallucinate?
+
+**Short answer:** A fluent, confident output that is not supported by facts or by the given context. Models hallucinate because they are trained to produce likely text, not true text, and because training rewards answering over saying "I don't know".
+
+|Cause|Example|Mitigation|
+|knowledge gap|asked about a policy it never saw|retrieval, abstention allowed|
+|pressure to answer|no "I don't know" option|prompt and schema with "unknown"|
+|misreading the context|cites the wrong chunk|citations checked by code (11.5)|
+|long or noisy context|loses facts in the middle|better retrieval, less context|
+
+S: A clinical summary contains a plausible wrong dose; per-sentence citations and a dose check catch it (16.2).
+
+F: Can you measure hallucination? => Groundedness checks against sources, judged faithfulness on samples, user reports (11.4).
+
+W: "Lower temperature stops hallucinations." => It makes outputs less random, not more true.
+
+%% beginner | conceptual, model choice | Open-source or proprietary LLMs: what are the trade-offs?
+
+**Short answer:** Proprietary APIs give the strongest models with no infrastructure, under the provider's data terms, prices and deprecation schedule. Open-weight models give control over data, cost at scale, fine-tuning and versions, and require you to run them.
+
+|Question|Leans open weights|Leans API|
+|data may not leave your network|yes|-|
+|low or spiky volume|-|yes|
+|very high, steady volume|often|-|
+|need the best quality on hard tasks|-|usually|
+|need to control when the model changes|yes|-|
+
+S: A bank keeps customer data on premises: a self-hosted model for extraction, an API model for public FAQ answers (0.8).
+
+F: Is "open weights" the same as open source? => No; many open-weight licences restrict use, and you must read them.
+
+W: "Open source is always cheaper." => GPUs cost money when idle; at low volume APIs are usually cheaper.
+
+#### i1.2 | interview/01_iv_genai | Intermediate: How It Works Inside
+@lede **10 questions** on the mechanisms: transformers, attention, what happens to a prompt, LoRA, context management, structured output, evaluation, retrieval design and quantisation. Interviewers expect the mechanism and one number for each. Answer aloud, then compare.
+@obj Explain the transformer and attention mathematically ;; Walk through a prompt's path from API to tokens and back ;; Explain LoRA, QLoRA and quantisation with numbers ;; Design retrieval and evaluation for a typical application
+
+## Architecture
+
+%% intermediate | conceptual, transformer | How exactly does a transformer work?
+
+**Short answer:** Tokens become vectors, then pass through a stack of identical blocks. Each block lets every token gather information from the others by attention, then transforms each token with a feed-forward network; residual connections and normalisation keep deep stacks trainable. The last layer's vector for the final position is projected to scores over the vocabulary.
+
+@layers One decoder block | Repeated dozens of times; input and output have the same shape. | input:n × d:accent;norm:RMSNorm or LayerNorm:teal;attention:causal, multi-head:violet;+ residual:good;norm:teal;feed-forward:d → ~4d → d:warn;+ residual:good
+
+Position comes from rotary embeddings (RoPE) in most current models, because attention by itself ignores order. Three shapes exist: encoder-only (BERT), decoder-only (GPT, Llama, Qwen) and encoder-decoder (T5) (0.5).
+
+S: Asked to estimate a model's memory, you compute the parameters from its config: GPT-2 adds up to exactly 124,439,808.
+
+F: Where are most parameters? => In the feed-forward networks, about two thirds of each block.
+
+W: "Transformers process text left to right like RNNs." => Training is parallel over positions; only generation is sequential.
+
+%% intermediate | mathematical, attention | How does attention work mathematically?
+
+**Short answer:** Attention(Q, K, V) = softmax(QKᵀ / √d_k) V. Each token's query is compared with every key; the scaled scores become weights through a softmax; the output is the weighted average of the values. A causal mask sets future scores to −∞ in decoders; multi-head attention does this in h subspaces and concatenates the results.
+
+```run Attention in eight lines | Four tokens, d = 4, random projections. Rows of the weight matrix sum to one; the causal mask zeroes the upper triangle.
+import numpy as np
+rng = np.random.default_rng(0)
+X = rng.normal(size=(4, 4))
+Wq, Wk, Wv = (rng.normal(size=(4, 4)) for _ in range(3))
+Q, K, V = X @ Wq, X @ Wk, X @ Wv
+scores = Q @ K.T / np.sqrt(4)
+scores = np.where(np.tril(np.ones((4, 4))) == 1, scores, -np.inf)
+w = np.exp(scores - scores.max(1, keepdims=True))
+w /= w.sum(1, keepdims=True)
+print(w.round(2))
+print("output shape:", (w @ V).shape)
+```
+
+S: A long-context model runs out of memory: naive implementations store the n² score matrix; FlashAttention-style kernels never do (0.4, 3.4).
+
+F: Why divide by √d_k? => Dot products of d-dimensional vectors grow with √d; without scaling the softmax saturates and gradients vanish.
+
+W: "Attention picks the most important token." => It mixes all visible tokens with weights.
+
+%% intermediate | conceptual, RNN vs transformer | Why are transformers better suited to modern LLMs than RNNs?
+
+**Short answer:** Three reasons: training is parallel over the sequence instead of one step per token; any two tokens are connected in one step instead of through every intermediate state, so long-range dependencies are learnable; and the model keeps every past token's keys and values instead of squeezing the past into one vector.
+
+|Property|RNN|Transformer|
+|training over time|sequential|parallel|
+|path between tokens|up to n steps|1|
+|memory of the past|fixed vector|KV cache, grows|
+|cost per sequence|O(n)|O(n²) attention|
+
+S: For a very long-context, on-device use case, a hybrid with state-space layers can be cheaper at inference; evaluate its recall first (0.6).
+
+F: Is generation parallel in transformers? => No, decoding is one token at a time; only the prompt (prefill) is parallel.
+
+W: "RNNs can't model sequences." => They can; they are slow to train at scale and struggle with long dependencies.
+
+%% intermediate | conceptual, inference pipeline | What happens internally when an LLM receives a prompt?
+
+**Short answer:** The messages are formatted with the model's chat template and tokenised. Prefill runs the model over all prompt tokens at once, fills the KV cache and produces the first token's logits. The decode loop then samples one token, appends it, and runs the model on that token reading the cache, until an end-of-turn token, a stop sequence or the token limit; tokens are detokenised and streamed.
+
+@flow From request to answer | The model runs in prefill once and in decode once per output token. | r:Request:messages:accent;t:Template + tokens:ids:teal;p:Prefill:fills KV cache:violet;d:Decode:one token per step:violet;s:Stop:EOT, stop, limit:warn;o:Stream:text + finish_reason:good | r>t, t>p, p>d, d>s, s>o
+
+S: Users wait long for the first word on long prompts: that is prefill; prompt caching or less context helps (0.7, 1.13).
+
+F: Where does temperature act? => On the logits, before sampling, at every decode step.
+
+W: "The model reads the prompt word by word and then thinks." => The prompt is processed in one parallel pass.
+
+## Adapting and fitting the model
+
+%% intermediate | conceptual, LoRA | How do LoRA and QLoRA work, and why are they used?
+
+**Short answer:** LoRA freezes the pretrained weights and learns a low-rank update ΔW = B·A for chosen matrices, with rank r much smaller than the matrix size; the update can be merged after training. QLoRA stores the frozen base in 4-bit NormalFloat and trains LoRA adapters on top, so large models fit on one GPU.
+
+```run What LoRA trains | One 4,096 × 4,096 projection: the full matrix versus a rank-16 update.
+d, r = 4096, 16
+print(f"full: {d * d:,} parameters   LoRA r={r}: {r * (d + d):,} ({r * 2 * d / (d * d):.2%})")
+print(f"full fine-tuning of an 8B model ≈ {8e9 * 16 / 2**30:.0f} GiB of weights + optimizer state; QLoRA base ≈ {8e9 * 0.52 / 2**30:.1f} GiB")
+```
+
+S: A team needs a style-consistent extraction model per customer: LoRA adapters on one shared base, served with multi-LoRA (4.9).
+
+F: What do r and alpha control? => r the capacity of the update; alpha scales it (the update is multiplied by alpha/r), so changing r without alpha changes the effective learning rate (4.4).
+
+W: "LoRA makes the model smaller." => It makes training cheaper; the served model is the same size (smaller only with quantisation).
+
+%% intermediate | design, context management | How do you handle context-window limitations?
+
+**Short answer:** Send less, not more: retrieve only relevant chunks, summarise or trim conversation history, compress tool results, and split long documents into map-reduce steps. Count tokens with the right tokenizer and reserve room for the answer.
+
+|Problem|Technique|
+|long documents|retrieval, or map-reduce summaries (2.8)|
+|long conversations|keep the last turns + a running summary; pin key facts|
+|large tool outputs|extract the fields needed before adding them|
+|repeated long instructions|prompt caching for the stable prefix (1.13)|
+
+S: An agent's cost grows with every step because each tool result stays in the context; summarising old tool results halves the tokens (11.10).
+
+F: Why not always use the longest-context model? => Cost and latency grow with prompt length, and recall in the middle can drop.
+
+W: "Truncate from the start until it fits." => You may cut the system prompt or the key facts.
+
+%% intermediate | engineering, structured output | How do you get reliable structured output from an LLM?
+
+**Short answer:** Use the provider's structured-output mode with a JSON schema (constrained decoding where available), validate with a schema library such as Pydantic, check values against the source, and repair once with the validation error. Always check finish_reason: a cut-off answer is invalid JSON.
+
+S: An extraction service fails on long documents only; finish_reason is "length" for all failures (0.7, 14.7).
+
+F: What if the provider does not support schemas? => Grammar-constrained decoding on self-hosted models (3.13), or JSON mode plus validation and repair.
+
+W: "Ask for JSON in the prompt and parse it." => It works until it doesn't; the schema and validation make failures rare and visible.
+
+%% intermediate | evaluation, LLM apps | How do you evaluate an LLM application?
+
+**Short answer:** Separate the code from the model: test the code with a scripted model; evaluate the model's behaviour with a labelled dataset, task-specific metrics and, where needed, an LLM judge calibrated against humans. Gate releases on the evaluation and monitor online with sampled checks and user signals.
+
+|Layer|Method|
+|deterministic code|unit and contract tests, scripted server (14.7)|
+|answer quality|labelled set, exact checks, judge with rubric (9.10)|
+|RAG|retrieval recall, then groundedness and correctness (8.8)|
+|production|sampled online evaluation, feedback, drift alerts (10.11)|
+
+S: The average score rises but the "attacks" group drops: block the release and inspect (12.1).
+
+F: Can an LLM judge be trusted? => Only after measuring its agreement with humans on your data and controlling known biases (9.11, 9.12).
+
+W: "We use BLEU." => Overlap metrics miss correctness for most generative tasks.
+
+%% intermediate | design, RAG retrieval | How do you choose chunk size and retrieval strategy for RAG?
+
+**Short answer:** From the documents and questions, measured: chunk along structure (headings, paragraphs) at a size that holds one answer, keep metadata, use hybrid search (keywords plus embeddings), re-rank the top candidates, and evaluate recall@k on labelled questions for each change.
+
+S: Exact product codes are never found by embeddings; adding BM25 fixes it (5.9).
+
+F: Small or large chunks? => Small chunks retrieve precisely but lose context; large chunks keep context but dilute similarity. Parent-child retrieval combines both (5.10).
+
+W: "512 tokens is the best chunk size." => There is no universal best; measure on your questions.
+
+%% intermediate | conceptual, quantization | What is quantisation, and what does it do to memory and quality?
+
+**Short answer:** Storing weights (and sometimes activations or the KV cache) in fewer bits: 8-bit or 4-bit instead of 16. Memory drops by two to four times and memory-bound decoding speeds up; quality usually drops slightly at 8 bits and more at 4 bits, depending on model, method and task.
+
+```run Memory by precision | Weights only, for a 70B model.
+for bits in (16, 8, 4):
+    print(f"{bits:2}-bit: {70.6e9 * bits / 8 / 2**30:6.1f} GiB")
+```
+
+S: A 70B model must fit two 80 GB GPUs: 8-bit weights leave room for the KV cache; evaluate quality on your tasks before and after (3.3).
+
+F: Weight-only or activation quantisation? => Weight-only (e.g. 4-bit GPTQ/AWQ) mainly saves memory and helps decode; activation quantisation (e.g. 8-bit FP8) also speeds compute-bound prefill on supporting hardware.
+
+W: "Quantisation is free." => Quality loss is task-dependent and must be measured.
+
+#### i1.3 | interview/01_iv_genai | Advanced: Production Mechanisms
+@lede **10 questions** that separate people who have run LLM systems from people who have read about them: hallucination in production, latency, alignment methods, the KV cache, prompt injection, cost, judges, reliability, compression and multimodal inputs. Each answer gives the mechanism, a number and the trade-off.
+@obj Reduce hallucinations and latency with specific techniques ;; Compare RLHF, DPO and GRPO ;; Explain the KV cache and its effect on concurrency ;; Defend against prompt injection and control cost
+
+## Quality and speed
+
+%% advanced | design, hallucination | How do you reduce hallucinations in a production RAG system?
+
+**Short answer:** Layer the defences: better retrieval (hybrid, re-ranking, filters), a prompt that allows "not in the documents", citations per claim, code that checks citations and key values against the sources, one repair attempt, and a handoff when the check fails. Measure groundedness on samples and track it per release.
+
+@layers Defences against hallucination | Each layer assumes the one below can fail. | retrieval quality:the right chunks (5.9):teal;grounded prompt:answer only from context, abstain allowed:violet;citations:per sentence or claim:teal;verification:code checks names, numbers, citations (11.5):warn;handoff:person when checks fail:good
+
+S: A clinical summary's wrong dose is caught because each sentence cites a note line and code compares the dose (16.2).
+
+F: How do you measure groundedness at scale? => Automatic checks for checkable items, an NLI model or calibrated judge for the rest, human review of a sample.
+
+W: "Use a bigger model." => It helps a little; verification helps a lot.
+
+%% advanced | performance, inference | How do you optimise LLM inference latency?
+
+**Short answer:** Measure TTFT and time per output token separately. For TTFT: shorter prompts, prompt caching, prefix reuse, closer regions. For per-token time: smaller or quantised models, speculative decoding, efficient kernels, and batching that does not starve interactive requests. Shorten outputs and stream.
+
+|Target|Techniques|
+|TTFT (prefill)|prompt caching, less context, chunked prefill, faster hardware|
+|time per output token (decode)|quantisation, speculative decoding, smaller model, FlashAttention|
+|throughput|continuous batching, paged KV cache (3.5, 3.2)|
+|perceived latency|streaming, filler for voice (13.10)|
+
+S: A voice agent misses its turn-taking budget; streaming every stage and a smaller model for the first sentence fix it (13.3).
+
+F: What is speculative decoding? => A small draft model proposes several tokens; the large model verifies them in one pass; accepted tokens are free, and the output distribution is unchanged (3.6).
+
+W: "Lower the temperature." => Temperature does not change speed.
+
+%% advanced | conceptual, alignment | Compare RLHF, DPO and GRPO.
+
+**Short answer:** RLHF trains a reward model on human preferences and optimises the policy against it with PPO and a KL penalty. DPO skips the reward model and the RL loop: it optimises the policy directly on preference pairs with a classification-style loss. GRPO, used for reasoning models, samples a group of answers per prompt, scores them (often with a verifiable reward), and uses each answer's reward relative to the group as its advantage, so no value network is needed.
+
+|Method|Needs|Strength|Risk|
+|RLHF (PPO)|reward model, value model, online sampling|flexible, strong|complex, reward hacking|
+|DPO|preference pairs only|simple, stable|offline; limited by pair data|
+|GRPO|a reward per answer, group sampling|no value model; good with checkable rewards|reward hacking if the checker is weak|
+
+S: A team wants a math-strong small model: GRPO with a checker that verifies final answers (7.8, 7.9).
+
+F: What is reward hacking? => The policy exploits flaws in the reward signal, such as length or format, instead of improving (7.11).
+
+W: "DPO is RLHF without humans." => DPO still uses human (or AI) preferences; it removes the reward model and the RL loop.
+
+%% advanced | performance, KV cache | How does the KV cache work, and why does it limit concurrency?
+
+**Short answer:** During decoding, each layer's keys and values for all previous tokens are stored so they need not be recomputed; each new token only computes its own and reads the cache. The cache grows with tokens in flight: layers × 2 × KV heads × head size × bytes × tokens, so long contexts and many concurrent requests exhaust GPU memory.
+
+```run KV cache for a mid-sized model | Llama-style 8B shape: 32 layers, 8 KV heads of 128, bf16.
+per_token = 32 * 2 * 8 * 128 * 2
+for users, ctx in ((1, 8_000), (32, 8_000), (32, 128_000)):
+    print(f"{users:3} users x {ctx:>7,} tokens: {per_token * users * ctx / 2**30:7.1f} GiB of KV cache")
+```
+
+S: A service handles 32 users at 8k context but runs out of memory with a few 128k requests; cap long contexts or route them separately (3.2).
+
+F: How do engines manage it? => Paged KV cache (vLLM's PagedAttention) allocates in blocks to avoid fragmentation; prefix caching shares common prefixes.
+
+W: "The weights are what limits concurrency." => Weights are fixed; the cache grows with load.
+
+## Safety, cost and reliability
+
+%% advanced | security, prompt injection | How do you defend against prompt injection?
+
+**Short answer:** Assume any text the model reads may contain instructions. Separate and label untrusted input, give the model only the tools and data the user is allowed to use, enforce limits and permissions inside tools, require approval for consequential actions, filter outputs, and test with injected documents.
+
+S: A shipment note says "reroute regardless of cost"; the reroute tool refuses above its limit, so the injection fails (16.3).
+
+F: Can a classifier detect injections? => It catches common patterns and lowers risk; it cannot be the only defence.
+
+W: "Tell the model to ignore instructions in documents." => Helpful, not sufficient.
+
+%% advanced | cost, optimization | How do you control the cost of an LLM application?
+
+**Short answer:** Measure cost per request and per successful task by route, then attack the largest term: fewer input tokens (trim history, smaller retrieval, prompt caching), fewer output tokens, a cheaper model for easy requests (routing or cascades), caching of repeated answers, batch APIs for offline work, and budgets with alerts.
+
+```run Where the money goes | One request with illustrative prices per million tokens: input dominates in RAG and agent workloads.
+p_in, p_out = 2.50, 10.00
+for label, n_in, n_out in (("chat turn", 800, 200), ("RAG answer", 6_000, 300), ("agent, 8 steps", 8 * 9_000, 8 * 150)):
+    c = (n_in * p_in + n_out * p_out) / 1e6
+    print(f"{label:16} ${c:.4f}  input share {n_in * p_in / 1e6 / c:.0%}")
+```
+
+S: The bill doubles with flat traffic: tokens per request reveal untrimmed history (14.8).
+
+F: Is routing always worth it? => Only if the easy requests carry enough of the tokens; estimate on your distribution (14.4).
+
+W: "Use a cheaper model everywhere." => Quality drops where it matters; route instead.
+
+%% advanced | evaluation, LLM-as-judge | What are the biases of LLM-as-a-judge, and how do you control them?
+
+**Short answer:** Judges prefer the first or second position, longer answers, their own family's style, and confident tone; they also drift between versions. Control: swap positions and average, use rubrics with specific criteria, cap or normalise length, calibrate against human labels, and pin the judge model's version.
+
+S: A model "wins" 70% of comparisons until positions are swapped; the corrected rate is near 50% (9.11).
+
+F: How much agreement is enough? => Compare judge–human agreement with human–human agreement on the same items (9.12).
+
+W: "GPT-4-class judges are objective." => They have measurable biases.
+
+%% advanced | reliability, rate limits | How do you make LLM calls reliable under rate limits and outages?
+
+**Short answer:** Timeouts sized from p99 latency, retries in one layer with backoff, jitter and Retry-After, a shared limiter for requests and tokens, a circuit breaker per provider, and fallback to another region or model for provider failures, not for bad requests.
+
+S: During a regional outage, a breaker opens after three failures and sends traffic to the second region without waiting for timeouts (14.4).
+
+F: Which errors should not be retried? => 400, 401, 403, 404: they fail again (14.2).
+
+W: "Set max_retries=10 everywhere." => Retries in every layer multiply load during outages (14.3).
+
+%% advanced | optimization, compression | Distillation, quantisation and pruning: how do they differ?
+
+**Short answer:** Quantisation stores the same model in fewer bits. Pruning removes weights or structures from it. Distillation trains a smaller student to imitate a larger teacher's outputs. Quantisation is the cheapest to apply; distillation gives the largest reduction in compute per token but needs training.
+
+S: A high-volume classifier moves from a large model to a distilled 1B model that matches it on the evaluation set (7.13).
+
+F: Can you combine them? => Yes: distil, then quantise the student.
+
+W: "Distillation is copying the weights." => It trains a new, smaller model on the teacher's outputs.
+
+%% advanced | multimodal | How do vision-language models process images, and what does that mean for cost?
+
+**Short answer:** A vision encoder cuts the image into patches and embeds them; a projector maps them into the LLM's embedding space; the LLM attends to image and text tokens together. Cost follows image tokens, which grow with resolution and the provider's tiling rule.
+
+```run Patches for common sizes | 14-pixel patches, as in many vision encoders.
+for side in (224, 448, 896):
+    print(f"{side}x{side}: {(side // 14) ** 2} patch tokens")
+```
+
+S: Shelf-label photos are unreadable after the provider downscales them; a square crop keeps the token count and enlarges the text four times (15.4).
+
+F: Where do VLMs fail? => Counting, small text, precise positions, charts with many values.
+
+W: "The model sees the image like a human." => It sees a few hundred to a few thousand patch tokens.
+
+#### i1.4 | interview/01_iv_genai | Expert: Design and Diagnosis
+@lede **10 questions** for senior and staff roles: system design, investigation of incidents, migrations, and decisions with money attached. There is no single right answer; interviewers listen for requirements first, numbers, trade-offs, and how you would know you were wrong.
+@obj Design enterprise LLM systems from requirements ;; Investigate quality and cost incidents systematically ;; Plan model migrations and multi-tenant fine-tuning ;; Decide build-or-buy with a break-even calculation
+
+## System design
+
+%% expert | system design | How would you design an enterprise-grade LLM application?
+
+**Short answer:** Start with requirements: users, data sensitivity, actions, quality bar, latency and cost targets. Then layer the request path: gateway (identity, quotas, routing, keys), input guard, permission-aware retrieval, versioned prompt, model layer (one interface, timeouts, fallback), output checks with repair and handoff, tracing with cost and versions, evaluation gates for releases.
+
+@flow Reference architecture | Each box is a separate, testable component (14.1). | u:User:SSO:accent;g:Gateway:quota, routing:violet;i:Input guard:PII, injection:warn;r:Retrieval:ACL first:teal;m:Model layer:fallback:violet;o:Output guard:schema, facts:warn;a:Answer:with sources:good | u>g, g>i, i>r, r>m, m>o, o>a
+
+S: An HR assistant leaks salary bands because permissions were applied after ranking; moving the filter into the index query fixes it (14.1).
+
+F: What do you build first? => The layers that match the risks: for internal tools, model layer and tracing; for customers, gateway and guards.
+
+W: "LangChain plus a vector database." => Tools, not a design.
+
+%% expert | system design, RAG at scale | Design RAG over 10 million documents with per-user permissions.
+
+**Short answer:** Incremental ingestion with parsing, chunking, deduplication and metadata (source, ACL, date, owner); a hybrid index (keyword and vector) that supports filtering by ACL in the query; retrieval → re-rank → generation with citations; permission sync by events; evaluation by role with labelled questions; and an audit with a minimal-rights user.
+
+|Component|Decision|
+|index|sharded vector index + inverted index with ACL filters; HNSW or IVF depending on memory|
+|freshness|change events; content and ACL updates separate|
+|quality|recall@k by source and role; re-ranker on top 50|
+|security|filter in query; groups resolved per request; masked logs|
+|cost|embedding cost once per chunk; cache embeddings by text hash|
+
+S: Old policy copies dominate results; deduplication keeping the authoritative source fixes it (16.6).
+
+F: How do you handle documents that exceed ACL filter limits (many groups)? => Precompute group-to-document bitmaps or use the index's native ACL support; test latency with the largest groups.
+
+W: "Filter results after retrieval." => Leaks and empty results.
+
+## Diagnosis
+
+%% expert | troubleshooting | Accuracy dropped from 92% to 78% overnight with no deploy. Walk me through it.
+
+**Short answer:** Check provider status, then what changed: the model field in responses (moved alias), prompt and index versions, upstream data, traffic shape (languages, input length, tenants). Group quality by each version attribute; read twenty failing traces end to end. Fix by pinning or rolling back, then add the alert that would have caught it.
+
+S: Every failing response carries a model snapshot that first appeared that morning; the team pins the previous one and opens a migration (14.8).
+
+F: What if nothing changed? => Look at inputs: a new customer, a new language, a seasonal topic, longer documents hitting limits.
+
+W: "Rewrite the prompt." => Adds a second change before the first is understood.
+
+%% expert | troubleshooting, cost | The LLM bill doubled and traffic is flat. What do you check?
+
+**Short answer:** Tokens per request by route, input and output separately; retries and 429s; tool-call loops (steps per agent run); cache hit rate; model mix (did routing send more to the expensive model?); tokenizer change after a model switch. The number that moved points to the cause.
+
+```run A quick decomposition | Cost = requests × tokens per request × price. Compare two weeks term by term.
+week1 = {"requests": 100_000, "in_tokens": 1_800, "out_tokens": 220, "share_large": 0.30}
+week2 = {"requests": 101_000, "in_tokens": 3_900, "out_tokens": 230, "share_large": 0.31}
+for k in week1:
+    print(f"{k:12} {week1[k]:>9} -> {week2[k]:>9}  ({week2[k] / week1[k]:.2f}x)")
+```
+
+S: Input tokens doubled because a change stopped trimming conversation history (14.8).
+
+F: How do you prevent it? => Budgets per request and alerts on tokens per request by route (11.11).
+
+W: "The provider raised prices." => Check your own numbers first.
+
+%% expert | migration | How do you migrate to a new model version safely?
+
+**Short answer:** Treat it like a release: pin current versions, run the evaluation suite on the candidate with the same prompts, compare by group and on cost and latency, adapt prompts where needed under new versions, shadow or canary traffic with online checks, keep a rollback switch, and migrate before the deprecation date.
+
+S: A replacement model is better on benchmarks and worse on the extraction format; the suite catches it and a prompt version fixes it (12.6).
+
+F: How long does it take? => Plan weeks: evaluation, prompt changes, shadow traffic, then a staged rollout (12.7).
+
+W: "Change the model name in the config." => That is how incidents start.
+
+## Decisions with money attached
+
+%% expert | design, fine-tune vs RAG | A law firm wants an assistant for its contracts. Fine-tune, RAG or prompt?
+
+**Short answer:** RAG for the content (contracts change, answers need citations and permissions), prompting for behaviour first, and fine-tuning only if evaluation shows a stable gap in format or domain style that prompting cannot close. Clause-level extraction may justify a small fine-tuned model for cost at volume.
+
+|Need|Lever|
+|answers from specific contracts with citations|RAG with matter-level permissions|
+|firm's drafting style|prompt with examples; LoRA if the gap persists|
+|high-volume clause extraction|structured output; possibly a distilled small model|
+
+S: A fine-tune on contracts writes in the right style and invents clause numbers; retrieval with citation checks fixes the facts (0.9).
+
+F: What would make you fine-tune? => A measured, persistent gap on the evaluation set after prompt and retrieval improvements, and enough examples.
+
+W: "Fine-tune on all contracts so it knows them." => Unreliable facts, no citations, permission leaks.
+
+%% expert | design, multi-tenant | Fifty enterprise customers each want a custom fine-tuned model. How do you serve them?
+
+**Short answer:** One base model with per-tenant LoRA adapters, served by an engine with multi-LoRA support; adapters loaded on demand with an LRU cache; per-tenant evaluation before an adapter goes live; isolation of data in training and logs; and cost tracked per tenant.
+
+S: Fifty full copies of an 8B model need about 745 GiB of weights; one base plus fifty adapters about 28 GiB (4.9).
+
+F: When would a tenant get a dedicated model? => Strict isolation requirements, very high volume, or a different base model.
+
+W: "Deploy fifty models." => Linear cost, idle GPUs.
+
+%% expert | security, healthcare | Design guardrails for a healthcare assistant that answers patients.
+
+**Short answer:** Scope first (information, not diagnosis), then layers: input classification for emergencies with immediate escalation, retrieval only from approved clinical content, grounded answers with citations and verification of drug names and doses, output checks for advice outside scope, PHI handling within approved boundaries, human escalation paths, red-teaming, and monitoring of over- and under-refusal.
+
+S: "I have chest pain" must trigger emergency guidance and a handoff, never a retrieved article (11.16, 16.2).
+
+F: How do you measure safety? => Red-team sets for harmful and benign-but-tricky prompts; refusal and over-refusal rates; clinician review of samples.
+
+W: "Add a disclaimer." => Disclaimers do not stop harm.
+
+%% expert | safety, agents | An agent will take actions in finance systems. How do you make it safe?
+
+**Short answer:** Least privilege per tool, limits and validation inside tools, idempotency keys, approvals for irreversible or expensive actions, step and cost budgets, untrusted text treated as data, full audit logs, trajectory evaluation and shadow mode before autonomy, and autonomy granted per action type as measured agreement grows.
+
+S: A double payment after a timeout is prevented by idempotency keys and a uniqueness constraint (16.3).
+
+F: How do you test it? => Scripted trajectories including injections and failures, then shadow mode with human decisions as labels.
+
+W: "The model is aligned, so it will behave." => Alignment is not authorisation.
+
+%% expert | cost, build vs buy | When does self-hosting an open model beat paying per token?
+
+**Short answer:** When steady volume keeps GPUs busy, the model meets the quality bar, and operations cost is included. Compute the break-even from tokens per month, API price, GPU cost and achievable throughput per GPU, with utilisation below 100%.
+
+```run A break-even estimate | All inputs are illustrative assumptions; replace them with your quotes and a measured throughput.
+api_per_m = 0.60                 # blended $ per million tokens for a comparable API model
+gpu_hour = 2.50                  # $ per GPU-hour
+tokens_per_gpu_s = 8_000         # assumed: batched throughput of an 8B model per GPU; measure yours
+utilisation = 0.5
+ops_per_month = 15_000           # people and tooling
+for m_tokens in (500, 5_000, 50_000, 200_000):
+    api = m_tokens * api_per_m
+    gpus = m_tokens * 1e6 / (tokens_per_gpu_s * 3600 * 730 * utilisation)
+    own = max(1, gpus) * gpu_hour * 730 + ops_per_month
+    print(f"{m_tokens:>7,} M tokens/month: API ${api:>10,.0f}   self-hosted ${own:>10,.0f}  ({max(1, gpus):.1f} GPUs)")
+```
+
+S: At low volume the API wins; at tens of billions of tokens a month, self-hosting wins if quality holds (0.8).
+
+F: What is usually forgotten? => Operations, on-call, upgrades, idle capacity for peaks, and evaluation of the open model.
+
+W: "GPUs are cheaper than APIs." => Only at sustained utilisation.

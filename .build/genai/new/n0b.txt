@@ -1,0 +1,924 @@
+#### 0.4 | 00_foundations | Attention, Step by Step
+@pre 0.3
+@lede The word "bank" means something different next to "river" than next to "money", but the embedding table gives it one vector. **Attention** is the operation that fixes this: every token looks at the other tokens, decides how much each one matters, and takes a weighted mix of them. This lesson computes attention by hand on four tokens, shows why the scores are divided by √d, applies the causal mask that makes generation possible, splits it into heads, and measures the memory that makes long contexts expensive.
+@obj Compute queries, keys, values, scores and weights for a short sequence ;; Explain why the scores are divided by the square root of the dimension ;; Apply a causal mask and say why decoders need it ;; Implement multi-head attention and track the shapes ;; Estimate the memory of the attention matrix for a long context
+@take **Attention is a weighted average**: each token's new vector is a mix of the value vectors of the tokens it attends to. ;; **The weights come from query · key**, scaled by √d and passed through a softmax, so they are positive and sum to one. ;; **Without the √d scaling, large dimensions make the softmax pick one token** and the gradients vanish. ;; **The causal mask hides the future**, which is what lets a decoder train on all positions at once and still generate left to right. ;; **Heads attend in parallel to different things**, each in a smaller subspace, and are concatenated. ;; **The score matrix grows with the square of the length**: 128k tokens would need terabytes if it were stored, so kernels such as FlashAttention never store it (3.4).
+
+## The question attention answers | Which other tokens matter to me?
+
+Every token produces three vectors from its embedding, by three learned matrices:
+
+|Vector|Made by|Plays the role of|
+|query `q = x·W_Q`|what this token is looking for|the search text|
+|key `k = x·W_K`|what this token offers to others|the index entry|
+|value `v = x·W_V`|what this token passes on if chosen|the content|
+
+The output for a token is `softmax(q · Kᵀ / √d) · V`: score its query against every key, turn the scores into weights, and average the values with those weights. For all tokens at once: **`Attention(Q, K, V) = softmax(QKᵀ / √d_k) V`**.
+
+## By hand, on four tokens | Watch "bank" change its meaning
+
+The vectors below are written by hand along four readable dimensions, `[money, water, noun, function word]`, and the three matrices are the identity, so you can follow every number. In a trained model they are learned and unreadable; the arithmetic is the same.
+
+```run attention.py | The same token, "bank", gets a different output in each sentence, because it attends to different neighbours.
+import numpy as np
+
+np.set_printoptions(precision=2, suppress=True)
+VEC = {"the": [0, 0, 0, 1], "river": [0, 1, 1, 0], "money": [1, 0, 1, 0], "bank": [0.5, 0.5, 1, 0], "flooded": [0, 1, 0, 0], "lent": [1, 0, 0, 0]}
+
+def softmax(z, axis=-1):
+    z = z - z.max(axis=axis, keepdims=True)          # for numerical safety; the result is unchanged
+    e = np.exp(z)
+    return e / e.sum(axis=axis, keepdims=True)
+
+def attention(X, causal=False):
+    Q, K, V = X, X, X                                 # W_Q = W_K = W_V = identity, to keep it readable
+    scores = Q @ K.T / np.sqrt(X.shape[1])
+    if causal:
+        scores = np.where(np.tril(np.ones_like(scores)) == 1, scores, -np.inf)
+    weights = softmax(scores)
+    return weights @ V, weights
+
+for sentence in (["the", "river", "bank", "flooded"], ["the", "money", "bank", "lent"]):
+    X = np.array([VEC[w] for w in sentence], dtype=float)
+    out, w = attention(X)
+    i = sentence.index("bank")
+    print(" ".join(sentence))
+    print("  weights of 'bank':", {t: round(float(x), 2) for t, x in zip(sentence, w[i])})
+    print("  'bank' before     :", X[i], " [money, water, noun, function]")
+    print("  'bank' after      :", out[i])
+```
+
+The input vector of "bank" is the same in both sentences. The output is not: next to "river" it gains water, next to "money" it gains money. A real model stacks dozens of such layers, each with learned matrices, and that is how a token's vector comes to carry the meaning of its context.
+
+## Why divide by √d | Keeping the softmax soft
+
+The dot product of two random vectors with `d` components has a standard deviation of about `√d`. With `d = 128` (a typical head size) the scores are around ±11, and a softmax over numbers that far apart puts almost all weight on the largest one. A softmax that is nearly one-hot has gradients that are nearly zero, so training stalls. Dividing by √d brings the scores back to a spread of about one.
+
+```run The effect of scaling | Random queries and keys, 16 keys per query, averaged over 2,000 draws. Without scaling the largest weight approaches 1.
+rng = np.random.default_rng(0)
+print(f"{'d':>6} {'std of q·k':>11} {'max weight, raw':>16} {'max weight, /√d':>16}")
+for d in (4, 64, 128, 1024):
+    q = rng.normal(size=(2000, 1, d))
+    k = rng.normal(size=(2000, 16, d))
+    s = (q * k).sum(-1)
+    print(f"{d:>6} {s.std():>11.1f} {softmax(s).max(-1).mean():>16.2f} {softmax(s / np.sqrt(d)).max(-1).mean():>16.2f}")
+```
+
+## The causal mask | A decoder must not see the future
+
+A decoder-only model learns by predicting each token from the ones before it. In training, the whole sentence is processed at once, so position 2 *could* look at position 3, the very token it is supposed to predict. The **causal mask** sets every score above the diagonal to −∞ before the softmax, so those weights become exactly zero. This one trick lets a model train on every position of a sequence in parallel and still be a left-to-right generator.
+
+```trace Causal attention, one stage at a time | Scores, scaled scores, the mask, and the weights. Each row is one token; each column is a token it may look at.
+sentence = ["the", "river", "bank", "flooded"]
+X = np.array([VEC[w] for w in sentence], dtype=float)
+raw = X @ X.T
+scaled = raw / 2.0
+masked = np.where(np.tril(np.ones_like(scaled)) == 1, scaled, -np.inf)
+weights = softmax(masked)
+fmt = lambda M: [["-∞" if np.isinf(v) else f"{v:.2f}" for v in row] for row in M]
+upper = [[r, c] for r in range(4) for c in range(4) if c > r]
+frames = [
+    {"cells": fmt(raw), "note": "Raw scores q·k for every pair. 'bank' scores 1.50 with 'river' and 1.50 with itself."},
+    {"cells": fmt(scaled), "note": "Divided by √d = 2. The order is unchanged; the spread is smaller."},
+    {"cells": fmt(masked), "crit": upper, "note": "The causal mask: a token may not look at tokens after it."},
+    {"cells": fmt(weights), "good": [[2, 1], [2, 2]], "note": "Softmax per row: positive, sums to 1, zero for the future. 'bank' splits its attention between 'river' and itself."},
+]
+print(json.dumps({"kind": "grid", "rowLabels": sentence, "colLabels": sentence, "frames": frames}))
+```
+
+!trap Masking after the softmax: Setting future weights to zero *after* the softmax leaves rows that no longer sum to one, and the model quietly sees a rescaled past. The mask goes on the scores, as −∞ (or a very large negative number), before the softmax.
+
+## Many heads | Several kinds of attention at once
+
+One attention pattern cannot track everything: the subject of a verb, the noun an adjective belongs to, the previous occurrence of a name. **Multi-head attention** splits the `d`-dimensional space into `h` heads of size `d/h`, runs attention in each head independently, concatenates the results and mixes them with an output matrix `W_O`. The cost is about the same as one head of full size.
+
+```run multihead.py | The shapes are the lesson. Each head sees a 16-dimensional slice; the outputs are concatenated back to 64.
+def multi_head(X, h, rng):
+    n, d = X.shape
+    dh = d // h
+    Wq, Wk, Wv, Wo = (rng.normal(scale=d ** -0.5, size=(d, d)) for _ in range(4))
+    Q, K, V = X @ Wq, X @ Wk, X @ Wv
+    split = lambda M: M.reshape(n, h, dh).transpose(1, 0, 2)         # (h, n, dh)
+    Qh, Kh, Vh = split(Q), split(K), split(V)
+    scores = Qh @ Kh.transpose(0, 2, 1) / np.sqrt(dh)                  # (h, n, n)
+    scores = np.where(np.tril(np.ones((n, n))) == 1, scores, -np.inf)
+    w = softmax(scores)
+    heads = w @ Vh                                                     # (h, n, dh)
+    out = heads.transpose(1, 0, 2).reshape(n, d) @ Wo                  # (n, d)
+    return out, w, {"X": X.shape, "Q": Q.shape, "per-head Q": Qh.shape, "scores": scores.shape, "heads": heads.shape, "out": out.shape}
+
+rng = np.random.default_rng(1)
+X = rng.normal(size=(6, 64))
+out, w, shapes = multi_head(X, h=4, rng=rng)
+for k, v in shapes.items():
+    print(f"{k:11} {v}")
+print("rows sum to 1:", np.allclose(w.sum(-1), 1), "| future weight:", float(np.triu(w[0], 1).sum()))
+print("head 0, last token attends:", w[0, -1].round(2))
+print("head 3, last token attends:", w[3, -1].round(2))
+```
+
+Production models add one refinement you will see in configs: **grouped-query attention** (GQA). Several query heads share one key and value head, which shrinks the KV cache (3.2) without changing the idea. Qwen2.5-0.5B, for example, has 14 query heads and 2 key-value heads (0.8 reads this from its config).
+
+## The cost of looking at everything | Memory grows with the square of the length
+
+```run If the score matrix were stored | One score per pair of tokens, per head, per layer, in 16-bit floats. Kernels like FlashAttention compute it in tiles and never store it whole.
+heads, layers, bytes_per = 32, 32, 2
+for n in (4_096, 32_768, 131_072):
+    one_layer = n * n * heads * bytes_per
+    print(f"{n:>8,} tokens: {one_layer / 2**30:10,.1f} GiB per layer   {one_layer * layers / 2**40:8,.2f} TiB for {layers} layers")
+```
+
+This quadratic term is why long context is expensive, why serving systems use memory-efficient kernels (3.4), and why some new architectures replace attention with recurrence in some layers (0.6).
+
+@flow Where attention sits in one layer | The same operation runs in every layer, on the output of the layer before. | x:Token vectors:n × d:accent;p:Q, K, V:three projections:violet;s:Scores:QKᵀ / √d, masked:warn;w:Weights:softmax per row:teal;o:Output:weights · V, then W_O:good | x>p, p>s, s>w, w>o
+
+@ex Attention with padding | intermediate | 30
+@body Batches contain sentences of different lengths, padded with a special token. Extend the causal attention so that no token attends to padding, for a batch of two sequences of lengths 5 and 3 padded to 5. Check that every real row sums to one, that padding gets zero weight, and that the result for the short sequence equals running it alone without padding.
+@req A batch of shape (2, 5, d) ;; A padding mask combined with the causal mask ;; Rows of real tokens sum to 1 ;; The short sequence gives the same result with and without padding
+@hint Combine the masks with a logical AND before the softmax. For rows that are padding themselves, you can leave the output as it is and ignore it.
+@note A padding token that receives weight changes the output of real tokens, and the error depends on how long the other sequences in the batch were, which makes it a bug that appears only under load.
+@note Serving engines avoid padding altogether by packing sequences and using attention kernels that take a list of lengths (3.5).
+
+```sol padding.py
+import numpy as np
+
+def softmax(z):
+    z = z - z.max(-1, keepdims=True)
+    e = np.exp(z)
+    return e / e.sum(-1, keepdims=True)
+
+def attend(X, lengths):
+    b, n, d = X.shape
+    causal = np.tril(np.ones((n, n), dtype=bool))
+    real = np.arange(n)[None, :] < np.array(lengths)[:, None]        # (b, n)
+    mask = causal[None] & real[:, None, :]                            # may attend only to real, earlier tokens
+    scores = X @ X.transpose(0, 2, 1) / np.sqrt(d)
+    w = softmax(np.where(mask, scores, -1e9))
+    return w @ X, w, real
+
+rng = np.random.default_rng(0)
+a, s = rng.normal(size=(5, 8)), rng.normal(size=(3, 8))
+X = np.stack([a, np.vstack([s, np.zeros((2, 8))])])
+out, w, real = attend(X, [5, 3])
+print("real rows sum to 1:", np.allclose(w[real].sum(-1), 1))
+print("weight on padding from real rows:", float(w[1, :3, 3:].sum()))
+alone, _, _ = attend(s[None], [3])
+print("short sequence unchanged by padding:", np.allclose(out[1, :3], alone[0]))
+```
+
+Q: What does the softmax in attention produce for one token? ;; A single chosen token whose value vector is copied unchanged ;; *Non-negative weights over the visible tokens, summing to one ;; A new query vector that the next layer of the model will use ;; The probability of each word in the vocabulary being next => The softmax turns the scaled scores into a distribution over the tokens this token may attend to. The output is the weighted average of their value vectors.
+Q: Why are attention scores divided by √d? ;; To make the computation cheaper on a GPU with tensor cores ;; To make the result independent of the length of the sequence ;; *Large d spreads the scores, so the softmax would saturate ;; To keep every attention weight above a fixed minimum value => The variance of a dot product grows with d. Without scaling, the softmax becomes nearly one-hot for large heads and its gradients nearly vanish; the measurement showed the largest weight approaching 1.
+Q: In a decoder, why is the causal mask needed during training? ;; It halves the memory that the attention matrix needs ;; *It stops a position from seeing the token it must predict ;; It forces every head to attend to the first token of the text ;; It removes the padding tokens from the shorter sequences => Training processes all positions at once. Without the mask, position i could read token i+1 and learn nothing about prediction.
+Q: A model has d = 4,096 and 32 heads. What is the size of each head's query vectors? ;; 4,096, the same size as the model's own vectors ;; 32, one dimension for each of the 32 heads ;; *128, the model dimension divided by the heads ;; 131,072, the model dimension times the heads => Multi-head attention splits the model dimension across heads, so each head works in d/h = 128 dimensions, and the concatenated outputs are 4,096 again.
+
+I: Beginner | Explain attention in plain words. | Each token takes a weighted average of the others, weighted by relevance. => Each token asks a question (its query), every token offers a label (its key) and content (its value). The match between question and labels gives weights, and the token's new vector is the weighted average of the contents. So "bank" next to "river" absorbs information from "river". // **Likely follow-up:** *Where do Q, K and V come from?* Three learned matrices applied to the same input vectors.
+I: Intermediate | How does attention work mathematically? | softmax(QKᵀ/√d)V, with masks. => Project inputs to Q, K and V. Compute the score matrix QKᵀ, divide by √d_k so its variance stays near one, add a mask (−∞ for future or padding positions), apply a row-wise softmax to get weights, and multiply by V. Multi-head attention does this in h subspaces of size d/h and concatenates them, followed by an output projection. // Cost is O(n²·d) in time and, if the scores are stored, O(n²) memory per head, which is why long context needs special kernels.
+I: Advanced | Why scale by √d and not by d? | Variance of a dot product of d unit-variance terms is d. => If the components of q and k have mean 0 and variance 1, their dot product has variance d, so standard deviation √d. Dividing by √d gives unit variance, which keeps the softmax in a range with useful gradients. Dividing by d would shrink the scores too much and make attention nearly uniform. // Some models also normalise queries and keys (QK-norm) to keep this stable at large scale.
+I: Expert | Your 128k-context model runs out of memory, but only on long requests. Where is the memory going? | The KV cache and any materialised scores. => With an efficient kernel the score matrix is not stored, so the main cost is the KV cache: two vectors per token per layer per key-value head. At 128k tokens that is several gigabytes per request for a mid-sized model, which limits how many long requests fit in a batch. I check whether the kernel really avoids materialising scores, use GQA models and a paged KV cache (3.2), and cap or price long contexts separately. // **Common wrong answer:** "attention is O(n²) so it must be the scores", which is true only for naive implementations.
+
+!scenario The model that ignored the end of the contract: A contract assistant gives correct answers about clauses at the start of long documents and vague ones about clauses near the end. The team suspects the model. The trace shows the documents were truncated: the pipeline counted characters, cut at what it thought was the window, and the attention never saw the last pages. // After counting tokens properly (0.2) the answers improve, and the team adds a test with a fact on the last page of a long document, because attention can only use what made it into the window.
+
+#### 0.5 | 00_foundations | The Transformer: Encoder, Decoder and Encoder-Decoder
+@pre 0.4
+@lede A transformer is attention plus three plain parts, stacked dozens of times: a feed-forward network, residual connections and normalisation. Arranged one way it is BERT, which reads; another way it is GPT, which writes; a third way it is T5, which reads one text and writes another. This lesson assembles one block, proves that attention alone cannot see word order, adds positions the modern way with rotations, and counts the parameters of real models from their configs to the exact published number.
+@obj Assemble a transformer block from attention, feed-forward, residuals and normalisation ;; Show that attention without positions ignores word order ;; Explain sinusoidal positions and rotary embeddings, and why RoPE encodes relative distance ;; Compare encoder-only, decoder-only and encoder-decoder models and their uses ;; Count a model's parameters from its configuration
+@take **A block is attention then a feed-forward network**, each wrapped in a residual connection and a normalisation. ;; **The feed-forward network holds most parameters**: in GPT-2 two thirds of each block. ;; **Attention is blind to order**; positions must be added. ;; **RoPE rotates queries and keys**, so their dot product depends only on the distance between tokens. ;; **Encoder-only reads in both directions** (BERT: classification, embeddings). ;; **Decoder-only writes left to right** (GPT, Llama, Qwen: almost every chat model). ;; **Encoder-decoder reads one text and writes another** (T5, BART: translation, summarisation). ;; **You can count parameters from the config**, and the count matches the published number exactly.
+
+## One block | Four parts, stacked many times
+
+@layers One decoder block, bottom to top | The input and output have the same shape, n tokens × d, so blocks can be stacked. Modern models normalise before each sub-layer (pre-norm), which trains more stably than the original post-norm. | input:n × d:accent;RMSNorm or LayerNorm:normalise each token vector:teal;self-attention:tokens exchange information (0.4):violet;+ residual:add the input back:good;RMSNorm or LayerNorm:normalise again:teal;feed-forward network:each token on its own, d → 4d → d:warn;+ residual:add again:good
+
+|Part|What it does|Why it is there|
+|attention|mixes information between tokens|context|
+|feed-forward network (FFN)|transforms each token independently, through a wider hidden layer|most of the model's stored knowledge and computation|
+|residual connection|adds the block's input to its output|gradients flow through 50+ layers; each block only adds a correction|
+|normalisation|rescales each token vector|keeps values in a stable range|
+
+```run block.py | One pre-norm block with random weights, only to show the shapes and the residual path. Nothing is trained here.
+import numpy as np
+
+rng = np.random.default_rng(0)
+n, d = 5, 16
+
+def softmax(z):
+    z = z - z.max(-1, keepdims=True)
+    e = np.exp(z)
+    return e / e.sum(-1, keepdims=True)
+
+def rms_norm(x, eps=1e-6):
+    return x / np.sqrt((x ** 2).mean(-1, keepdims=True) + eps)
+
+def attention(x, W):
+    q, k, v = x @ W["q"], x @ W["k"], x @ W["v"]
+    s = q @ k.T / np.sqrt(d)
+    s = np.where(np.tril(np.ones((n, n))) == 1, s, -np.inf)
+    return softmax(s) @ v @ W["o"]
+
+def ffn(x, W):
+    h = x @ W["up"]
+    return (h * (1 / (1 + np.exp(-h)))) @ W["down"]         # SiLU activation, as in Llama and Qwen
+
+W = {k: rng.normal(scale=d ** -0.5, size=s) for k, s in {"q": (d, d), "k": (d, d), "v": (d, d), "o": (d, d), "up": (d, 4 * d), "down": (4 * d, d)}.items()}
+x = rng.normal(size=(n, d))
+a = x + attention(rms_norm(x), W)
+y = a + ffn(rms_norm(a), W)
+print("input", x.shape, "-> after attention", a.shape, "-> after FFN", y.shape)
+attn_params = 4 * d * d
+ffn_params = 2 * d * 4 * d
+print(f"parameters: attention {attn_params}, FFN {ffn_params} -> FFN share {ffn_params / (attn_params + ffn_params):.0%}")
+```
+
+## Attention cannot see order | Shuffle the input, the output shuffles with it
+
+```run Order is invisible without positions | Permuting the tokens permutes the outputs in exactly the same way. "dog bites man" and "man bites dog" would give the same set of vectors.
+X = rng.normal(size=(4, d))
+def plain_attention(X):                                      # no mask, no positions
+    return softmax(X @ X.T / np.sqrt(d)) @ X
+perm = [2, 0, 3, 1]
+print("attention(shuffled) == shuffled(attention):", np.allclose(plain_attention(X[perm]), plain_attention(X)[perm]))
+```
+
+So positions must be added. The original transformer added a fixed **sinusoidal** vector to each embedding. GPT-2 and BERT learned a position table instead, which limits the context to the table's length. Most current models (Llama, Qwen, Mistral, and many others) use **rotary position embeddings (RoPE)**: instead of adding anything, they rotate each pair of dimensions of the query and the key by an angle proportional to the position. The rotation has a property worth seeing.
+
+```run rope.py | After rotation, the score between a query at position m and a key at position n depends only on m − n. The model sees relative distance for free.
+def rope(x, pos, base=10_000.0):
+    half = x.shape[-1] // 2
+    freqs = base ** (-np.arange(half) / half)
+    angle = pos * freqs
+    x1, x2 = x[:half], x[half:]
+    return np.concatenate([x1 * np.cos(angle) - x2 * np.sin(angle), x1 * np.sin(angle) + x2 * np.cos(angle)])
+
+q, k = rng.normal(size=8), rng.normal(size=8)
+for m, p in ((3, 1), (10, 8), (100, 98), (5, 1)):
+    print(f"query at {m:3}, key at {p:3}, distance {m - p}: score {rope(q, m) @ rope(k, p):+.4f}")
+```
+
+The first three pairs are two positions apart and get the same score; the last pair is four apart and does not. Because only the distance matters, RoPE models can be stretched to longer contexts than they were trained on by rescaling the angles, which is what context-extension methods such as YaRN do.
+
+## Three shapes of transformer | Read, write, or read then write
+
+@json {"kind": "compare", "title": "Encoder-only, decoder-only, encoder-decoder", "caption": "The block is the same. What differs is the mask, and whether a second stack reads the output of the first.", "columns": [{"title": "Encoder-only", "tone": "teal", "items": ["BERT, RoBERTa, embedding models", "every token sees every token", "trained to fill in masked words", "classification, extraction, embeddings", "does not generate text"]}, {"title": "Decoder-only", "tone": "accent", "items": ["GPT, Llama, Qwen, Mistral, Claude, Gemini", "causal mask: only the past", "trained to predict the next token", "chat, code, reasoning, almost everything", "prompt and answer share one sequence"]}, {"title": "Encoder-decoder", "tone": "violet", "items": ["T5, BART, many translation models", "encoder reads all; decoder writes", "decoder attends to the encoder (cross-attention)", "translation, summarisation, speech recognition", "input and output kept separate"]}]}
+
+```trace Who may attend to whom | 1 means "may attend". Rows are the tokens that look, columns the tokens they look at. Step through the three shapes.
+src, tgt = ["Le", "chat", "dort", "."], ["The", "cat", "sleeps", "."]
+full = [[1] * 4 for _ in range(4)]
+causal = [[1 if c <= r else 0 for c in range(4)] for r in range(4)]
+ones = lambda M: [[r, c] for r in range(4) for c in range(4) if M[r][c]]
+frames = [
+    {"cells": full, "rowLabels": src, "colLabels": src, "good": ones(full), "note": "Encoder self-attention: every token sees every token, in both directions. BERT works like this."},
+    {"cells": causal, "rowLabels": tgt, "colLabels": tgt, "good": ones(causal), "crit": [[r, c] for r in range(4) for c in range(4) if c > r], "note": "Decoder self-attention: the causal mask. GPT, Llama and Qwen work like this, and so does the decoder half of T5."},
+    {"cells": full, "rowLabels": tgt, "colLabels": src, "good": ones(full), "note": "Cross-attention in an encoder-decoder: each output token looks at every input token. This is the extra layer that T5 and BART have."},
+]
+print(json.dumps({"kind": "grid", "frames": frames}))
+```
+
+```run What the configs say | Read from the configuration files only. The architecture names in the config tell you which shape a model is.
+from transformers import AutoConfig
+for name in ("bert-base-uncased", "gpt2", "t5-small", "facebook/bart-large-cnn", "Qwen/Qwen2.5-0.5B-Instruct"):
+    c = AutoConfig.from_pretrained(name)
+    shape = "encoder-decoder" if c.is_encoder_decoder else ("decoder-only" if any(s in c.architectures[0] for s in ("LMHead", "CausalLM")) else "encoder-only")
+    print(f"{name:28} {c.architectures[0]:30} {shape}")
+```
+
+Why did decoder-only win for general-purpose models? One stack is simpler to scale, the prompt and the answer are one sequence (so the same model handles any task phrased as text), and the causal objective uses every token of the training data as a prediction target. Encoder-only models remain the best tool for embeddings and classification (5.3, 5.9), and encoder-decoder models remain strong where input and output are clearly separate, such as speech recognition (13).
+
+## Counting parameters | From the config to the exact published number
+
+Every weight matrix has a shape that follows from a few config values: vocabulary size, hidden size `d`, number of layers, heads, key-value heads and the FFN width. Add them up and you get the model size.
+
+```run params.py | GPT-2 uses learned positions and biases everywhere; Qwen2.5 uses RoPE, grouped-query attention and a gated FFN with three matrices. Both counts match the published sizes.
+def gpt2_params(c):
+    d, L = c.n_embd, c.n_layer
+    attn = (d * 3 * d + 3 * d) + (d * d + d)                 # fused QKV with bias, output projection
+    mlp = (d * 4 * d + 4 * d) + (4 * d * d + d)
+    norms = 2 * 2 * d
+    return c.vocab_size * d + c.n_positions * d + L * (attn + mlp + norms) + 2 * d
+
+def qwen2_params(c):
+    d, L, f = c.hidden_size, c.num_hidden_layers, c.intermediate_size
+    hd = d // c.num_attention_heads
+    kv = c.num_key_value_heads * hd
+    attn = (d * d + d) + 2 * (d * kv + kv) + d * d          # q, k, v with bias; o without
+    mlp = 3 * d * f                                          # gate, up, down
+    emb = c.vocab_size * d * (1 if c.tie_word_embeddings else 2)
+    return emb + L * (attn + mlp + 2 * d) + d
+
+g = AutoConfig.from_pretrained("gpt2")
+q = AutoConfig.from_pretrained("Qwen/Qwen2.5-0.5B-Instruct")
+print(f"gpt2          {gpt2_params(g):>13,}   published: 124M")
+print(f"qwen2.5-0.5b  {qwen2_params(q):>13,}   published: 0.49B")
+print(f"rule of thumb 12·L·d² for gpt2's blocks: {12 * g.n_layer * g.n_embd ** 2:,}")
+```
+
+The rule of thumb `12·L·d²` counts only the blocks (4d² for attention, 8d² for the FFN). For GPT-2 the embedding tables are almost a third of the model; for a 70B model they are a few percent, and the rule of thumb is close.
+
+!trap “7B” is not a precise number: Model names round, and some count the embedding table twice when input and output are not tied, others once. When memory or cost depends on it, compute from the config (as above) or read the parameter count from the weight files' metadata, not from the name.
+
+!insight Same block, very different jobs: Everything that differs between BERT and GPT is the mask and the training objective. That is why one library class can describe most models, and why the skills in this module transfer to every model family you will meet.
+
+@ex Count the other sizes | intermediate | 25
+@body Use `qwen2_params` on the configs of Qwen2.5-1.5B-Instruct and Qwen2.5-3B-Instruct, compare with the published sizes (1.54B and 3.09B), and break each total into embeddings, attention, FFN and norms. Then compute how many bytes the weights need in 16-bit and in 4-bit precision.
+@req Counts for both models ;; A breakdown into four parts with percentages ;; Bytes in 16-bit and 4-bit ;; A sentence on which part grows fastest with model size
+@hint Return a dictionary from the counting function instead of one number, then sum it.
+@note The FFN dominates as models grow: its share rises from 75% in the 1.5B model to 79% in the 3B model, while the embedding share falls from 15% to 10%, because the vocabulary stays the same.
+@note 4-bit weights need about a quarter of the 16-bit memory plus a little for scales (3.3). The KV cache and activations come on top, so a model that "fits" in 4-bit may still not serve long contexts.
+
+```sol sizes.py
+from transformers import AutoConfig
+
+def qwen2_breakdown(c):
+    d, L, f = c.hidden_size, c.num_hidden_layers, c.intermediate_size
+    hd = d // c.num_attention_heads
+    kv = c.num_key_value_heads * hd
+    return {"embeddings": c.vocab_size * d * (1 if c.tie_word_embeddings else 2),
+            "attention": L * ((d * d + d) + 2 * (d * kv + kv) + d * d),
+            "ffn": L * 3 * d * f,
+            "norms": L * 2 * d + d}
+
+for name, published in (("Qwen/Qwen2.5-1.5B-Instruct", "1.54B"), ("Qwen/Qwen2.5-3B-Instruct", "3.09B")):
+    parts = qwen2_breakdown(AutoConfig.from_pretrained(name))
+    total = sum(parts.values())
+    shares = ", ".join(f"{k} {v / total:.0%}" for k, v in parts.items())
+    print(f"{name.split('/')[1]:24} {total:>14,} (published {published})  {shares}")
+    print(f"{'':24} 16-bit {total * 2 / 2**30:5.2f} GiB   4-bit {total * 0.5 / 2**30:5.2f} GiB")
+```
+
+Q: Which part of a transformer block holds most of its parameters? ;; The attention score matrix ;; *The feed-forward network ;; The normalisation layers ;; The residual connections => With a hidden width of 4d, the FFN has 8d² weights against 4d² for attention, two thirds of the block. Residuals and the score matrix have no weights at all.
+Q: Why does a transformer need position information at all? ;; Because the softmax cannot handle long sequences on its own ;; Because the embedding table has too few rows for every word ;; *Attention gives the same result for any order of the tokens ;; Because the feed-forward network reads the tokens one by one => Attention treats its input as a set: permuting the tokens permutes the outputs. Without positions, "dog bites man" and "man bites dog" look alike.
+Q: What property makes RoPE attractive for long contexts? ;; It removes the need for a causal mask in the decoder ;; It stores a learned vector for every possible position ;; *Query-key scores depend only on the distance between tokens ;; It makes the cost of attention linear in the length of the text => Rotating queries and keys by position-dependent angles makes their dot product a function of the relative offset, and the angles can be rescaled to extend the context.
+Q: You need sentence embeddings for search over a million documents. Which shape of model is the usual choice? ;; *An encoder-only model trained for similarity ;; A decoder-only chat model's last hidden state ;; An encoder-decoder model's generated summary ;; Any model, because all embeddings are equivalent => Encoders read in both directions and are trained (with contrastive objectives) to put similar texts close together; they are small and fast for indexing (5.3).
+
+I: Beginner | What are the parts of a transformer block? | Attention, feed-forward, residuals, normalisation. => Attention lets tokens exchange information; the feed-forward network transforms each token independently; residual connections add each sub-layer's input to its output; normalisation keeps the values stable. Stacking many identical blocks gives the model. // **Likely follow-up:** *Pre-norm or post-norm?* Modern models normalise before each sub-layer, which trains more stably at depth.
+I: Intermediate | Compare encoder-only, decoder-only and encoder-decoder models. | Mask and objective. => Encoder-only models (BERT) see the whole input and are trained to fill in masked tokens; they are best for classification and embeddings. Decoder-only models (GPT, Llama) use a causal mask and next-token prediction; they generate and are used for almost all chat models. Encoder-decoder models (T5, BART) read the input fully and generate the output with cross-attention; they fit translation and summarisation. // Decoder-only won for general models because one stack scales simply and any task becomes text continuation.
+I: Advanced | How would you estimate the memory a model needs to serve? | Weights from the config, plus KV cache, plus activations. => Weights: parameters times bytes per parameter (2 in bf16, about 0.5 in 4-bit), with parameters computed from the config. KV cache: 2 × layers × KV heads × head size × bytes × tokens in flight, which depends on batch and context. Activations are smaller at inference. I add 10 to 20 percent overhead for the runtime and fragmentation. // The KV cache is what usually limits concurrency, not the weights (3.2).
+I: Expert | Why do most current models use RoPE and grouped-query attention? | Relative positions that extend; a smaller KV cache. => RoPE encodes position by rotation so attention scores depend on relative distance, generalises better than learned absolute tables, and supports context extension by rescaling frequencies. GQA shares key and value heads between several query heads, cutting the KV cache several times with small quality loss, which directly increases how many requests fit on a GPU. // Both changes target the inference bottleneck rather than training quality, which tells you where the cost of these models is.
+
+!scenario The model that was "too big for the GPU": A team buys a 24 GB GPU to serve a "7B" model and finds it fits only with very short prompts. The weights take about 14 GB in 16-bit, as planned. What they did not plan was the KV cache for 16 concurrent users at 8k tokens and the runtime overhead. // Computing weights from the config and the KV cache from layers, KV heads and context length (3.2) would have shown the limit before the purchase. They switch to 8-bit weights and a model with grouped-query attention, which fits the same traffic.
+
+#### 0.6 | 00_foundations | Why Transformers Replaced RNNs
+@pre 0.4, 0.5
+@lede Before 2017, the best language models were recurrent networks: they read a sentence one token at a time and carried a fixed-size memory forward. Transformers replaced them in a few years, not because recurrence is wrong, but because of three practical limits: training could not run in parallel over time, information had to travel through every step in between, and the whole past had to fit in one vector. This lesson measures those three limits, shows what the transformer paid to remove them, and explains why recurrence is coming back in some of the newest models.
+@obj Describe how a recurrent network processes a sequence ;; Measure the number of sequential steps in training for an RNN and a transformer ;; Explain vanishing gradients as repeated multiplication ;; Compare the memory of an RNN state and a transformer's KV cache ;; Explain what state-space and hybrid models try to recover
+@take **An RNN updates one state vector per token**: h_t = f(h_{t−1}, x_t). ;; **Training an RNN is sequential in time**, so a 4k-token sequence is 4k dependent steps; a transformer processes all positions at once. ;; **Information between distant tokens passes through every step in between**, and gradients shrink with each multiplication. ;; **The whole past must fit in one fixed vector**, a bottleneck for long texts. ;; **The transformer pays with quadratic attention and a growing KV cache.** ;; **Generation is sequential for both**: one token per step, which is why decode speed matters (3.1). ;; **State-space models and hybrids** bring back a fixed-size state for cheap long-context inference.
+
+## How an RNN reads | One step per token, one vector of memory
+
+A recurrent network keeps a state vector `h`. For each token it computes a new state from the old state and the token: `h_t = tanh(W·h_{t−1} + U·x_t)`. The final state summarises the sentence, and the state at each step predicts the next token. LSTMs and GRUs add gates that decide what to keep and forget, which helped a lot, but the structure is the same: a chain.
+
+@flow An RNN unrolled over four tokens | Each step needs the result of the step before. There is no way to compute step 4 before step 3. | x1:h1:reads 'the':accent;x2:h2:reads 'river':accent;x3:h3:reads 'bank':accent;x4:h4:reads 'flooded':accent;p:Prediction:from one vector:violet | x1>x2, x2>x3, x3>x4, x4>p
+
+## Limit 1: no parallelism in time | Measured in dependent steps
+
+```run steps.py | The number of steps that must happen one after another to process one training sequence. GPUs are fast at wide work and slow at long chains.
+def rnn_steps(n, layers):
+    return n * layers if layers == 1 else n + layers - 1          # a stacked RNN can pipeline layers, but each layer is still n steps long
+
+def transformer_steps(n, layers):
+    return layers                                                  # every position of a layer is computed at once
+
+print(f"{'tokens':>8} {'RNN (2 layers)':>15} {'transformer (24 layers)':>24}")
+for n in (128, 1_024, 4_096, 32_768):
+    print(f"{n:>8,} {rnn_steps(n, 2):>15,} {transformer_steps(n, 24):>24,}")
+```
+
+A transformer trains on a 32k-token sequence in 24 dependent steps, each one a big matrix product that keeps a GPU busy. An RNN needs tens of thousands of small steps. Pretraining on trillions of tokens (7.2) is only practical because of this.
+
+## Limit 2: long paths | Gradients that vanish
+
+To learn that a word at position 1 matters for position 500, the training signal must travel back through 499 state updates. Each update multiplies the gradient by the step's Jacobian. If its typical size is a little below one, the product shrinks exponentially; a little above, it explodes.
+
+```run vanishing.py | The gradient reaching a token k steps back, if each step scales it by a factor. Attention connects any two tokens in one step, so the path length is 1.
+for factor in (0.9, 0.99, 1.01):
+    row = "  ".join(f"k={k}: {factor ** k:.1e}" for k in (10, 100, 500))
+    print(f"factor {factor}:  {row}")
+```
+
+```trace The signal from k steps back | log10 of the surviving gradient. A factor of 0.9 loses ten orders of magnitude in about 220 steps; attention's path is one step at any distance.
+import math
+ks = list(range(0, 501, 10))
+series = [{"pts": [[k, k * math.log10(f)] for k in ks], "tone": t, "label": f"factor {f}"} for f, t in ((0.9, "crit"), (0.99, "warn"), (1.01, "violet"))]
+series.append({"pts": [[0, 0], [500, 0]], "tone": "good", "dash": True, "label": "attention: 1 step"})
+print(json.dumps({"kind": "plot", "xlim": [0, 500], "ylim": [-24, 3], "width": 560, "height": 300, "frames": [{"label": "log10 gradient vs distance k", "series": series, "note": "Each step multiplies the gradient by the factor."}]}))
+```
+
+Gates in LSTMs let the factor stay close to one for selected information, which is why LSTMs could learn dependencies of a few hundred tokens. Attention removes the problem structurally: every token can read every earlier token directly.
+
+## Limit 3: one vector for everything | And the price the transformer pays instead
+
+An RNN must squeeze the entire past into `h`. A transformer keeps the keys and values of every past token, the **KV cache** (3.2), so nothing is squeezed, but the memory grows with the length.
+
+```run memory.py | Memory to remember the past during generation, for one sequence. The transformer numbers come from Qwen2.5-0.5B's config; the RNN state is one vector per layer of the same width.
+from transformers import AutoConfig
+c = AutoConfig.from_pretrained("Qwen/Qwen2.5-0.5B-Instruct")
+head = c.hidden_size // c.num_attention_heads
+kv_per_token = 2 * c.num_hidden_layers * c.num_key_value_heads * head * 2         # K and V, all layers, 2 bytes each
+rnn_state = c.num_hidden_layers * c.hidden_size * 2
+print(f"KV cache per token: {kv_per_token:,} bytes ({c.num_hidden_layers} layers, {c.num_key_value_heads} KV heads of {head})")
+for n in (1_000, 32_768, 131_072):
+    print(f"{n:>8,} tokens: KV cache {kv_per_token * n / 2**20:9,.1f} MiB   RNN state {rnn_state / 2**10:6.1f} KiB (constant)")
+```
+
+|Property|RNN / LSTM|Transformer|
+|training over time|sequential|parallel|
+|path between two tokens|up to n steps|1 step|
+|memory of the past|fixed state, lossy|full KV cache, grows with n|
+|cost per new token at inference|constant|grows with context (reads the whole cache)|
+|compute for a sequence|O(n)|O(n²) attention|
+
+!trap “Transformers made generation parallel”: They made *training* parallel. Generation is still one token after another, because each token depends on the one before. That is why serving work focuses on decode speed, batching and speculative decoding (3.1 to 3.6).
+
+## Recurrence returns | State-space models and hybrids
+
+The transformer's costs, quadratic attention and a cache that grows with every token, are a problem at very long contexts. **State-space models** such as Mamba bring back a recurrent state but make it trainable in parallel with clever algebra, so they keep the RNN's constant memory at inference without its slow training. **Hybrid** models interleave a few attention layers with many state-space or linear-attention layers, aiming for most of the quality of attention at a fraction of the long-context cost. As of late 2026, the frontier chat models are still attention-based at their core, and hybrids are an active and practical line for long-context and on-device models. Treat claims of "infinite context" by measuring recall on your own long documents (8.4).
+
+@ex The cost of context | intermediate | 25
+@body For a given model config, write `generation_cost(n_prompt, n_output)` that returns the KV cache at the end of generation and the number of cached token-vectors read in total during decoding (each new token reads the whole cache). Compare a 2k-token prompt with a 32k-token prompt for 500 output tokens, and say which part of the request makes the long prompt expensive.
+@req KV cache size from the config ;; Total cache reads over the decode loop ;; A comparison of two prompt lengths ;; A sentence that names the dominant term
+@hint During decoding step i, the cache holds n_prompt + i tokens. Sum over i.
+@note Reads grow with prompt length times output length, so long prompts make every output token slower; that is the decode-time cost of long context, on top of the prefill.
+@note Prompt caching (1.13) avoids recomputing the prefill of a repeated prefix, but each new token still reads the cache, so long contexts stay slower per output token.
+
+```sol context_cost.py
+from transformers import AutoConfig
+
+c = AutoConfig.from_pretrained("Qwen/Qwen2.5-0.5B-Instruct")
+head = c.hidden_size // c.num_attention_heads
+per_token = 2 * c.num_hidden_layers * c.num_key_value_heads * head * 2
+
+def generation_cost(n_prompt, n_output):
+    cache = (n_prompt + n_output) * per_token
+    reads = sum(n_prompt + i for i in range(n_output))
+    return cache, reads
+
+for n in (2_000, 32_000):
+    cache, reads = generation_cost(n, 500)
+    print(f"prompt {n:>6,}: final cache {cache / 2**20:7.1f} MiB, token-vectors read while decoding {reads:>12,}")
+```
+
+Q: What was the main reason transformers trained faster than RNNs on large data? ;; They use far fewer parameters for the same quality ;; *All positions of a sequence are computed in parallel ;; They need no gradient computation in their early layers ;; They read each training sequence only once in total => An RNN's state at step t depends on step t−1, so a sequence is a long chain of small steps. A transformer computes all positions of a layer at once with a causal mask.
+Q: Why do gradients vanish over long distances in a plain RNN? ;; The learning rate shrinks with each position in the sequence ;; The hidden state is reset to zero after every sentence ;; *Each step multiplies it, so it shrinks exponentially ;; The softmax in the output layer saturates for long inputs => Back-propagating through k steps multiplies k Jacobians. Factors slightly below one make the signal decay exponentially, so distant tokens barely influence learning.
+Q: During generation, which statement is true? ;; Transformers generate all output tokens at once ;; RNNs need a growing cache to remember the prompt ;; *Both generate one token after another ;; Transformers need constant memory per new token => Each output token depends on the previous one, so decoding is sequential for both. The transformer's per-token cost also grows with the cache, the RNN's does not.
+Q: What do state-space and hybrid models try to recover from RNNs? ;; Sequential training, which is more stable at large scale ;; *A fixed-size state, so long contexts stay cheap to serve ;; Vanishing gradients, which act as a useful regulariser ;; A smaller vocabulary, so the output softmax is faster => They keep a recurrent state of constant size for generation while still training in parallel, attacking the transformer's growing cache and quadratic attention.
+
+I: Beginner | Why are transformers better suited to modern LLMs than RNNs? | Parallel training, short paths, no single-vector bottleneck. => RNNs process tokens one after another, so training cannot use the GPU's parallelism over time; they pass information through every intermediate step, so long dependencies are hard to learn; and they squeeze the past into one vector. Transformers compute all positions in parallel during training and connect any two tokens directly through attention. // **Likely follow-up:** *What do transformers lose?* Attention is quadratic in length and the KV cache grows, which is the cost of long context.
+I: Intermediate | Is generation with a transformer parallel? | No: training is parallel, decoding is sequential. => Each new token depends on the previous one, so generation is a loop. The prompt is processed in parallel (prefill), but output tokens come one by one (decode), each reading the whole KV cache. That is why latency is dominated by output length and why techniques like speculative decoding exist. // **Common wrong answer:** "transformers generate in parallel".
+I: Advanced | Where do Mamba-style or hybrid models fit in a production decision? | Long inputs, constant memory, verify recall. => They are attractive when contexts are very long or memory is tight, because per-token cost and memory stay constant. Pure state-space models can be weaker at exact recall of earlier details, so hybrids keep some attention layers. I would evaluate them on my own long-document tasks, especially retrieval of specific facts from far back, before trusting benchmark claims. // Serving support also matters: the major inference engines optimise attention models first.
+
+!scenario The summariser that slowed down: A meeting summariser gets slower as meetings get longer, even though the summaries are the same length. The team expects the prefill to grow, and it does, but the bigger surprise is decode: each output token reads a cache that is ten times larger for a two-hour meeting. // They cut the transcript into sections, summarise each, then summarise the summaries (map-reduce, 2.8), which keeps every call short. Speed returns, and a test with facts from the last minutes of a meeting shows nothing is lost.
+
+#### 0.7 | 00_foundations | What Happens When an LLM Receives a Prompt
+@pre 0.2, 0.4, 0.5
+@lede You send a JSON request with a system message and a user message. A few hundred milliseconds later, tokens stream back. In between, the request becomes a template, the template becomes token ids, the ids pass through the model once in a burst called **prefill**, and then a loop called **decode** produces one token at a time until something stops it. This lesson follows one request through every stage with real code: the real API client, a real chat template and tokenizer, and a decode loop with scripted scores in place of a model.
+@obj Name the stages between an API request and a streamed answer ;; Apply a chat template and count what it adds ;; Distinguish prefill from decode and say what each costs ;; Run a decode loop with temperature sampling and stop conditions ;; Explain time to first token and time per output token
+@take **The API turns your messages into one text with role markers** (the chat template), then into token ids. ;; **Prefill processes the whole prompt in one pass** and fills the KV cache; it sets the time to the first token. ;; **Decode adds one token per step**: compute logits, sample, append, repeat. ;; **Three things stop generation**: an end-of-turn token, a stop sequence, or the token limit. ;; **finish_reason tells you which one happened**; "length" means the answer was cut. ;; **Latency is roughly prefill time plus output tokens times decode time per token.** ;; **Every parameter in module 1 acts at one point of this loop.**
+
+## The journey | Seven stages
+
+@flow One request, end to end | The model itself only runs in prefill and decode; decode repeats once per output token until a stop condition. Everything else is text processing, and each stage has its own failure modes. | r:Request:JSON messages:accent;t:Template:roles and markers:teal;k:Tokens:ids:teal;p:Prefill:whole prompt, once:violet;d:Decode loop:one token per step:violet;s:Stop:end, stop sequence, limit:warn;o:Response:text, usage, finish_reason:good | r>t, t>k, k>p, p>d, d>s, s>o
+
+## Stage 1: the request | What goes over the wire
+
+```run request.py | The real OpenAI client sends a real HTTP request. The server is scripted (llmkit, below), so the answer is fixed, but the request and the response are exactly what a production server sees and returns.
+import json
+from llmkit import client
+
+llm = client(["Paris is the capital of France."])
+resp = llm.chat.completions.create(
+    model="any-chat-model",
+    messages=[{"role": "system", "content": "Answer in one sentence."},
+              {"role": "user", "content": "What is the capital of France?"}],
+    temperature=0.7,
+    max_completion_tokens=50,
+)
+sent = llm.server.requests[0]
+print(sent["method"], sent["url"])
+print(json.dumps(sent["body"], indent=1))
+print("answer:", resp.choices[0].message.content)
+print("finish_reason:", resp.choices[0].finish_reason, "| usage:", resp.usage.prompt_tokens, "in,", resp.usage.completion_tokens, "out")
+```
+
+@KIT
+
+## Stage 2 and 3: template and tokens | Messages become one string, then integers
+
+The model was trained on conversations written in a fixed format. The **chat template** turns the list of messages into that format, with special tokens marking where each message starts and ends, and ends with the marker that says "the assistant speaks now". Open-weight models ship their template in the tokenizer files; hosted APIs apply theirs on the server.
+
+```run template.py | Qwen's real chat template and tokenizer, loaded from files; no model is loaded.
+from transformers import AutoTokenizer
+
+tok = AutoTokenizer.from_pretrained("Qwen/Qwen2.5-0.5B-Instruct")
+messages = sent["body"]["messages"]
+text = tok.apply_chat_template(messages, tokenize=False, add_generation_prompt=True)
+print(text)
+ids = tok(text)["input_ids"]
+content_tokens = sum(len(tok(m["content"])["input_ids"]) for m in messages)
+print(f"{len(ids)} tokens in total, {content_tokens} of them are your words, {len(ids) - content_tokens} are template")
+print("first ids:", ids[:8])
+```
+
+## Stage 4: prefill | The whole prompt in one pass
+
+The model runs once over all prompt tokens in parallel (with the causal mask, 0.4). This pass does two things: it produces the logits for the *first* output token, and it stores every layer's keys and values for every prompt token in the **KV cache**. (The scripted server in stage 1 counted 21 prompt tokens with its own tokenizer and overhead, against Qwen's 25 here: every model family counts the same request differently, 0.2.)
+
+Prefill is compute-heavy and fast per token, because it is one big matrix product; its duration is most of the **time to first token (TTFT)**.
+
+## Stage 5 and 6: decode and stop | One token per step
+
+Now the loop. Each step runs the model on just the newest token, which reads the cache instead of recomputing the past, produces logits over the whole vocabulary, turns them into probabilities, samples one token and appends it. The program below runs this loop with the real tokenizer and **scripted logits**: a small table says how strongly each candidate is preferred at each step. A real model would compute these numbers; everything around them is what a real server does.
+
+```run decode.py | Temperature sampling over scripted scores. The answer stops at the end-of-turn token, as in the real template.
+import numpy as np
+
+EOT = tok.convert_tokens_to_ids("<|im_end|>")
+target = tok("Paris is the capital of France.")["input_ids"] + [EOT]
+ALTERNATIVES = {0: ["The", "It"], 1: [" was", " has"], 3: [" largest", " heart"], 5: [" Europe", " the"]}
+
+def scripted_logits(step):
+    """Scores for a few candidates: the intended token, and plausible alternatives at some steps."""
+    cand = {target[step]: 4.0}
+    for i, w in enumerate(ALTERNATIVES.get(step, [])):
+        cand[tok(w)["input_ids"][0]] = 2.5 - i
+    return cand
+
+def decode(temperature, max_tokens, seed, stop=None):
+    rng, out, cache = np.random.default_rng(seed), [], len(ids)
+    for step in range(max_tokens):
+        cand = scripted_logits(min(step, len(target) - 1))
+        tokens, logits = list(cand), np.array(list(cand.values()))
+        p = np.exp((logits - logits.max()) / max(temperature, 1e-6))
+        p /= p.sum()
+        nxt = tokens[rng.choice(len(tokens), p=p)] if temperature > 0 else tokens[int(np.argmax(logits))]
+        cache += 1
+        if nxt == EOT:
+            return tok.decode(out), "stop", cache
+        out.append(nxt)
+        if stop and stop in tok.decode(out):
+            return tok.decode(out).split(stop)[0], "stop", cache
+    return tok.decode(out), "length", cache
+
+for t, seed in ((0, 0), (0.7, 1), (1.5, 2)):
+    text, why, cache = decode(t, 20, seed)
+    print(f"T={t:<4} finish={why:6} cache={cache} tokens  {text!r}")
+print("limit 4  :", decode(0, 4, 0)[:2])
+print("stop ' of':", decode(0, 20, 0, stop=" of")[:2])
+```
+
+```trace The decode loop, step by step | At each step: the candidates and their probabilities at temperature 0.7, the token chosen, and the size of the KV cache.
+rng, out, cache, frames = np.random.default_rng(1), [], len(ids), []
+for step in range(len(target)):
+    cand = scripted_logits(step)
+    tokens, logits = list(cand), np.array(list(cand.values()))
+    p = np.exp((logits - logits.max()) / 0.7)
+    p /= p.sum()
+    pick = int(rng.choice(len(tokens), p=p))
+    cache += 1
+    names = [tok.decode([t]).replace("\n", "\\n") or "∅" for t in tokens]
+    cells = [[n, f"{q:.2f}"] for n, q in zip(names, p)]
+    frames.append({"cells": cells, "rowLabels": [f"#{i + 1}" for i in range(len(cells))], "colLabels": ["candidate", "p"], "good": [[pick, 0], [pick, 1]],
+                   "vars": f"step {step + 1}   cache {cache} tokens   text so far: {tok.decode(out)!r}",
+                   "note": "End of turn: generation stops with finish_reason 'stop'." if tokens[pick] == EOT else f"Sampled {names[pick]!r} and appended it."})
+    if tokens[pick] == EOT:
+        break
+    out.append(tokens[pick])
+print(json.dumps({"kind": "grid", "frames": frames}))
+```
+
+The three stop conditions map directly to the API's `finish_reason`: the end-of-turn token gives `stop`, a stop sequence gives `stop`, and `max_tokens` gives `length`, which means the answer was cut (1.5). A tool call ends the turn with `tool_calls` instead (1.9).
+
+!trap Reading only the text: An answer cut by the token limit often looks complete: it ends at a full stop by luck, or a JSON object is missing its last brace. Always check `finish_reason`, and treat `length` as a failure for structured output.
+
+## Stage 7: the response, and the clock | Where the time goes
+
+Streaming (1.12) sends each token as soon as it is sampled, so the user sees the first word after prefill, not after the whole answer. The latency of a request is approximately:
+
+`latency ≈ TTFT + output tokens × time per output token`
+
+```run latency.py | Illustrative speeds, not measurements of any provider: they show the shape of the formula. Module 3 measures real serving numbers.
+PREFILL_TOKENS_PER_S = 5_000          # assumed
+DECODE_MS_PER_TOKEN = 20              # assumed
+for prompt, output in ((500, 50), (500, 800), (20_000, 50)):
+    ttft = prompt / PREFILL_TOKENS_PER_S
+    total = ttft + output * DECODE_MS_PER_TOKEN / 1000
+    print(f"prompt {prompt:>6,} tokens, answer {output:>4} tokens: TTFT {ttft:5.2f} s, total {total:5.2f} s")
+```
+
+Long answers are slow because of decode; long prompts are slow to start because of prefill. The fixes differ: shorter outputs and faster decoding for the first, prompt caching and shorter context for the second.
+
+|Parameter (module 1)|Acts at|
+|temperature, top-p, top-k|turning logits into probabilities, before sampling|
+|frequency and presence penalties, logit bias|adjusting the logits|
+|max_tokens, stop sequences|the stop check|
+|seed|the random choice|
+|structured output, function calling|which tokens are allowed (3.13) and how the turn ends|
+|reasoning effort|how many hidden tokens are decoded before the answer (1.10)|
+
+@ex A complete decode loop | intermediate | 30
+@body Extend `decode` with top-p sampling (keep the smallest set of candidates whose probabilities add up to p) and with several stop sequences. Return the text, the finish reason and the number of output tokens. Show one case for each finish reason and one where top-p=0.5 makes the output deterministic even at temperature 1.
+@req Top-p applied after temperature ;; A list of stop sequences ;; finish_reason "stop" and "length" both shown ;; Token count returned ;; A top-p case that removes all alternatives
+@hint Sort the probabilities in descending order, take the cumulative sum, keep up to and including the first index where it reaches p, and renormalise.
+@note When the intended candidate already has more than half the probability, top-p=0.5 keeps only that one candidate, so sampling becomes greedy at that step regardless of temperature.
+@note The stop sequence is checked on the decoded text, not on token ids, because a stop string can span two tokens.
+
+```sol decode_top_p.py
+def decode_full(temperature, top_p, max_tokens, seed, stops=()):
+    rng, out = np.random.default_rng(seed), []
+    for step in range(max_tokens):
+        cand = scripted_logits(min(step, len(target) - 1))
+        tokens, logits = list(cand), np.array(list(cand.values()))
+        p = np.exp((logits - logits.max()) / max(temperature, 1e-6))
+        p /= p.sum()
+        order = np.argsort(-p)
+        keep = order[: int(np.searchsorted(np.cumsum(p[order]), top_p) + 1)]
+        q = np.zeros_like(p)
+        q[keep] = p[keep]
+        q /= q.sum()
+        nxt = tokens[rng.choice(len(tokens), p=q)]
+        if nxt == EOT:
+            return tok.decode(out), "stop", len(out)
+        out.append(nxt)
+        text = tok.decode(out)
+        for s in stops:
+            if s in text:
+                return text.split(s)[0], "stop", len(out)
+    return tok.decode(out), "length", len(out)
+
+print(decode_full(1.0, 1.0, 30, seed=3))
+print(decode_full(1.0, 0.5, 30, seed=3))
+print(decode_full(1.0, 0.5, 3, seed=3))
+print(decode_full(1.0, 0.5, 30, seed=3, stops=[" capital", "France"]))
+```
+
+Q: What does prefill do? ;; It samples the first output token at a temperature of zero ;; *It runs the prompt through the model and fills the KV cache ;; It applies the chat template to the messages and counts them ;; It checks the request against the rate limit of the account => Prefill processes all prompt tokens in parallel, stores keys and values for each layer, and yields the logits of the first output token. Its time is most of the TTFT.
+Q: An API call returns finish_reason "length". What happened? ;; The model chose to end its turn in the normal way ;; One of the stop sequences appeared in the output ;; *The output hit the max tokens limit and was cut ;; The prompt alone was longer than the context window => "length" means generation stopped because of the token limit, so the answer may be incomplete. A natural end or a stop sequence gives "stop".
+Q: A request with a 20,000-token prompt and a 50-token answer is slow to show anything. Which stage dominates? ;; Decode, because each new token reads the whole cache ;; Detokenisation of the long answer at the very end ;; *Prefill of the long prompt before the first token ;; Sampling, because the temperature is above zero => Nothing can stream before the first token, and that needs the full prefill. Prompt caching or a shorter context helps; faster decoding does not.
+Q: Where does temperature act in the decode loop? ;; On the KV cache, before the attention of each layer runs ;; On the chat template, before the text is tokenised ;; *On the logits, before they become probabilities ;; On the decoded text, after the stop sequences are checked => Temperature divides the logits before the softmax, sharpening or flattening the distribution that the next token is sampled from (1.2).
+
+I: Beginner | What happens internally when an LLM receives a prompt? | Template, tokens, prefill, decode loop, stop. => The messages are formatted with the model's chat template and tokenised. Prefill runs the model over all prompt tokens at once, filling the KV cache and producing the first token's logits. Then the decode loop samples a token, appends it, and runs the model on that token, reusing the cache, until an end token, a stop sequence or the token limit. The tokens are decoded to text and streamed. // **Likely follow-up:** *Where do system prompts go?* Into the same token sequence, marked by the template as the system role.
+I: Intermediate | How would you reduce latency for a chat assistant? | Split TTFT and decode, and attack each. => Measure TTFT and time per output token separately. For TTFT: shorter or cached prompts, smaller context, prompt caching, a closer region. For decode: shorter answers by instruction and max_tokens, a smaller or faster model, speculative decoding on self-hosted models. Stream so the user sees progress. // **Common wrong answer:** lowering temperature, which does not change speed.
+I: Advanced | Why can the same prompt cost a different number of tokens than you count from the user's text? | Templates, system prompts, tools. => The template adds role markers and generation prompts; some templates insert a default system prompt; tool definitions and structured-output schemas are serialised into the prompt; reasoning models decode hidden tokens that are billed as output. I count with the provider's token counting endpoint or the model's own tokenizer and template, on the full request. // The usage field of every response is the ground truth to log.
+
+!scenario The JSON that was always a little broken: An extraction service fails to parse about two percent of responses. The logs show the text but not the finish reason. When the team adds `finish_reason` to the logs, every failure is `length`: long documents produced long outputs that hit `max_tokens`. // They raise the limit for long inputs, switch to structured output so the schema is enforced (1.8), and add an alert on the share of `length` finishes, which now catches the problem in minutes instead of weeks.
+
+#### 0.8 | 00_foundations | Model Families: BERT, GPT, T5, LLaMA and the Frontier
+@pre 0.5
+@lede There are thousands of models, but a handful of families, and each family is a set of choices you can read: which shape of transformer, how big, which attention variant, which tokenizer, how long a context, which licence. This lesson reads those choices from real configuration files, separates open-weight models from API-only ones, explains mixture-of-experts models whose size has two numbers, and turns it all into the questions that decide which model to use.
+@obj Name the main model families and what each was designed for ;; Read architecture choices from a model's configuration ;; Explain dense versus mixture-of-experts models and total versus active parameters ;; Estimate the memory a model needs at different precisions ;; Compare open-weight and proprietary models for a given requirement
+@take **Encoder families read** (BERT, RoBERTa, embedding models); **decoder families write** (GPT, Llama, Qwen, Mistral, Gemma, DeepSeek, Claude, Gemini); **encoder-decoder families translate and summarise** (T5, BART). ;; **The config tells you the shape, size, attention type, vocabulary and context length.** ;; **Mixture-of-experts models have two sizes**: all weights must be in memory, but only the active ones compute per token. ;; **Weights in memory ≈ parameters × bytes per parameter**: 2 in 16-bit, about 0.5 in 4-bit. ;; **Open weights give control** over data, cost at scale, fine-tuning and deployment, and ask you to run it. ;; **Proprietary APIs give the strongest models with no infrastructure**, and ask you to accept their data terms, prices and deprecation schedule. ;; **Check facts that change on the provider's dated pages**: context windows, prices and model names move every few months (1.15).
+
+## The families | Who built what, for what
+
+|Family|Shape|First|Objective|Typical use today|Weights|
+|BERT, RoBERTa, DeBERTa|encoder|2018|fill in masked tokens|classification, NER, re-ranking|open|
+|sentence embedding models (MiniLM, BGE, E5, GTE)|encoder|2019 onward|contrastive similarity|retrieval (5.3)|mostly open|
+|GPT-2|decoder|2019|next token|teaching, small experiments|open|
+|GPT (GPT-4o, GPT-5 family)|decoder (details undisclosed)|2018 onward|next token + post-training|general assistant, API|proprietary|
+|T5, Flan-T5, BART|encoder-decoder|2019|span corruption / denoising|summarisation, translation|open|
+|Llama|decoder|2023|next token + post-training|self-hosting, fine-tuning|open weights, community licence|
+|Qwen|decoder|2023|next token + post-training|self-hosting, multilingual, coding|open weights, mostly Apache 2.0|
+|Mistral, Mixtral|decoder, some MoE|2023|next token + post-training|self-hosting, EU deployments|open and commercial models|
+|Gemma|decoder|2024|next token + post-training|small open models|open weights, own terms|
+|DeepSeek (V3, R1)|decoder, MoE|2024|next token + RL for reasoning|open reasoning models|open weights, MIT licence|
+|Claude|decoder (details undisclosed)|2023|next token + post-training|general assistant, coding, agents|proprietary|
+|Gemini|multimodal (details undisclosed)|2023|next token + post-training|general assistant, long context|proprietary; Gemma is the open sibling|
+
+## Reading a config | The choices are written down
+
+```run configs.py | Read from configuration files only; no weights are loaded. "kv heads" smaller than "heads" means grouped-query attention.
+from transformers import AutoConfig
+
+def describe(name):
+    c = AutoConfig.from_pretrained(name)
+    get = lambda *keys: next((getattr(c, k) for k in keys if getattr(c, k, None) is not None), "-")
+    heads = get("num_attention_heads", "n_head", "num_heads")
+    kv = get("num_key_value_heads") if getattr(c, "num_key_value_heads", None) else heads
+    return [name.split("/")[-1][:24], get("num_hidden_layers", "n_layer", "num_layers"), get("hidden_size", "n_embd", "d_model"), heads, kv,
+            get("vocab_size"), get("max_position_embeddings", "n_positions"), get("hidden_act", "activation_function", "feed_forward_proj")]
+
+head = ["model", "layers", "d", "heads", "kv heads", "vocab", "positions", "activation"]
+rows = [describe(n) for n in ("bert-base-uncased", "sentence-transformers/all-MiniLM-L6-v2", "BAAI/bge-small-en-v1.5", "gpt2", "t5-small",
+                              "Qwen/Qwen2.5-0.5B-Instruct", "Qwen/Qwen2.5-1.5B-Instruct", "Qwen/Qwen2.5-3B-Instruct")]
+widths = [24, 6, 5, 6, 8, 7, 9, 10]
+print(" ".join(f"{h:>{w}}" for h, w in zip(head, widths)))
+for r in rows:
+    print(" ".join(f"{str(x):>{w}}" for x, w in zip(r, widths)))
+```
+
+Five things stand out. The embedding models are tiny: six or twelve layers and 384 dimensions, because they encode millions of documents. GPT-2 has 1,024 learned positions, a hard limit; the Qwen models list 32,768 with RoPE. The Qwen models use grouped-query attention with only 2 key-value heads. The activations moved from GELU to SiLU in a gated FFN. And the vocabulary grew from 30k to over 150k.
+
+## Dense and mixture-of-experts | Two numbers for one model
+
+In a **dense** model every parameter is used for every token. In a **mixture-of-experts (MoE)** model, each FFN is replaced by many smaller "experts" and a router that sends each token to a few of them. The model has many **total** parameters, all of which must sit in memory, but only the **active** ones compute for each token, so it runs at the speed of a much smaller model.
+
+```run moe.py | Published sizes of well-known MoE models. Memory follows the total; compute per token follows the active parameters.
+MOE = {"Mixtral 8x7B": (46.7, 12.9), "DeepSeek-V3": (671, 37), "gpt-oss-120b": (117, 5.1), "Qwen3-235B-A22B": (235, 22)}
+print(f"{'model':16} {'total B':>8} {'active B':>9} {'active share':>13} {'16-bit weights GB':>18}")
+for name, (total, active) in MOE.items():
+    print(f"{name:16} {total:>8} {active:>9} {active / total:>13.0%} {total * 2:>18,.0f}")
+```
+
+## How much memory? | Parameters × bytes, plus the cache
+
+```run memory.py | Weights only. Real serving needs more for the KV cache and the runtime (3.2), so treat a "fits" as an upper bound.
+SIZES = {"Qwen2.5-0.5B": 0.494, "Qwen2.5-3B": 3.09, "8B dense": 8.0, "70B dense": 70.6, "DeepSeek-V3 (MoE)": 671}
+BYTES = {"16-bit": 2, "8-bit": 1, "4-bit": 0.5}
+GPUS = {"24 GB": 24, "80 GB": 80, "8 x 80 GB": 640}
+print(f"{'model':18}" + "".join(f"{p:>10}" for p in BYTES) + "   smallest that fits (16-bit / 4-bit)")
+for name, b in SIZES.items():
+    gb = {p: b * v * 1e9 / 1e9 for p, v in BYTES.items()}
+    fit = lambda g: next((k for k, v in GPUS.items() if g * 1.2 <= v), "more")
+    print(f"{name:18}" + "".join(f"{g:>8.1f}GB" for g in gb.values()) + f"   {fit(gb['16-bit'])} / {fit(gb['4-bit'])}")
+```
+
+## Open weights or an API? | The real decision
+
+@json {"kind": "matrix", "title": "Open-weight model versus proprietary API", "caption": "Neither column wins everywhere. Most production systems use an API model for the hardest tasks and a smaller model, often open, for high-volume simple ones (11.9).", "cols": ["Open weights, self-hosted", "Proprietary API"], "rows": ["Best available quality", "Data leaves your network", "Cost at low volume", "Cost at high volume", "Fine-tuning", "Operations", "Model changes"], "cells": [[{"text": "close behind, varies by task", "tone": "warn"}, {"text": "usually the frontier", "tone": "good"}], [{"text": "no", "tone": "good"}, {"text": "yes, under contract terms", "tone": "warn"}], [{"text": "GPUs cost even when idle", "tone": "crit"}, {"text": "pay per token", "tone": "good"}], [{"text": "can be much cheaper", "tone": "good"}, {"text": "linear in tokens", "tone": "warn"}], [{"text": "full control, any method", "tone": "good"}, {"text": "limited, provider's methods", "tone": "warn"}], [{"text": "you run serving, scaling, upgrades", "tone": "crit"}, {"text": "none", "tone": "good"}], [{"text": "only when you change it", "tone": "good"}, {"text": "deprecations on their schedule (12.4)", "tone": "crit"}]]}
+
+@ladder How do you pick a model? | bad;;Take the top of a leaderboard;;The best average score on public benchmarks.;;model = leaderboard[0];;Benchmarks are not your task, and the top model may break your data rules or budget. | ok;;Filter by hard constraints;;Data location, licence, memory, context, then sort by cost.;;candidates = shortlist(requirements, models);;A shortlist still says nothing about quality on your data. | best;;Shortlist, then evaluate on your own cases;;Run the same evaluation set on every shortlisted model, with cost and latency.;;report = evaluate(shortlist, my_cases);;Repeat it whenever a new model or a deprecation notice arrives (12.6).
+
+!trap “Open source” and “open weights” are different: Most popular open models publish weights under a licence with conditions: use limits, attribution, acceptable-use rules, or a user threshold above which you need another licence. Some (many Qwen models, DeepSeek, gpt-oss) use permissive licences such as Apache 2.0 or MIT. Read the licence before you build a product on a model, and record which one you accepted.
+
+!insight Names change, shapes do not: Frontier model names, prices and context windows change every few months, and this course dates such facts where it uses them (1.15). The questions in this lesson, shape, size, attention, tokenizer, licence, memory, stay the same, so learn to ask them of whatever model is new this month.
+
+@ex Shortlist a model | intermediate | 30
+@body Write `shortlist(requirements, candidates)` that filters candidate models by hard requirements (data must stay on premises, a GPU memory limit, a minimum context, a licence that allows commercial use) and sorts the rest by expected cost per million tokens. Run it on three requirement sets: a bank's internal assistant, a startup's public chatbot, and a high-volume classification job.
+@req Hard requirements filter, soft ones sort ;; Memory computed from size and precision with a margin ;; Three requirement sets with different winners ;; The reason each rejected model was rejected
+@hint Represent each candidate as a dictionary with size, precision options, context, licence, deployment ("self-hosted" or "api") and a cost estimate. The numbers can be illustrative; label them.
+@note The output is a shortlist, not a decision. The next step is always an evaluation on your own data (8.1), because quality on your task cannot be read from a table.
+@note Writing the reasons for rejection is what makes the choice reviewable months later, when someone asks why the team did not use the newest model.
+
+```sol shortlist.py
+CANDIDATES = [   # illustrative numbers, not quotes
+    {"name": "frontier API model", "deploy": "api", "size_b": None, "context": 200_000, "licence": "commercial", "usd_per_m": 6.0},
+    {"name": "small API model", "deploy": "api", "size_b": None, "context": 128_000, "licence": "commercial", "usd_per_m": 0.5},
+    {"name": "open 70B, 4-bit", "deploy": "self-hosted", "size_b": 70.6, "bytes": 0.5, "context": 128_000, "licence": "community", "usd_per_m": 0.9},
+    {"name": "open 8B, 16-bit", "deploy": "self-hosted", "size_b": 8.0, "bytes": 2, "context": 128_000, "licence": "apache-2.0", "usd_per_m": 0.2},
+    {"name": "open 0.5B, 16-bit", "deploy": "self-hosted", "size_b": 0.5, "bytes": 2, "context": 32_768, "licence": "apache-2.0", "usd_per_m": 0.03},
+]
+
+def shortlist(req, cands):
+    keep, why = [], {}
+    for m in cands:
+        if req.get("on_prem") and m["deploy"] == "api":
+            why[m["name"]] = "data must stay on premises"
+        elif m["size_b"] and m["size_b"] * m["bytes"] * 1.2 > req.get("gpu_gb", 1e9):
+            why[m["name"]] = f"needs {m['size_b'] * m['bytes'] * 1.2:.0f} GB > {req['gpu_gb']} GB"
+        elif m["context"] < req.get("min_context", 0):
+            why[m["name"]] = f"context {m['context']:,} < {req['min_context']:,}"
+        elif req.get("permissive") and m["licence"] not in ("apache-2.0", "mit", "commercial"):
+            why[m["name"]] = f"licence {m['licence']}"
+        else:
+            keep.append(m)
+    return [m["name"] for m in sorted(keep, key=lambda m: m["usd_per_m"])], why
+
+for label, req in {"bank, internal": {"on_prem": True, "gpu_gb": 80, "min_context": 32_000},
+                   "startup chatbot": {"min_context": 100_000},
+                   "bulk classification": {"permissive": True, "gpu_gb": 24}}.items():
+    ok, why = shortlist(req, CANDIDATES)
+    print(f"{label:20} -> {ok}")
+    for k, v in why.items():
+        print(f"{'':22} rejected {k}: {v}")
+```
+
+Q: What does a mixture-of-experts model's "active parameters" number tell you? ;; How much GPU memory the weights need ;; *How much computation each token needs ;; How many experts the router can choose from ;; The share of experts that were trained => Only the selected experts compute for each token, so speed and compute per token follow the active parameters. All weights must still be loaded, so memory follows the total.
+Q: Roughly how much memory do the weights of a 70B dense model need in 4-bit precision? ;; About 9 GB ;; *About 35 GB ;; About 140 GB ;; About 280 GB => Four bits is half a byte per parameter: 70 billion × 0.5 bytes ≈ 35 GB, before the KV cache and runtime overhead. In 16-bit it would be about 140 GB.
+Q: In a model config, num_key_value_heads is 2 and num_attention_heads is 14. What does that mean? ;; The model is an encoder-decoder with two encoders ;; Two of the fourteen heads are disabled during inference ;; *Groups of seven query heads share one key-value head ;; The model was distilled from a two-head teacher => That is grouped-query attention: 14 query heads share 2 key-value heads, which shrinks the KV cache seven-fold compared with full multi-head attention.
+Q: A healthcare client requires that patient data never leaves its data centre. What follows for model choice? ;; Only encoder models may be used for tasks with patient data ;; Any API model is fine, as long as the prompt is encrypted in transit ;; *Self-hosted open weights, or a deployment inside their boundary ;; The model must be trained from scratch on their own patient data => The requirement rules out sending data to a public API; options are self-hosting open weights or a dedicated deployment that the contract places inside their boundary. Fine-tuning or training from scratch is a separate question.
+
+I: Beginner | Name some model families and what they are used for. | BERT reads, GPT writes, T5 translates. => BERT-style encoders are used for classification and embeddings; GPT-style decoders, including Llama, Qwen, Mistral, Claude and Gemini, for generation and chat; T5 and BART encoder-decoders for summarisation and translation. Embedding models such as MiniLM and BGE are small encoders trained for similarity. // **Likely follow-up:** *Which one for semantic search?* An embedding model, plus a cross-encoder for re-ranking.
+I: Intermediate | Open-source versus proprietary LLMs: how do you decide? | Data, cost curve, quality, operations, change control. => I start from hard constraints: where the data may go and which licences are allowed. Then quality on my evaluation set, cost at expected volume (APIs are cheap at low volume, self-hosting can win at high and steady volume), and whether I need fine-tuning. Finally operations: who runs the GPUs, and who controls when the model changes. Often the answer is both: an API model for hard requests and an open model for bulk work. // **Common wrong answer:** choosing by a leaderboard rank alone.
+I: Advanced | What is a mixture-of-experts model and what does it change for serving? | Sparse FFNs; memory by total, compute by active. => Each FFN layer has many experts and a router that sends each token to a few. Compute per token follows the active parameters, so it is fast, but all experts must be in memory, often across several GPUs, and load balancing between experts matters for throughput. Batches spread tokens across experts, so small batches use the hardware poorly. // MoE makes large total capacity affordable per token, not cheap to host.
+I: Expert | A vendor says their new model has a 1-million-token context. What do you check before building on it? | Effective recall, cost, latency, limits. => I test recall of specific facts at different depths and lengths on my documents, because quality often drops long before the nominal limit. I measure prefill time and cost at the sizes I need, check output limits and rate limits for long requests, and compare against retrieval of the relevant parts, which is often cheaper and more accurate (5.2). // A long window is a capability; using all of it on every request is usually a cost problem.
+
+!scenario The model that changed under the product: A startup builds on a popular API model, tunes its prompts for months, and is told the model will be retired in ninety days. The replacement is better on benchmarks and worse on their extraction format. // They pin model versions, keep an evaluation suite that runs on every candidate (12.6), and add an open-weight fallback for the extraction task, which they control. The next deprecation is a week of work, not a crisis.
+
+#### 0.9 | 00_foundations | The Life of a Model: Pre-training, Fine-tuning, Alignment and Inference
+@pre 0.1, 0.8
+@lede A chat model is made in stages, and each stage changes something different. **Pre-training** on trillions of tokens teaches language and knowledge. **Instruction tuning** teaches the format of a helpful answer. **Preference tuning** teaches which of two answers people prefer. **Reinforcement learning on checkable answers** teaches reasoning. **Inference** is where you meet the result. This lesson puts numbers on each stage, from the compute of pre-training to the cost of one answer, and shows which stage an engineer can realistically change.
+@obj Describe what each training stage changes in a model ;; Estimate training compute with 6·N·D and inference compute with 2·N ;; Apply the Chinchilla rule and explain why many models train far beyond it ;; Recognise the data format of each stage ;; Choose the stage to change for a given problem
+@take **Pre-training sets knowledge and language**; it costs millions of GPU-hours and is done by a few labs. ;; **Training compute ≈ 6 × parameters × tokens**; inference ≈ 2 × parameters per generated token. ;; **Chinchilla: about 20 tokens per parameter is compute-optimal for training**, but models that will serve billions of requests are trained on far more, because inference cost follows model size. ;; **Instruction tuning (SFT) teaches format and behaviour** with thousands to millions of examples, at a tiny fraction of pre-training compute. ;; **Preference tuning (RLHF, DPO) teaches which answer is better.** ;; **RL with verifiable rewards teaches reasoning** where answers can be checked. ;; **Most engineers change the model at inference (prompts, retrieval, tools) or by fine-tuning**, not by pre-training.
+
+## The stages | From raw text to an assistant
+
+@flow How a chat model is made | Each arrow is a training stage with its own data. The model you call through an API has been through all of them; an open "base" model has been through the first one only. | d:Raw text:trillions of tokens:dim;b:Base model:predicts text:accent;s:Instruction-tuned:answers in format:teal;p:Preference-tuned:helpful, harmless:violet;r:Reasoning-tuned:thinks, then answers:warn;i:Inference:your prompt:good | d>b:pre-training, b>s:SFT, s>p:RLHF or DPO, p>r:RL on checkable answers, r>i:deployed
+
+|Stage|Data|Teaches|Typical scale|Lessons|
+|pre-training|raw text and code|language, knowledge, patterns|trillions of tokens|7.2|
+|mid-training (optional)|curated, long, domain text|long context, maths, code|hundreds of billions|7.2|
+|supervised fine-tuning (SFT)|prompt → good answer|follow instructions, format|thousands to millions of examples|7.3, module 4|
+|preference tuning|prompt → better / worse answer|preferred style and safety|tens of thousands to millions of pairs|7.4 to 7.7|
+|RL with verifiable rewards|problems with checkable answers|reasoning, persistence|many thousands of problems|7.8, 7.9|
+|inference|your prompt|nothing; the weights are fixed|one request|modules 1 to 3|
+
+```run formats.py | One record per stage. The shapes differ, and each shape is what the training code of that stage expects.
+import json
+
+records = {
+    "pre-training": {"text": "The KV cache stores keys and values for every previous token, so the model..."},
+    "SFT": {"messages": [{"role": "user", "content": "Summarise: The meeting moved to Tuesday."}, {"role": "assistant", "content": "The meeting is now on Tuesday."}]},
+    "preference": {"prompt": "Explain recursion to a child.", "chosen": "It's like Russian dolls: each doll has a smaller one inside...", "rejected": "Recursion is a function that invokes itself with a reduced input."},
+    "RL with verifiable reward": {"prompt": "What is 17 * 23?", "check": "answer == 391"},
+}
+for stage, r in records.items():
+    print(f"{stage:26} {json.dumps(r)[:110]}")
+```
+
+## The arithmetic of training | 6·N·D
+
+Each training token costs about 6 floating-point operations per parameter (2 for the forward pass, 4 for the backward pass). So training a model with `N` parameters on `D` tokens takes about `6·N·D` operations. Generating one token takes about `2·N`.
+
+```run compute.py | Assumptions are written next to each number. The GPU figure is a peak spec with an assumed 40% utilisation; real runs are often lower.
+H100_BF16_PEAK = 989e12            # dense FLOP/s, vendor peak
+UTILISATION = 0.40                 # assumed model FLOP utilisation
+effective = H100_BF16_PEAK * UTILISATION
+
+def gpu_hours(flops):
+    return flops / effective / 3600
+
+for name, n, d in (("0.5B on 18T tokens", 0.5e9, 18e12), ("8B on 15T tokens", 8e9, 15e12), ("70B on 15T tokens", 70e9, 15e12)):
+    c = 6 * n * d
+    print(f"pre-train {name:20} {c:9.1e} FLOPs  ≈ {gpu_hours(c):>12,.0f} GPU-hours")
+
+sft = 6 * 8e9 * (10_000 * 1_000)          # 10k examples of 1k tokens, one epoch, full fine-tuning
+print(f"SFT of the 8B model on 10M tokens      {sft:9.1e} FLOPs  ≈ {gpu_hours(sft):>12,.1f} GPU-hours  ({sft / (6 * 8e9 * 15e12):.1e} of pre-training)")
+print(f"one generated token from the 8B model  {2 * 8e9:9.1e} FLOPs")
+```
+
+The 8B estimate lands within a factor of three of the 1.3 million GPU-hours Meta reported for pre-training Llama 3 8B, which is about as close as a formula with an assumed utilisation can get. The fine-tuning line is the important one for this course: adapting a model costs about one millionth of making it, which is why fine-tuning is an engineering option and pre-training is not.
+
+## Chinchilla, and why models ignore it | Optimal for training is not optimal for serving
+
+The Chinchilla paper (2022) found that, for a fixed training budget `C`, quality is best with about **20 tokens per parameter**. Since `C = 6·N·D = 120·N²`, the optimal size is `N = √(C/120)`.
+
+```run chinchilla.py | Compute-optimal sizes for three budgets, and how far some real models went beyond 20 tokens per parameter.
+import math
+for c in (1e21, 1e23, 1e25):
+    n = math.sqrt(c / 120)
+    print(f"budget {c:.0e} FLOPs -> N ≈ {n / 1e9:7.1f} B parameters, D ≈ {20 * n / 1e12:6.2f} T tokens")
+for name, n, d in (("Llama 3 8B", 8e9, 15e12), ("Qwen2.5 0.5B", 0.5e9, 18e12)):
+    print(f"{name:13} trained on {d / n:>8,.0f} tokens per parameter")
+```
+
+```trace Loss against model size at a fixed budget | Curves from the paper's published loss fit, L(N, D) = 1.69 + 406.4/N^0.34 + 410.7/D^0.28, with D = C/(6N). Each budget has a best size: smaller models see too little of each parameter's worth of data, larger ones see too few tokens.
+def fit_loss(n, d):
+    return 1.69 + 406.4 / n ** 0.34 + 410.7 / d ** 0.28
+
+frames = []
+for c, tone in ((1e21, "accent"), (1e23, "violet"), (1e25, "teal")):
+    ns = [10 ** (x / 20) for x in range(160, 241)]
+    pts = [[math.log10(n), fit_loss(n, c / (6 * n))] for n in ns]
+    best = min(pts, key=lambda p: p[1])
+    n20 = math.sqrt(c / 120)
+    frames.append({"label": f"budget {c:.0e} FLOPs", "series": [{"pts": pts, "tone": tone, "label": "loss"}],
+                   "points": [{"x": best[0], "y": best[1], "tone": "good", "label": f"fit's best {10 ** best[0] / 1e9:.1f}B"}, {"x": math.log10(n20), "y": fit_loss(n20, 20 * n20), "tone": "warn", "label": "20 tokens/param"}],
+                   "note": f"The fit's optimum is at {c / (6 * 10 ** best[0]) / 10 ** best[0]:.0f} tokens per parameter; the 20:1 rule puts it at {n20 / 1e9:.1f}B."})
+print(json.dumps({"kind": "plot", "xlim": [8, 12], "ylim": [1.8, 3.2], "width": 560, "height": 300, "frames": frames}))
+```
+
+The paper estimated the optimum three ways. Two gave about 20 tokens per parameter; the third, the fitted formula drawn above, puts it at 50 to 120 and rising with the budget. A later replication traced the gap to the fitting procedure. The practical lesson survives the disagreement: for a fixed budget there is a best size, and the curve is flat near it, so being off by a factor of two costs little loss.
+
+Why train an 8B model on 1,875 tokens per parameter, almost a hundred times the "optimal" ratio? Because the model will be served billions of times, and every served token costs `2·N`. A smaller model trained longer is worse than the compute-optimal model for the same training budget, but far cheaper to run forever after. Training budgets are now planned for the whole life of the model, inference included.
+
+!trap Fine-tuning to add knowledge: Fine-tuning a model on your documents mostly teaches it the *style* of your documents. Facts learned that way are unreliable and go stale. Knowledge belongs in retrieval (module 5); behaviour and format belong in fine-tuning (module 4). Lesson 4.2 measures this decision.
+
+## Where you can change the model | Four levers, from cheapest
+
+@layers What an engineer can change, cheapest at the bottom | Start at the bottom and move up only when the evaluation says the lower lever is not enough. | the prompt:instructions, examples, format (module 2):good;the context:retrieval and tools (modules 5, 1.9):teal;the weights, a little:LoRA fine-tuning (module 4):violet;the weights, a lot:full fine-tuning, preference tuning (module 7):warn;the base model:pre-training, rarely an option:crit
+
+@ex When does a smaller model pay off? | advanced | 35
+@body Use the published loss fit `L(N, D) = 1.69 + 406.4/N^0.34 + 410.7/D^0.28` to compare two ways of reaching the same quality. Model A is the fit's compute-optimal model for a budget of 1e23 FLOPs, found numerically. Model B has half A's parameters and is trained on as many tokens as it needs to reach A's loss. Compute both training costs, then the number of served tokens above which B has the lower lifetime compute (training + 2·N per served token).
+@req A found by searching over N at a fixed budget ;; The tokens B needs for the same loss, found by bisection ;; Training compute of both ;; The break-even number of served tokens
+@hint For A, try sizes on a logarithmic grid and keep the one with the lowest loss at D = C/(6N). For B, the loss falls as D grows, so bisection works.
+@note B costs more to train, because a smaller model needs disproportionately more data for the same loss. That extra training is repaid at 2·(N_A − N_B) operations per served token, so a model that will be served at scale is worth over-training.
+@note The constants come from one paper and one data mixture, and the fit's optimum disagrees with the paper's 20:1 rule. The reasoning transfers; the exact break-even does not.
+
+```sol plan.py
+def tokens_for(n, target):
+    lo, hi = 1e9, 1e17
+    for _ in range(200):
+        mid = math.sqrt(lo * hi)
+        lo, hi = (mid, hi) if fit_loss(n, mid) > target else (lo, mid)
+    return hi
+
+C = 1e23
+n_a = min((10 ** (x / 400) for x in range(3200, 4800)), key=lambda n: fit_loss(n, C / (6 * n)))
+d_a = C / (6 * n_a)
+target = fit_loss(n_a, d_a)
+n_b = n_a / 2
+d_b = tokens_for(n_b, target)
+train_a, train_b = 6 * n_a * d_a, 6 * n_b * d_b
+print(f"A: {n_a / 1e9:.1f}B params on {d_a / 1e12:.2f}T tokens ({d_a / n_a:.0f} per param), loss {target:.3f}, train {train_a:.2e}")
+print(f"B: {n_b / 1e9:.1f}B params on {d_b / 1e12:.2f}T tokens ({d_b / n_b:.0f} per param), same loss, train {train_b:.2e} ({train_b / train_a:.2f}x)")
+breakeven = (train_b - train_a) / (2 * (n_a - n_b))
+print(f"B is cheaper over its life after {breakeven:.2e} served tokens")
+```
+
+Q: Which stage teaches a base model to answer in the format of a helpful assistant? ;; Pre-training on more and better web text ;; *Supervised fine-tuning on prompts and answers ;; Inference with a carefully written system prompt ;; Increasing the context window to 128k tokens => A base model continues text. SFT on examples of instructions and good answers teaches it to respond as an assistant; preference tuning then refines which answers it prefers.
+Q: About how much compute does training a model with N parameters on D tokens need? ;; 2·N·D operations ;; *6·N·D operations ;; N·D² operations ;; 20·N operations => Each token costs about 2N operations forward and 4N backward, so 6N per token and 6·N·D in total. Inference costs about 2N per generated token.
+Q: Why are many recent small models trained on far more than 20 tokens per parameter? ;; Chinchilla's rule was later shown to be simply wrong ;; Training on more tokens makes the model smaller on disk ;; *A smaller model trained longer is cheaper to serve ;; Newer tokenizers produce more tokens than older ones did => Chinchilla optimises training compute only. Serving costs 2N per token forever, so labs train smaller models much longer to reduce the total cost of training plus inference.
+Q: A team wants the model to know this quarter's product prices. Which lever fits best? ;; Pre-training a new base model that includes the price list ;; Full fine-tuning on the new price list every quarter ;; *Retrieval of the current price list into the context ;; A higher temperature, so the model explores more prices => Prices change and must be exact, so they belong in the context through retrieval. Fine-tuning teaches style and format and does not store facts reliably.
+
+I: Beginner | What is the difference between pre-training, fine-tuning and inference? | Learn language; adapt behaviour; use the fixed model. => Pre-training trains a model from scratch on huge amounts of text to predict the next token, which gives it language and broad knowledge. Fine-tuning continues training on a much smaller, targeted dataset to change behaviour or format. Inference runs the trained model on a prompt to produce output; the weights do not change. // **Likely follow-up:** *Where does RLHF fit?* It is a later fine-tuning stage that uses preferences instead of reference answers.
+I: Intermediate | Estimate the cost of training an 8B model on 15T tokens. | 6·N·D, then GPU throughput. => 6 × 8e9 × 15e12 ≈ 7.2e23 FLOPs. At about 400 TFLOP/s effective per H100, that is roughly 5e5 GPU-hours; real runs report a few times more, about 1.3 million for Llama 3 8B, because utilisation and overheads are worse than assumed. // Fine-tuning the same model on 10 million tokens is about one millionth of that.
+I: Advanced | Why do labs train beyond the Chinchilla-optimal ratio? | Lifetime compute includes inference. => Chinchilla minimises loss for a fixed training budget. If the model will generate trillions of tokens in production, a smaller model trained longer reaches acceptable quality at a much lower cost per served token, and the total cost over the model's life is lower. That is why 8B models are trained on 15T tokens and more. // It also explains why distillation and small models are popular for high-volume tasks.
+
+!scenario The fine-tune that did not learn the catalogue: A retailer fine-tunes a model on its product catalogue so that the assistant "knows the products". It now writes in the catalogue's style, and invents prices and sizes for products that exist. // The team moves facts into retrieval with exact prices from the database, keeps a small fine-tune for tone and format, and adds an evaluation that checks every price in an answer against the database. Each lever now does the job it is good at.

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Generative AI and LLMs — Tutorial Hub</title>
-<meta name="description" content="Large language models as engineering: every inference parameter demonstrated on real logits, prompting as a tested discipline, serving and the economics of a token, LoRA and QLoRA, retrieval from chunking to GraphRAG, the post-training stack from SFT to GRPO, the metrics that judge all of it, observability, the production failure modes, and voice agents.">
+<meta name="description" content="Large language models as engineering: how a model works from tokens to attention, every inference parameter demonstrated, prompting as a tested discipline, serving and the economics of a token, LoRA and the PEFT family, retrieval from chunking to GraphRAG, the post-training stack from SFT to GRPO, evaluation and observability, production engineering with Azure, OpenAI-compatible and local models, images, audio and video, six enterprise projects, practice tasks and interview questions.">
 <script>try{var t=localStorage.getItem("th:theme");if(!t&&window.matchMedia&&matchMedia("(prefers-color-scheme: light)").matches)t="light";if(t&&t!=="dark")document.documentElement.setAttribute("data-theme",t);}catch(e){}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -41,19 +41,20 @@
     <span class="hero-eyebrow" id="hero-badge"></span>
     <h1>Large models, <span class="dim">as things you control.</span></h1>
     <p class="hero-lede">
-      The reference notes, section by section, in their own order: every parameter on a chat
-      completion <b>demonstrated on real logits</b>, so temperature and top-p stop being folklore;
-      prompting tested the way code is tested; what happens on the server between a request and a
-      token, and what that costs; LoRA and QLoRA with the formula carried through; retrieval from
-      the chunking decision to GraphRAG; the post-training stack with <b>DPO derived in full</b>;
-      every metric in the field computed rather than cited; observability, the production failure
-      modes, and voice. Where a number can only come from a provider, the lesson says whose it is
-      — everything else is <b>run here, with its output shown</b>.
+      Start with <b>how a model works</b>: tokens, embeddings and attention computed by hand,
+      the transformer counted to the published parameter, the path of one prompt through prefill and
+      decode. Then every parameter on a request, prompting tested the way code is tested, serving
+      and what a token costs, LoRA and the PEFT family, retrieval from chunking to GraphRAG, the
+      post-training stack with <b>DPO derived in full</b>, and every metric computed rather than cited.
+      Then <b>production</b>: Azure, OpenAI-compatible and local endpoints behind one client, rate
+      limits, fallbacks, caching, personal data, tests without a model, incidents, and six
+      enterprise projects. Programs are <b>run here, with their output shown</b>; numbers that came
+      from a model or a provider say so.
     </p>
     <div class="hero-cta">
-      <a class="cta primary" id="start-btn" href="lesson.html?id=1.1">
+      <a class="cta primary" id="start-btn" href="lesson.html?id=0.1">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="12" x2="19" y2="12"/><polyline points="13 6 19 12 13 18"/></svg>
-        <span id="start-label">Start with the sampler</span>
+        <span id="start-label">Start with how a model works</span>
       </a>
       <a class="cta ghost" href="#curriculum">View full curriculum</a>
       <span class="cta-note" id="cta-note"></span>
@@ -67,12 +68,12 @@
     <div class="sec-h"><h2>Five states, in order</h2></div>
     <p class="sec-lede">
       Every module exists to move you from one of these states to the next. The learn track takes
-      you through them; the scenario and interview tracks are where you find out whether it held.
+      you through them; the practice and interview tracks are where you find out whether it held.
     </p>
     <div class="ladder-strip">
       <div class="ls-step" style="--c:var(--d-foundation)">
-        <div class="ls-n">01</div><div class="ls-t">I can control a model</div>
-        <div class="ls-d">Every parameter on a request, what each does to the probability distribution, and the token arithmetic that tells you what the call will cost before you send it.</div>
+        <div class="ls-n">01</div><div class="ls-t">I know how it works, and can control it</div>
+        <div class="ls-d">Tokens, embeddings, attention and the transformer by hand; then every parameter on a request, what each does to the distribution, and what the call will cost before you send it.</div>
       </div>
       <div class="ls-step" style="--c:var(--d-core)">
         <div class="ls-n">02</div><div class="ls-t">I can serve and adapt one</div>
@@ -88,7 +89,7 @@
       </div>
       <div class="ls-step" style="--c:var(--d-expert)">
         <div class="ls-n">05</div><div class="ls-t">I can run it in front of users</div>
-        <div class="ls-d">Metrics computed by hand, traces that make a regression diagnosable, hallucination detected rather than hoped away, a bill that is under control, and guardrails that do not refuse everyone.</div>
+        <div class="ls-d">Metrics computed by hand, traces that make a regression diagnosable, guardrails, personal data and cost under control, one client for every provider, incidents found in minutes, and six enterprise projects.</div>
       </div>
     </div>
   </section>
@@ -102,11 +103,10 @@
       <button class="ghost-btn" id="expand-all" type="button">Expand all</button>
     </div>
     <p class="sec-lede">
-      Three tracks. <b>GenAI &amp; LLMs</b> is the course — module by module, in the order the
-      ideas depend on each other. <b>Scenarios</b> holds the production
-      situations and client-round questions. <b>Interview</b> holds the Glassdoor banks and the
-      systems notes, answers hidden until you ask. Modules marked <b>soon</b> are scheduled — the
-      shape of the whole course is visible from day one.
+      Three tracks. <b>GenAI &amp; LLMs</b> is the course: 17 modules, in the order the ideas
+      depend on each other. <b>Practice</b> holds coding tasks, broken programs, architecture cases
+      and a final assessment. <b>Interview</b> holds 40 questions on four levels, answers hidden
+      until you ask.
     </p>
     <div class="track-tabs" id="track-tabs"></div>
     <div id="curriculum-list"></div>
@@ -138,7 +138,9 @@
   EC.renderCoursePage({
     icon: I.target,
     badge: "Course 09 · Generative AI and LLMs",
-    startLabel: "Start with the sampler",
+    startLabel: "Start with how a model works",
+    statTail: "Executed",
+    statTailLabel: "Or marked as recorded",
   });
 
 })();
